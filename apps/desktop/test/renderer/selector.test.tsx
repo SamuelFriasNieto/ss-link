@@ -114,7 +114,12 @@ test('localizar otro juego también permite cancelar antes de cambiar la asociac
 const heading = (name: string) => screen.findByRole('heading', { name });
 
 test('la última partida: el sitio, cuándo se guardó y el equipo', async () => {
-  saveLastGame(window.localStorage, 'a', { at: row.savedAt, place: 'Ruta 201', team: [{ name: 'Tortu', egg: false, hp: 20, maxHp: 40, sprite: null }], picture: null });
+  saveLastGame(window.localStorage, 'a', {
+    at: row.savedAt,
+    place: 'Ruta 201',
+    team: [{ name: 'Tortu', egg: false, hp: 20, maxHp: 40, sprite: null }],
+    picture: null,
+  });
   show([row]);
   expect(await screen.findByText('Ruta 201, guardado hace 2 h')).toBeTruthy();
   expect(screen.getByTitle('Tortu')).toBeTruthy();

@@ -84,7 +84,8 @@ export const es = {
     tooShort: 'Escribe al menos dos letras.',
     reading: 'Leyendo los mapas…',
     unreadable: 'No se pueden leer los salvajes de la ROM.',
-    nothing: 'No sale en ninguna tabla de encuentros. Aquí no están los árboles, la Zona Safari, el Bosque Blanco, algunos enjambres, el Safari Amistad, los errantes, los regalos ni las evoluciones.',
+    nothing:
+      'No sale en ninguna tabla de encuentros. Aquí no están los árboles, la Zona Safari, el Bosque Blanco, algunos enjambres, el Safari Amistad, los errantes, los regalos ni las evoluciones.',
     onlyHidden: 'Solo sale en lo que tienes oculto: mira en «Enseñar también».',
     places: (n: number) => (n === 1 ? 'En 1 sitio' : `En ${n} sitios`),
     noPlace: 'Sitio sin nombre',

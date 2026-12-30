@@ -7,7 +7,10 @@ import { Person } from './Person';
 afterEach(cleanup);
 
 const channel = () => ({ post: vi.fn(), on: () => ({ dispose() {} }) });
-const mons = [partyMon({ pid: 1, species: 155, nickname: 'Fuego', level: 7, hp: 22, maxHp: 24 }), partyMon({ pid: 2, species: 16, nickname: 'Pidgey', level: 5, hp: 0, maxHp: 18 })];
+const mons = [
+  partyMon({ pid: 1, species: 155, nickname: 'Fuego', level: 7, hp: 22, maxHp: 24 }),
+  partyMon({ pid: 2, species: 16, nickname: 'Pidgey', level: 5, hp: 0, maxHp: 18 }),
+];
 const minis = () => Array.from(document.querySelectorAll('.mini-mon'));
 
 test('el nombre, el sitio y el equipo en miniatura, con los PS de cada uno', () => {

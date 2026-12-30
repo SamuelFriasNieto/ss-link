@@ -19,7 +19,10 @@ beforeEach(() => {
   HTMLDialogElement.prototype.showModal = vi.fn();
 });
 
-describe.each([['quieta', false], ['en marcha', true]])('la página %s', (_, live) => {
+describe.each([
+  ['quieta', false],
+  ['en marcha', true],
+])('la página %s', (_, live) => {
   beforeEach(async () => {
     document.documentElement.classList.toggle('live', live);
     await start();

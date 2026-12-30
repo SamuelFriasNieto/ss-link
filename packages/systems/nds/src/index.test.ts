@@ -4,8 +4,14 @@ import { ndsSystem } from './index';
 
 function header(title: string, code: string): Uint8Array {
   const rom = new Uint8Array(0x200);
-  rom.set([...title].map((c) => c.charCodeAt(0)), 0x00);
-  rom.set([...code].map((c) => c.charCodeAt(0)), 0x0c);
+  rom.set(
+    [...title].map((c) => c.charCodeAt(0)),
+    0x00,
+  );
+  rom.set(
+    [...code].map((c) => c.charCodeAt(0)),
+    0x0c,
+  );
   return rom;
 }
 

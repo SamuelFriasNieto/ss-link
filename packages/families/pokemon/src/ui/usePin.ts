@@ -7,7 +7,11 @@ import { type KeyboardEvent, type MouseEvent, type RefObject, useEffect, useRef,
  * suele ser Start); con el teclado, Intro y Espacio son de la tarjeta. Con `stay`, lo abierto va en su sitio, debajo de la
  * fila, y no tapa nada: pulsar fuera no lo cierra.
  */
-export function usePin<K>(box: RefObject<HTMLElement | null>, rowOf: (key: K) => number | string | null, { onClose, stay = false }: { onClose?: () => void; stay?: boolean } = {}) {
+export function usePin<K>(
+  box: RefObject<HTMLElement | null>,
+  rowOf: (key: K) => number | string | null,
+  { onClose, stay = false }: { onClose?: () => void; stay?: boolean } = {},
+) {
   const [pinned, setPinned] = useState<{ key: K } | null>(null);
   const byKeyboard = useRef(false);
   const at = pinned && rowOf(pinned.key);

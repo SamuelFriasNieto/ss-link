@@ -15,10 +15,38 @@ import { tableGroups } from './wild/table';
 
 /** Como están en el juego: seis huecos por lista, con hasta qué número de cien sale cada uno. */
 const LISTS = [
-  [[569, 50, 5], [569, 49, 10], [569, 48, 20], [569, 47, 60], [569, 46, 100], [569, 46, 0]],
-  [[354, 50, 5], [354, 49, 10], [354, 48, 20], [354, 47, 60], [354, 46, 100], [354, 46, 100]],
-  [[569, 38, 1], [569, 37, 5], [569, 36, 10], [568, 35, 100], [568, 34, 100], [568, 34, 0]],
-  [[479, 38, 1], [479, 38, 2], [479, 38, 3], [479, 38, 4], [479, 38, 5], [479, 38, 100]],
+  [
+    [569, 50, 5],
+    [569, 49, 10],
+    [569, 48, 20],
+    [569, 47, 60],
+    [569, 46, 100],
+    [569, 46, 0],
+  ],
+  [
+    [354, 50, 5],
+    [354, 49, 10],
+    [354, 48, 20],
+    [354, 47, 60],
+    [354, 46, 100],
+    [354, 46, 100],
+  ],
+  [
+    [569, 38, 1],
+    [569, 37, 5],
+    [569, 36, 10],
+    [568, 35, 100],
+    [568, 34, 100],
+    [568, 34, 0],
+  ],
+  [
+    [479, 38, 1],
+    [479, 38, 2],
+    [479, 38, 3],
+    [479, 38, 4],
+    [479, 38, 5],
+    [479, 38, 100],
+  ],
 ];
 const memory = (lists: number[][][]) => new Uint8Array(Uint32Array.from(lists.flat().flatMap(([species, level, upTo]) => [species, 0, level, upTo])).buffer);
 
@@ -34,7 +62,8 @@ test('cambia el equipo en marcha y el juego lo sigue dando por bueno', () => {
   const game = new FakeMap();
   game.party([rawPk6({ egg: false }), rawPk6({ egg: false })]);
   expect(editTeamXY(game.memory, (mon, i) => i && mon.hurt())).toBe(true);
-  const read = (slot: number) => monCare6(pokemon({ memory: game.memory, region: 'main', version: loadVersions()[0], texts: texts.es }, 0x08ce_1c5c + slot * 4)!);
+  const read = (slot: number) =>
+    monCare6(pokemon({ memory: game.memory, region: 'main', version: loadVersions()[0], texts: texts.es }, 0x08ce_1c5c + slot * 4)!);
   expect(read(0)).toMatchObject({ hp: 18, status: 0 });
   expect(read(1)).toMatchObject({ hp: 1, status: 8, moves: [{ pp: 0 }, { pp: 0 }] });
 });

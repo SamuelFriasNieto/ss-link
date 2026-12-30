@@ -29,16 +29,22 @@ test('los motivos salen en el idioma de la sesión', () => {
     const story = c.get(STORY);
     return [isUnavailable(story) ? null : reason(story.run()), reason(party.read()), reason(position.read()), reason(dex.caught())];
   };
-  expect(read(es)).toEqual(['En esta versión del juego no se puede escribir en la partida', 'No hay memoria del juego', 'No hay memoria del juego', 'No se encuentra la Pokédex en la partida']);
+  expect(read(es)).toEqual([
+    'En esta versión del juego no se puede escribir en la partida',
+    'No hay memoria del juego',
+    'No hay memoria del juego',
+    'No se encuentra la Pokédex en la partida',
+  ]);
   expect(read(en)).toEqual([texts.en.cannotWriteSave, texts.en.noMemory, texts.en.noMemory, texts.en.noDex]);
 });
 
-test.each([['soul-silver', 'gym-falkner', 'Falkner', 'Zephyr Badge', 'TM51'], ['platinum', 'gym-roark', 'Roark', 'Coal Badge', 'TM76'], ['diamond', 'gym-roark', 'Roark', 'Coal Badge', 'TM76']] as const)(
-  'los jefes de %s, en inglés; lo demás de ellos no cambia',
-  (game, key, name, badge, tm) => {
-    const [es, en] = [storyTables(dataFor(game), texts.es)!, storyTables(dataFor(game), texts.en)!];
-    expect(en.bosses.find((b) => b.key === key)).toMatchObject({ name, badge: { name: badge }, tm: { name: tm } });
-    const withoutNames = (x: unknown) => JSON.stringify(x, (k, v) => (k === 'name' || k === 'place' ? undefined : v));
-    expect(withoutNames(en.bosses)).toBe(withoutNames(es.bosses));
-  },
-);
+test.each([
+  ['soul-silver', 'gym-falkner', 'Falkner', 'Zephyr Badge', 'TM51'],
+  ['platinum', 'gym-roark', 'Roark', 'Coal Badge', 'TM76'],
+  ['diamond', 'gym-roark', 'Roark', 'Coal Badge', 'TM76'],
+] as const)('los jefes de %s, en inglés; lo demás de ellos no cambia', (game, key, name, badge, tm) => {
+  const [es, en] = [storyTables(dataFor(game), texts.es)!, storyTables(dataFor(game), texts.en)!];
+  expect(en.bosses.find((b) => b.key === key)).toMatchObject({ name, badge: { name: badge }, tm: { name: tm } });
+  const withoutNames = (x: unknown) => JSON.stringify(x, (k, v) => (k === 'name' || k === 'place' ? undefined : v));
+  expect(withoutNames(en.bosses)).toBe(withoutNames(es.bosses));
+});

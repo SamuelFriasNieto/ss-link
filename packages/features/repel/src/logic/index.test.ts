@@ -1,4 +1,14 @@
-import { CapabilityRegistry, EventBus, PortRegistry, UI_BRIDGE, unavailable, type CoreEvents, type Locale, type SessionContext, type Unavailable } from '@ss-link/core';
+import {
+  CapabilityRegistry,
+  EventBus,
+  PortRegistry,
+  UI_BRIDGE,
+  unavailable,
+  type CoreEvents,
+  type Locale,
+  type SessionContext,
+  type Unavailable,
+} from '@ss-link/core';
 import { REPEL, type RepelMode } from '@ss-link/family-pokemon';
 import { beforeEach, expect, test } from 'vitest';
 import type { RepelMsg, RepelRequest } from '../messages';
@@ -12,11 +22,24 @@ function open({ offered = true, locale = 'es' as Locale } = {}) {
   const asked: RepelMode[] = [];
   let ask: (m: RepelRequest) => void = () => {};
   const ports = new PortRegistry();
-  ports.set(UI_BRIDGE, { channel: <M>() => ({ post: (m: M) => void posted.push(m as RepelMsg), on: (cb: (m: M) => void) => ((ask = cb as typeof ask), { dispose: () => (ask = () => {}) }) }) });
+  ports.set(UI_BRIDGE, {
+    channel: <M>() => ({
+      post: (m: M) => void posted.push(m as RepelMsg),
+      on: (cb: (m: M) => void) => ((ask = cb as typeof ask), { dispose: () => (ask = () => {}) }),
+    }),
+  });
   const capabilities = new CapabilityRegistry();
   if (offered) capabilities.provide(REPEL, { apply: (mode) => (asked.push(mode), can) }, 'engine');
   const events = new EventBus<CoreEvents>();
-  const ctx: SessionContext = { locale, rom: { sha1: 'x', header: { title: 'T', gameCode: 'XXXX' }, systemId: 'nds' }, match: null, capabilities, ports, events, memory: () => null };
+  const ctx: SessionContext = {
+    locale,
+    rom: { sha1: 'x', header: { title: 'T', gameCode: 'XXXX' }, systemId: 'nds' },
+    match: null,
+    capabilities,
+    ports,
+    events,
+    memory: () => null,
+  };
   const active = repelLogic.activate(ctx);
   return { posted, asked, ask: (m: unknown) => ask(m as RepelRequest), frame: () => events.emit('frame', 1), active };
 }

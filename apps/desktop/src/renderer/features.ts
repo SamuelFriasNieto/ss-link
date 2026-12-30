@@ -21,8 +21,7 @@ export type HereUi = ComponentType<{ channel: UiChannel<never>; locale: Locale; 
 export type OverGameUi = ComponentType<{ channel: UiChannel<never>; locale: Locale; screens: PlacedScreen[]; width: number; height: number }>;
 
 /** Las que tienen un panel propio en la columna (`COLUMN`). Hoy, ninguna: van en «Dónde estás» o en la sala. */
-export const features: Record<string, FeatureUi> = {
-};
+export const features: Record<string, FeatureUi> = {};
 
 /**
  * La columna, de arriba abajo. La decide la app, no cada funcionalidad: así unas pueden ir dentro de otras sin conocerse.

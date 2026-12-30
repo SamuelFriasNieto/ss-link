@@ -31,9 +31,11 @@ function save({ marsh = 0, swarm = 0, enabled = 0, garden = [0xffff, 0xffff], na
   dv.setUint32(at + 4, swarm, true);
   garden.forEach((g, i) => dv.setUint16(at + 12 + i * 2, g, true));
   mem[at + 0x14e] = enabled;
-  return (address: number, length: number) => (address >= BLOCK && address + length <= BLOCK + mem.length ? mem.slice(address - BLOCK, address - BLOCK + length) : null);
+  return (address: number, length: number) =>
+    address >= BLOCK && address + length <= BLOCK + mem.length ? mem.slice(address - BLOCK, address - BLOCK + length) : null;
 }
-const special = (map: number, s: Parameters<typeof save>[0], l: typeof lists | null = lists) => readSpecial(data, { block: BLOCK, map, read: save(s), lists: l });
+const special = (map: number, s: Parameters<typeof save>[0], l: typeof lists | null = lists) =>
+  readSpecial(data, { block: BLOCK, map, read: save(s), lists: l });
 
 describe('readSpecial', () => {
   test('el enjambre de hoy, solo en su mapa y si el juego ya los tiene activados', () => {

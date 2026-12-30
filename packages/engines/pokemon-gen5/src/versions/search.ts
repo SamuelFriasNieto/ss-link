@@ -55,7 +55,9 @@ async function findAddresses(rom: RomReader): Promise<VersionAddresses | null> {
   const [arm9, battle, field] = await Promise.all([openArm9(rom), openOverlay(rom, program.battleOverlay), openOverlay(rom, program.outbreaks.overlay)]);
   if (!arm9 || !battle) return null;
   const parts = { arm9, battle };
-  const [savePointer, gamePointer, battlePointer, buttonsPointer] = (['save', 'game', 'battle', 'buttons'] as const).map((name) => findPointer(parts[PRINTS[name].part], name));
+  const [savePointer, gamePointer, battlePointer, buttonsPointer] = (['save', 'game', 'battle', 'buttons'] as const).map((name) =>
+    findPointer(parts[PRINTS[name].part], name),
+  );
   if (savePointer === null || gamePointer === null || battlePointer === null || buttonsPointer === null) return null;
   return { savePointer, gamePointer, battlePointer, buttonsPointer, outbreaks: field ? findOutbreaks(field) : [] };
 }

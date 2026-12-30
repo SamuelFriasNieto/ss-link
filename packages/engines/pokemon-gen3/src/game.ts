@@ -2,7 +2,12 @@ import type { EngineGame } from '@ss-link/core';
 
 /** Los juegos del motor (ADR 0008 y 0062). La carátula es un JPEG porque WikiDex no la tiene en PNG. */
 export const games: readonly EngineGame[] = [
-  { id: 'emerald', name: 'Pokémon Esmeralda', prefixes: ['BPE'], coverUrl: 'https://images.wikidexcdn.net/mwuploads/wikidex/0/02/latest/20211108123052/Caratula_Esmeralda.jpg' },
+  {
+    id: 'emerald',
+    name: 'Pokémon Esmeralda',
+    prefixes: ['BPE'],
+    coverUrl: 'https://images.wikidexcdn.net/mwuploads/wikidex/0/02/latest/20211108123052/Caratula_Esmeralda.jpg',
+  },
 ];
 
 /** Cómo son por dentro las estructuras del programa. Dónde empiezan, en `versions/*.json`. */
@@ -96,7 +101,11 @@ export const cartridge = {
       [['grass', [20, 20, 10, 10, 10, 10, 5, 5, 4, 4, 1, 1]]],
       [['surf', [60, 30, 5, 4, 1]]],
       [['rock-smash', [60, 30, 5, 4, 1]]],
-      [['old-rod', [70, 30]], ['good-rod', [60, 20, 20]], ['super-rod', [40, 40, 15, 4, 1]]],
+      [
+        ['old-rod', [70, 30]],
+        ['good-rod', [60, 20, 20]],
+        ['super-rod', [40, 40, 15, 4, 1]],
+      ],
     ],
   },
   /** Los brotes: la fila lleva la especie, el nivel y el número del mapa, que es del grupo 0. */

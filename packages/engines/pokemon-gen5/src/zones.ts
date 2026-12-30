@@ -27,13 +27,22 @@ export async function openZones(store: RomStore): Promise<((map: number) => Zone
   return (map) => {
     if (!Number.isInteger(map) || map < 0 || map >= program.maps) return null;
     const u16 = (at: number) => view.getUint16(map * SIZE + at, true);
-    return { outdoors: u16(OFF.matrix) === OUTDOORS_MATRIX, scripts: u16(OFF.scripts), encounters: u16(OFF.encounters), events: u16(OFF.events), place: view.getUint8(map * SIZE + OFF.place) };
+    return {
+      outdoors: u16(OFF.matrix) === OUTDOORS_MATRIX,
+      scripts: u16(OFF.scripts),
+      encounters: u16(OFF.encounters),
+      events: u16(OFF.events),
+      place: view.getUint8(map * SIZE + OFF.place),
+    };
   };
 }
 
 /** Si un mapa es de los exteriores. Mientras se lee la ROM, o si no se puede, de ninguno se dice que lo sea. */
 export function outdoorMaps(rom: RomReader): (map: number) => boolean {
   let zones: Awaited<ReturnType<typeof openZones>> = null;
-  openZones(romStore(rom)).then((read) => (zones = read), () => undefined);
+  openZones(romStore(rom)).then(
+    (read) => (zones = read),
+    () => undefined,
+  );
   return (map) => zones?.(map)?.outdoors ?? false;
 }

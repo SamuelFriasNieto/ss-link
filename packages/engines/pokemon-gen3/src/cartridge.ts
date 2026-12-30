@@ -24,7 +24,10 @@ export type Peek = (address: number, size: number) => DataView | null;
 export class Cartridge {
   private readonly known = new Map<string, Promise<unknown>>();
 
-  constructor(private readonly rom: RomReader, private readonly version: GameVersion) {}
+  constructor(
+    private readonly rom: RomReader,
+    private readonly version: GameVersion,
+  ) {}
 
   /** Lo que haya desde ahí, que al final de la ROM puede ser menos. Rechaza fuera de ella. */
   private async upTo(address: number, size: number): Promise<Uint8Array> {
@@ -54,7 +57,19 @@ export class Cartridge {
   }
 
   /** Una tabla de nombres, cada uno en el byte `at` de su fila. Null si alguno no termina: no es la tabla. */
-  async names({ table, count, row, at = 0, width }: { table: keyof typeof header.tables | Table; count: number; row: number; at?: number; width: number }): Promise<string[] | null> {
+  async names({
+    table,
+    count,
+    row,
+    at = 0,
+    width,
+  }: {
+    table: keyof typeof header.tables | Table;
+    count: number;
+    row: number;
+    at?: number;
+    width: number;
+  }): Promise<string[] | null> {
     const rows = await this.bytes(await this.table(table), count * row);
     const names = Array.from({ length: count }, (_, i) => decode(new Uint8Array(rows.buffer, rows.byteOffset + i * row + at, width)));
     return names.every((n) => n !== null) ? names : null;
@@ -81,10 +96,12 @@ export class Cartridge {
         return from + size <= page.byteLength ? new DataView(page.buffer, page.byteOffset + from, size) : null;
       });
       if (!missing.size) return value;
-      await Promise.all([...missing].map(async (number) => {
-        const bytes = await this.rom.read(number * PAGE, PAGE + OVERLAP);
-        pages.set(number, new DataView(bytes.buffer, bytes.byteOffset, bytes.length));
-      }));
+      await Promise.all(
+        [...missing].map(async (number) => {
+          const bytes = await this.rom.read(number * PAGE, PAGE + OVERLAP);
+          pages.set(number, new DataView(bytes.buffer, bytes.byteOffset, bytes.length));
+        }),
+      );
     }
   }
 

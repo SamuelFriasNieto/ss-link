@@ -109,7 +109,10 @@ describe('GAME_TEXT', () => {
     const capabilities = new CapabilityRegistry();
     const ports = new PortRegistry();
     if (reader) ports.set(ROM, reader);
-    const active = gen5Engine.activate({ rom: identity, match, locale: 'es', capabilities, ports, events: new EventBus<CoreEvents>(), memory: () => null }, match);
+    const active = gen5Engine.activate(
+      { rom: identity, match, locale: 'es', capabilities, ports, events: new EventBus<CoreEvents>(), memory: () => null },
+      match,
+    );
     return { text: capabilities.get(GAME_TEXT), active, capabilities };
   };
 
@@ -122,7 +125,8 @@ describe('GAME_TEXT', () => {
 
   test('donde no se puede leer la ROM, dice por qué', () => {
     const { capabilities } = activate('IRAS');
-    for (const key of [GAME_TEXT, SPRITES, LEARNSETS]) expect(capabilities.get<unknown>(key), key.id).toEqual({ unavailable: true, reason: expect.stringContaining('ROM') });
+    for (const key of [GAME_TEXT, SPRITES, LEARNSETS])
+      expect(capabilities.get<unknown>(key), key.id).toEqual({ unavailable: true, reason: expect.stringContaining('ROM') });
   });
 
   test.each(['IRBS', 'IRAJ'])('los iconos y los movimientos por nivel también se ofrecen en %s', (code) => {

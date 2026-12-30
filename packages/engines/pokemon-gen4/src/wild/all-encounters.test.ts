@@ -69,7 +69,15 @@ describe('HG/SS', () => {
   test('si la ROM no se deja leer una vez, la tabla de un mapa se vuelve a pedir', async () => {
     const rom = romOf(game, { 35: 0 }, [johto()]);
     let failing = true;
-    const tables = romTables({ read: async (offset, length) => { if (failing) throw new Error('ocupada'); return rom.read(offset, length); } }, game);
+    const tables = romTables(
+      {
+        read: async (offset, length) => {
+          if (failing) throw new Error('ocupada');
+          return rom.read(offset, length);
+        },
+      },
+      game,
+    );
     expect(tables(35)).toBeNull();
     await new Promise((r) => setTimeout(r, 0));
     failing = false;
@@ -86,7 +94,9 @@ describe('HG/SS', () => {
   test('los de cada mapa con tabla, por el número de su cabecera, con los objetos que pueden llevar', async () => {
     const personal = Array.from({ length: PIDGEY + 1 }, () => new Uint8Array(44));
     personal[PIDGEY][14] = 155;
-    const rom = romOf(game, { 35: 1, 60: 0 }, [johto({ morning: SENTRET, day: SENTRET, night: SENTRET }), johto({ rod: MAGIKARP })], { [game.archives!.personal]: narcFile(personal) });
+    const rom = romOf(game, { 35: 1, 60: 0 }, [johto({ morning: SENTRET, day: SENTRET, night: SENTRET }), johto({ rod: MAGIKARP })], {
+      [game.archives!.personal]: narcFile(personal),
+    });
     expect(await loadAllEncounters(rom, game)).toEqual([
       {
         mapId: 35,
@@ -120,7 +130,9 @@ describe('HG/SS', () => {
   });
 
   test('las lecturas de la ROM van a la vez, no una detrás de otra: el motor las atiende entre fotogramas', async () => {
-    const rom = romOf(game, Object.fromEntries(Array.from({ length: 100 }, (_, i) => [i + 1, i])), Array(100).fill(johto()), { [game.archives!.personal]: narcFile(Array(494).fill(new Uint8Array(44))) });
+    const rom = romOf(game, Object.fromEntries(Array.from({ length: 100 }, (_, i) => [i + 1, i])), Array(100).fill(johto()), {
+      [game.archives!.personal]: narcFile(Array(494).fill(new Uint8Array(44))),
+    });
     let turns = 0;
     let turn: Promise<void> | null = null;
     const slow: RomReader = {
@@ -171,7 +183,10 @@ describe('Sinnoh', () => {
     for (const i of [6, 7]) new DataView(table.buffer).setUint32(SINNOH.land + i * 8 + 4, SENTRET, true);
     const areas = await loadAllEncounters(romOf(game, { [gardenMap]: 0, [marshMaps[0]]: 0 }, [table], lists), game);
     const grass = (i: number) => areas?.[i].groups.find((g) => !g.variant)?.mons.map((m) => [m.species, m.chance]);
-    expect(grass(0)).toEqual([[PIDGEY, 90], [SENTRET, 10]]); // el Jardín Trofeo, sin la Pokédex Nacional
+    expect(grass(0)).toEqual([
+      [PIDGEY, 90],
+      [SENTRET, 10],
+    ]); // el Jardín Trofeo, sin la Pokédex Nacional
     expect(grass(1)).toEqual([[PIDGEY, 90]]);
   });
 
@@ -181,7 +196,10 @@ describe('Sinnoh', () => {
       for (const i of slots) new DataView(table.buffer).setUint32(SINNOH.land + i * 8 + 4, 47, true);
       const areas = await loadAllEncounters(romOf(game, { [marshMaps[0]]: 0 }, [table], lists), game);
       const daily = areas?.[0].groups.find((g) => g.variant === 'daily');
-      expect(daily?.mons.map((m) => [m.species, m.chance])).toEqual([[47, 10], [46, 10]]);
+      expect(daily?.mons.map((m) => [m.species, m.chance])).toEqual([
+        [47, 10],
+        [46, 10],
+      ]);
     }
   });
 });

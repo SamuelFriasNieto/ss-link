@@ -124,7 +124,10 @@ export class GameCaller {
     // El de antes: el fotograma puede haber acabado con el juego entre leer uno y leer el otro.
     box[BOX.done] = done ?? 0;
     box[BOX.func] = call.func;
-    box.set(call.args.map((v) => v >>> 0), BOX.args);
+    box.set(
+      call.args.map((v) => v >>> 0),
+      BOX.args,
+    );
     if (call.onlyIf) [box[BOX.ifAddress], box[BOX.ifValue]] = [call.onlyIf.address, call.onlyIf.value];
     const { site } = this.place;
     if (!this.code.keep({ address: site, length: WORD }, () => this.hooks, new Uint8Array(box.buffer))) return false;

@@ -12,8 +12,18 @@ const u16 = (...values: number[]) => values.flatMap((v) => [v & 0xff, v >> 8]);
 const u32 = (v: number) => u16(v & 0xffff, v >>> 16);
 
 /** Un personaje, un cartel o una puerta: lo que se usa de cada uno en su sitio. */
-const person = ({ script, flag = 0, x = 0, z = 0 }: { script: number; flag?: number; x?: number; z?: number }) => [...u16(0, 110, 0, 0, flag, script), ...new Array(16).fill(0), ...u16(x, z), ...u32(0)];
-const sign = ({ script, x = 0, z = 0, rail = 0 }: { script: number; x?: number; z?: number; rail?: number }) => [...u16(script, 2, 4, rail), ...u32(x), ...u32(z), ...u32(0)];
+const person = ({ script, flag = 0, x = 0, z = 0 }: { script: number; flag?: number; x?: number; z?: number }) => [
+  ...u16(0, 110, 0, 0, flag, script),
+  ...new Array(16).fill(0),
+  ...u16(x, z),
+  ...u32(0),
+];
+const sign = ({ script, x = 0, z = 0, rail = 0 }: { script: number; x?: number; z?: number; rail?: number }) => [
+  ...u16(script, 2, 4, rail),
+  ...u32(x),
+  ...u32(z),
+  ...u32(0),
+];
 const eventsOf = (signs: number[][], people: number[][]) => {
   const body = [signs.length, people.length, 0, 0, ...signs.flat(), ...people.flat()];
   return new Uint8Array([...u32(body.length), ...body, ...u32(0)]);
@@ -32,7 +42,8 @@ function scriptsOf(...scripts: number[][]): Uint8Array {
 const GIVE = 2805;
 const give = (item: number, count = 1, how = GIVE) => u16(0x2a, 0x8000, item, 0x2a, 0x8001, count, 0x1c, how, 0x0a, 0x8001, 0x0a, 0x8000);
 /** Lo que un personaje da una sola vez: el guion común recibe la marca, la mira y la pone. */
-const giveOnce = (item: number, flag: number, count = 1) => u16(0x2a, 0x8000, item, 0x2a, 0x8001, count, 0x2a, 0x8002, flag, 0x2a, 0x8003, 0, 0x2a, 0x8004, 1, 0x2a, 0x8005, 1, 0xcc, 0x8006, 0x1c, 2800);
+const giveOnce = (item: number, flag: number, count = 1) =>
+  u16(0x2a, 0x8000, item, 0x2a, 0x8001, count, 0x2a, 0x8002, flag, 0x2a, 0x8003, 0, 0x2a, 0x8004, 1, 0x2a, 0x8005, 1, 0xcc, 0x8006, 0x1c, 2800);
 const setFlag = (flag: number) => u16(0x23, flag);
 const clearFlag = (flag: number) => u16(0x24, flag);
 /** Una orden cualquiera de tres bytes: las siguientes ya no caen en par. */
@@ -67,7 +78,10 @@ async function here(reader: ReturnType<typeof rom>, live?: Live): Promise<MapIte
 const nothing = eventsOf([], []);
 
 describe('los del suelo y los ocultos', () => {
-  const events = eventsOf([sign({ script: 8000, x: 760, z: 756 }), sign({ script: 9 })], [person({ script: 7001, flag: 1230, x: 720, z: 719 }), person({ script: 2 })]);
+  const events = eventsOf(
+    [sign({ script: 8000, x: 760, z: 756 }), sign({ script: 9 })],
+    [person({ script: 7001, flag: 1230, x: 720, z: 719 }), person({ script: 2 })],
+  );
 
   test('salen de los eventos del mapa y de los guiones comunes, con su casilla', async () => {
     expect(await here(rom({ events }))).toEqual([

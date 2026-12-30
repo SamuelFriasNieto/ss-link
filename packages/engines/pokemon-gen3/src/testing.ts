@@ -90,7 +90,10 @@ export function warpEmerald(emu: Memory, versionId: string, { map, x, y }: { map
   const at = (warps as Record<string, { setPlace: string; dive: string } | undefined>)[versionId];
   if (!at) throw new Error(`Falta ${versionId} en versions/testing/warp.json`);
   const [setPlace, dive] = [hex(at.setPlace, versionId), hex(at.dive, versionId)];
-  for (const [func, args] of [[setPlace, [map >> 8, map & 0xff, -1, x, y]], [dive, []]] as const) {
+  for (const [func, args] of [
+    [setPlace, [map >> 8, map & 0xff, -1, x, y]],
+    [dive, []],
+  ] as const) {
     const box = new Uint32Array(11);
     box[BOX.func] = func | 1;
     args.forEach((v, i) => (box[BOX.args + i] = v));

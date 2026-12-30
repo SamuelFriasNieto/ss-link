@@ -86,7 +86,8 @@ export const es = {
     askFirst: 'Preguntarme antes',
     joinWild: 'Unirme a los salvajes de mi pareja',
     awaits: (name: string, names: readonly string[]) => `${name} te espera ante ${names.join(' y ') || 'un miembro de la Liga'}.`,
-    awaitsMore: 'Al llegar, entras a su lado. Si te unes desde aquí, ganas la experiencia y el premio, pero tu Liga no avanza, y si perdéis vuelves al Centro Pokémon.',
+    awaitsMore:
+      'Al llegar, entras a su lado. Si te unes desde aquí, ganas la experiencia y el premio, pero tu Liga no avanza, y si perdéis vuelves al Centro Pokémon.',
     joinFromHere: 'Unirme desde aquí',
     asked: {
       title: '¡Combate en pareja!',
@@ -110,9 +111,11 @@ export const es = {
     },
     /** Notificaciones al acabar. `ups`: lo que gana cada uno, ya escrito (`gains` o `levels`), con un espacio delante. */
     levels: (name: string, level: number) => ` ${name} sube al nivel ${level}.`,
-    gains: (name: string, points: number, level?: number) => ` ${name} gana ${points} puntos de experiencia${level === undefined ? '' : ` y sube al nivel ${level}`}.`,
+    gains: (name: string, points: number, level?: number) =>
+      ` ${name} gana ${points} puntos de experiencia${level === undefined ? '' : ` y sube al nivel ${level}`}.`,
     lost: (names: readonly string[], wild: boolean, ups: string) => `Habéis perdido contra ${pair(names) || (wild ? 'los salvajes' : 'el entrenador')}.${ups}`,
-    won: (names: readonly string[], prize: number, ups: string) => `¡Habéis vencido a ${pair(names) || 'el entrenador'}! Ganas ${prize} Pokécuartos.${ups} Guarda la partida para conservarlo.`,
+    won: (names: readonly string[], prize: number, ups: string) =>
+      `¡Habéis vencido a ${pair(names) || 'el entrenador'}! Ganas ${prize} Pokécuartos.${ups} Guarda la partida para conservarlo.`,
     caught: (names: readonly string[]) => `Has capturado a ${pair(names)}.`,
     save: (news: string) => `${news} Guarda la partida para conservarlo.`,
     /** La pareja se ha ido a medio combate: qué pasa con el tuyo. */
@@ -145,7 +148,8 @@ export const es = {
     explain: 'Explicar lo que se comparte antes de pedirla',
     soloLevelsMore:
       'Solo suben los niveles del contrario. Se toma el nivel más alto de tu equipo. Como el premio lo calcula el juego con el nivel del último Pokémon del entrenador, a solas se gana más dinero.',
-    duoLevelsMore: 'Solo suben los niveles del contrario. Se toma el nivel más alto de los Pokémon que lleva cada jugador al combate y se usa el menor de los dos.',
+    duoLevelsMore:
+      'Solo suben los niveles del contrario. Se toma el nivel más alto de los Pokémon que lleva cada jugador al combate y se usa el menor de los dos.',
   },
 
   /** Los combates entre jugadores. */

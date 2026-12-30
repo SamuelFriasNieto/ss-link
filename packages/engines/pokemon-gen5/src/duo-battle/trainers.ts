@@ -9,13 +9,17 @@ import { program } from '../game';
 export async function loadTeams(rom: RomReader): Promise<(TrainerTeam | null)[] | null> {
   const files = await romFiles(rom);
   const { trainers, teams } = program.archives;
-  const [data, mons] = await Promise.all([trainers, teams].map(async (path) => {
-    const file = files.open(path);
-    return file && openNarc(file);
-  }));
+  const [data, mons] = await Promise.all(
+    [trainers, teams].map(async (path) => {
+      const file = files.open(path);
+      return file && openNarc(file);
+    }),
+  );
   if (!data || !mons || data.count !== mons.count) return null;
-  return Promise.all(Array.from({ length: data.count }, async (_, i) => {
-    const [one, team] = await Promise.all([data.file(i), mons.file(i)]);
-    return one && team && parseTeam(one, team);
-  }));
+  return Promise.all(
+    Array.from({ length: data.count }, async (_, i) => {
+      const [one, team] = await Promise.all([data.file(i), mons.file(i)]);
+      return one && team && parseTeam(one, team);
+    }),
+  );
 }

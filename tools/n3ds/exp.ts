@@ -19,7 +19,10 @@ import { closeGame, play } from './play';
 const from = process.env.INIT_CWD ?? process.cwd();
 /** Al volver a abrir: la experiencia que tiene que tener cada uno. */
 const REOPEN = '--quedan=';
-const [romPath, savPath, outDir] = process.argv.slice(2).filter((a) => !a.startsWith('--')).map((a) => resolve(from, a));
+const [romPath, savPath, outDir] = process.argv
+  .slice(2)
+  .filter((a) => !a.startsWith('--'))
+  .map((a) => resolve(from, a));
 const only = process.argv.find((a) => a.startsWith('--casos='))?.slice('--casos='.length);
 if (!outDir || (only && only !== 'reparto' && only !== 'tope')) {
   console.error('Uso: pnpm --filter @ss-link/tools exp-xy -- <rom> <copia del archivo main> <carpeta-salida> [--casos=reparto|tope]');
@@ -137,10 +140,19 @@ async function main(): Promise<void> {
     if (out < 12) stuck('no termina');
     await run(120);
     const each = await Promise.all(foes.map((m) => worth(m.species, m.level)));
-    return { gains: exp().slice(0, SIZE).map((e, i) => e - before[i]), each, total: each.reduce((a, b) => a + b, 0) };
+    return {
+      gains: exp()
+        .slice(0, SIZE)
+        .map((e, i) => e - before[i]),
+      each,
+      total: each.reduce((a, b) => a + b, 0),
+    };
   };
   const compare = (title: string, gains: readonly number[], wanted: readonly number[]) =>
-    check(gains.join() === wanted.join(), `${title}: ganan ${gains.join(', ')}${gains.join() === wanted.join() ? '' : `, y tenían que ser ${wanted.join(', ')}`}`);
+    check(
+      gains.join() === wanted.join(),
+      `${title}: ganan ${gains.join(', ')}${gains.join() === wanted.join() ? '' : `, y tenían que ser ${wanted.join(', ')}`}`,
+    );
   /** Quien lucha, los dos sanos, el huevo y el debilitado. */
   const wanted = (each: readonly number[], part: number) => {
     const bench = part ? each.reduce((sum, n) => sum + half(n, part), 0) : 0;
@@ -169,10 +181,20 @@ async function main(): Promise<void> {
   const leader = level.apply(offset);
   check(!isUnavailable(leader) && leader.limit === 6, `el tope es el 6 (${isUnavailable(leader) ? leader.reason : `${leader.leader}, Nv. ${leader.level}`})`);
   const team = party();
-  check([0, 1, 2].every((i) => team[i].level === 6 && capped[i] < total), `y contra una horda del 30, que da ${total}, se quedan en el nivel ${team.slice(0, 3).map((m) => m.level).join(', ')}, con ${exp().join(', ')} de experiencia`);
+  check(
+    [0, 1, 2].every((i) => team[i].level === 6 && capped[i] < total),
+    `y contra una horda del 30, que da ${total}, se quedan en el nivel ${team
+      .slice(0, 3)
+      .map((m) => m.level)
+      .join(', ')}, con ${exp().join(', ')} de experiencia`,
+  );
   const [mediumSlow, mediumFast] = [Math.floor((6 * 6 ** 3) / 5) - 15 * 36 + 600 - 140, 6 ** 3];
   check(exp().slice(0, 3).join() === [mediumSlow, mediumFast, mediumFast].join(), 'justo la del nivel 6, ni un punto más');
-  const evs = () => party().slice(0, 3).map((m) => Object.values(m.evs).reduce((a, b) => a + b, 0)).join();
+  const evs = () =>
+    party()
+      .slice(0, 3)
+      .map((m) => Object.values(m.evs).reduce((a, b) => a + b, 0))
+      .join();
   // Al subir de nivel, el juego le ha devuelto sus características.
   editTeamXY(emu, (mon, i) => i === FIGHTER && mon.strong(SURF));
   const reached = { exp: exp().join(), evs: evs() };
@@ -209,7 +231,16 @@ async function main(): Promise<void> {
 async function reopened(keep: string): Promise<void> {
   const { exp, party } = await open();
   const now = exp().slice(0, 3).join();
-  check(now === keep && party().slice(0, 3).every((m) => m.level === 6), `nivel ${party().slice(0, 3).map((m) => m.level).join(', ')} y ${now} de experiencia`);
+  check(
+    now === keep &&
+      party()
+        .slice(0, 3)
+        .every((m) => m.level === 6),
+    `nivel ${party()
+      .slice(0, 3)
+      .map((m) => m.level)
+      .join(', ')} y ${now} de experiencia`,
+  );
   closeGame();
 }
 

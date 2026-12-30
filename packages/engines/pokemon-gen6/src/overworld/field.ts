@@ -60,7 +60,16 @@ export interface Field {
 const viewOf = (raw: Uint8Array | null) => raw && new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
 const vector = (view: DataView, at: number): Vec3 => [view.getFloat32(at, true), view.getFloat32(at + 4, true), view.getFloat32(at + 8, true)];
 /** Los lados a los que se puede mirar, por su número: X y Z en el mapa. Los cuatro últimos, en diagonal. */
-export const WAYS = [[0, -1], [0, 1], [-1, 0], [1, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]] as const;
+export const WAYS = [
+  [0, -1],
+  [0, 1],
+  [-1, 0],
+  [1, 0],
+  [-1, -1],
+  [1, -1],
+  [-1, 1],
+  [1, 1],
+] as const;
 /** Más huecos de los que hay en X e Y (32): si dice más, no es el gestor. */
 const MAX_SLOTS = 64;
 

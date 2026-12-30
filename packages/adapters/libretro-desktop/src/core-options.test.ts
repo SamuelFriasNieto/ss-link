@@ -39,7 +39,14 @@ const answer = (mem: unknown) => {
 describe('CoreOptions', () => {
   test('acepta las opciones que anuncia el núcleo y apunta cuáles son', () => {
     const options = new CoreOptions();
-    expect(options.announce(announcement([['uno', 'Uno; a|b'], ['dos', 'Dos; c|d']]))).toBe(true);
+    expect(
+      options.announce(
+        announcement([
+          ['uno', 'Uno; a|b'],
+          ['dos', 'Dos; c|d'],
+        ]),
+      ),
+    ).toBe(true);
     expect(options.known).toEqual(['uno', 'dos']);
   });
 

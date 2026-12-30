@@ -149,7 +149,7 @@ export const friendPanelLogic: FeaturePlugin = {
       challenges = new Challenges({
         locale,
         game: player,
-        name: id => net.peers().find(p => p.id === id)?.name ?? t.otherPlayer,
+        name: (id) => net.peers().find((p) => p.id === id)?.name ?? t.otherPlayer,
         send: (to, msg) => challengeChannel.send(to, msg),
         duoBusy: () => battles.occupied(),
         now: Date.now,
@@ -165,16 +165,14 @@ export const friendPanelLogic: FeaturePlugin = {
       const pending = challenges?.pending();
       if (pending) {
         const { peer, step, options } = pending;
-        return { peer, options, token: challenges!.token()!,
-          step: step === 'incoming' || step === 'outgoing' || step === 'fighting' ? step : 'starting' };
+        return { peer, options, token: challenges!.token()!, step: step === 'incoming' || step === 'outgoing' || step === 'fighting' ? step : 'starting' };
       }
       if (talk?.peer) return { peer: talk.peer, step: 'menu', ...(noBattles === null ? {} : { reason: noBattles }) };
       if (editing) return { peer: editing, step: 'options' };
       return undefined;
     };
-    const challengePeers = (peers: RoomPeer[]) => challenges?.peers(
-      peers.filter(p => incompatible(p) === null).map(p => ({ id: p.id, game: JSON.stringify(p.game) })),
-    );
+    const challengePeers = (peers: RoomPeer[]) =>
+      challenges?.peers(peers.filter((p) => incompatible(p) === null).map((p) => ({ id: p.id, game: JSON.stringify(p.game) })));
 
     let mine: FriendState | null = null;
     let mineJson = '';
@@ -251,11 +249,22 @@ export const friendPanelLogic: FeaturePlugin = {
       // El botón de la pareja no espera a su posición ni a su equipo: basta con que su app hable el mismo idioma.
       const pair = why === null ? duo.view(peer.id) : null;
       const another = playsAnother(peer, ctx.match?.gameId);
-      const base = { ...(challenges ? { challenge: challenges.view(peer.id) } : {}), id: peer.id, name: peer.name, game: peer.game?.label ?? null, ...(another ? { otherGame: true as const } : {}), ...(pair ? { duo: pair } : {}) };
+      const base = {
+        ...(challenges ? { challenge: challenges.view(peer.id) } : {}),
+        id: peer.id,
+        name: peer.name,
+        game: peer.game?.label ?? null,
+        ...(another ? { otherGame: true as const } : {}),
+        ...(pair ? { duo: pair } : {}),
+      };
       const reason = why ?? (received.has(peer.id) ? null : t.reasons.nothingYet);
       if (reason !== null || got === undefined) return { ...base, party: { reason: reason! } };
       if (got === UNREADABLE) return { ...base, party: { reason: t.reasons.unreadable } };
-      return { ...base, ...(got.place ? { place: got.place } : {}), party: got.party6 ?? got.party5 ?? got.party3 ?? got.party ?? { reason: t.reasons.noParty } };
+      return {
+        ...base,
+        ...(got.place ? { place: got.place } : {}),
+        party: got.party6 ?? got.party5 ?? got.party3 ?? got.party ?? { reason: t.reasons.noParty },
+      };
     };
 
     /** Avisa a la interfaz, solo si algo ha cambiado. */
@@ -270,10 +279,20 @@ export const friendPanelLogic: FeaturePlugin = {
       if (pair.partner && supportsSettings()) pair.partner.settings = duo.settings;
       if (pair.partner && !supportsWild()) pair.partner.noWild = true;
       const partnerNoBattles = pair.partner?.here ? battles.reason() : null;
-      const panel = { ...pair, ...(pair.partner && partnerNoBattles ? { partner: { ...pair.partner, noBattles: partnerNoBattles } } : {}), ...(battle ? { battle } : {}), ...(awaits ? { awaits } : {}) };
+      const panel = {
+        ...pair,
+        ...(pair.partner && partnerNoBattles ? { partner: { ...pair.partner, noBattles: partnerNoBattles } } : {}),
+        ...(battle ? { battle } : {}),
+        ...(awaits ? { awaits } : {}),
+      };
       const own = duo.paired === false && supportsSolo() ? solo.settings : null;
       const current = dialog();
-      const msg: FriendPanelMsg = { ...(current ? { dialog: current } : {}), friends: net.peers().map(view), ...(panel.asked || panel.partner || panel.pending || battle || awaits ? { duo: panel } : {}), ...(own ? { solo: own } : {}) };
+      const msg: FriendPanelMsg = {
+        ...(current ? { dialog: current } : {}),
+        friends: net.peers().map(view),
+        ...(panel.asked || panel.partner || panel.pending || battle || awaits ? { duo: panel } : {}),
+        ...(own ? { solo: own } : {}),
+      };
       const json = JSON.stringify(msg);
       if (json === lastUi) return;
       lastUi = json;
@@ -305,8 +324,13 @@ export const friendPanelLogic: FeaturePlugin = {
         const r = m as Record<string, unknown>;
         if (typeof r.t === 'string' && r.t.startsWith('challenge-')) {
           const d = dialog();
-          if (r.t === 'challenge-open' && challenges && typeof r.id === 'string' && net.peers().some(p => p.id === r.id)
-              && (!d || (d.step === 'menu' && d.peer === r.id))) {
+          if (
+            r.t === 'challenge-open' &&
+            challenges &&
+            typeof r.id === 'string' &&
+            net.peers().some((p) => p.id === r.id) &&
+            (!d || (d.step === 'menu' && d.peer === r.id))
+          ) {
             if (talk?.peer) talk.cancel();
             editing = r.id;
           } else if (r.t === 'challenge-close' && d?.peer === r.id && d) {
@@ -333,7 +357,8 @@ export const friendPanelLogic: FeaturePlugin = {
         else if (r.t === 'wild-join' && typeof r.on === 'boolean') duo.joinWild = r.on;
         else if (r.t === 'battle-alone') battles.alone();
         else if (r.t === 'battle-join-now') battles.joinNow();
-        else if (r.t === 'battle-learn' && (r.instead === null || (typeof r.instead === 'number' && [0, 1, 2, 3].includes(r.instead)))) battles.learn(r.instead);
+        else if (r.t === 'battle-learn' && (r.instead === null || (typeof r.instead === 'number' && [0, 1, 2, 3].includes(r.instead))))
+          battles.learn(r.instead);
         // También los del equipo de un amigo salen de la ROM propia: por la sala no viaja ningún dibujo (ADR 0035).
         else if (r.t === 'sprites') void serveSprites(ctx.capabilities.get(SPRITES), r.looks, (s) => ui.post(s));
         // Los nombres del equipo de un amigo también salen de tu ROM (ADR 0042): por la sala no viaja ninguno.
@@ -383,10 +408,12 @@ export const friendPanelLogic: FeaturePlugin = {
     // Sin que se los pidan, para que un cambio de ROM renueve los de la ventana (si aún no escucha, los pide al montarse).
     sendNames();
     challengePeers(net.peers());
-    return { dispose() {
-      talk?.cancel();
-      challenges?.dispose();
-      subs.forEach(s => s.dispose());
-    } };
+    return {
+      dispose() {
+        talk?.cancel();
+        challenges?.dispose();
+        subs.forEach((s) => s.dispose());
+      },
+    };
   },
 };

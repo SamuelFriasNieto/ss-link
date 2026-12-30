@@ -72,7 +72,10 @@ export function putModules(memory: GappyMemory, list: number, modules: readonly 
     memory.put(at, new Uint8Array(0x180 + code + 0x100));
     memory.w32(previous + 0x88, at);
     memory.w32(at + 0x84, table + 0x40);
-    memory.put(table + 0x40, [...name].map((letter) => letter.charCodeAt(0)));
+    memory.put(
+      table + 0x40,
+      [...name].map((letter) => letter.charCodeAt(0)),
+    );
     memory.w32(at + 0xc8, table);
     [at + 0x180, code].forEach((value, i) => memory.w32(table + i * 4, value));
     if (data) [data.address, data.length].forEach((value, i) => memory.w32(table + 24 + i * 4, value));

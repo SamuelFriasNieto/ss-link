@@ -33,7 +33,10 @@ export function complaints(output: string): string {
     if (trace) found.push(at > 0 ? line.slice(at) : line);
   }
   if (found.length) return found.slice(0, MOST_LINES).join('\n');
-  return lines.filter((l) => l.trim()).slice(-LAST_LINES).join('\n');
+  return lines
+    .filter((l) => l.trim())
+    .slice(-LAST_LINES)
+    .join('\n');
 }
 
 /** El entorno, sin las opciones con las que se ha llamado a pnpm: con `-s`, las comprobaciones no dirían qué ha fallado. */

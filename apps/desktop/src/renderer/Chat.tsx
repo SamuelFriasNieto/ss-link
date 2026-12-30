@@ -119,12 +119,7 @@ export function ChatPanel({ chat, locale }: { chat: ChatView; locale: Locale }) 
       {chars(draft) > COUNT_FROM && <p className="muted chat-count">{`${chars(draft)}/${CHAT_MAX_CHARS}`}</p>}
       {tooFast && <p className="muted">{t.tooFast}</p>}
       {picking && (
-        <div
-          className="chat-emojis"
-          role="group"
-          aria-label={t.emojis}
-          onKeyDown={(e) => e.key === 'Escape' && setPicking(false)}
-        >
+        <div className="chat-emojis" role="group" aria-label={t.emojis} onKeyDown={(e) => e.key === 'Escape' && setPicking(false)}>
           {CHAT_EMOJIS.map((e) => (
             <button key={e} aria-label={e} onClick={() => insert(e)}>
               {e}

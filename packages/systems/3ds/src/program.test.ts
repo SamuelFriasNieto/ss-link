@@ -12,7 +12,10 @@ test('lo que sobra de la última página del código y de los datos', async () =
 });
 
 test('si acaba justo en una página no sobra nada, y se empieza en un múltiplo de 4', async () => {
-  expect(await tails({ ...XY, code: { from: 0x100000, pages: 2, size: 0x2000 }, zeros: 0x76855 })).toEqual({ code: { from: 0x102000, to: 0x102000 }, data: { from: 0x660918, to: 0x661000 } });
+  expect(await tails({ ...XY, code: { from: 0x100000, pages: 2, size: 0x2000 }, zeros: 0x76855 })).toEqual({
+    code: { from: 0x102000, to: 0x102000 },
+    data: { from: 0x660918, to: 0x661000 },
+  });
 });
 
 test('null si no cuadra o no es una ROM de 3DS', async () => {

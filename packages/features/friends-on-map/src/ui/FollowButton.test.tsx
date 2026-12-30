@@ -21,7 +21,10 @@ const leo = { id: 'p2', name: 'Leo', where: { kind: 'map' } } as const;
 function setup() {
   const listeners = new Set<(m: FriendsOnMapMsg | FriendsOnMapRequest) => void>();
   const asked: unknown[] = [];
-  const channel: UiChannel<FriendsOnMapMsg | FriendsOnMapRequest> = { post: (m) => void asked.push(m), on: (c) => (listeners.add(c), { dispose: () => void listeners.delete(c) }) };
+  const channel: UiChannel<FriendsOnMapMsg | FriendsOnMapRequest> = {
+    post: (m) => void asked.push(m),
+    on: (c) => (listeners.add(c), { dispose: () => void listeners.delete(c) }),
+  };
   const view = render(
     <>
       <FollowButton locale="es" channel={channel} id="p1" />

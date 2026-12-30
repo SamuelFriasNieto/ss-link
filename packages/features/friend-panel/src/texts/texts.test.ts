@@ -4,20 +4,32 @@ import { texts } from './index';
 const { es, en } = texts;
 
 test('lo que llega de la pareja, con uno o varios jefes', () => {
-  expect(es.duo.news('Ana', ['Pegaso'], ['la Medalla Céfiro', 'la MT51'])).toBe('Ana ha vencido a Pegaso: tienes la Medalla Céfiro y la MT51. Guarda la partida para conservarlo.');
-  expect(es.duo.news('Ana', ['Pegaso', 'Antón'], [])).toBe('Ana ha vencido a Pegaso y a Antón: ya cuenta también en tu partida. Guarda la partida para conservarlo.');
-  expect(en.duo.news('Ana', ['Falkner', 'Bugsy'], ['the Zephyr Badge'])).toBe('Ana beat Falkner and Bugsy: you get the Zephyr Badge. Save your game to keep it.');
+  expect(es.duo.news('Ana', ['Pegaso'], ['la Medalla Céfiro', 'la MT51'])).toBe(
+    'Ana ha vencido a Pegaso: tienes la Medalla Céfiro y la MT51. Guarda la partida para conservarlo.',
+  );
+  expect(es.duo.news('Ana', ['Pegaso', 'Antón'], [])).toBe(
+    'Ana ha vencido a Pegaso y a Antón: ya cuenta también en tu partida. Guarda la partida para conservarlo.',
+  );
+  expect(en.duo.news('Ana', ['Falkner', 'Bugsy'], ['the Zephyr Badge'])).toBe(
+    'Ana beat Falkner and Bugsy: you get the Zephyr Badge. Save your game to keep it.',
+  );
 });
 
 test('el final de un combate en pareja', () => {
   const ups = (t: typeof es) => t.battle.gains('BAYLEEF', 120, 17) + t.battle.gains('PIDGEY', 60);
-  expect(es.battle.won(['Roque', 'Lira'], 900, ups(es))).toBe('¡Habéis vencido a Roque y Lira! Ganas 900 Pokécuartos. BAYLEEF gana 120 puntos de experiencia y sube al nivel 17. PIDGEY gana 60 puntos de experiencia. Guarda la partida para conservarlo.');
-  expect(en.battle.won(['Joey'], 900, ups(en))).toBe('You both beat Joey! You get ₽900. BAYLEEF gained 120 Exp. Points and grew to level 17. PIDGEY gained 60 Exp. Points. Save your game to keep it.');
+  expect(es.battle.won(['Roque', 'Lira'], 900, ups(es))).toBe(
+    '¡Habéis vencido a Roque y Lira! Ganas 900 Pokécuartos. BAYLEEF gana 120 puntos de experiencia y sube al nivel 17. PIDGEY gana 60 puntos de experiencia. Guarda la partida para conservarlo.',
+  );
+  expect(en.battle.won(['Joey'], 900, ups(en))).toBe(
+    'You both beat Joey! You get ₽900. BAYLEEF gained 120 Exp. Points and grew to level 17. PIDGEY gained 60 Exp. Points. Save your game to keep it.',
+  );
   expect(en.battle.lost([], true, '')).toBe('You both lost against the wild Pokémon.');
   expect(en.battle.lost([''], false, '')).toBe('You both lost against the Trainer.');
 });
 
 test('los motivos que viajan por la sala caben en lo que admite el otro lado (80 caracteres)', () => {
   // El nombre más largo de la sala: 24 caracteres (`ROOM_LIMITS`).
-  for (const { challenge } of [es, en]) for (const reason of [challenge.reasons.duo, challenge.reasons.otherChallenge, challenge.reasons.fighting('x'.repeat(24))]) expect(reason.length).toBeLessThanOrEqual(80);
+  for (const { challenge } of [es, en])
+    for (const reason of [challenge.reasons.duo, challenge.reasons.otherChallenge, challenge.reasons.fighting('x'.repeat(24))])
+      expect(reason.length).toBeLessThanOrEqual(80);
 });

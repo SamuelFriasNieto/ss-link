@@ -16,7 +16,8 @@ beforeEach(() => {
 afterEach(() => document.body.replaceChildren());
 
 function dialog() {
-  document.body.innerHTML = '<div class="modal" role="dialog" data-pad tabindex="-1"><input type="checkbox"><button disabled>Nada</button><button>No</button><button class="primary">Sí</button></div>';
+  document.body.innerHTML =
+    '<div class="modal" role="dialog" data-pad tabindex="-1"><input type="checkbox"><button disabled>Nada</button><button>No</button><button class="primary">Sí</button></div>';
   const box = document.querySelector<HTMLElement>('.modal')!;
   box.addEventListener('keydown', (e) => done.push(e.key));
   box.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => done.push(b.textContent)));
@@ -59,7 +60,10 @@ test('la A con la que se pasaba el texto no contesta: ni mantenida, ni machacada
   expect(done).toEqual(['Sí']);
 });
 
-test.each([['A', A, 'Sí'], ['B', B, 'Escape']])('machacando %s no se contesta nunca: antes hay que dejar de pulsar un momento', (_, button, answer) => {
+test.each([
+  ['A', A, 'Sí'],
+  ['B', B, 'Escape'],
+])('machacando %s no se contesta nunca: antes hay que dejar de pulsar un momento', (_, button, answer) => {
   dialog();
   for (let i = 0; i < 20; i++) {
     poll(button, 80);

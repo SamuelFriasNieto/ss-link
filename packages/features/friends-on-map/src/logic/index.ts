@@ -3,7 +3,19 @@
 // en la pantalla, para dibujarlos encima del juego. Aquí se decide a quién; cuándo y cómo es seguro tocar el juego lo
 // decide el motor.
 import { type FeaturePlugin, isUnavailable, NETWORK, type RoomPeer, UI_BRIDGE } from '@ss-link/core';
-import { type Actor, type Facing, ON_SCREEN, OVERWORLD, parseWireActor, pokemonFamily, POSITION, type ScreenSpot, toWireActor, WIRE_PROTOCOL, type WireActor } from '@ss-link/family-pokemon';
+import {
+  type Actor,
+  type Facing,
+  ON_SCREEN,
+  OVERWORLD,
+  parseWireActor,
+  pokemonFamily,
+  POSITION,
+  type ScreenSpot,
+  toWireActor,
+  WIRE_PROTOCOL,
+  type WireActor,
+} from '@ss-link/family-pokemon';
 import { type Emote, EMOTES, type FriendsOnMapMsg, type FriendsOnMapRequest, type Whereabouts } from '../messages';
 
 export const FRIENDS_ON_MAP_ID = 'friends-on-map';

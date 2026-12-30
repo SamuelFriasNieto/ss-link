@@ -35,7 +35,9 @@ describe('sin lo que sale del juego (no está en git)', () => {
 
   test('/discord lleva a la invitación, y se puede cambiar: el navegador no se la aprende', () => {
     const { redirects } = JSON.parse(text('vercel.json'));
-    expect(redirects.filter((r) => r.source === '/discord')).toEqual([{ source: '/discord', destination: expect.stringMatching(/^https:\/\/discord\.gg\/\w+$/), permanent: false }]);
+    expect(redirects.filter((r) => r.source === '/discord')).toEqual([
+      { source: '/discord', destination: expect.stringMatching(/^https:\/\/discord\.gg\/\w+$/), permanent: false },
+    ]);
   });
 
   test('cada carpeta escrita sin la barra final lleva a la que la tiene: sin ella, los enlaces de la página se romperían', () => {
@@ -59,7 +61,14 @@ describe('sin lo que sale del juego (no está en git)', () => {
   });
 
   test('sin fotos ni clips, lo que se baja no llega a 150 KB', () => {
-    const size = ['index.html', 'style.css', 'site.js', ...readdirSync(out('fonts')).filter((f) => f.endsWith('.woff2')).map((f) => join('fonts', f))].reduce((n, f) => n + statSync(out(f)).size, 0);
+    const size = [
+      'index.html',
+      'style.css',
+      'site.js',
+      ...readdirSync(out('fonts'))
+        .filter((f) => f.endsWith('.woff2'))
+        .map((f) => join('fonts', f)),
+    ].reduce((n, f) => n + statSync(out(f)).size, 0);
     expect(size).toBeLessThan(150_000);
   });
 });

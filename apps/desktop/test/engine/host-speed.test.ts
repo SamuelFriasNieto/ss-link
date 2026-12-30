@@ -33,12 +33,15 @@ describe('EngineHost: velocidad del juego', () => {
     expect(emulator.frames / 120).toBeLessThan(speed * 1.02);
   });
 
-  test.each([[3.3], [0], [-1], [100], [NaN], [Infinity], ['4' as unknown as number], [undefined as unknown as number]])('una velocidad que no está en la lista (%s) no cambia nada', async (speed) => {
-    const { host, emulator, run } = await loaded(2);
-    await host.handle(play(speed));
-    await run(1000);
-    expect(emulator.frames / 60).toBeCloseTo(2, 1);
-  });
+  test.each([[3.3], [0], [-1], [100], [NaN], [Infinity], ['4' as unknown as number], [undefined as unknown as number]])(
+    'una velocidad que no está en la lista (%s) no cambia nada',
+    async (speed) => {
+      const { host, emulator, run } = await loaded(2);
+      await host.handle(play(speed));
+      await run(1000);
+      expect(emulator.frames / 60).toBeCloseTo(2, 1);
+    },
+  );
 
   test('los avisos de fotograma no pasan de su ritmo normal al acelerar, y van seguidos', async () => {
     const { seen, feature } = counter();

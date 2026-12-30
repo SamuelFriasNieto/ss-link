@@ -53,7 +53,10 @@ class Save implements StorySave {
   private readonly dv: DataView;
 
   /** `bytes`: la partida desde `FROM`. `write`: lleva un trozo al juego, por su sitio en la partida. */
-  constructor(bytes: Uint8Array, private readonly write: (at: number, bytes: Uint8Array) => void = () => {}) {
+  constructor(
+    bytes: Uint8Array,
+    private readonly write: (at: number, bytes: Uint8Array) => void = () => {},
+  ) {
     this.before = bytes;
     this.bytes = bytes.slice();
     this.dv = new DataView(this.bytes.buffer);
@@ -124,7 +127,10 @@ class Save implements StorySave {
   addTm(item: number): boolean {
     const machines = this.pocket(bag.machines);
     if (!isMachine(item) || this.hasItem(item) || machines.length >= bag.machines.slots) return false;
-    this.fill(bag.machines, [...machines, { item, quantity: 1 }].sort((a, b) => machineOrder(a.item)! - machineOrder(b.item)!));
+    this.fill(
+      bag.machines,
+      [...machines, { item, quantity: 1 }].sort((a, b) => machineOrder(a.item)! - machineOrder(b.item)!),
+    );
     return true;
   }
 
@@ -148,36 +154,43 @@ class Save implements StorySave {
 }
 
 /** `watch`: el mapa en marcha, el mismo que vigilan los amigos. */
-export function createStory(ctx: Pick<SessionContext, 'ports' | 'locale'>, version: VersionData, watch: { read: LiveMap['field']; unknown: LiveMap['unknown'] }): Story {
+export function createStory(
+  ctx: Pick<SessionContext, 'ports' | 'locale'>,
+  version: VersionData,
+  watch: { read: LiveMap['field']; unknown: LiveMap['unknown'] },
+): Story {
   const t = texts[ctx.locale];
   const memory = ctx.ports.get(MEMORY);
   const region = memory?.regions()[0]?.name;
   if (!memory || region === undefined) throw new Error(t.noMemory);
   const { bytes, u32 } = memoryReader(memory, region);
 
-  return gameStory({ bosses: nameBosses(BOSSES, t.story), trainers: TRAINERS }, {
-    // Si no se podrá escribir en la partida, no se ofrece: emparejarse no serviría.
-    open() {
-      // El vigilante solo sabe lo que ha mirado, y sin amigos en el mapa nadie más lo haría.
-      watch.read();
-      if (watch.unknown()) return unavailable(t.cannotWriteSave);
-      const at = saveIn(u32, version);
-      if (at === null) return unavailable(t.noMemory);
-      const now = bytes(at + FROM, SIZE);
-      const save = now && new Save(now, (offset, data) => void memory.write(region, at + offset, data));
-      if (!save?.run()) return unavailable(t.notStartedOrOther);
-      const game = u32(version.gamePointer);
-      return { save, map: game === null ? null : u32(game + program.location) };
+  return gameStory(
+    { bosses: nameBosses(BOSSES, t.story), trainers: TRAINERS },
+    {
+      // Si no se podrá escribir en la partida, no se ofrece: emparejarse no serviría.
+      open() {
+        // El vigilante solo sabe lo que ha mirado, y sin amigos en el mapa nadie más lo haría.
+        watch.read();
+        if (watch.unknown()) return unavailable(t.cannotWriteSave);
+        const at = saveIn(u32, version);
+        if (at === null) return unavailable(t.noMemory);
+        const now = bytes(at + FROM, SIZE);
+        const save = now && new Save(now, (offset, data) => void memory.write(region, at + offset, data));
+        if (!save?.run()) return unavailable(t.notStartedOrOther);
+        const game = u32(version.gamePointer);
+        return { save, map: game === null ? null : u32(game + program.location) };
+      },
+      saved() {
+        const sram = ctx.ports.get(EMULATOR)?.saveRam();
+        if (!sram) return unavailable(t.unreadableSavedGame);
+        const last = lastSaved(sram);
+        return last && new Save(last.slice(FROM, FROM + SIZE));
+      },
+      free() {
+        const field = watch.read();
+        return field !== null && !field.busy;
+      },
     },
-    saved() {
-      const sram = ctx.ports.get(EMULATOR)?.saveRam();
-      if (!sram) return unavailable(t.unreadableSavedGame);
-      const last = lastSaved(sram);
-      return last && new Save(last.slice(FROM, FROM + SIZE));
-    },
-    free() {
-      const field = watch.read();
-      return field !== null && !field.busy;
-    },
-  });
+  );
 }

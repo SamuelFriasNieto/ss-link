@@ -15,7 +15,17 @@ const quilava = partyMon({ pid: 1, species: 156, nickname: 'Brasa', level: 22, h
 const geodude = partyMon({ pid: 2, species: 74, nickname: 'Roco', level: 16, hp: 30, maxHp: 40 });
 const egg: PartyMon = { ...geodude, pid: 3, nickname: 'HUEVO', egg: true };
 
-const move = (level: number, id: number, more: Partial<LearnedMove> = {}): LearnedMove => ({ id, level, type: 'normal', category: 'status', power: null, accuracy: null, pp: 40, description: `Descripción ${id}.`, ...more });
+const move = (level: number, id: number, more: Partial<LearnedMove> = {}): LearnedMove => ({
+  id,
+  level,
+  type: 'normal',
+  category: 'status',
+  power: null,
+  accuracy: null,
+  pp: 40,
+  description: `Descripción ${id}.`,
+  ...more,
+});
 const LIST = [move(1, 33), move(20, 172), move(24, 111), move(42, 53, { type: 'fire', category: 'special', power: 95, accuracy: 100, pp: 15 })];
 const NAMES = Object.assign([] as string[], { 33: 'Placaje', 53: 'Lanzallamas', 111: 'Rizo Defensa', 172: 'Rueda Fuego' });
 for (let i = 0; i < NAMES.length; i++) NAMES[i] ??= '';
@@ -23,7 +33,10 @@ for (let i = 0; i < NAMES.length; i++) NAMES[i] ??= '';
 function setup(mons: PartyMon[] = [quilava, geodude, egg], more: Partial<ComponentProps<typeof PartyList>> = {}) {
   const listeners = new Set<(m: unknown) => void>();
   const posted: { t: string }[] = [];
-  const ch = { post: (m: { t: string }) => void posted.push(m), on: (cb: (m: unknown) => void) => (listeners.add(cb), { dispose: () => void listeners.delete(cb) }) };
+  const ch = {
+    post: (m: { t: string }) => void posted.push(m),
+    on: (cb: (m: unknown) => void) => (listeners.add(cb), { dispose: () => void listeners.delete(cb) }),
+  };
   const list = (m: PartyMon[], now = more) => (
     <>
       <PartyList locale="es" mons={m} channel={ch} learnsets={ch} {...now} />
@@ -40,7 +53,11 @@ function setup(mons: PartyMon[] = [quilava, geodude, egg], more: Partial<Compone
     update: (m: PartyMon[], now = more) => rerender(list(m, now)),
   };
 }
-const row = (name: string) => screen.getAllByText(name).find((e) => e.classList.contains('mon-name'))!.closest('li')!;
+const row = (name: string) =>
+  screen
+    .getAllByText(name)
+    .find((e) => e.classList.contains('mon-name'))!
+    .closest('li')!;
 const pinned = () => screen.queryByRole('dialog');
 const card = () => within(screen.getByRole('dialog'));
 /** Un clic de ratón entero. */
@@ -48,7 +65,10 @@ const click = (e: Element) => {
   fireEvent.pointerDown(e);
   fireEvent.click(e, { detail: 1 });
 };
-const levels = () => card().queryAllByText(/^Nv\. \d+$/, { selector: '.learn-level' }).map((e) => e.textContent);
+const levels = () =>
+  card()
+    .queryAllByText(/^Nv\. \d+$/, { selector: '.learn-level' })
+    .map((e) => e.textContent);
 
 describe('fijar la tarjeta', () => {
   test('con el ratón encima sale la de siempre, y dice que se puede hacer clic', () => {
@@ -179,7 +199,11 @@ describe('los movimientos', () => {
     expect(card().getByText('Leyendo los movimientos…')).toBeTruthy();
     answer();
     expect(levels()).toEqual(['Nv. 24', 'Nv. 42']);
-    expect(card().getByRole('button', { name: /Rizo Defensa/ }).getAttribute('aria-expanded')).toBe('true');
+    expect(
+      card()
+        .getByRole('button', { name: /Rizo Defensa/ })
+        .getAttribute('aria-expanded'),
+    ).toBe('true');
     expect(card().getByText('Descripción 111.')).toBeTruthy();
     expect(card().queryByText('Descripción 53.')).toBeNull();
   });

@@ -8,7 +8,10 @@ const code = Uint8Array.from({ length: 600 }, (_, i) => (i < 40 ? i * 7 : i % 13
 
 describe('openOverlay', () => {
   test('da el código y dónde lo carga el juego', async () => {
-    const rom = overlayRom([{ id: 3, base: 0x02200000, file: Uint8Array.of(1) }, { id: 12, base: 0x02237900, file: code }]);
+    const rom = overlayRom([
+      { id: 3, base: 0x02200000, file: Uint8Array.of(1) },
+      { id: 12, base: 0x02237900, file: code },
+    ]);
     expect(await openOverlay(reader(rom), 12)).toEqual({ base: 0x02237900, code });
   });
 

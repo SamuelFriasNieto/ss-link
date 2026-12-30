@@ -16,7 +16,12 @@ export function romOrders(rom: RomReader, version: Pick<VersionData, 'ready'>): 
   };
   const read = () => {
     reading = true;
-    find().then((found) => (orders = found), () => {}).finally(() => (reading = false));
+    find()
+      .then(
+        (found) => (orders = found),
+        () => {},
+      )
+      .finally(() => (reading = false));
   };
   read();
   return () => {

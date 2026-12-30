@@ -24,8 +24,14 @@ interface TextReads {
 
 /** En `RunTextPrinter`, desde que pone a cero el aviso. En Diamante y Perla la estructura mide 4 bytes menos. */
 export const SHAPES = [
-  { print: '2000 85e0 7d60 7da1 7de2 .... .... 1c20 .... .... 2800 d004 2801 d00e 2803 d003 bd10 6860 .... .... 69e2 2a00 d010', reads: { call: 16, copy: 36, state: 0x28, delay: 0x2a } },
-  { print: '2000 8560 7c60 7ca1 7ce2 .... .... 1c20 .... .... 2800 d004 2801 d00e 2803 d003 bd10 6860 .... .... 69a2 2a00 d010', reads: { call: 16, copy: 36, state: 0x24, delay: 0x26 } },
+  {
+    print: '2000 85e0 7d60 7da1 7de2 .... .... 1c20 .... .... 2800 d004 2801 d00e 2803 d003 bd10 6860 .... .... 69e2 2a00 d010',
+    reads: { call: 16, copy: 36, state: 0x28, delay: 0x2a },
+  },
+  {
+    print: '2000 8560 7c60 7ca1 7ce2 .... .... 1c20 .... .... 2800 d004 2801 d00e 2803 d003 bd10 6860 .... .... 69a2 2a00 d010',
+    reads: { call: 16, copy: 36, state: 0x24, delay: 0x26 },
+  },
 ] as const satisfies readonly Alternative<TextReads>[];
 
 export interface TextSite {

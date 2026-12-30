@@ -8,7 +8,8 @@ const block = (selector: string) => {
   const at = css.indexOf(selector);
   return at < 0 ? '' : css.slice(css.indexOf('{', at) + 1, css.indexOf('}', at));
 };
-const colors = (id: string) => Object.fromEntries(Array.from(block(`[data-theme='${id}']`).matchAll(/(--[\w-]+|color-scheme):\s*([^;]+);/g), (m) => [m[1], m[2]]));
+const colors = (id: string) =>
+  Object.fromEntries(Array.from(block(`[data-theme='${id}']`).matchAll(/(--[\w-]+|color-scheme):\s*([^;]+);/g), (m) => [m[1], m[2]]));
 
 const luminance = (hex: string) => {
   const long = hex.length === 4 ? `#${[...hex.slice(1)].map((c) => c + c).join('')}` : hex;

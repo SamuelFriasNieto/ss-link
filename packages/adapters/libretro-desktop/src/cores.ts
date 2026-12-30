@@ -20,7 +20,12 @@ function profileFor(systemId: string): CoreProfile {
 export const coreFile = (systemId: string): string => profileFor(systemId).file;
 
 /** El emulador de una consola, con su núcleo, que está en `coresDir`. */
-export function openEmulator(system: Pick<SystemPlugin, 'id' | 'memoryMap'>, coresDir: string, dirs: { system: string; save: string }, options?: EmulatorOptions): LibretroEmulator {
+export function openEmulator(
+  system: Pick<SystemPlugin, 'id' | 'memoryMap'>,
+  coresDir: string,
+  dirs: { system: string; save: string },
+  options?: EmulatorOptions,
+): LibretroEmulator {
   const profile = profileFor(system.id);
   return new LibretroEmulator(join(coresDir, profile.file), dirs, system.memoryMap, options, profile);
 }

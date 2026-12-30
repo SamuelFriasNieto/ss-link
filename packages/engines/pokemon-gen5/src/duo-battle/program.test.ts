@@ -29,7 +29,8 @@ function game() {
     runThumb({ r, load16, load32: fake.u32, store32: fake.w32, calls: new Map(calls.map(([at, f]) => [at & ~1, f])) }, start, 40_000);
     return r[0];
   };
-  const box = (name: keyof typeof program.box, value?: number) => (value === undefined ? fake.u32(program.box[name]) : (fake.w32(program.box[name], value), value));
+  const box = (name: keyof typeof program.box, value?: number) =>
+    value === undefined ? fake.u32(program.box[name]) : (fake.w32(program.box[name], value), value);
   const jumps = program.link(0).map(({ bytes }) => new Uint32Array(bytes.slice().buffer)[2]);
   return { fake, program, run, box, pump: target(program.loop), gains: target(program.gains), send: jumps[0], sendTo: jumps[1] };
 }
@@ -67,7 +68,14 @@ describe('el bucle principal', () => {
     for (let i = 0; i < 8; i++) g.box(`a${i}` as 'a0', i + 1);
     g.box('func', 0x02011111);
     let got: number[] = [];
-    g.run(g.pump, [], [[netCall.to, () => 0], [0x02011110, (r) => ((got = [...r.slice(0, 4), ...[0, 4, 8, 12].map((o) => g.fake.u32(r[13] + o))]), 77)]]);
+    g.run(
+      g.pump,
+      [],
+      [
+        [netCall.to, () => 0],
+        [0x02011110, (r) => ((got = [...r.slice(0, 4), ...[0, 4, 8, 12].map((o) => g.fake.u32(r[13] + o))]), 77)],
+      ],
+    );
     expect(got).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
     expect([g.box('func'), g.box('result')]).toEqual([0, 77]);
   });
@@ -78,14 +86,41 @@ describe('el bucle principal', () => {
     g.fake.w32(DUO_CODE.orders + 8, plain | 1);
     g.fake.w32(DUO_CODE.orders + 16, big | 1);
     g.fake.w32(DUO_CODE.orders + 20, where | 1);
-    const packet = (from: number, order: number, data: number[]) => [from, 0, order & 0xff, order >> 8, data.length, 0, 0, 0, ...data, ...new Array((4 - (data.length % 4)) % 4).fill(0)];
+    const packet = (from: number, order: number, data: number[]) => [
+      from,
+      0,
+      order & 0xff,
+      order >> 8,
+      data.length,
+      0,
+      0,
+      0,
+      ...data,
+      ...new Array((4 - (data.length % 4)) % 4).fill(0),
+    ];
     const all = [...packet(1, FIRST_ORDER + 1, [9, 8, 7]), ...packet(0, FIRST_ORDER + 2, [6, 5])];
     g.fake.put(g.program.in + 4, all);
     g.fake.w32(g.program.in, all.length);
     const seen: unknown[] = [];
-    const take = (name: string): Call => (r) => void seen.push([name, r[0], r[1], [...g.fake.bytes(r[2], r[1])], g.fake.u32(r[13])]);
-    g.run(g.pump, [], [[netCall.to, () => 0], [plain, take('plain')], [big, take('big')], [where, (r) => (seen.push(['where', r[0], r[2]]), 0x022e0000)]]);
-    expect(seen).toEqual([['plain', 1, 3, [9, 8, 7], g.program.handle], ['where', 0, 2], ['big', 0, 2, [6, 5], g.program.handle]]);
+    const take =
+      (name: string): Call =>
+      (r) =>
+        void seen.push([name, r[0], r[1], [...g.fake.bytes(r[2], r[1])], g.fake.u32(r[13])]);
+    g.run(
+      g.pump,
+      [],
+      [
+        [netCall.to, () => 0],
+        [plain, take('plain')],
+        [big, take('big')],
+        [where, (r) => (seen.push(['where', r[0], r[2]]), 0x022e0000)],
+      ],
+    );
+    expect(seen).toEqual([
+      ['plain', 1, 3, [9, 8, 7], g.program.handle],
+      ['where', 0, 2],
+      ['big', 0, 2, [6, 5], g.program.handle],
+    ]);
     expect(g.fake.bytes(0x022e0000, 2)).toEqual(Uint8Array.of(6, 5));
     expect(g.fake.u32(g.program.in)).toBe(0);
   });
@@ -99,7 +134,15 @@ describe('el evento de un combate de entrenador', () => {
     g.fake.w32(DATA + 8, SETUP);
     const calls: number[][] = [];
     const freed: number[] = [];
-    const run = (result = 0) => g.run(g.program.event, [EVENT, STEP, DATA], [[event.func, (r) => (calls.push([r[0], r[1], r[2]]), result)], [DUO_CODE.freeSetup, (r) => void freed.push(r[0])]]);
+    const run = (result = 0) =>
+      g.run(
+        g.program.event,
+        [EVENT, STEP, DATA],
+        [
+          [event.func, (r) => (calls.push([r[0], r[1], r[2]]), result)],
+          [DUO_CODE.freeSetup, (r) => void freed.push(r[0])],
+        ],
+      );
     return { ...g, run, calls, freed, func: () => g.fake.u32(EVENT + 4) };
   };
 
@@ -198,18 +241,26 @@ describe('el evento de un salvaje', () => {
     g.fake.w32(GAME + 0x18, EVENT);
     const calls: number[][] = [];
     /** El del juego: en su primer paso abre el del combate. */
-    const run = () => g.run(g.program.wild, [EVENT, STEP, DATA], [
-      [wild.func, (r) => {
-        calls.push([r[0], r[1], r[2]]);
-        if (g.fake.u32(STEP) !== 0) return 1;
-        g.fake.w32(OPENED, EVENT);
-        g.fake.w32(OPENED + 12, OPENED_DATA);
-        g.fake.w32(GAME + 0x18, OPENED);
-        g.fake.w32(STEP, 1);
-        return 0;
-      }],
-      [freeSetup, (r) => void calls.push([r[0]])],
-    ]);
+    const run = () =>
+      g.run(
+        g.program.wild,
+        [EVENT, STEP, DATA],
+        [
+          [
+            wild.func,
+            (r) => {
+              calls.push([r[0], r[1], r[2]]);
+              if (g.fake.u32(STEP) !== 0) return 1;
+              g.fake.w32(OPENED, EVENT);
+              g.fake.w32(OPENED + 12, OPENED_DATA);
+              g.fake.w32(GAME + 0x18, OPENED);
+              g.fake.w32(STEP, 1);
+              return 0;
+            },
+          ],
+          [freeSetup, (r) => void calls.push([r[0]])],
+        ],
+      );
     return { ...g, run, calls, func: () => g.fake.u32(EVENT + 4) };
   };
 
@@ -265,7 +316,12 @@ describe('las capturas', () => {
     const seen: number[][] = [];
     const { catches } = DUO_CODE;
     const note = (r: Uint32Array): number => (seen.push([r[0], r[1], r[2]]), 1);
-    const run = (at: number, ...args: number[]) => g.run(at, args, [[catches.thrown.to, note], [catches.caught.to, note], [catches.foe.to, note]]);
+    const run = (at: number, ...args: number[]) =>
+      g.run(at, args, [
+        [catches.thrown.to, note],
+        [catches.caught.to, note],
+        [catches.foe.to, note],
+      ]);
     return { ...g, call: run, thrown, caught, foe, seen };
   };
 
@@ -278,7 +334,10 @@ describe('las capturas', () => {
     g.call(g.thrown, 7, 2, 4);
     g.call(g.caught, 7, 3);
     expect([g.box('thrower'), g.box('caught')]).toEqual([2 | (4 << 8), 3]);
-    expect(g.seen.map((s) => s.slice(0, 2))).toEqual([[7, 2], [7, 3]]);
+    expect(g.seen.map((s) => s.slice(0, 2))).toEqual([
+      [7, 2],
+      [7, 3],
+    ]);
     expect(g.seen[0][2]).toBe(4);
   });
 
@@ -294,7 +353,10 @@ describe('las capturas', () => {
     expect(g.call(g.foe, 7, 0, 0)).toBe(1);
     g.box('caught', 1);
     expect(g.call(g.foe, 7, 0, 0)).toBe(1);
-    expect(g.seen).toEqual([[7, 0, 0], [7, 0, 0]]);
+    expect(g.seen).toEqual([
+      [7, 0, 0],
+      [7, 0, 0],
+    ]);
     g.box('caught', 3);
     expect(g.call(g.foe, 7, 0, 0)).toBe(3);
     expect(g.seen).toHaveLength(2);
@@ -320,33 +382,45 @@ describe('la experiencia', () => {
     g.box('cap2', 20);
     g.box('phase', PHASE.fight);
     /** Quién está en cada sitio del campo, por su puesto en el equipo. */
-    const field = (who: number, slots: number[]) => Array.from({ length: 6 }, (_, i) => {
-      const mon = MONS + (who * 6 + i) * 0x40;
-      g.fake.w32(teamAt(who) + i * 4, i < slots.length ? mon : 0);
-      if (i < slots.length) g.fake.put(mon + 0x19, [who * 6 + slots[i]]);
-    });
+    const field = (who: number, slots: number[]) =>
+      Array.from({ length: 6 }, (_, i) => {
+        const mon = MONS + (who * 6 + i) * 0x40;
+        g.fake.w32(teamAt(who) + i * 4, i < slots.length ? mon : 0);
+        if (i < slots.length) g.fake.put(mon + 0x19, [who * 6 + slots[i]]);
+      });
     field(0, [0, 1, 2, 3, 4, 5]);
     field(2, [0, 1]);
     const asked: number[][] = [];
-    const run = () => g.run(g.gains, [CTX, FALLEN], [
-      [giveExp.to, () => 55],
-      [DUO_CODE.idOfMon, () => 12],
-      [DUO_CODE.sideOf, (r) => (expect(r[0]).toBe(12), side)],
-      [DUO_CODE.teamOf, (r) => (expect(r[0]).toBe(TEAMS), teamAt(r[1]))],
-      [DUO_CODE.count, (r) => {
-        const who = (r[1] - TEAMS) / 0x40;
-        asked.push([who, r[2], g.fake.u32(MAIN + 0xc0), g.fake.u32(EXP), g.fake.u32(EXP + 4)]);
-        for (let i = 0; i < 18; i++) g.fake.w32(r[3] + i * 4, who * 100 + i);
-        r.fill(0xdeadbeef, 0, 4);
-      }],
-    ]);
+    const run = () =>
+      g.run(
+        g.gains,
+        [CTX, FALLEN],
+        [
+          [giveExp.to, () => 55],
+          [DUO_CODE.idOfMon, () => 12],
+          [DUO_CODE.sideOf, (r) => (expect(r[0]).toBe(12), side)],
+          [DUO_CODE.teamOf, (r) => (expect(r[0]).toBe(TEAMS), teamAt(r[1]))],
+          [
+            DUO_CODE.count,
+            (r) => {
+              const who = (r[1] - TEAMS) / 0x40;
+              asked.push([who, r[2], g.fake.u32(MAIN + 0xc0), g.fake.u32(EXP), g.fake.u32(EXP + 4)]);
+              for (let i = 0; i < 18; i++) g.fake.w32(r[3] + i * 4, who * 100 + i);
+              r.fill(0xdeadbeef, 0, 4);
+            },
+          ],
+        ],
+      );
     return { ...g, run, asked, field };
   };
 
   test('cuenta la de los dos, cada uno con su ficha, su reparto y su tope, y no da ninguna', () => {
     const g = start();
     expect(g.run()).toBe(0);
-    expect(g.asked).toEqual([[0, FALLEN, MINE, 5, 14], [2, FALLEN, THEIRS, 6, 20]]);
+    expect(g.asked).toEqual([
+      [0, FALLEN, MINE, 5, 14],
+      [2, FALLEN, THEIRS, 6, 20],
+    ]);
     expect(g.box('logged')).toBe(2);
     expect([0, 4, 64].map((o) => g.fake.u32(g.program.log + o))).toEqual([0, 0, 15]);
     expect([0, 4, 64].map((o) => g.fake.u32(g.program.log + LOG_ENTRY + o))).toEqual([2, 200, 215]);
@@ -359,7 +433,11 @@ describe('la experiencia', () => {
     g.field(2, [1, 0]);
     g.run();
     const whose = (entry: number) => Array.from({ length: 6 }, (_, row) => g.fake.bytes(g.program.log + entry * LOG_ENTRY + 4 + row * ROW + ROW_SLOT, 1)[0]);
-    expect([whose(0), whose(1).slice(0, 2), whose(3).slice(0, 2)]).toEqual([[0, 1, 2, 3, 4, 5], [12, 13], [13, 12]]);
+    expect([whose(0), whose(1).slice(0, 2), whose(3).slice(0, 2)]).toEqual([
+      [0, 1, 2, 3, 4, 5],
+      [12, 13],
+      [13, 12],
+    ]);
   });
 
   test('un caído de este lado no da nada, y con el sitio lleno no se escribe fuera', () => {
@@ -402,7 +480,9 @@ describe('la experiencia', () => {
 test('en un reto, el juego da experiencia, y como la de un entrenador', () => {
   const { program } = game();
   // movs r0, #1; nop
-  expect(program.versusExp).toEqual([DUO_CODE.expChecks.allowed, DUO_CODE.expChecks.trainer].map((address) => ({ address, bytes: Uint8Array.of(0x01, 0x20, 0xc0, 0x46) })));
+  expect(program.versusExp).toEqual(
+    [DUO_CODE.expChecks.allowed, DUO_CODE.expChecks.trainer].map((address) => ({ address, bytes: Uint8Array.of(0x01, 0x20, 0xc0, 0x46) })),
+  );
 });
 
 test('contra un entrenador solo, su participante se crea para mover dos puestos, con los demás datos como venían', () => {
@@ -410,7 +490,12 @@ test('contra un entrenador solo, su participante se crea para mover dos puestos,
   const [maker, seats] = g.program.bothSeats;
   expect([maker.address, seats]).toEqual([DUO_CODE.foeMaker.at, { address: DUO_CODE.foeMaker.seats, bytes: Uint8Array.of(0x02, 0x23) }]); // movs r3, #2
   let got: number[] = [];
-  const made = g.run(target(maker), [11, 12, 13, 14], [[DUO_CODE.foeMaker.to, (r) => ((got = [...r.slice(0, 4), r[13], ...[0, 4, 8, 12].map((o) => g.fake.u32(r[13] + o))]), 77)]], [1, 1, 1, 9]);
+  const made = g.run(
+    target(maker),
+    [11, 12, 13, 14],
+    [[DUO_CODE.foeMaker.to, (r) => ((got = [...r.slice(0, 4), r[13], ...[0, 4, 8, 12].map((o) => g.fake.u32(r[13] + o))]), 77)]],
+    [1, 1, 1, 9],
+  );
   expect(got).toEqual([11, 12, 13, 14, STACK, 1, 2, 1, 9]);
   expect(made).toBe(77);
 });
@@ -419,6 +504,19 @@ test('nada se pisa dentro del bloque', () => {
   const { program } = game();
   const last = program.pieces[1];
   expect(last.address + last.bytes.length).toBeLessThanOrEqual(BASE + BLOCK_SIZE);
-  const spots = [program.box.versus + 4, program.handle, program.handle + 0x200, program.slots, program.slots + 0x40, program.log, program.log + LOG_MAX * LOG_ENTRY, program.out, program.out + 4 + QUEUE_SIZE, program.in, program.in + 4 + QUEUE_SIZE, last.address];
+  const spots = [
+    program.box.versus + 4,
+    program.handle,
+    program.handle + 0x200,
+    program.slots,
+    program.slots + 0x40,
+    program.log,
+    program.log + LOG_MAX * LOG_ENTRY,
+    program.out,
+    program.out + 4 + QUEUE_SIZE,
+    program.in,
+    program.in + 4 + QUEUE_SIZE,
+    last.address,
+  ];
   expect(spots).toEqual([...spots].sort((a, b) => a - b));
 });

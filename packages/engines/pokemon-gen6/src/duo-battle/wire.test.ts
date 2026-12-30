@@ -14,8 +14,21 @@ function party(count: number, before = 0, seat = 1): Uint8Array {
 
 describe('lo que llega del otro', () => {
   test('vale lo que manda el juego, cada orden con su tamaño', () => {
-    for (const from of [0, 1]) for (const [type, size] of [[1, 4], [5, 368]]) expect(isSafe(packet(type, new Uint8Array(size), from)), `orden ${type}`).toBe(true);
-    for (const bad of [packet(1, new Uint8Array(8)), packet(0, new Uint8Array(4)), packet(9, new Uint8Array(4)), packet(1, new Uint8Array(4), 2), packet(1.5, new Uint8Array(4)), packet(0x31, new Uint8Array(4))]) expect(isSafe(bad)).toBe(false);
+    for (const from of [0, 1])
+      for (const [type, size] of [
+        [1, 4],
+        [5, 368],
+      ])
+        expect(isSafe(packet(type, new Uint8Array(size), from)), `orden ${type}`).toBe(true);
+    for (const bad of [
+      packet(1, new Uint8Array(8)),
+      packet(0, new Uint8Array(4)),
+      packet(9, new Uint8Array(4)),
+      packet(1, new Uint8Array(4), 2),
+      packet(1.5, new Uint8Array(4)),
+      packet(0x31, new Uint8Array(4)),
+    ])
+      expect(isSafe(bad)).toBe(false);
   });
 
   test('un equipo, con todos sus Pokémon enteros y delante; el de un rival va detrás de su puesto y puede ir vacío', () => {
@@ -31,7 +44,13 @@ describe('lo que llega del otro', () => {
   });
 
   test('solo quien decide manda los rivales, lo que hay que hacer y cómo ha acabado', () => {
-    for (const [type, data] of [[2, new Uint8Array(24)], [4, party(1, 4)], [6, new Uint8Array(192)], [0x27, new Uint8Array(12)]] as const) expect([isSafe(packet(type, data)), isSafe(packet(type, data, 1))], `orden ${type}`).toEqual([true, false]);
+    for (const [type, data] of [
+      [2, new Uint8Array(24)],
+      [4, party(1, 4)],
+      [6, new Uint8Array(192)],
+      [0x27, new Uint8Array(12)],
+    ] as const)
+      expect([isSafe(packet(type, data)), isSafe(packet(type, data, 1))], `orden ${type}`).toEqual([true, false]);
     expect([endPacket(true), { ...endPacket(true), from: 1 }, packet(0xf1, Uint8Array.of(2))].map(isSafe)).toEqual([true, false, false]);
   });
 
@@ -42,7 +61,9 @@ describe('lo que llega del otro', () => {
   });
 
   test('lo de ss-link', () => {
-    expect([syncPacket(1, 3), helloPacket(1, new Uint8Array(SCENE_SIZE)), helloPacket(0, new Uint8Array(3)), packet(0x40, new Uint8Array(3))].map(isSafe)).toEqual([true, true, false, false]);
+    expect(
+      [syncPacket(1, 3), helloPacket(1, new Uint8Array(SCENE_SIZE)), helloPacket(0, new Uint8Array(3)), packet(0x40, new Uint8Array(3))].map(isSafe),
+    ).toEqual([true, true, false, false]);
     expect(readSync(syncPacket(1, 70_000).data)).toBe(70_000);
   });
 });
@@ -57,10 +78,14 @@ describe('las colas del juego', () => {
   const join = (...parts: Uint8Array[]) => Uint8Array.from(parts.flatMap((p) => [...p]));
 
   test('la de salida: a los dos o a uno', () => {
-    expect(readOut(join(entry(TO_ALL, 1, [1, 2, 3, 4, 5]), entry(2, 7, [9])), 0)).toEqual([packet(1, Uint8Array.of(1, 2, 3, 4, 5)), packet(0x27, Uint8Array.of(9))]);
+    expect(readOut(join(entry(TO_ALL, 1, [1, 2, 3, 4, 5]), entry(2, 7, [9])), 0)).toEqual([
+      packet(1, Uint8Array.of(1, 2, 3, 4, 5)),
+      packet(0x27, Uint8Array.of(9)),
+    ]);
   });
   test('la de salida, si no cuadra, no vale', () => {
-    for (const bad of [entry(TO_ALL, 9, [1]), entry(3, 7, [1]), entry(TO_ALL, 1, [1, 2]).slice(0, HEADER), new Uint8Array(5)]) expect(readOut(bad, 0)).toBeNull();
+    for (const bad of [entry(TO_ALL, 9, [1]), entry(3, 7, [1]), entry(TO_ALL, 1, [1, 2]).slice(0, HEADER), new Uint8Array(5)])
+      expect(readOut(bad, 0)).toBeNull();
   });
   test('la de entrada: conserva lo que el juego no ha cogido y añade lo que cabe', () => {
     const [read, waiting] = [entry(0, 1, [1], 1), entry(1, 5, [2])];

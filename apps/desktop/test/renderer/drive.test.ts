@@ -17,7 +17,10 @@ test('cada orden espera a su respuesta', async () => {
   const c = client();
   exposeDrive(c.engine);
   const [first, second] = [window.sslinkDrive!(3, state), window.sslinkDrive!(0, state)];
-  expect(c.sent).toEqual([{ t: 'drive', id: 1, frames: 3, state }, { t: 'drive', id: 2, frames: 0, state }]);
+  expect(c.sent).toEqual([
+    { t: 'drive', id: 1, frames: 3, state },
+    { t: 'drive', id: 2, frames: 0, state },
+  ]);
   c.answer({ t: 'driven', id: 2, error: 'no' });
   c.answer({ t: 'driven', id: 1, frame: 9 });
   expect(await first).toMatchObject({ frame: 9 });

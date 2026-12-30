@@ -12,7 +12,10 @@ test('las piezas cargadas, por su nombre, con su código y sus datos', () => {
     { name: 'DllBackGround', at: 0x006c8000, code: 0x100 },
   ]);
   const found = loadedModules(memory, 'main', POINTER);
-  expect([...found]).toEqual([['DllField', CODE], ['DllBackGround', 0x006c8000]]);
+  expect([...found]).toEqual([
+    ['DllField', CODE],
+    ['DllBackGround', 0x006c8000],
+  ]);
   expect(moduleSegment(memory, 'main', CODE, 'code')).toEqual({ address: CODE + 0x180, length: 0x2000 });
   expect(moduleSegment(memory, 'main', CODE, 'data')).toEqual({ address: 0x081820f0, length: 0x11b8 });
   expect(moduleSegment(memory, 'main', 0x006c8000, 'data')).toBeNull();

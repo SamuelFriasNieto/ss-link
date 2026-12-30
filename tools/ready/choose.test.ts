@@ -20,7 +20,11 @@ describe('las pruebas que tocan', () => {
   });
 
   test('lo de un solo juego, en ese juego', () => {
-    for (const [dir, code] of [['hgss', 'IPGS'], ['pt', 'CPUS'], ['dp', 'ADAS']])
+    for (const [dir, code] of [
+      ['hgss', 'IPGS'],
+      ['pt', 'CPUS'],
+      ['dp', 'ADAS'],
+    ])
       expect(new Set(tests(`${gen4}games/${dir}/game.json`).map((t) => t.split(':')[0]))).toEqual(new Set([code]));
     expect(tests('packages/engines/pokemon-gen4/versions/platinum-en.json').every((t) => t.startsWith('CPUS:'))).toBe(true);
   });
@@ -40,7 +44,17 @@ describe('las pruebas que tocan', () => {
 
   test('los amigos en el mapa de Kalos se comprueban en X y en Y', () => {
     for (const id of ['EKJA:overworld-xy', 'EK2A:overworld-xy']) {
-      for (const file of ['packages/engines/pokemon-gen6/src/overworld/field.ts', 'packages/engines/pokemon-gen6/src/game.ts', 'packages/engines/pokemon-gen6/versions/x-eu.json', 'packages/systems/3ds/src/heap.ts', 'packages/engines/pokemon-gen6/src/rom-files.ts', 'packages/systems/3ds/src/game-call.ts', 'packages/systems/3ds/src/code-hooks.ts', 'tools/overworld/xy.ts']) expect(tests(file), file).toContain(id);
+      for (const file of [
+        'packages/engines/pokemon-gen6/src/overworld/field.ts',
+        'packages/engines/pokemon-gen6/src/game.ts',
+        'packages/engines/pokemon-gen6/versions/x-eu.json',
+        'packages/systems/3ds/src/heap.ts',
+        'packages/engines/pokemon-gen6/src/rom-files.ts',
+        'packages/systems/3ds/src/game-call.ts',
+        'packages/systems/3ds/src/code-hooks.ts',
+        'tools/overworld/xy.ts',
+      ])
+        expect(tests(file), file).toContain(id);
       expect(systemOf(id)).toBe('3ds');
     }
     expect(tests('packages/features/friends-on-map/src/logic/index.ts')).toContain('EK2A:overworld-xy');
@@ -50,7 +64,8 @@ describe('las pruebas que tocan', () => {
   test('la experiencia de Kalos se comprueba en X y en Y, en dos partes que corren a la vez', () => {
     const both = ['EK2A:reparto-xy', 'EK2A:tope-xy', 'EKJA:reparto-xy', 'EKJA:tope-xy'];
     for (const file of ['packages/engines/pokemon-gen6/src/exp/code.ts', 'tools/n3ds/exp.ts']) expect(tests(file), file).toEqual(both);
-    for (const file of ['packages/systems/3ds/src/code-hooks.ts', 'packages/engines/pokemon-gen6/src/game.ts']) expect(tests(file), file).toEqual(expect.arrayContaining(['EK2A:tope-xy', 'EKJA:tope-xy']));
+    for (const file of ['packages/systems/3ds/src/code-hooks.ts', 'packages/engines/pokemon-gen6/src/game.ts'])
+      expect(tests(file), file).toEqual(expect.arrayContaining(['EK2A:tope-xy', 'EKJA:tope-xy']));
     expect(tests('packages/families/pokemon/src/exp.ts')).toContain('EK2A:reparto-xy');
     for (const id of both) {
       expect(systemOf(id)).toBe('3ds');
@@ -59,8 +74,16 @@ describe('las pruebas que tocan', () => {
   });
 
   test('los combates en pareja de Kalos se comprueban en X y en Y, en partes que corren a la vez', () => {
-    const both = ['EK2A', 'EKJA'].flatMap((code) => ['pareja-xy', 'pareja-mas-xy', 'pareja-historia-xy', 'dificultad-xy', 'liga-xy', 'sala-liga-xy'].map((name) => `${code}:${name}`));
-    for (const file of ['packages/engines/pokemon-gen6/src/duo-battle/duel.ts', 'tools/duo-battle/xy.ts', 'tools/duo-battle/xy-game.ts', 'tools/duo-battle/xy-room.ts']) expect(tests(file), file).toEqual(both);
+    const both = ['EK2A', 'EKJA'].flatMap((code) =>
+      ['pareja-xy', 'pareja-mas-xy', 'pareja-historia-xy', 'dificultad-xy', 'liga-xy', 'sala-liga-xy'].map((name) => `${code}:${name}`),
+    );
+    for (const file of [
+      'packages/engines/pokemon-gen6/src/duo-battle/duel.ts',
+      'tools/duo-battle/xy.ts',
+      'tools/duo-battle/xy-game.ts',
+      'tools/duo-battle/xy-room.ts',
+    ])
+      expect(tests(file), file).toEqual(both);
     expect(tests('packages/systems/3ds/src/own-memory.ts')).toEqual(expect.arrayContaining(['EK2A:pareja-xy', 'EKJA:pareja-xy']));
     for (const id of both) {
       expect(systemOf(id)).toBe('3ds');
@@ -70,18 +93,22 @@ describe('las pruebas que tocan', () => {
 
   test('las ayudas de Kalos se comprueban en X y en Y', () => {
     for (const id of ['EKJA:aids-xy', 'EK2A:aids-xy']) {
-      for (const file of ['party-care', 'repel', 'instant-text', 'map-file', 'game', 'readers', 'overworld/field']) expect(tests(`packages/engines/pokemon-gen6/src/${file}.ts`), file).toContain(id);
+      for (const file of ['party-care', 'repel', 'instant-text', 'map-file', 'game', 'readers', 'overworld/field'])
+        expect(tests(`packages/engines/pokemon-gen6/src/${file}.ts`), file).toContain(id);
       expect(tests('packages/systems/3ds/src/arm-finder.ts')).toContain(id);
       expect(tests('tools/n3ds/aids.ts')).toContain(id);
       expect(systemOf(id)).toBe('3ds');
     }
-    for (const file of ['map-file', 'wild/table', 'wild/special']) expect(tests(`packages/engines/pokemon-gen6/src/${file}.ts`), file).toEqual(['EK2A:n3ds', 'EK2A:aids-xy', 'EKJA:n3ds', 'EKJA:aids-xy']);
-    for (const file of ['party-care', 'repel']) expect(tests(`packages/families/pokemon/src/${file}.ts`), file).toEqual(expect.arrayContaining(['CPUS:ganar', 'EK2A:aids-xy', 'EKJA:aids-xy']));
+    for (const file of ['map-file', 'wild/table', 'wild/special'])
+      expect(tests(`packages/engines/pokemon-gen6/src/${file}.ts`), file).toEqual(['EK2A:n3ds', 'EK2A:aids-xy', 'EKJA:n3ds', 'EKJA:aids-xy']);
+    for (const file of ['party-care', 'repel'])
+      expect(tests(`packages/families/pokemon/src/${file}.ts`), file).toEqual(expect.arrayContaining(['CPUS:ganar', 'EK2A:aids-xy', 'EKJA:aids-xy']));
   });
 
   test('la partida de Kalos se comprueba en X y en Y', () => {
     for (const id of ['EKJA:story-xy', 'EK2A:story-xy']) {
-      for (const file of ['story/story', 'story/trainers', 'save-file', 'game', 'readers']) expect(tests(`packages/engines/pokemon-gen6/src/${file}.ts`), file).toContain(id);
+      for (const file of ['story/story', 'story/trainers', 'save-file', 'game', 'readers'])
+        expect(tests(`packages/engines/pokemon-gen6/src/${file}.ts`), file).toContain(id);
       expect(tests('packages/families/pokemon/src/story/story.ts')).toContain(id);
       expect(tests('tools/story/xy.ts')).toContain(id);
       expect(tests('tools/story/cli.ts')).toEqual(expect.arrayContaining([id, 'IPGS:story']));
@@ -100,7 +127,13 @@ describe('las pruebas que tocan', () => {
 
   test('el sonido de la GBA, solo con lo que lo cambia', () => {
     const both = ['BPES:sonido-gba', 'BPEE:sonido-gba'];
-    for (const file of ['packages/systems/gba/src/sound-pacing.ts', 'tools/sound/cli.ts', 'tools/core/mgba/patches/01-psg-slowdown.patch', 'apps/desktop/src/engine/sound-speed.ts']) expect(tests(file), file).toEqual(expect.arrayContaining(both));
+    for (const file of [
+      'packages/systems/gba/src/sound-pacing.ts',
+      'tools/sound/cli.ts',
+      'tools/core/mgba/patches/01-psg-slowdown.patch',
+      'apps/desktop/src/engine/sound-speed.ts',
+    ])
+      expect(tests(file), file).toEqual(expect.arrayContaining(both));
     expect(tests('packages/systems/gba/src/index.ts')).not.toContain(both[0]);
     for (const id of both) expect([systemOf(id), fromScratch(id), exists(id)]).toEqual(['gba', true, true]);
     expect(tests('tools/core/mgba/source.env')).toEqual(expect.arrayContaining(['BPES:gba', 'BPEE:estados-gba']));
@@ -108,9 +141,12 @@ describe('las pruebas que tocan', () => {
 
   test('la GBA, en las dos versiones de Esmeralda y sin partida: empieza de cero', () => {
     const both = ['BPES', 'BPEE'].flatMap((code) => ['gba', 'partida-gba', 'estados-gba', 'hora-gba'].map((name) => `${code}:${name}`));
-    for (const file of ['packages/systems/gba/src/index.ts', 'packages/adapters/libretro-desktop/src/mgba-memory.ts', 'tools/headless/plan-esmeralda.json']) expect(tests(file), file).toEqual(both);
-    for (const file of ['tools/gba-save/cli.ts', 'apps/desktop/src/engine/host.ts']) expect(tests(file), file).toEqual(expect.arrayContaining(['BPES:partida-gba', 'BPES:estados-gba', 'BPEE:partida-gba', 'BPEE:estados-gba']));
-    for (const file of ['packages/adapters/libretro-desktop/src/libretro.ts', 'tools/core/pinned-core.mjs']) expect(tests(file), file).toEqual(expect.arrayContaining([...both, ...WIDE]));
+    for (const file of ['packages/systems/gba/src/index.ts', 'packages/adapters/libretro-desktop/src/mgba-memory.ts', 'tools/headless/plan-esmeralda.json'])
+      expect(tests(file), file).toEqual(both);
+    for (const file of ['tools/gba-save/cli.ts', 'apps/desktop/src/engine/host.ts'])
+      expect(tests(file), file).toEqual(expect.arrayContaining(['BPES:partida-gba', 'BPES:estados-gba', 'BPEE:partida-gba', 'BPEE:estados-gba']));
+    for (const file of ['packages/adapters/libretro-desktop/src/libretro.ts', 'tools/core/pinned-core.mjs'])
+      expect(tests(file), file).toEqual(expect.arrayContaining([...both, ...WIDE]));
     for (const id of both) {
       expect(systemOf(id)).toBe('gba');
       expect(fromScratch(id)).toBe(true);
@@ -120,7 +156,14 @@ describe('las pruebas que tocan', () => {
 
   test('el motor de Esmeralda, jugando desde cero en las dos versiones', () => {
     const both = ['BPES:equipo-gba', 'BPEE:equipo-gba'];
-    for (const file of ['packages/engines/pokemon-gen3/src/readers.ts', 'packages/engines/pokemon-gen3/versions/emerald-es.json', 'packages/families/pokemon/src/gen3/pk3.ts', 'tools/emerald/player.ts', 'tools/overworld/gba.ts']) expect(tests(file), file).toEqual(both);
+    for (const file of [
+      'packages/engines/pokemon-gen3/src/readers.ts',
+      'packages/engines/pokemon-gen3/versions/emerald-es.json',
+      'packages/families/pokemon/src/gen3/pk3.ts',
+      'tools/emerald/player.ts',
+      'tools/overworld/gba.ts',
+    ])
+      expect(tests(file), file).toEqual(both);
     for (const id of both) expect([systemOf(id), fromScratch(id)]).toEqual(['gba', true]);
   });
 
@@ -129,11 +172,13 @@ describe('las pruebas que tocan', () => {
     expect(tests(gen4 + 'rematch/script.ts')).toEqual(got);
     expect(tests(gen4 + 'games/pt/rematch.ts')).toEqual(got);
     expect(tests(gen4 + 'testing/rematch-test.ts')).toEqual(got);
-    for (const file of ['rematch/script.ts', 'games/bw/rematch.ts', 'testing/rematch-test.ts']) expect(tests(gen5 + file)).toEqual(['IRBS:revancha', 'IRBS:revancha-mas']);
+    for (const file of ['rematch/script.ts', 'games/bw/rematch.ts', 'testing/rematch-test.ts'])
+      expect(tests(gen5 + file)).toEqual(['IRBS:revancha', 'IRBS:revancha-mas']);
   });
 
   test('los textos de la 5.ª, que también usa la 6.ª, en las dos', () => {
-    for (const file of ['msg.ts', 'text5.ts']) expect(tests('packages/families/pokemon/src/gen5/' + file)).toEqual(expect.arrayContaining(['IRBS:names', 'EK2A:n3ds']));
+    for (const file of ['msg.ts', 'text5.ts'])
+      expect(tests('packages/families/pokemon/src/gen5/' + file)).toEqual(expect.arrayContaining(['IRBS:names', 'EK2A:n3ds']));
   });
 
   test('una herramienta de pruebas se prueba a sí misma', () => {
@@ -170,8 +215,16 @@ test('todas las pruebas de las reglas existen', () => {
 
 describe('lo que no cambia el juego no lo prueba', () => {
   test.each([
-    'docs/herramientas.md', 'README.md', gen4 + 'exp-share/cap.test.ts', gen4 + 'test/fake-text.ts', 'packages/engines/pokemon-gen4/CLAUDE.md',
-    'apps/site/src/index.html', 'tools/harness/gate.mjs', 'tools/ready/choose.ts', '.github/workflows/ci.yml', 'tools/release/next.mjs',
+    'docs/herramientas.md',
+    'README.md',
+    gen4 + 'exp-share/cap.test.ts',
+    gen4 + 'test/fake-text.ts',
+    'packages/engines/pokemon-gen4/CLAUDE.md',
+    'apps/site/src/index.html',
+    'tools/harness/gate.mjs',
+    'tools/ready/choose.ts',
+    '.github/workflows/ci.yml',
+    'tools/release/next.mjs',
   ])('%s', (file) => {
     expect(choose([file])).toEqual({ tests: [], look: [] });
   });
@@ -191,11 +244,28 @@ test('ante la duda, de más: código que ninguna regla conoce pasa las pruebas g
 
 test('ningún archivo de código del motor, la consola o el emulador se queda sin prueba ni aviso', () => {
   const root = join(__dirname, '..', '..');
-  const files = execFileSync('git', ['ls-files', 'packages/engines', 'packages/systems', 'packages/core', 'packages/adapters', 'packages/families', 'packages/features', 'apps/desktop/src', 'apps/rooms-server/src'], { cwd: root, encoding: 'utf8' })
-    .split('\n').filter((f) => /\/(src|versions)\/.*\.(tsx?|json)$/.test(f) && !/\.test\.|\/test\/|testing\.ts$/.test(f));
+  const files = execFileSync(
+    'git',
+    [
+      'ls-files',
+      'packages/engines',
+      'packages/systems',
+      'packages/core',
+      'packages/adapters',
+      'packages/families',
+      'packages/features',
+      'apps/desktop/src',
+      'apps/rooms-server/src',
+    ],
+    { cwd: root, encoding: 'utf8' },
+  )
+    .split('\n')
+    .filter((f) => /\/(src|versions)\/.*\.(tsx?|json)$/.test(f) && !/\.test\.|\/test\/|testing\.ts$/.test(f));
   expect(files.length).toBeGreaterThan(200);
-  expect(files.filter((f) => {
-    const got = choose([f]);
-    return !got.tests.length && !got.look.length;
-  })).toEqual([]);
+  expect(
+    files.filter((f) => {
+      const got = choose([f]);
+      return !got.tests.length && !got.look.length;
+    }),
+  ).toEqual([]);
 });

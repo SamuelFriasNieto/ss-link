@@ -275,7 +275,10 @@ async function main() {
     }
   }
 
-  const wanted = wantedLeaders === undefined ? [] : (await test.leaders(reader)).filter((l) => wantedLeaders === 'todos' || wantedLeaders.split(',').includes(String(l.trainer)));
+  const wanted =
+    wantedLeaders === undefined
+      ? []
+      : (await test.leaders(reader)).filter((l) => wantedLeaders === 'todos' || wantedLeaders.split(',').includes(String(l.trainer)));
   if (wantedLeaders !== undefined && !wanted.length) throw new Error('Ese juego no tiene esos líderes');
   for (const leader of wanted) {
     now = `líder ${leader.trainer}`;
@@ -295,4 +298,7 @@ async function main() {
   return failed ? 1 : 0;
 }
 
-main().then((code) => process.exit(code), (err) => process.exit(exitCode(err)));
+main().then(
+  (code) => process.exit(code),
+  (err) => process.exit(exitCode(err)),
+);

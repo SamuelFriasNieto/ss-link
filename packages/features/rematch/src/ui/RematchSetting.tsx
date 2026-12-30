@@ -11,7 +11,12 @@ export function RematchSetting({ channel, locale }: { channel: UiChannel<Rematch
     <section>
       <h3>{t.title}</h3>
       <label>
-        <input type="checkbox" checked={msg?.on ?? false} disabled={!msg || msg.reason !== null} onChange={(e) => channel.post({ t: 'set', on: e.target.checked })} />
+        <input
+          type="checkbox"
+          checked={msg?.on ?? false}
+          disabled={!msg || msg.reason !== null}
+          onChange={(e) => channel.post({ t: 'set', on: e.target.checked })}
+        />
         {t.label}
       </label>
       {msg?.reason && <p>{msg.reason}.</p>}

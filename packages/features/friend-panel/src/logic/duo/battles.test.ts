@@ -106,7 +106,8 @@ class Room {
   }
   run(ms: number) {
     for (const end = now + ms; now < end; now += 16) {
-      for (const { to, msg } of this.mail.splice(0)) if (this.connected) this[to].battles.receive(this.ids[to === 'ana' ? 'samuel' : 'ana'], JSON.parse(JSON.stringify(msg)));
+      for (const { to, msg } of this.mail.splice(0))
+        if (this.connected) this[to].battles.receive(this.ids[to === 'ana' ? 'samuel' : 'ana'], JSON.parse(JSON.stringify(msg)));
       for (const side of [this.ana, this.samuel]) if (side.open) side.battles.frame();
     }
   }
@@ -126,7 +127,8 @@ class Side {
   open = true;
   battles: DuoBattles;
   constructor(room: Room, me: 'ana' | 'samuel', other: 'ana' | 'samuel', name: string) {
-    this.battles = new DuoBattles({ locale: 'es',
+    this.battles = new DuoBattles({
+      locale: 'es',
       duel: () => this.duel,
       settings: () => ({ difficulty: 'Hard', trainers: 0, bosses: null }),
       partner: () => (room.connected ? { id: room.ids[other], name } : null),
@@ -365,19 +367,33 @@ describe('el combate', () => {
   });
 
   test('al acabar cuenta la experiencia que ha ganado cada Pokémon de esta partida, con quien sube de nivel', () => {
-    const exp = [{ name: 'BAYLEEF', exp: 320, level: 17 }, { name: 'PIDGEY', exp: 160 }];
+    const exp = [
+      { name: 'BAYLEEF', exp: 320, level: 17 },
+      { name: 'PIDGEY', exp: 160 },
+    ];
     ana.duel.finish({ ...won, exp });
     room.run(50);
     samuel.duel.finish({ ...won, levels: [], exp: [] });
     room.run(200);
-    expect(ana.news).toEqual(['¡Habéis vencido a Roque! Ganas 144 Pokécuartos. BAYLEEF gana 320 puntos de experiencia y sube al nivel 17. PIDGEY gana 160 puntos de experiencia. Guarda la partida para conservarlo.']);
+    expect(ana.news).toEqual([
+      '¡Habéis vencido a Roque! Ganas 144 Pokécuartos. BAYLEEF gana 320 puntos de experiencia y sube al nivel 17. PIDGEY gana 160 puntos de experiencia. Guarda la partida para conservarlo.',
+    ]);
     expect(samuel.news).toEqual(['¡Habéis vencido a Roque! Ganas 144 Pokécuartos. Guarda la partida para conservarlo.']);
   });
 
   test('con dos Pokémon del mismo nombre, la subida de nivel va con el que la tuvo', () => {
-    ana.duel.finish({ ...won, levels: [{ name: 'RATTATA', level: 9 }], exp: [{ name: 'RATTATA', exp: 300 }, { name: 'RATTATA', exp: 40, level: 9 }] });
+    ana.duel.finish({
+      ...won,
+      levels: [{ name: 'RATTATA', level: 9 }],
+      exp: [
+        { name: 'RATTATA', exp: 300 },
+        { name: 'RATTATA', exp: 40, level: 9 },
+      ],
+    });
     room.run(200);
-    expect(ana.news).toEqual(['¡Habéis vencido a Roque! Ganas 144 Pokécuartos. RATTATA gana 300 puntos de experiencia. RATTATA gana 40 puntos de experiencia y sube al nivel 9. Guarda la partida para conservarlo.']);
+    expect(ana.news).toEqual([
+      '¡Habéis vencido a Roque! Ganas 144 Pokécuartos. RATTATA gana 300 puntos de experiencia. RATTATA gana 40 puntos de experiencia y sube al nivel 9. Guarda la partida para conservarlo.',
+    ]);
   });
 
   test('sin la experiencia de cada uno (otro motor), al perder cuenta solo quién sube de nivel', () => {
@@ -410,8 +426,15 @@ test('un movimiento sin hueco se pregunta, y la respuesta va al juego', () => {
 
 test('sin un juego que lo permita no se manda nada', () => {
   const sent: BattleMsg[] = [];
-  const battles = new DuoBattles({ locale: 'es', duel: () => null,
-    settings: () => ({ difficulty: 'Normal', trainers: null, bosses: null }), partner: () => ({ id: 'x', name: 'X' }), send: (_to, m) => void sent.push(m), always: { get: () => false, set: () => {} }, tell: () => {} });
+  const battles = new DuoBattles({
+    locale: 'es',
+    duel: () => null,
+    settings: () => ({ difficulty: 'Normal', trainers: null, bosses: null }),
+    partner: () => ({ id: 'x', name: 'X' }),
+    send: (_to, m) => void sent.push(m),
+    always: { get: () => false, set: () => {} },
+    tell: () => {},
+  });
   battles.frame();
   battles.receive('x', { v: 1, t: 'invite', battle: 'ab', trainers: [1], names: [] });
   expect(sent).toEqual([]);
@@ -709,7 +732,8 @@ describe('los dos ante el mismo miembro de la Liga (ADR 0057)', () => {
 
   test('la invitación lleva el miembro y si se ha ganado la Liga', () => {
     const sent: BattleMsg[] = [];
-    const battles = new DuoBattles({ locale: 'es',
+    const battles = new DuoBattles({
+      locale: 'es',
       duel: () => ana.duel,
       settings: () => ({ difficulty: 'Normal', trainers: null, bosses: null }),
       partner: () => ({ id: 's1', name: 'Samuel' }),
@@ -736,7 +760,8 @@ describe('esperar a la pareja que viene por la Liga y unirse desde fuera (ADR 00
 
   test('cuenta a la pareja los miembros que le quedan, y nada si no le queda ninguno', () => {
     const sent: BattleMsg[] = [];
-    const battles = new DuoBattles({ locale: 'es',
+    const battles = new DuoBattles({
+      locale: 'es',
       duel: () => samuel.duel,
       settings: () => ({ difficulty: 'Normal', trainers: null, bosses: null }),
       partner: () => ({ id: 'a1', name: 'Ana' }),

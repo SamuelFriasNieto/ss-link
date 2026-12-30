@@ -42,7 +42,19 @@ describe('los sitios del código de combate para capturar', () => {
       freeTail: AT.getPokemon + 0xb3a,
       exit: AT.getPokemon + 0xb96,
     });
-    for (const name of ['targetMenu', 'deleteBall', 'memoInBattle', 'partyAdd', 'findBox', 'placeInBox', 'dexCaughtInBattle', 'memo', 'caughtFlag', 'seenFlag'] as const) expect(pt[name], name).toBe(hgss[name]);
+    for (const name of [
+      'targetMenu',
+      'deleteBall',
+      'memoInBattle',
+      'partyAdd',
+      'findBox',
+      'placeInBox',
+      'dexCaughtInBattle',
+      'memo',
+      'caughtFlag',
+      'seenFlag',
+    ] as const)
+      expect(pt[name], name).toBe(hgss[name]);
     expect(findCatchSites(overlay({ form: 1, wrong: true }))).toBeNull();
   });
 
@@ -61,7 +73,19 @@ describe('los sitios del código de combate para capturar', () => {
       freeTail: AT.getPokemon + 0xad8,
       exit: AT.getPokemon + 0xb34,
     });
-    for (const name of ['targetMenu', 'deleteBall', 'memoInBattle', 'partyAdd', 'findBox', 'placeInBox', 'dexCaughtInBattle', 'memo', 'caughtFlag', 'seenFlag'] as const) expect(dp[name], name).toBe(hgss[name]);
+    for (const name of [
+      'targetMenu',
+      'deleteBall',
+      'memoInBattle',
+      'partyAdd',
+      'findBox',
+      'placeInBox',
+      'dexCaughtInBattle',
+      'memo',
+      'caughtFlag',
+      'seenFlag',
+    ] as const)
+      expect(dp[name], name).toBe(hgss[name]);
     expect(findCatchSites(overlay({ form: 2, wrong: true }))).toBeNull();
   });
 
@@ -114,6 +138,10 @@ describe('lo que se escribe en el código de combate', () => {
 
   test('el salto que abre la mochila va adonde iba el del juego', () => {
     const dp = findCatchSites(overlay({ form: 2 }))!;
-    expect(catchPatches(dp, labels).filter((p) => p.address === dp.bagBlock).map((p) => halves(p.bytes))).toEqual([[0xe020]]);
+    expect(
+      catchPatches(dp, labels)
+        .filter((p) => p.address === dp.bagBlock)
+        .map((p) => halves(p.bytes)),
+    ).toEqual([[0xe020]]);
   });
 });

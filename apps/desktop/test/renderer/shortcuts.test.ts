@@ -11,7 +11,8 @@ beforeEach(() => {
   sub = listenShortcuts(window, (s) => got.push(s));
 });
 afterEach(() => sub.dispose());
-const press = (code: string, init: KeyboardEventInit = {}, on: EventTarget = document.body) => on.dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true, ...init }));
+const press = (code: string, init: KeyboardEventInit = {}, on: EventTarget = document.body) =>
+  on.dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true, ...init }));
 
 test('coma y punto cambian la velocidad, y E intercambia las pantallas', () => {
   for (const code of ['Comma', 'Period', 'KeyE', 'KeyX']) press(code);

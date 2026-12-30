@@ -54,7 +54,8 @@ function all(data: string): void {
   const sav = join(data, 'saves', `${saveName(romPath)}.sav`);
   const read = (path: string) => (existsSync(path) ? readFileSync(path) : Buffer.alloc(0));
   /** Dónde aparece el jugador, dónde queda y la rutina del mapa. */
-  const play = (visit: Visit, mapLoop = '') => inOwnProcess<[opened: string, closed: string, mapLoop: string]>(__filename, romPath, outDir, visit, data, mapLoop);
+  const play = (visit: Visit, mapLoop = '') =>
+    inOwnProcess<[opened: string, closed: string, mapLoop: string]>(__filename, romPath, outDir, visit, data, mapLoop);
 
   const [, left, mapLoop] = play('nueva');
   const first = read(sav);

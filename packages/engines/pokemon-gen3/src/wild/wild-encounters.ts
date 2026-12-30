@@ -26,7 +26,7 @@ interface Save {
 /** Las seis casillas, con el mismo azar que el juego. Dos pueden ser la misma. */
 function feebasTiles(river: readonly Tile[], seed: number): Tile[] {
   const spots = new Set<number>();
-  for (let value = seed, found = 0; found < feebas.spots; ) {
+  for (let value = seed, found = 0; found < feebas.spots;) {
     value = (Math.imul(value, 1_103_515_245) + 12_345) >>> 0;
     const spot = (value >>> 16) % feebas.tiles || feebas.tiles;
     if (spot < feebas.first) continue;
@@ -41,10 +41,12 @@ const facility = (shares: ReadonlyMap<number, number>, monOf: (n: number) => Omi
   method: 'grass',
   variant: 'battle-facility',
   extra: 'battle-facility',
-  mons: byChance([...shares].flatMap(([n, chance]) => {
-    const mon = monOf(n);
-    return mon?.species ? [{ ...mon, chance, items: [] }] : []; // en el Frente no llevan nada
-  })),
+  mons: byChance(
+    [...shares].flatMap(([n, chance]) => {
+      const mon = monOf(n);
+      return mon?.species ? [{ ...mon, chance, items: [] }] : []; // en el Frente no llevan nada
+    }),
+  ),
 });
 
 /** `best`: el mejor nivel del equipo, del menor al mayor que puede ser. Solo cuenta en el nivel libre. */
@@ -77,13 +79,20 @@ function roamerGroups(data: WildData, groups: readonly WildGroup[], known?: { sp
   const level = known?.level ?? roaming.level;
   const mons = species.map((s) => ({ species: s, min: level, max: level, chance: 100 / species.length, items: data.itemsOf(s) }));
   const methods: readonly WildMethod[] = ['grass', 'surf'];
-  return methods.filter((method) => groups.some((g) => g.method === method)).map((method) => ({ method, variant: 'roaming', extra: 'roaming', rate: roaming.rate, mons }));
+  return methods
+    .filter((method) => groups.some((g) => g.method === method))
+    .map((method) => ({ method, variant: 'roaming', extra: 'roaming', rate: roaming.rate, mons }));
 }
 
 /** Las demás tablas de un mapa, juntas por método: cada una entera es de un evento distinto. */
 function eventGroups(tables: readonly WildGroup[][]): WildGroup[] {
   const all = tables.flat();
-  return [...new Set(all.map((g) => g.method))].map((method) => ({ method, variant: 'event', extra: 'event', mons: all.filter((g) => g.method === method).flatMap((g) => g.mons) }));
+  return [...new Set(all.map((g) => g.method))].map((method) => ({
+    method,
+    variant: 'event',
+    extra: 'event',
+    mons: all.filter((g) => g.method === method).flatMap((g) => g.mons),
+  }));
 }
 
 const swarmGroup = (mon: WildMon): WildGroup => ({ method: 'grass', variant: 'swarm', mons: [mon] });
@@ -115,7 +124,12 @@ function areasOf(data: WildData): WildArea[] {
   const { pyramid, pike } = data;
   const modes = [false, true];
   const rooms: WildArea[] = [
-    { mapId: facilities.pyramid.map, groups: pyramid ? modes.flatMap((open) => pyramid.modes[0].flatMap((_, round) => pyramid.floors.map((_, floor) => pyramidGroup(pyramid, floor, round, open, best)))) : [] },
+    {
+      mapId: facilities.pyramid.map,
+      groups: pyramid
+        ? modes.flatMap((open) => pyramid.modes[0].flatMap((_, round) => pyramid.floors.map((_, floor) => pyramidGroup(pyramid, floor, round, open, best))))
+        : [],
+    },
     { mapId: facilities.pike.map, groups: pike ? modes.flatMap((open) => pike.streaks.map((_, streak) => pikeGroup(pike, streak, open, best))) : [] },
   ];
   return [...maps, ...rooms].filter((area) => area.groups.length);
@@ -132,21 +146,28 @@ function saveReader(game: Game) {
     const mode = inBlock(game, saveBlock2, frontier.mode, 1);
     const open = ((mode?.getUint8(0) ?? 0) & 3) !== 0;
     const [floor, pike, pyramid] = [frontier.floor, frontier.pike + (open ? 2 : 0), frontier.pyramid + (open ? 2 : 0)].map((at) => half(saveBlock2, at));
-    if (cave === undefined || seed === undefined || !swarm || !roamer || !mode || floor === undefined || pike === undefined || pyramid === undefined) return unavailable(game.texts.cannotRead);
+    if (cave === undefined || seed === undefined || !swarm || !roamer || !mode || floor === undefined || pike === undefined || pyramid === undefined)
+      return unavailable(game.texts.cannotRead);
     const roamerSpecies = nationalSpecies3(roamer.getUint16(wild.roamer.species, true));
     const swarmSpecies = nationalSpecies3(swarm.getUint16(0, true));
     return {
       cave,
       seed,
-      outbreak: swarmSpecies === null ? null : {
-        map: (swarm.getUint8(wild.outbreak.group) << 8) | swarm.getUint8(wild.outbreak.map),
-        species: swarmSpecies,
-        level: swarm.getUint8(wild.outbreak.level),
-        chance: swarm.getUint8(wild.outbreak.chance),
-      },
-      roamer: roamer.getUint8(wild.roamer.active) && roamerSpecies !== null
-        ? { species: roamerSpecies, level: roamer.getUint8(wild.roamer.level) }
-        : roamer.getUint32(wild.roamer.pid, true) ? null : 'waiting',
+      outbreak:
+        swarmSpecies === null
+          ? null
+          : {
+              map: (swarm.getUint8(wild.outbreak.group) << 8) | swarm.getUint8(wild.outbreak.map),
+              species: swarmSpecies,
+              level: swarm.getUint8(wild.outbreak.level),
+              chance: swarm.getUint8(wild.outbreak.chance),
+            },
+      roamer:
+        roamer.getUint8(wild.roamer.active) && roamerSpecies !== null
+          ? { species: roamerSpecies, level: roamer.getUint8(wild.roamer.level) }
+          : roamer.getUint32(wild.roamer.pid, true)
+            ? null
+            : 'waiting',
       frontier: { open, floor, pike, pyramid },
     };
   });
@@ -169,7 +190,8 @@ export function wildEncounters(game: Game, rom: Cartridge): WildEncounters {
     const team = party.read();
     const level = Math.max(facilities.lowest, ...(isUnavailable(team) ? [] : team.mons.filter((m) => !m.egg).map((m) => m.level)));
     const best: [number, number] = [level, level];
-    if (mapId === map) return data.pyramid && floor < data.pyramid.floors.length ? [pyramidGroup(data.pyramid, floor, Math.floor(pyramid / wins) % rounds, open, best)] : [];
+    if (mapId === map)
+      return data.pyramid && floor < data.pyramid.floors.length ? [pyramidGroup(data.pyramid, floor, Math.floor(pyramid / wins) % rounds, open, best)] : [];
     if (mapId === facilities.pike.map) return data.pike ? [pikeGroup(data.pike, facilities.pike.streaks.filter((most) => pike > most).length, open, best)] : [];
     return [];
   };
@@ -188,7 +210,13 @@ export function wildEncounters(game: Game, rom: Cartridge): WildEncounters {
       const current = tables[save.cave] ?? tables[0];
       const { outbreak, roamer } = save;
       const groups: WildGroup[] = [];
-      const swarm = outbreak?.map === mapId && { species: outbreak.species, min: outbreak.level, max: outbreak.level, chance: outbreak.chance, items: data.itemsOf(outbreak.species) };
+      const swarm = outbreak?.map === mapId && {
+        species: outbreak.species,
+        min: outbreak.level,
+        max: outbreak.level,
+        chance: outbreak.chance,
+        items: data.itemsOf(outbreak.species),
+      };
       groups.push(...(swarm ? current.map((g) => (g.method === 'grass' ? withSwarm(g, swarm) : g)) : current));
       const possible = data.outbreaks.get(mapId);
       const other = possible && (!swarm || possible.species !== swarm.species) && { ...swarmGroup(possible), active: false };
@@ -197,7 +225,8 @@ export function wildEncounters(game: Game, rom: Cartridge): WildEncounters {
       if (roamer) {
         const map = view(game, game.version.roamerMap, 2);
         const active = roamer !== 'waiting' && map?.u8(game.version.roamerMap) === mapId >> 8 && map.u8(game.version.roamerMap + 1) === (mapId & 0xff);
-        if (active || data.roamerMaps.has(mapId)) groups.push(...roamerGroups(data, current, roamer === 'waiting' ? undefined : roamer).map((g) => ({ ...g, active })));
+        if (active || data.roamerMaps.has(mapId))
+          groups.push(...roamerGroups(data, current, roamer === 'waiting' ? undefined : roamer).map((g) => ({ ...g, active })));
       }
       groups.push(...eventGroups(tables.filter((t) => t !== current)), ...frontierGroup(data, mapId, save.frontier));
       return { period: null, groups };

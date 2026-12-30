@@ -87,8 +87,15 @@ describe('los movimientos por nivel', () => {
 
   test('los de la especie, por su número de la Pokédex, con sus datos', async () => {
     // Torchic: el 255 de la nacional y el 280 del juego.
-    const cartridge = new FakeCartridge().learnset(280, [[1, 33], [10, 52], [43, 354]])
-      .move(33, TACKLE, 'Embiste con|todo el cuerpo.').move(52, [40, 10, 100, 25], 'Ascuas.').move(354, [140, 14, 90, 5], 'Baja el Ataque Esp.');
+    const cartridge = new FakeCartridge()
+      .learnset(280, [
+        [1, 33],
+        [10, 52],
+        [43, 354],
+      ])
+      .move(33, TACKLE, 'Embiste con|todo el cuerpo.')
+      .move(52, [40, 10, 100, 25], 'Ascuas.')
+      .move(354, [140, 14, 90, 5], 'Baja el Ataque Esp.');
     const moves = await capability(cartridge.rom, LEARNSETS).of(255, 0);
     expect(moves).toEqual([
       { id: 33, level: 1, type: 'normal', category: 'physical', power: 35, accuracy: 95, pp: 35, description: 'Embiste con todo el cuerpo.' },
@@ -98,11 +105,26 @@ describe('los movimientos por nivel', () => {
   });
 
   test('el físico y el especial van por el tipo; sin potencia es de estado, y la que no es fija o no falla no se enseña', async () => {
-    const cartridge = new FakeCartridge().learnset(1, [[1, 247], [1, 45], [1, 90], [1, 174], [1, 44]])
-      .move(247, [80, 7, 100, 15], 'a').move(45, [0, 0, 100, 40], 'b').move(90, [1, 4, 30, 5], 'c').move(174, [0, 9, 0, 10], 'd').move(44, [60, 17, 100, 25], 'e');
+    const cartridge = new FakeCartridge()
+      .learnset(1, [
+        [1, 247],
+        [1, 45],
+        [1, 90],
+        [1, 174],
+        [1, 44],
+      ])
+      .move(247, [80, 7, 100, 15], 'a')
+      .move(45, [0, 0, 100, 40], 'b')
+      .move(90, [1, 4, 30, 5], 'c')
+      .move(174, [0, 9, 0, 10], 'd')
+      .move(44, [60, 17, 100, 25], 'e');
     const moves = await capability(cartridge.rom, LEARNSETS).of(1, 0);
     expect(moves?.map((m) => [m.type, m.category, m.power, m.accuracy])).toEqual([
-      ['ghost', 'physical', 80, 100], ['normal', 'status', null, 100], ['ground', 'physical', null, 30], ['unknown', 'status', null, null], ['dark', 'special', 60, 100],
+      ['ghost', 'physical', 80, 100],
+      ['normal', 'status', null, 100],
+      ['ground', 'physical', null, 30],
+      ['unknown', 'status', null, null],
+      ['dark', 'special', 60, 100],
     ]);
   });
 
@@ -114,10 +136,19 @@ describe('los movimientos por nivel', () => {
   });
 
   test('si falla la lectura de un movimiento, no se queda con la lista a medias', async () => {
-    const cartridge = new FakeCartridge().learnset(1, [[1, 33], [7, 52]]).move(33, TACKLE, 'a').move(52, [40, 10, 100, 25], 'b');
+    const cartridge = new FakeCartridge()
+      .learnset(1, [
+        [1, 33],
+        [7, 52],
+      ])
+      .move(33, TACKLE, 'a')
+      .move(52, [40, 10, 100, 25], 'b');
     const ember = cartridge.table('moveData', 0) + 52 * 12;
     let broken = true;
-    const learnsets = capability({ read: (at, size) => (broken && at === ember ? Promise.reject(new Error('disco')) : cartridge.rom.read(at, size)) }, LEARNSETS);
+    const learnsets = capability(
+      { read: (at, size) => (broken && at === ember ? Promise.reject(new Error('disco')) : cartridge.rom.read(at, size)) },
+      LEARNSETS,
+    );
     expect(await learnsets.of(1, 0)).toBeNull();
     broken = false;
     expect((await learnsets.of(1, 0))?.map((m) => m.id)).toEqual([33, 52]);
@@ -187,7 +218,8 @@ describe('los iconos', () => {
 
 test('sin la ROM, lo dice', () => {
   const { capabilities } = sessionOf(new FakeGame()).ctx;
-  for (const key of [GAME_TEXT, SPRITES, LEARNSETS] as Key<unknown>[]) expect(capabilities.get(key)).toEqual({ unavailable: true, reason: 'No se puede leer la ROM' });
+  for (const key of [GAME_TEXT, SPRITES, LEARNSETS] as Key<unknown>[])
+    expect(capabilities.get(key)).toEqual({ unavailable: true, reason: 'No se puede leer la ROM' });
 });
 
 describe('seguir muchos punteros a la vez', () => {
@@ -201,7 +233,14 @@ describe('seguir muchos punteros a la vez', () => {
     cartridge.halves(0x20, [0x4321]);
     cartridge.bytes.set([0xcd, 0xab], 0x1fff);
     const rom = new Cartridge(cartridge.rom, versions[0]);
-    expect(await rom.gather(words([at(0x10), at(0x20), at(0x1fff), 0, at(cartridge.bytes.length), at(0x0300_0000)]))).toEqual([0x1234, 0x4321, 0xabcd, null, null, null]);
+    expect(await rom.gather(words([at(0x10), at(0x20), at(0x1fff), 0, at(cartridge.bytes.length), at(0x0300_0000)]))).toEqual([
+      0x1234,
+      0x4321,
+      0xabcd,
+      null,
+      null,
+      null,
+    ]);
     expect(cartridge.reads).toBe(2); // el primer trozo, y el de detrás de la ROM
   });
 

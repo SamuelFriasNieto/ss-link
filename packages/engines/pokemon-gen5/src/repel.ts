@@ -17,7 +17,13 @@ const SHAPE = {
   same: Array.from({ length: TABLE.size - TABLE.slots }, (_, i) => TABLE.slots + i),
 };
 
-export function gameRepel(locale: Locale, { memory, region }: { memory: Memory; region: string }, version: VersionData, live: LiveMap, rom: RomReader | undefined): GameRepel {
+export function gameRepel(
+  locale: Locale,
+  { memory, region }: { memory: Memory; region: string },
+  version: VersionData,
+  live: LiveMap,
+  rom: RomReader | undefined,
+): GameRepel {
   const { bytes, u32 } = memoryReader(memory, region);
   const store = rom && romStore(rom);
   /** Las de un mapa: una, o una por estación. En las dos ROM, dos estaciones con los mismos huecos tienen las mismas tasas: basta con comparar los huecos. */

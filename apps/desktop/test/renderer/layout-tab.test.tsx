@@ -28,7 +28,15 @@ test('la columna entera se oculta también desde aquí', () => {
 test('cada panel se quita y se vuelve a poner, y también lo que lleva dentro', () => {
   const now = show({ hiddenPanels: ['chat'] });
   expect(screen.getAllByRole('checkbox').map((b) => b.closest('label')!.textContent)).toEqual([
-    'Mostrar la columna', 'Dónde estás', 'Rival en combate', 'Salvajes', 'Objetos', 'Repelente', 'Sala', 'Tu equipo', 'Chat',
+    'Mostrar la columna',
+    'Dónde estás',
+    'Rival en combate',
+    'Salvajes',
+    'Objetos',
+    'Repelente',
+    'Sala',
+    'Tu equipo',
+    'Chat',
   ]);
   expect(box('Chat').checked).toBe(false);
   fireEvent.click(box('Objetos'));

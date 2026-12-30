@@ -11,7 +11,18 @@ export function fakeLayout(from = 0x02030000): Record<BattleFunction, number> {
 }
 
 /** Las que en Diamante son otro código que en HG/SS y que en Platino, medidas en `ADAS` (#274): su huella es la última de la lista. */
-export const DIAMOND_PRINTS: readonly BattleFunction[] = ['netId', 'isConnected', 'sendRoom', 'packetSize', 'newSetup', 'music', 'encounterTask', 'blackout', 'setMove', 'createTrainerMon'];
+export const DIAMOND_PRINTS: readonly BattleFunction[] = [
+  'netId',
+  'isConnected',
+  'sendRoom',
+  'packetSize',
+  'newSetup',
+  'music',
+  'encounterTask',
+  'blackout',
+  'setMove',
+  'createTrainerMon',
+];
 
 /** La huella de una función en esa forma. En Diamante, las que no son suyas son las de Platino. */
 function printOf(name: BattleFunction, form: number) {
@@ -35,13 +46,24 @@ export function writeFakeCode(
   };
   /** La constante del `ldr rX, [pc, …]` que hay en `at`. */
   const literal = (at: number, half: number, value: number) => put32(((at + 4) & ~3) + (half & 0xff) * 4, value);
-  const prints = Object.fromEntries((Object.keys(PRINTS) as BattleFunction[]).map((n) => [n, printOf(n, form).print.split(' ')])) as Record<BattleFunction, string[]>;
+  const prints = Object.fromEntries((Object.keys(PRINTS) as BattleFunction[]).map((n) => [n, printOf(n, form).print.split(' ')])) as Record<
+    BattleFunction,
+    string[]
+  >;
   for (const name of Object.keys(PRINTS) as BattleFunction[]) {
     if (skip.includes(name)) continue;
     prints[name].forEach((h, i) => {
       const at = layout[name] + i * 2;
       if (h !== '....') put16(at, parseInt(h, 16));
-      else if (prints[name].slice(0, i).reverse().findIndex((x) => x !== '....') % 2 <= 0) call(at, 0x02000100);
+      else if (
+        prints[name]
+          .slice(0, i)
+          .reverse()
+          .findIndex((x) => x !== '....') %
+          2 <=
+        0
+      )
+        call(at, 0x02000100);
     });
   }
   const at = (name: BattleFunction, half: number) => layout[name] + half * 2;
@@ -68,7 +90,8 @@ export function writeFakeCode(
 const inForm = <T>(options: readonly T[], form: number): T => options[form] ?? options[options.length - 1];
 
 /** Dónde está escrito a qué tarea pasa el encuentro de andar que hay en `walkEncounter`. */
-export const wildTaskAt = (walkEncounter: number, form = 0): number => ((walkEncounter + inForm(wildPrints(0).walkEncounter, form).reads + 4) & ~3) + (form ? 3 : 4) * 4;
+export const wildTaskAt = (walkEncounter: number, form = 0): number =>
+  ((walkEncounter + inForm(wildPrints(0).walkEncounter, form).reads + 4) & ~3) + (form ? 3 : 4) * 4;
 
 /** Las funciones de los salvajes en pareja, de mentira: `Task_WildEncounter`, la que la crea al andar, con su literal, y las otras. */
 export function writeFakeWildCode(
@@ -78,7 +101,10 @@ export function writeFakeWildCode(
   { pointsTo = at.wildTask | 1, form = 0, part = 21 } = {},
 ): void {
   const prints = wildPrints(part);
-  for (const name of ['wildTask', 'walkEncounter', 'createMon', 'roamers'] as const) inForm<{ print: string }>(prints[name], form).print.split(' ').forEach((h, i) => h !== '....' && put16(at[name] + i * 2, parseInt(h, 16)));
+  for (const name of ['wildTask', 'walkEncounter', 'createMon', 'roamers'] as const)
+    inForm<{ print: string }>(prints[name], form)
+      .print.split(' ')
+      .forEach((h, i) => h !== '....' && put16(at[name] + i * 2, parseInt(h, 16)));
   put16(at.walkEncounter + inForm(prints.walkEncounter, form).reads, form ? 0x4903 : 0x4904);
   put32(wildTaskAt(at.walkEncounter, form), pointsTo);
 }
@@ -114,7 +140,14 @@ export function fakeBattleOverlay({ skip = null as keyof typeof CATCH_AT | null,
   call(CATCH_AT.itemInput + fns.itemInput.reads.aim.at, 0x02253de0);
   call(CATCH_AT.getPokemon + fns.getPokemon.reads.deleteBall.at, 0x02233f0c);
   const sites = fns.getPokemon.reads;
-  for (const [name, to] of [['memoInBattle', 0x02256814], ['partyAdd', 0x02074524], ['findBox', 0x02073d54], ['placeInBox', 0x02073bfc], ['dexCaughtInBattle', 0x0223c330]] as const) call(CATCH_AT.getPokemon + sites[name].at, to);
+  for (const [name, to] of [
+    ['memoInBattle', 0x02256814],
+    ['partyAdd', 0x02074524],
+    ['findBox', 0x02073d54],
+    ['placeInBox', 0x02073bfc],
+    ['dexCaughtInBattle', 0x0223c330],
+  ] as const)
+    call(CATCH_AT.getPokemon + sites[name].at, to);
   // Las que se llaman desde esas: los datos de entrenador y las marcas de la Pokédex.
   call(0x02256814 + sites.memoInBattle.follow.memo, 0x020720fc);
   call(0x0223c330 + 0x38, 0x0202a434);
@@ -122,7 +155,6 @@ export function fakeBattleOverlay({ skip = null as keyof typeof CATCH_AT | null,
   if (wrong) put(CATCH_AT.getPokemon + fns.getPokemon.reads.caught.at, [0x4770]);
   return { base: BASE, code };
 }
-
 
 /** La mochila de mentira (el trozo 8), con la llamada que cuenta el equipo. */
 export const BAG_OVERLAY_BASE = 0x0221be60;

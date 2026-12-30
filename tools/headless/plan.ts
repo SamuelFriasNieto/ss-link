@@ -32,7 +32,15 @@ interface PlanOptions {
 
 const ACTIONS = ['wait', 'press', 'touch', 'shot', 'dump', 'save', 'instantText'] as const;
 /** Claves permitidas en cada tipo de paso, además de la propia acción. */
-const MODIFIERS: Record<(typeof ACTIONS)[number], string[]> = { wait: [], press: ['frames', 'after'], touch: ['frames', 'after'], shot: [], dump: [], save: [], instantText: [] };
+const MODIFIERS: Record<(typeof ACTIONS)[number], string[]> = {
+  wait: [],
+  press: ['frames', 'after'],
+  touch: ['frames', 'after'],
+  shot: [],
+  dump: [],
+  save: [],
+  instantText: [],
+};
 const UNTIL_KEYS = ['press', 'frames', 'after', 'max'];
 /** Un paso andando: con un toque más corto, el personaje solo se gira. */
 const STEP_FRAMES = 24;
@@ -105,7 +113,8 @@ export function parsePlan(json: unknown, options?: PlanOptions): (PlanStep | Unt
       const times = { frames: frames as number, after: after as number };
       if (action === 'touch') {
         const at = step.touch;
-        if (!Array.isArray(at) || at.length !== 2 || !at.every((v, i) => isCount(v) && v < screen[i])) throw new Error(`${where}: touch debe ser [x, y] en la pantalla de abajo (${screen.join(' × ')})`);
+        if (!Array.isArray(at) || at.length !== 2 || !at.every((v, i) => isCount(v) && v < screen[i]))
+          throw new Error(`${where}: touch debe ser [x, y] en la pantalla de abajo (${screen.join(' × ')})`);
         return { touch: [at[0], at[1]], ...times };
       }
       if (typeof step.press !== 'string') throw new Error(`${where}: press debe ser texto, p. ej. "A" o "A+B"`);

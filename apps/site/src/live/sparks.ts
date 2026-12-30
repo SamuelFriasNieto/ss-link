@@ -45,7 +45,10 @@ export function burst(at: Point, color: Color, pixel: number): void {
     const angle = (i / 10) * 2 * Math.PI;
     const far = size * (4 + (i % 3) * 2.2);
     el.animate(
-      [{ transform: `translate(${at.x}px, ${at.y}px)` }, { transform: `translate(${at.x + Math.cos(angle) * far}px, ${at.y + Math.sin(angle) * far}px) scale(0)` }],
+      [
+        { transform: `translate(${at.x}px, ${at.y}px)` },
+        { transform: `translate(${at.x + Math.cos(angle) * far}px, ${at.y + Math.sin(angle) * far}px) scale(0)` },
+      ],
       { duration: 520, easing: 'cubic-bezier(.1, .7, .3, 1)', fill: 'both' },
     ).onfinish = () => el.remove();
   }

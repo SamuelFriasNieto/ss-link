@@ -64,7 +64,8 @@ export const en: Texts = {
     taken: (name) => `${name} already has a partner in their save`,
     ended: (name) => `${name} ended the partnership`,
     settingsChanged: (name) => `${name} changed the settings for your next duo battle.`,
-    news: (name, bosses, got) => `${name} beat ${list(bosses)}: ${got.length ? `you get ${list(got)}` : 'it counts in your save too'}. Save your game to keep it.`,
+    news: (name, bosses, got) =>
+      `${name} beat ${list(bosses)}: ${got.length ? `you get ${list(got)}` : 'it counts in your save too'}. Save your game to keep it.`,
   },
 
   battle: {
@@ -75,7 +76,8 @@ export const en: Texts = {
     askFirst: 'Ask me first',
     joinWild: "Join my partner's wild battles",
     awaits: (name, names) => `${name} is waiting for you before ${names.join(' and ') || 'a member of the League'}.`,
-    awaitsMore: "When you get there, you'll fight by their side. If you join from here, you get the experience and the prize money, but your League doesn't advance, and if you lose you go back to the Pokémon Center.",
+    awaitsMore:
+      "When you get there, you'll fight by their side. If you join from here, you get the experience and the prize money, but your League doesn't advance, and if you lose you go back to the Pokémon Center.",
     joinFromHere: 'Join from here',
     asked: {
       title: 'Duo battle!',
@@ -129,7 +131,8 @@ export const en: Texts = {
     explain: 'Explain what is shared before asking',
     soloLevelsMore:
       "Only your opponents' levels go up. The highest level on your team is used. The game works out the prize money from the level of the Trainer's last Pokémon, so you earn more when fighting alone.",
-    duoLevelsMore: "Only your opponents' levels go up. The highest level among the Pokémon each player brings to the battle is taken, and the lower of the two is used.",
+    duoLevelsMore:
+      "Only your opponents' levels go up. The highest level among the Pokémon each player brings to the battle is taken, and the lower of the two is used.",
   },
 
   challenge: {

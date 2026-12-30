@@ -47,14 +47,21 @@ test('el sitio y la franja, y cada especie del primer método con sus tipos, sus
   const rod = screen.getByRole('button', { name: 'Caña Vieja' });
   expect(rod.querySelectorAll('.mon-sprite')).toHaveLength(1); // plegado ya se ve qué sale
   fireEvent.click(rod);
-  expect(within(screen.getByRole('list', { name: 'Caña Vieja' })).getAllByRole('listitem').map((r) => r.textContent)).toEqual(['MagikarpAguaNv. 10100 %']);
+  expect(
+    within(screen.getByRole('list', { name: 'Caña Vieja' }))
+      .getAllByRole('listitem')
+      .map((r) => r.textContent),
+  ).toEqual(['MagikarpAguaNv. 10100 %']);
 });
 
 test('los tipos y los puntos de esfuerzo, los de la generación del juego', () => {
   const { ch, send } = channel();
   render(<WildPanel locale="es" channel={ch} shows={() => undefined} />);
   send({ ...ROUTE, groups: [{ method: 'grass', mons: [183, 684].map((species) => ({ species, min: 5, max: 5, chance: 50, items: [] })) }] });
-  const rows = () => within(screen.getByRole('list', { name: 'Hierba' })).getAllByRole('listitem').map((r) => r.textContent);
+  const rows = () =>
+    within(screen.getByRole('list', { name: 'Hierba' }))
+      .getAllByRole('listitem')
+      .map((r) => r.textContent);
   expect(rows()[0]).toBe('MarillAguaNv. 550 %');
   send({ t: 'names', moves: null, abilities: null, items: null, generation: 6 });
   expect(rows()).toEqual(['MarillAguaHadaNv. 550 %', 'SwirlixHadaNv. 550 %']);
@@ -93,7 +100,12 @@ test('lo que cambia unos huecos (enjambre, Pokéradar…) va aparte, y dice si e
   });
   expect(screen.getByRole('heading', { level: 3 }).textContent).toBe('Hierba');
   expect(screen.getAllByRole('button').map((h) => h.textContent)).toEqual([
-    'Caña Vieja', 'Hierba · Enjambre (hoy)', 'Hierba · Enjambre (hoy no)', 'Hierba · Pokéradar', 'Hierba · Pokémon del día (hoy)', 'Hierba · Otros',
+    'Caña Vieja',
+    'Hierba · Enjambre (hoy)',
+    'Hierba · Enjambre (hoy no)',
+    'Hierba · Pokéradar',
+    'Hierba · Pokémon del día (hoy)',
+    'Hierba · Otros',
   ]);
   fireEvent.click(screen.getByRole('button', { name: 'Hierba · Pokéradar' }));
   expect(within(screen.getByRole('list', { name: 'Hierba · Pokéradar' })).getAllByRole('listitem')).toHaveLength(1);
@@ -105,7 +117,12 @@ test('la Poké Ball de cada especie: llena si está capturada, hueca si solo se 
   const marks = () =>
     within(screen.getByRole('list', { name: 'Hierba' }))
       .getAllByRole('listitem')
-      .map((r) => within(r).queryByRole('img', { name: /Capturado|Visto/ })?.getAttribute('aria-label') ?? null);
+      .map(
+        (r) =>
+          within(r)
+            .queryByRole('img', { name: /Capturado|Visto/ })
+            ?.getAttribute('aria-label') ?? null,
+      );
   send({ ...ROUTE, dex: { caught: [16], seen: [16, 161] } });
   expect(marks()).toEqual(['Capturado', 'Visto']);
   send({ ...ROUTE, dex: { caught: [], seen: [16] } });
@@ -118,7 +135,14 @@ test('pide los sprites de las especies', () => {
   const { ch, asked, send } = channel();
   render(<WildPanel locale="es" channel={ch} shows={() => undefined} />);
   send(ROUTE);
-  expect(asked).toContainEqual({ t: 'sprites', looks: [{ species: 16, form: 0, egg: false }, { species: 161, form: 0, egg: false }, { species: 129, form: 0, egg: false }] });
+  expect(asked).toContainEqual({
+    t: 'sprites',
+    looks: [
+      { species: 16, form: 0, egg: false },
+      { species: 161, form: 0, egg: false },
+      { species: 129, form: 0, egg: false },
+    ],
+  });
 });
 
 test('sin sitio ni franja, solo el título', () => {
@@ -139,10 +163,24 @@ test('los métodos y las estaciones de Blanco y Negro, y una probabilidad con de
   const { ch, send } = channel();
   render(<WildPanel locale="es" channel={ch} shows={() => undefined} />);
   send({
-    place: 'Ruta 6', period: 'winter', dex: null,
-    groups: (['dark-grass', 'shaking-grass', 'dust-cloud', 'bridge-shadow', 'rippling-surf', 'rippling-rod'] as const).map((method) => ({ method, mons: [{ species: 585, min: 22, max: 24, chance: 0.6, items: [] }] })),
+    place: 'Ruta 6',
+    period: 'winter',
+    dex: null,
+    groups: (['dark-grass', 'shaking-grass', 'dust-cloud', 'bridge-shadow', 'rippling-surf', 'rippling-rod'] as const).map((method) => ({
+      method,
+      mons: [{ species: 585, min: 22, max: 24, chance: 0.6, items: [] }],
+    })),
   });
-  for (const name of ['Invierno', 'Hierba oscura', 'Hierba que se mueve', 'Nube de polvo', 'Sombra en el puente', 'Surf en las ondas', 'Supercaña en las ondas']) expect(screen.getByText(name)).toBeTruthy();
+  for (const name of [
+    'Invierno',
+    'Hierba oscura',
+    'Hierba que se mueve',
+    'Nube de polvo',
+    'Sombra en el puente',
+    'Surf en las ondas',
+    'Supercaña en las ondas',
+  ])
+    expect(screen.getByText(name)).toBeTruthy();
   expect(screen.getAllByText('0,6 %').length).toBeGreaterThan(0);
 });
 
@@ -162,7 +200,11 @@ test('sin salvajes que enseñar (aún no hay mapa), no enseña nada', () => {
 });
 
 /** La fila de una especie, en el mapa o en lo buscado. */
-const row = (name: string) => screen.getAllByText(name).map((e) => e.closest<HTMLElement>('.wild-mon, .wild-species')).find(Boolean)!;
+const row = (name: string) =>
+  screen
+    .getAllByText(name)
+    .map((e) => e.closest<HTMLElement>('.wild-mon, .wild-species'))
+    .find(Boolean)!;
 const click = (e: Element) => (fireEvent.pointerDown(e), fireEvent.click(e));
 
 describe('los datos de una especie, al pulsarla', () => {
@@ -206,7 +248,13 @@ describe('el buscador', () => {
   const AREAS: WildPanelMessage = {
     t: 'areas',
     areas: [
-      { place: 'Ruta 45', groups: [{ method: 'grass', period: 'night', mons: [{ species: 207, min: 23, max: 25, chance: 30, items: [] }] }, { method: 'grass', period: 'day', mons: [{ species: 74, min: 23, max: 23, chance: 100, items: [] }] }] },
+      {
+        place: 'Ruta 45',
+        groups: [
+          { method: 'grass', period: 'night', mons: [{ species: 207, min: 23, max: 25, chance: 30, items: [] }] },
+          { method: 'grass', period: 'day', mons: [{ species: 74, min: 23, max: 23, chance: 100, items: [] }] },
+        ],
+      },
       { place: null, groups: [{ method: 'grass', variant: 'swarm', mons: [{ species: 207, min: 9, max: 9, chance: 40, items: [{ item: 155, chance: 5 }] }] }] },
     ],
   };
@@ -218,13 +266,22 @@ describe('el buscador', () => {
     return { ...c, type };
   };
 
-  const rowsOf = (species: string) => within(screen.getByRole('list', { name: species })).getAllByRole('listitem').map((li) => li.textContent);
+  const rowsOf = (species: string) =>
+    within(screen.getByRole('list', { name: species }))
+      .getAllByRole('listitem')
+      .map((li) => li.textContent);
 
   test('el sitio donde estás va el primero, y lo dice', () => {
     const { send, type } = open();
     type('gligar');
     const groups = (chance: number) => [{ method: 'grass' as const, mons: [{ species: 207, min: 2, max: 2, chance, items: [] }] }];
-    send({ t: 'areas', areas: [{ place: 'Ruta 45', groups: groups(30) }, { place: 'Ruta 29', groups: groups(5) }] });
+    send({
+      t: 'areas',
+      areas: [
+        { place: 'Ruta 45', groups: groups(30) },
+        { place: 'Ruta 29', groups: groups(5) },
+      ],
+    });
     expect(rowsOf('Gligar')).toEqual(['Ruta 29Estás aquíHierbaNv. 25 %', 'Ruta 45HierbaNv. 230 %']);
   });
 
@@ -232,7 +289,18 @@ describe('el buscador', () => {
     const { send, type } = open();
     type('gligar');
     const mons = [{ species: 207, min: 2, max: 2, chance: 30, items: [] }];
-    send({ t: 'areas', areas: [{ place: 'Ruta 45', groups: [{ method: 'grass', mons }, { method: 'surf', mons }] }] });
+    send({
+      t: 'areas',
+      areas: [
+        {
+          place: 'Ruta 45',
+          groups: [
+            { method: 'grass', mons },
+            { method: 'surf', mons },
+          ],
+        },
+      ],
+    });
     expect(rowsOf('Gligar')).toHaveLength(2);
     expect(screen.getByText('En 1 sitio')).toBeTruthy();
   });
@@ -249,7 +317,10 @@ describe('el buscador', () => {
     const { send, type } = open();
     type('gligar');
     const groups = (chance: number) => [{ method: 'grass' as const, mons: [{ species: 207, min: 2, max: 2, chance, items: [] }] }];
-    send({ t: 'areas', areas: [...Array.from({ length: 50 }, (_, i) => ({ place: `Sitio ${i}`, groups: groups(30) })), { place: 'Ruta 29', groups: groups(5) }] });
+    send({
+      t: 'areas',
+      areas: [...Array.from({ length: 50 }, (_, i) => ({ place: `Sitio ${i}`, groups: groups(30) })), { place: 'Ruta 29', groups: groups(5) }],
+    });
     expect(rowsOf('Gligar')).toHaveLength(40);
     expect(rowsOf('Gligar')[0]).toContain('Ruta 29Estás aquí');
   });
@@ -312,7 +383,16 @@ describe('el buscador', () => {
 });
 
 describe('lo que aprende cada especie', () => {
-  const learned = (level: number, id: number) => ({ id, level, type: 'normal' as const, category: 'status' as const, power: null, accuracy: null, pp: 40, description: `Descripción ${id}.` });
+  const learned = (level: number, id: number) => ({
+    id,
+    level,
+    type: 'normal' as const,
+    category: 'status' as const,
+    power: null,
+    accuracy: null,
+    pp: 40,
+    description: `Descripción ${id}.`,
+  });
   const moves = () => screen.getByRole('button', { name: 'Movimientos que aprende' });
   const open = () => {
     const c = channel();
@@ -404,10 +484,17 @@ describe('en inglés', () => {
     expect(screen.getByText('Type at least two letters.')).toBeTruthy();
     type('pidgey');
     expect(screen.getByText('Reading the maps…')).toBeTruthy();
-    const area = (place: string | null, chance: number) => ({ place, groups: [{ method: 'surf' as const, mons: [{ species: 16, min: 2, max: 2, chance, items: [] }] }] });
+    const area = (place: string | null, chance: number) => ({
+      place,
+      groups: [{ method: 'surf' as const, mons: [{ species: 16, min: 2, max: 2, chance, items: [] }] }],
+    });
     send({ t: 'areas', areas: [area('Ruta 29', 5), area(null, 5), area(null, 7.5)] });
     expect(screen.getByText('In 2 places')).toBeTruthy();
-    expect(within(screen.getByRole('list', { name: 'Pidgey' })).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Ruta 29You are hereSurfLv. 25%', 'Unnamed placeSurfLv. 25–7.5%']);
+    expect(
+      within(screen.getByRole('list', { name: 'Pidgey' }))
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual(['Ruta 29You are hereSurfLv. 25%', 'Unnamed placeSurfLv. 25–7.5%']);
     send({ t: 'areas', areas: [area('Ruta 29', 5)] });
     expect(screen.getByText('In 1 place')).toBeTruthy();
     send({ t: 'areas', areas: Array.from({ length: 42 }, (_, i) => area(`Route ${i}`, 5)) });
@@ -428,7 +515,16 @@ describe('lo que hay que pedir', () => {
     at: { x: 10, y: 10 },
     groups: [
       ROUTE.groups[0],
-      { method: 'any-rod', variant: 'special-tiles', tiles: [{ x: 10, y: 30 }, { x: 10, y: 10 }, { x: 13, y: 9 }], mons: [mon(349)] },
+      {
+        method: 'any-rod',
+        variant: 'special-tiles',
+        tiles: [
+          { x: 10, y: 30 },
+          { x: 10, y: 10 },
+          { x: 13, y: 9 },
+        ],
+        mons: [mon(349)],
+      },
       { method: 'grass', variant: 'roaming', extra: 'roaming', rate: 25, active: true, mons: [mon(381)] },
       { method: 'grass', variant: 'event', extra: 'event', mons: [mon(179)] },
     ],
@@ -453,7 +549,12 @@ describe('lo que hay que pedir', () => {
   test('cada cosa se pide por separado, y se recuerda', () => {
     const { unmount } = show();
     options();
-    expect(screen.getAllByRole('checkbox').map((c) => c.parentElement!.textContent)).toEqual(['Todo', 'Casillas exactas', 'Pokémon errantes', 'Pokémon de eventos']);
+    expect(screen.getAllByRole('checkbox').map((c) => c.parentElement!.textContent)).toEqual([
+      'Todo',
+      'Casillas exactas',
+      'Pokémon errantes',
+      'Pokémon de eventos',
+    ]);
     fireEvent.click(box('Pokémon errantes'));
     expect(titles()).toEqual(['Cualquier caña · En unas casillas', 'Hierba · Errante (está aquí) (25 %)', 'Enseñar también']);
     expect(box('Todo').checked).toBe(false);
@@ -467,7 +568,11 @@ describe('lo que hay que pedir', () => {
     options();
     fireEvent.click(box('Casillas exactas'));
     fireEvent.click(screen.getByRole('button', { name: /Cualquier caña/ }));
-    expect(within(screen.getByRole('list', { name: 'Casillas' })).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['aquí', '1 paso arriba, 3 pasos a la derecha', '20 pasos abajo']);
+    expect(
+      within(screen.getByRole('list', { name: 'Casillas' }))
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual(['aquí', '1 paso arriba, 3 pasos a la derecha', '20 pasos abajo']);
   });
 
   test('«Todo» pide y quita lo de este juego, sin tocar lo de otro', () => {

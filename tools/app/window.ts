@@ -3,7 +3,10 @@ import type { InputState } from '@ss-link/core';
 import type { GameReading } from '../../apps/desktop/src/engine/reading';
 import type { Driven } from '../../apps/desktop/src/renderer/drive';
 
-type Reply = { result?: { result?: { value?: unknown }; data?: string; exceptionDetails?: { text: string; exception?: { description?: string } } }; error?: { message: string } };
+type Reply = {
+  result?: { result?: { value?: unknown }; data?: string; exceptionDetails?: { text: string; exception?: { description?: string } } };
+  error?: { message: string };
+};
 export type Answer = Extract<Driven, { frame: number }> & { game: GameReading };
 
 /** Lo que puede tardar una orden. La más larga juega unos segundos, y con el PC cargado va mucho más lento. */
@@ -11,11 +14,17 @@ const TIMEOUT_MS = 120_000;
 
 /** Corre en la ventana: pulsa el botón que lleva ese texto, o dice cuáles hay. */
 function clickIn(wanted: string): string | null {
-  const name = (e: Element) => [(e as HTMLElement).innerText, e.getAttribute('aria-label'), e.getAttribute('title')].map((t) => t?.replace(/\s+/g, ' ').trim() ?? '');
+  const name = (e: Element) =>
+    [(e as HTMLElement).innerText, e.getAttribute('aria-label'), e.getAttribute('title')].map((t) => t?.replace(/\s+/g, ' ').trim() ?? '');
   const seen = Array.from(document.querySelectorAll('button, [role=button], a, label, summary')).filter((e) => e.getClientRects().length > 0);
   const same = (a: string, b: string) => a.localeCompare(b, 'es', { sensitivity: 'accent' }) === 0;
-  const target = seen.find((e) => name(e).some((t) => same(t, wanted))) ?? seen.find((e) => name(e).some((t) => t.toLowerCase().includes(wanted.toLowerCase())));
-  if (!target) return `no hay ningún botón «${wanted}». Hay: ${seen.map((e) => name(e).find(Boolean)).filter(Boolean).join(' · ')}`;
+  const target =
+    seen.find((e) => name(e).some((t) => same(t, wanted))) ?? seen.find((e) => name(e).some((t) => t.toLowerCase().includes(wanted.toLowerCase())));
+  if (!target)
+    return `no hay ningún botón «${wanted}». Hay: ${seen
+      .map((e) => name(e).find(Boolean))
+      .filter(Boolean)
+      .join(' · ')}`;
   if ((target as HTMLButtonElement).disabled) return `el botón «${wanted}» está desactivado`;
   (target as HTMLElement).click();
   return null;
