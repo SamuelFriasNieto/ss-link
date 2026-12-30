@@ -6,7 +6,17 @@ import { type GameVersion, loadVersions, type Table } from '../versions';
 const BASE = 0x0800_0000;
 const SIZE = 0x20_0000;
 /** Donde la cabecera de los datos lleva cada puntero. */
-const HEADER = { icons: 0x138, iconPalettes: 0x13c, palettes: 0x140, moves: 0x148, abilities: 0x1c0, items: 0x1c8, moveData: 0x1cc } as const;
+const HEADER = { icons: 0x138, iconPalettes: 0x13c, palettes: 0x140, moves: 0x148, abilities: 0x1c0, species: 0x1bc, items: 0x1c8, moveData: 0x1cc } as const;
+
+type Slot = readonly [min: number, max: number, species: number];
+/** Los salvajes de un mapa. Los números de las especies son los del juego. */
+export interface FakeWild {
+  map: number;
+  land?: readonly Slot[];
+  water?: readonly Slot[];
+  rocks?: readonly Slot[];
+  rods?: readonly Slot[];
+}
 
 export class FakeCartridge {
   readonly bytes = new Uint8Array(SIZE);
@@ -104,6 +114,95 @@ export class FakeCartridge {
     this.pointer(this.table('icons', 440 * 4) + index * 4, at);
     this.bytes[this.table('iconPalettes', 440) + index] = palette;
     return this;
+  }
+
+  /** Lo que lleva una especie salvaje. `internal`: el número que le da el juego. */
+  held(internal: number, common: number, rare: number): this {
+    const at = this.table('species', 412 * 28) + internal * 28;
+    this.halves(at + 0x0c, [common, rare]);
+    return this;
+  }
+
+  halves(at: number, values: readonly number[]): void {
+    values.forEach((v, i) => this.view.setUint16(at + i * 2, v, true));
+  }
+
+  /** Una lista de huecos (nivel menor, mayor y especie del juego) y lo que lleva a ella; con menos de los que toca, se repite el último. */
+  private slots(count: number, list: readonly Slot[]): number {
+    const at = this.room(count * 4);
+    for (let i = 0; i < count; i++) {
+      const [min, max, species] = list[Math.min(i, list.length - 1)];
+      this.bytes.set([min, max], at + i * 4);
+      this.halves(at + i * 4 + 2, [species]);
+    }
+    const info = this.room(8);
+    this.bytes[info] = 20;
+    this.pointer(info + 4, at);
+    return info;
+  }
+
+  /** Los salvajes de los mapas, en su orden. Una lista que falte es que ahí no salen. */
+  wild(rows: readonly FakeWild[], table: 'wild' | 'pyramidWild' | 'pikeWild' = 'wild'): this {
+    const at = this.table(table, (rows.length + 1) * 20);
+    rows.forEach(({ map, land, water, rocks, rods }, i) => {
+      const row = at + i * 20;
+      this.bytes.set([map >> 8, map & 0xff], row);
+      [land && this.slots(12, land), water && this.slots(5, water), rocks && this.slots(5, rocks), rods && this.slots(10, rods)].forEach((info, n) => info && this.pointer(row + 4 + n * 4, info));
+    });
+    this.bytes.set([0xff, 0xff], at + rows.length * 20);
+    return this;
+  }
+
+  outbreaks(rows: readonly { species: number; level: number; map: number }[]): this {
+    const at = this.table('outbreaks', rows.length * 12);
+    rows.forEach(({ species, level, map }, i) => {
+      this.halves(at + i * 12, [species]);
+      this.bytes.set([level, map], at + i * 12 + 10);
+    });
+    return this;
+  }
+
+  roamerRoutes(sets: readonly (readonly number[])[]): this {
+    const at = this.table('roamerRoutes', (sets.length + 1) * 6);
+    this.bytes.fill(0xff, at, at + (sets.length + 1) * 6);
+    sets.forEach((set, i) => this.bytes.set(set, at + i * 6));
+    return this;
+  }
+
+  /** Las listas de la Pirámide o del Pike, con doce bytes por Pokémon (especie del juego y nivel). Devuelve dónde está la lista de listas. */
+  lists(lists: readonly (readonly (readonly [species: number, level: number])[])[], at = this.room(lists.length * 4)): number {
+    const size = 12;
+    lists.forEach((mons, i) => {
+      const list = this.room(mons.length * size);
+      mons.forEach(([species, level], n) => {
+        this.halves(list + n * size, [species]);
+        this.bytes[list + n * size + 2] = level;
+      });
+      this.pointer(at + i * 4, list);
+    });
+    return at;
+  }
+
+  /** El dibujo de un mapa ya puesto con `map`: lo que hace cada casilla. */
+  ground(group: number, map: number, width: number, behaviors: readonly number[]): this {
+    const header = this.follow(this.follow(this.table('maps', 0) + group * 4) + map * 4);
+    const [layout, blocks, first, second, one, two] = [24, behaviors.length * 2, 24, 24, 512 * 2, 512 * 2].map((size) => this.room(size));
+    this.pointer(header, layout);
+    this.view.setUint32(layout, width, true);
+    this.view.setUint32(layout + 4, behaviors.length / width, true);
+    [blocks, first, second].forEach((to, i) => this.pointer(layout + 12 + i * 4, to));
+    this.pointer(first + 16, one);
+    this.pointer(second + 16, two);
+    // El dibujo de cada casilla es el número de lo que hace, y los pares, de la segunda lista.
+    behaviors.forEach((b, i) => {
+      this.halves(blocks + i * 2, [(b % 2 ? b : 512 + b) | 0x3000]);
+      this.halves((b % 2 ? one : two) + b * 2, [b | 0x1000]);
+    });
+    return this;
+  }
+
+  private follow(at: number): number {
+    return this.view.getUint32(at, true) - BASE;
   }
 
   /** Los colores de una paleta, de 15 bits. */

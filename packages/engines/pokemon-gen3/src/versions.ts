@@ -24,6 +24,8 @@ export const ADDRESSES = [
   'battlers',
   /** El número de los dos entrenadores rivales. */
   'opponents',
+  /** El mapa donde está el errante. No va en la partida: al abrirla no está en ninguno hasta que se cambia de mapa. */
+  'roamerMap',
 ] as const;
 export type Address = (typeof ADDRESSES)[number];
 
@@ -39,6 +41,16 @@ export const TABLES = [
   'maps',
   /** Los sitios del mapa de la región. */
   'places',
+  /** Los salvajes de cada mapa. */
+  'wild',
+  /** Los brotes masivos que puede haber. */
+  'outbreaks',
+  /** Las rutas por las que se mueve el errante. */
+  'roamerRoutes',
+  /** De la Pirámide Batalla: qué hueco sale en cada piso y, según el nivel del reto, qué Pokémon es ese hueco en cada ronda. */
+  'pyramidWild', 'pyramidOpen', 'pyramid50',
+  /** De la sala de los salvajes del Pike Batalla: con qué probabilidad sale cada uno y a qué nivel. */
+  'pikeWild', 'pikeMons',
 ] as const;
 export type Table = (typeof TABLES)[number];
 

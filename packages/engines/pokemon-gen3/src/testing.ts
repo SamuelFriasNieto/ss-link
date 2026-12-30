@@ -56,3 +56,25 @@ export function swapEmeraldTrainer(rom: Uint8Array, id: number, by: number): voi
   const table = new DataView(rom.buffer, rom.byteOffset).getUint32(TRAINERS.namedAt, true) - 0x0800_0000;
   rom.copyWithin(table + id * TRAINERS.row, table + by * TRAINERS.row, table + (by + 1) * TRAINERS.row);
 }
+
+/** Para comprobar `WILD_ENCOUNTERS`: con qué se lleva el juego a otro sitio y se provoca lo que casi nunca pasa. */
+export const emeraldWild = {
+  /** El puntero al segundo bloque, y en él, el bit que hace que al continuar se siga en otro mapa, y la clave de las cantidades de la bolsa. */
+  block2: 0x03005d90,
+  elsewhere: { at: 0x09, bit: 0x01 },
+  key: 0xac,
+  /** En el primero, ese mapa (grupo, número, ninguna puerta y la casilla), el objeto de Select y los objetos clave. */
+  destination: 0x0c,
+  registered: 0x496,
+  keyItems: 0x5d8,
+  /** La variable de la Cueva Cambiante, el brote, y el errante con dónde está. */
+  cave: 0x1418,
+  outbreak: 0x2b90,
+  roamer: 0x31dc,
+  roamerMap: 0x0203bc86,
+  /** Lo que hace el juego a la vez: dieciséis, con su rutina, si está en marcha y, en `step`, por dónde va. */
+  tasks: { at: 0x03005e00, size: 0x28, count: 16, active: 4, step: 8 },
+  /** Con la caña, el paso en el que hay que tirar. */
+  bite: 7,
+  oldRod: 262,
+} as const;

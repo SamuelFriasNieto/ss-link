@@ -1,6 +1,6 @@
 import type { Locale, UiChannel } from '@ss-link/core';
 import { machineMove, type MapItem, type MapItemKind } from '@ss-link/family-pokemon';
-import { Fold, type Shows, useGameNames, useShows } from '@ss-link/family-pokemon/ui';
+import { Fold, type Shows, stepsTo, type Tile, useGameNames, useShows, wayTo } from '@ss-link/family-pokemon/ui';
 import { useEffect, useState } from 'react';
 import type { ItemPanelMessage, ItemsMsg } from '../messages';
 import { type Texts, texts } from '../texts';
@@ -25,26 +25,25 @@ function saveNameHidden(on: boolean): void {
   }
 }
 
-type At = { x: number; y: number };
-const steps = (item: MapItem, at: At | null) => (at && item.x !== null && item.y !== null ? Math.abs(item.x - at.x) + Math.abs(item.y - at.y) : null);
+/** La casilla de un objeto, si se sabe. */
+const tileOf = ({ x, y }: MapItem): Tile | null => (x !== null && y !== null ? { x, y } : null);
+const steps = (item: MapItem, at: Tile | null) => {
+  const tile = tileOf(item);
+  return at && tile && stepsTo(at, tile);
+};
 
-/** Desde la derecha y en el sentido del reloj: en el mapa, la `y` crece hacia abajo. */
-const WAYS = ['right', 'downRight', 'down', 'downLeft', 'left', 'upLeft', 'up', 'upRight'] as const;
-function whereIs(t: Texts, item: MapItem, at: At | null): string {
+function whereIs(locale: Locale, t: Texts, item: MapItem, at: Tile | null): string {
   if (item.taken) return t.taken;
-  if (item.x === null || item.y === null) return item.kind === 'gift' ? t.gift : '';
-  const n = steps(item, at);
-  if (at === null || n === null) return '';
-  if (n === 0) return t.here;
-  const turn = Math.round(Math.atan2(item.y - at.y, item.x - at.x) / (Math.PI / 4));
-  return t.steps(n, t.ways[WAYS[(turn + 8) % 8]]);
+  const tile = tileOf(item);
+  if (!tile) return item.kind === 'gift' ? t.gift : '';
+  return at ? wayTo(locale, at, tile) : '';
 }
 
 /** Cuántos se ven sin abrir nada. */
 const NEAR = 2;
 
 /** Primero los que quedan y, de ellos, los más cercanos; los que no se sabe dónde están, detrás. */
-const inOrder = (items: MapItem[], at: At | null) =>
+const inOrder = (items: MapItem[], at: Tile | null) =>
   items.toSorted((a, b) => Number(a.taken) - Number(b.taken) || (steps(a, at) ?? Number.MAX_SAFE_INTEGER) - (steps(b, at) ?? Number.MAX_SAFE_INTEGER));
 
 /**
@@ -88,7 +87,7 @@ export function ItemPanel({ channel, locale, shows }: { channel: UiChannel<ItemP
             {inOrder(own, at).map((i, n) => (
               <li key={n} className={i.taken ? 'map-item taken' : 'map-item'}>
                 <span className="mon-name">{hiddenName(i) ? '???' : nameOf(i)}</span>
-                <span className="map-item-where">{whereIs(t, i, at)}</span>
+                <span className="map-item-where">{whereIs(locale, t, i, at)}</span>
               </li>
             ))}
           </ul>
@@ -114,7 +113,7 @@ export function ItemPanel({ channel, locale, shows }: { channel: UiChannel<ItemP
       {near.map((i, n) => (
         <p key={n} className="near-item">
           <b>{hiddenName(i) ? t.hiddenItem : nameOf(i)}</b>
-          <span>{whereIs(t, i, at)}</span>
+          <span>{whereIs(locale, t, i, at)}</span>
         </p>
       ))}
       <Fold title={t.allItems(left.length, items.length)}>{details}</Fold>

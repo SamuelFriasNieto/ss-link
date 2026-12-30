@@ -30,12 +30,25 @@ export const program = {
   place: { at: 0x00, size: 6, x: 0, y: 2, group: 4, map: 5 },
   /** En el segundo bloque: un bit por especie, por su número de la Pokédex nacional. */
   dex: { size: 52, caught: 0x28, seen: 0x5c },
+  /** Lo que cambia los salvajes, en el primer bloque. */
+  wild: {
+    /** Qué tabla tiene la Cueva Cambiante. */
+    cave: 0x1418,
+    /** El brote masivo que hay, y en el mismo trozo, su mapa (número y grupo), su nivel y su probabilidad. Sin especie, no hay. */
+    outbreak: { at: 0x2b90, size: 0x12, map: 2, group: 3, level: 4, chance: 0x11 },
+    /** De donde salen las casillas de Feebas: el número al azar de la moda de Pueblo Azuliza. */
+    feebasSeed: 0x2e6a,
+    /** El errante. El PID es cero hasta que sale, y al capturarlo o debilitarlo deja de estar activo. */
+    roamer: { at: 0x31dc, size: 0x14, pid: 4, species: 8, level: 0x0c, active: 0x13 },
+  },
+  /** El Frente de Batalla, en el segundo bloque: el nivel del reto (0, el 50; 1, el libre), el piso, y la racha en cada nivel. */
+  frontier: { mode: 0xca9, floor: 0xcb2, pike: 0xe04, pyramid: 0xe1a },
 } as const;
 
 /** Las tablas de la ROM, iguales de forma en todas las versiones. */
 export const cartridge = {
   /** Al principio de la ROM, el juego lleva una cabecera con punteros a sus datos, para otros programas. Dónde está cada uno. */
-  tables: { icons: 0x138, iconPalettes: 0x13c, palettes: 0x140, moves: 0x148, abilities: 0x1c0, items: 0x1c8, moveData: 0x1cc },
+  tables: { icons: 0x138, iconPalettes: 0x13c, palettes: 0x140, moves: 0x148, species: 0x1bc, abilities: 0x1c0, items: 0x1c8, moveData: 0x1cc },
   /** Los nombres: cuántos hay, lo que ocupa cada fila y, al principio de ella, lo que ocupa el nombre con su final. */
   names: {
     move: { table: 'moves', count: 355, row: 13, width: 13 },
@@ -50,6 +63,39 @@ export const cartridge = {
   map: { section: 0x14 },
   /** Los sitios: cuántos hay y, en su fila, el puntero al nombre. */
   place: { count: 213, row: 8, name: 4 },
+  /** Los datos de las especies: cuántas hay y, en su fila, los dos objetos que puede llevar una salvaje. */
+  species: { count: 412, row: 28, items: 0x0c },
+  /**
+   * Los salvajes: lo que ocupa la fila de un mapa, con un puntero por cada lista de `lists`. Los huecos de cada una, con su
+   * probabilidad, van repartidos por métodos.
+   */
+  wild: {
+    row: 20,
+    lists: [
+      [['grass', [20, 20, 10, 10, 10, 10, 5, 5, 4, 4, 1, 1]]],
+      [['surf', [60, 30, 5, 4, 1]]],
+      [['rock-smash', [60, 30, 5, 4, 1]]],
+      [['old-rod', [70, 30]], ['good-rod', [60, 20, 20]], ['super-rod', [40, 40, 15, 4, 1]]],
+    ],
+  },
+  /** Los brotes: la fila lleva la especie, el nivel y el número del mapa, que es del grupo 0. */
+  outbreaks: { count: 5, row: 12, level: 10, map: 11, chance: 50 },
+  /** Las rutas del errante: en cada fila, un mapa del grupo 0 y los de al lado. Una entera sin mapas (0xFF) es el final. */
+  roamer: { row: 6, max: 32, level: 40, rate: 25, species: [380, 381] },
+  /** Feebas: en qué mapa, y cómo se eligen sus casillas entre las de agua. Las primeras no valen, porque no se llega a ellas. */
+  feebas: { species: 349, map: 0x0022, min: 20, max: 25, chance: 50, spots: 6, first: 4, tiles: 447, water: 0x15 },
+  /** El dibujo de un mapa: sus medidas, sus casillas y las dos listas de lo que hace cada una; la segunda, desde `second`. */
+  layout: { width: 0, height: 4, blocks: 12, tilesets: [16, 20], behaviors: 16, second: 512, id: 0x3ff },
+  /** Las salas con salvajes propios. En las dos, la lista de cada Pokémon lleva la especie y, detrás, su nivel. */
+  facilities: {
+    mon: 12,
+    /** En el nivel libre se cuenta con el mejor del equipo, y como poco con este. */
+    lowest: 60,
+    /** Hay pisos y rondas; se cambia de ronda cada tantas victorias. En los huecos va el puesto en la lista, desde el 1. */
+    pyramid: { map: 0x1a1a, floors: 7, rounds: 20, wins: 7, spread: 5 },
+    /** Hay cuatro listas de tres Pokémon, según la racha. En los huecos va la especie. */
+    pike: { map: 0x1a27, mons: 3, streaks: [280, 560, 840] },
+  },
   /** Cada paleta de los iconos es un puntero y una etiqueta. */
   paletteRow: 8,
 } as const;

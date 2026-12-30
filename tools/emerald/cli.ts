@@ -2,7 +2,7 @@
 // equipo y la Pokédex (que esté Torchic) y la posición, contra la memoria del juego y sin saltos en ningún fotograma. También,
 // que los datos con los que se confirma una ROM modificada (`usedAt`) son los de esta. Por el camino deja
 // tres partidas de prueba: `inicial.sav` (recién elegido el inicial), `hierba.sav` y `entrenador.sav` (sin que la haya visto).
-// Con la última y con `hierba.sav` comprueba después los combates (`battle.ts`).
+// Con la última comprueba después los combates (`battle.ts`), y con `hierba.sav`, los salvajes (`wild.ts`).
 // Uso (desde la raíz): pnpm --filter @ss-link/tools emerald -- <rom> <carpeta-salida>
 // Las capturas `ficha-*.png` son para comparar a ojo lo que se imprime con lo que enseña el juego.
 import { isUnavailable } from '@ss-link/core';
@@ -14,6 +14,7 @@ import { checkBattles } from './battle';
 import { check, openGame, ready } from './game';
 import { Player } from './player';
 import { checkIcons, checkRom } from './rom';
+import { checkWild } from './wild';
 
 /** Los mapas del camino, por su grupo y su número. */
 const MAP = {
@@ -97,6 +98,7 @@ async function main() {
     throw new Error(`${(err as Error).message}. Mira parado.png`, { cause: err });
   }
   await checkBattles(romPath, outDir);
+  await checkWild(romPath, outDir);
   console.log(`fotogramas: ${read.total} · sin posición, antes de empezar: ${read.none}`);
 }
 
