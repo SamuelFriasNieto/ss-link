@@ -30,3 +30,29 @@ export function setEmeraldTeam(emu: Memory, team: readonly PartyMon[]): void {
   emu.write('main', emeraldPlay.party, bytes);
   emu.write('main', emeraldPlay.partyCount, Uint8Array.of(team.length));
 }
+
+/** Para comprobar `BATTLE` con lo que el juego usa para otra cosa: los datos de cada combatiente y el texto que enseña. */
+export const emeraldBattle = {
+  /** Cuántos combatientes hay: los datos de los demás son de un combate anterior. */
+  count: 0x0202406c,
+  /** Los cuatro combatientes, con lo que ocupa cada uno, sus PS y su PID. */
+  battlers: 0x02024084,
+  battler: { size: 0x58, hp: 0x28, pid: 0x48 },
+  /** El último texto del combate. */
+  text: { at: 0x02022e2c, size: 300 },
+  /** En el primer bloque de la partida, los personajes del mapa: lo que ocupa cada uno, su número, su casilla, cómo se mueve y hasta dónde ve. */
+  people: { at: 0xc70, size: 24, count: 64, id: 0, x: 4, y: 6, movement: 9, sight: 14 },
+  /** En el mismo bloque, la octava medalla: con ella obedece cualquiera. */
+  lastBadge: { at: 0x137d, bit: 0x40 },
+  /** Cómo se mueve el que se queda quieto mirando arriba o abajo. */
+  looking: { UP: 7, DOWN: 8 },
+} as const;
+
+/** En la ROM, donde el código nombra la tabla de entrenadores, y lo que ocupa cada uno. */
+const TRAINERS = { namedAt: 0x03587c, row: 0x28 };
+
+/** Pone los datos de un entrenador (nombre, equipo y si lucha en doble) en el lugar de otro. Cambia `rom`. */
+export function swapEmeraldTrainer(rom: Uint8Array, id: number, by: number): void {
+  const table = new DataView(rom.buffer, rom.byteOffset).getUint32(TRAINERS.namedAt, true) - 0x0800_0000;
+  rom.copyWithin(table + id * TRAINERS.row, table + by * TRAINERS.row, table + (by + 1) * TRAINERS.row);
+}

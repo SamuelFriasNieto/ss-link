@@ -2,18 +2,16 @@
 // equipo y la Pokédex (que esté Torchic) y la posición, contra la memoria del juego y sin saltos en ningún fotograma. También,
 // que los datos con los que se confirma una ROM modificada (`usedAt`) son los de esta. Por el camino deja
 // tres partidas de prueba: `inicial.sav` (recién elegido el inicial), `hierba.sav` y `entrenador.sav` (sin que la haya visto).
+// Con la última y con `hierba.sav` comprueba después los combates (`battle.ts`).
 // Uso (desde la raíz): pnpm --filter @ss-link/tools emerald -- <rom> <carpeta-salida>
 // Las capturas `ficha-*.png` son para comparar a ojo lo que se imprime con lo que enseña el juego.
-import { openEmulator } from '@ss-link/adapter-libretro-desktop';
-import { identifyRom, isUnavailable, type Key, MEMORY, PortRegistry, ROM, startSession, type Unavailable, type VideoFrame } from '@ss-link/core';
+import { isUnavailable } from '@ss-link/core';
 import { type GameNames, natureInfo, PARTY, type PartyMon, GAME_TEXT, LEARNSETS, POKEDEX, POSITION, speciesName, SPRITES } from '@ss-link/family-pokemon';
-import { gbaSystem } from '@ss-link/system-gba';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { romFile } from '../../apps/desktop/src/engine/rom-file';
-import { png } from '../headless/png';
 import { plugins } from '../systems';
+import { checkBattles } from './battle';
+import { check, openGame, ready } from './game';
 import { Player } from './player';
 import { checkIcons, checkRom } from './rom';
 
@@ -40,44 +38,16 @@ if (!outArg) {
 }
 const [romPath, outDir] = [resolve(from, romArg), resolve(from, outArg)];
 
-function check(what: string, ok: boolean): void {
-  if (!ok) throw new Error(`Mal: ${what}`);
-}
-
 const describe = (m: PartyMon, names: GameNames) =>
   `${m.nickname} (${speciesName(m.species)}) Nv. ${m.level} PS ${m.hp}/${m.maxHp} · ${natureInfo(m.nature, 'es')?.name} · ${names.ability(m.ability)} · ${m.moves.map((move) => `${names.move(move.id)} ${move.pp}`).join(', ')}`;
 
 async function main() {
   mkdirSync(outDir, { recursive: true });
-  const work = mkdtempSync(join(tmpdir(), 'ss-esmeralda-'));
-  process.on('exit', () => {
-    try {
-      rmSync(work, { recursive: true, force: true });
-    } catch {
-      // El núcleo puede tener aún algo abierto.
-    }
-  });
-  const rom = romFile(romPath);
-  const id = await identifyRom(rom, romPath, plugins);
-  if (id?.match?.level !== 'exact') throw new Error('No es una versión conocida de Pokémon Esmeralda');
-  const { match } = id;
+  const { emu, rom, match, capability, image, shot } = await openGame(romPath, outDir);
+  if (match.level !== 'exact') throw new Error('No es una versión conocida de Pokémon Esmeralda');
   // Con la huella exacta, `identifyRom` no lo pregunta.
   check('el programa no nombra las direcciones donde dicen los datos (usedAt)', (await plugins.engines.find((e) => e.id === match.engineId)?.confirm?.(match, rom)) === true);
-  console.log(`${id.match.label} (${id.match.level})`);
-
-  const emu = openEmulator(gbaSystem, resolve(__dirname, '..', '..', 'cores'), { system: work, save: work });
-  let frame: VideoFrame | null = null;
-  emu.onVideo((f) => (frame = { ...f, rgba: f.rgba.slice() }));
-  emu.load(null, romPath);
-  const ports = new PortRegistry();
-  ports.set(MEMORY, emu);
-  ports.set(ROM, rom);
-  const { ctx } = startSession(id, plugins, ports);
-  const ready = <T>(value: T | Unavailable): T => {
-    if (isUnavailable(value)) throw new Error(`El motor no lo lee: ${value.reason}`);
-    return value;
-  };
-  const capability = <T>(key: Key<T>) => ready(ctx.capabilities.get(key));
+  console.log(`${match.label} (${match.level})`);
   const [party, position, dex] = [capability(PARTY), capability(POSITION), capability(POKEDEX)];
   const [text, sprites] = [capability(GAME_TEXT), capability(SPRITES)];
   const { names, places } = await checkRom({ text, sprites, learnsets: capability(LEARNSETS) }, Object.values(MAP), outDir);
@@ -99,7 +69,6 @@ async function main() {
     check(`la posición salta de ${JSON.stringify(last)} a ${JSON.stringify(now)}`, moved <= 2 && left >= SHORTEST_STAY && Object.values(MAP).includes(now.mapId));
     last = { ...now, since: last?.mapId === now.mapId ? last.since : read.total };
   });
-  const shot = (name: string) => frame && png(join(outDir, `${name}.png`), frame);
 
   /** Lo que lee el motor ahora, contra la memoria; y la partida, guardada en el juego. */
   const milestone = (name: string) => {
@@ -122,15 +91,16 @@ async function main() {
       return mons.every((m) => m.hp === m.maxHp);
     });
     summary(player, shot);
-    await checkIcons(player, emu, sprites, () => frame, shot);
+    await checkIcons(player, emu, sprites, image, shot);
   } catch (err) {
     shot('parado');
     throw new Error(`${(err as Error).message}. Mira parado.png`, { cause: err });
   }
+  await checkBattles(romPath, outDir);
   console.log(`fotogramas: ${read.total} · sin posición, antes de empezar: ${read.none}`);
 }
 
-function play(player: Player, milestone: (name: string) => void, emu: ReturnType<typeof openEmulator>, healed: () => boolean): void {
+function play(player: Player, milestone: (name: string) => void, emu: Awaited<ReturnType<typeof openGame>>['emu'], healed: () => boolean): void {
   const heal = () => {
     player.enter(MAP.center, 'UP');
     player.to(NURSE.x, NURSE.y);

@@ -180,6 +180,22 @@ export class Player {
     this.go('la hierba', isGrass, () => isGrass(this.place));
   }
 
+  /** Va y viene por la hierba alta hasta que se cumple: que salga un salvaje, por ejemplo. */
+  stroll(what: string, done: () => boolean, max = 30_000): void {
+    const end = this.frames + max;
+    this.toGrass();
+    const { isGrass, walkable } = this.ground();
+    for (let turn = 0; !done(); turn++) {
+      if (this.frames > end) throw new Error(`No ha llegado: ${what}. Está en ${JSON.stringify(this.place)}`);
+      const near = DIRECTIONS.filter((d) => {
+        const next = { x: this.place.x + STEPS[d][0], y: this.place.y + STEPS[d][1] };
+        return isGrass(next) && walkable(next);
+      });
+      if (this.onField && near.length) this.step(near[turn % near.length]);
+      else this.run(10);
+    }
+  }
+
   /** En qué opción está el cursor del menú de Start. */
   get menu(): number {
     return this.view(AT.menu, 1).getUint8(0);
