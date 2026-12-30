@@ -5,10 +5,10 @@ edition = "2021"
 publish = false
 
 [build-dependencies]
-tauri-build = "2"
+tauri-build = { version = "2", optional = true }
 
 [dependencies]
-tauri = { version = "=2.13.1", features = [] }
+tauri = { version = "=2.13.1", features = [], optional = true }
 serde_json = "1"
 rquickjs = { version = "=0.15.0", features = ["array-buffer"] }
 libloading = "0.9"
@@ -18,8 +18,23 @@ lz4_flex = "0.11"
 crc32fast = "1"
 getrandom = "0.3"
 
+# No trae hecha la unión con QuickJS para Android: la genera con el libclang del NDK.
+[target.'cfg(target_os = "android")'.dependencies]
+rquickjs = { version = "=0.15.0", features = ["array-buffer", "bindgen"] }
+
+[[bin]]
+name = "ss-link-prototype"
+path = "src/main.rs"
+required-features = ["window"]
+
+# Solo el motor, sin ventana: para medirlo en un móvil con adb.
+[[bin]]
+name = "motor"
+path = "src/motor.rs"
+
 [features]
-default = ["custom-protocol"]
+default = ["window", "custom-protocol"]
+window = ["dep:tauri", "dep:tauri-build"]
 custom-protocol = ["tauri/custom-protocol"]
 
 [profile.release]

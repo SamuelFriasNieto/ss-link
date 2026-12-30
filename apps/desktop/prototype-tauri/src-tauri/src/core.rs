@@ -139,6 +139,8 @@ impl Core {
                 message: None, xrgb: false, drawing: true, input: Input::default(), frame: vec![], size: None, audio: vec![],
             })
         };
+        // Los perfiles de los núcleos nombran los de Windows.
+        let dll = if cfg!(target_os = "android") { dll.replace("_libretro.dll", "_libretro_android.so") } else { dll.to_string() };
         let lib = unsafe { Library::new(dll) }.map_err(|e| e.to_string())?;
         let mut core = Core { lib, rom: vec![], loaded: false, name: String::new(), version: String::new(), need_fullpath: false, ram: Cell::new((null_mut(), 0)) };
         call!(core, b"retro_set_environment", fn(unsafe extern "C" fn(u32, *mut c_void) -> bool), environment);
