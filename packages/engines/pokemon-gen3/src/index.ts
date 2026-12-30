@@ -26,7 +26,7 @@ const versions = loadVersions();
 
 /** Lo que aún no hace este motor (#488 y #490 a #492). */
 const NOT_YET = [
-  DUO_BATTLE, EXP_SHARE, FRIEND_INTERACTION, LEVEL_CAP, PARTY_CARE, PLAYER_BATTLE,
+  DUO_BATTLE, EXP_SHARE, LEVEL_CAP, PARTY_CARE, PLAYER_BATTLE,
   REMATCH, REPEL, STORY,
 ];
 
@@ -56,6 +56,7 @@ export const gen3Engine: EnginePlugin = {
       ctx.capabilities.provide(BATTLE, 'version' in game ? battleReader(game, rom instanceof Cartridge ? rom : null) : game, 'engine'),
       ctx.capabilities.provide(OVERWORLD, overworld, 'engine'),
       ctx.capabilities.provide(ON_SCREEN, overworld, 'engine'),
+      ctx.capabilities.provide(FRIEND_INTERACTION, 'talk' in overworld ? overworld.talk : overworld, 'engine'),
       ctx.capabilities.provide(GAME_TEXT, rom instanceof Cartridge ? gameText(rom) : rom, 'engine'),
       ctx.capabilities.provide(SPRITES, rom instanceof Cartridge ? spriteReader(rom) : rom, 'engine'),
       ctx.capabilities.provide(LEARNSETS, rom instanceof Cartridge ? learnsetReader(rom) : rom, 'engine'),

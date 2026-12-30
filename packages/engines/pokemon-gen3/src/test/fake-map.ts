@@ -51,6 +51,11 @@ export class FakeMap extends FakeGame {
   /** Las que se imitan. */
   readonly calls: Cpu['calls'] = new Map();
 
+  /** Las teclas que le han llegado al juego en el último fotograma: las nuevas y las pulsadas. */
+  keys: [fresh: number, held: number] = [0, 0];
+  /** Lo que hace el juego con ellas. */
+  onKeys: () => void = () => {};
+
   constructor(version?: GameVersion) {
     super(version);
     this.zones.push({ base: ROM, data: new Uint8Array(0x100_0000).fill(0xff) });
@@ -61,7 +66,10 @@ export class FakeMap extends FakeGame {
       if (name !== 'fieldStep') this.made.push(name);
       return does(r) ?? 0;
     });
-    on('fieldStep', () => {});
+    on('fieldStep', (r) => {
+      this.keys = [r[0], r[1]];
+      this.onKeys();
+    });
     on('spawn', (r) => {
       const [id, height] = [r[2], this.u32(r[13] + 4)];
       const slot = Array.from({ length: 16 }, (_, i) => i).find((i) => !(this.object(i)[0] & 1));
@@ -142,8 +150,9 @@ export class FakeMap extends FakeGame {
     return cpu.r[0];
   }
 
-  /** Un fotograma del mapa. */
-  step(): void {
+  /** Un fotograma del mapa, con esas teclas recién pulsadas. */
+  step(keys = 0): void {
+    this.set(this.version.main + 0x2c, new Uint8Array(Uint16Array.of(keys, keys).buffer));
     this.run('fieldRoutine');
   }
 

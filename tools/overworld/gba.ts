@@ -2,12 +2,12 @@
 // `emerald`. Cinco casos a la vez, cada uno en su proceso:
 // - `ver`: aparece, anda, corre, en bici, con Surf, los dos aspectos, siete a la vez, estados y volver de una pantalla;
 // - `guardar`: con siete a la vista y a 5×, y que al reabrir la partida sin nosotros no haya nadie de más;
-// - `hablar`: pulsar A ante un amigo, y ante alguien del juego con un amigo encima y otro andando, con el texto instantáneo;
+// - `hablar`: pulsar A ante un amigo, con y sin nadie que escuche, y ante alguien del juego con un amigo encima y otro andando, con el texto instantáneo;
 // - `mapas`: a uno se le ve desde el mapa de al lado y al cruzar, y una casa;
 // - `agua`: con Surf los dos, buceando, y junto a un charco que refleja.
 // Uso (desde la raíz): pnpm --filter @ss-link/tools overworld -- <rom> <inicial.sav> [carpeta-de-capturas]
 import { isUnavailable, type VideoFrame } from '@ss-link/core';
-import { type Actor, INSTANT_TEXT, ON_SCREEN, OVERWORLD } from '@ss-link/family-pokemon';
+import { type Actor, FRIEND_INTERACTION, INSTANT_TEXT, ON_SCREEN, OVERWORLD } from '@ss-link/family-pokemon';
 import { spawn } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -185,7 +185,42 @@ async function run(name: Case, romPath: string, savPath: string, shots: string):
     check(!talks(), 'en la casilla de prueba no hay nada que leer');
     put({ ana: { ...ahead(me()), look: 'girl' } }, 40);
     shot('1-ante-un-amigo');
-    check(seen.length === 1 && !talks() && alive() && player.onField, 'pulsar A ante un amigo no hace nada, y el juego sigue');
+    check(seen.length === 1 && !talks() && alive() && player.onField, 'si nadie escucha, pulsar A ante un amigo no hace nada, y el juego sigue');
+    const talk = game.capability(FRIEND_INTERACTION);
+    talk.listen();
+    /** Intenta apartarse del amigo, y dice si se ha movido. */
+    const moves = () => {
+      const from = player.place;
+      player.run(40, 'LEFT');
+      player.run(20);
+      return player.place.x !== from.x || player.place.y !== from.y;
+    };
+    const greet = () => {
+      put({}, 20);
+      put({ ana: { ...ahead(me()), look: 'girl' } }, 40);
+      player.run(4, 'A');
+      player.run(10);
+      return talk.peer === 'ana';
+    };
+    check(greet() && !moves() && !talks() && talk.peer === 'ana' && !locked(), 'si alguien escucha, dice con quién, y el jugador se queda quieto');
+    shot('2-hablando-con-ana');
+    const waiting = emu.saveState()!;
+    talk.cancel();
+    check(moves() && talk.peer === null, '  al soltarlo, se mueve');
+    check(emu.loadState(waiting), '  carga un estado guardado mientras se hablaba');
+    player.run(5);
+    check(moves() && talk.peer === null, '  y no se queda parado');
+    check(greet(), '  se le puede volver a hablar');
+    watching = false;
+    player.run(70);
+    check(moves(), '  si la app deja de mirar, la espera caduca');
+    watching = true;
+    speed = 5;
+    player.run(20);
+    check(greet() && !moves(), '  y a 5×, igual');
+    speed = 1;
+    talk.cancel();
+    player.run(5);
     let now = me();
     // Los vecinos se mueven: se prueba hasta pillar a uno.
     for (let i = 0; i < 10 && !locked(); i++) {
@@ -196,10 +231,10 @@ async function run(name: Case, romPath: string, savPath: string, shots: string):
       player.run(4, 'A');
       player.run(30);
     }
-    check(locked() && seen.includes('encima'), 'con un amigo encima, se habla con quien hay debajo');
+    check(locked() && seen.includes('encima') && talk.peer === null, 'con un amigo encima, se habla con quien hay debajo');
     const before = near(201);
     put({ luis: { ...now, x: now.x + 3, y: now.y + 2, look: 'girl' }, encima: ahead(now) }, 80);
-    shot('2-hablando');
+    shot('3-hablando-con-un-vecino');
     check(locked() && ours().length === 2 && near(201) !== before, `mientras, los amigos andan (de ${before} a ${near(201)})`);
     player.until('acabar de hablar', () => !locked(), ['B'], 2_000);
     player.run(30);

@@ -4,7 +4,8 @@
 // que lleva en la pila por dónde seguir. Por eso se pone en cuanto hay memoria, sin esperar a que haya mapa.
 //
 // Cinco funciones del juego saltan a las nuestras, que las sustituyen enteras:
-// - `frame`, la de cada fotograma del mapa: antes de lo suyo hace la llamada que haya pedida en el buzón;
+// - `frame`, la de cada fotograma del mapa: antes de lo suyo hace la llamada que haya pedida en el buzón. Lo suyo pasa por
+//   `step`, que apunta la A que el juego no ha usado y, mientras se habla con un amigo, no le deja ver las teclas (`talk.ts`);
 // - `save`, la que copia los personajes a la partida: deja vacío el sitio de los amigos;
 // - `collide`, si alguien choca con otro, y `at`, quién hay en una casilla (al pulsar A): no ven a los amigos;
 // - `free`, qué hueco le toca a un personaje nuevo: si no queda ninguno, un amigo cede el suyo a uno del juego.
@@ -21,14 +22,21 @@ export const MAX_FRIENDS = 7;
  * (`BLOCK`, en `instant-text.ts`) y, en los últimos 476 bytes, el sonido (`system-gba`).
  */
 export const CODE_AT = 0x08f0_0000;
+/** Aparte de lo demás, para que no se mueva si `step` cambia: un estado guardado a mitad de `frame` lleva por dónde seguir. */
+const STEP_AT = 0x08f0_0800;
 const LOOKS_AT = 0x08f0_1000;
 const FILLER = 0xff;
 /** El buzón, en la parte de la RAM que el juego no usa. */
 export const BOX_AT = 0x0203_f000;
-/** En palabras. `state`: 0, vacío; 1, pedida; 2, haciéndose. Si cambian, cambia el código. */
-export const BOX = { state: 0, func: 1, args: 2, ifAddress: 9, ifValue: 10 } as const;
+/**
+ * En palabras. `state`: 0, vacío; 1, pedida; 2, haciéndose. `pressed`: los fotogramas que aún vale la última A que el juego no
+ * ha usado. `hold`: los que le quedan sin ver las teclas. Si cambian, cambia el código.
+ */
+export const BOX = { state: 0, func: 1, args: 2, ifAddress: 9, ifValue: 10, pressed: 11, hold: 12 } as const;
 const MAX_ARGS = 7;
-const BOX_WORDS = BOX.ifValue + 1;
+const CALL_WORDS = BOX.ifValue + 1;
+/** Sin que se renueve la espera, el jugador vuelve a moverse tras estos fotogramas: la app puede haberse cerrado. */
+const HOLD_FRAMES = 60;
 
 const SOURCE = `
 frame:
@@ -73,7 +81,7 @@ game:
   ldrh r0, [r4, r2]
   movs r2, #44
   ldrh r1, [r4, r2]
-  ldr r6, =fieldStep
+  ldr r6, =step
   bl far
 out:
   add sp, #16
@@ -288,6 +296,46 @@ far: ; la GBA no tiene blx: se llama con un bl a esto
   bx r6
 `;
 
+/** La A que se acaba de pulsar vale 30 fotogramas: acelerado, el motor no mira en todos. */
+const STEP = `
+step: ; r0: las teclas nuevas; r1: las pulsadas
+  push {r4, r5, r6, lr}
+  ldr r4, =box
+  ldr r2, [r4, #48]
+  cmp r2, #0
+  beq stepGame
+  subs r2, #1
+  str r2, [r4, #48]
+  movs r0, #0
+  movs r1, #0
+stepGame:
+  movs r5, r0
+  ldr r6, =fieldStep
+  bl stepFar
+  ldr r0, [r4, #44]
+  cmp r0, #0
+  beq stepFresh
+  subs r0, #1
+  str r0, [r4, #44]
+stepFresh:
+  lsls r5, r5, #31
+  beq stepDone
+  ldr r0, =locked ; el juego la ha usado
+  ldrb r0, [r0, #0]
+  cmp r0, #0
+  bne stepDone
+  ldr r0, =avatar ; a mitad de un paso, el juego no la mira
+  ldrb r0, [r0, #3]
+  cmp r0, #1
+  beq stepDone
+  movs r0, #30
+  str r0, [r4, #44]
+stepDone:
+  pop {r4, r5, r6, pc}
+stepFar:
+  bx r6
+`;
+
 /** En el primer bloque de la partida, los personajes del mapa. */
 const SAVED_OBJECTS = 0xa30;
 
@@ -324,6 +372,7 @@ export function fingerprint(code: Uint8Array): number {
 
 const halves = (...values: number[]) => new Uint8Array(Uint16Array.from(values).buffer);
 const words = (...values: number[]) => new Uint8Array(Uint32Array.from(values).buffer);
+const wordAt = (word: number) => BOX_AT + word * 4;
 const sameBytes = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((v, i) => v === b[i]);
 
 /** El salto, en el principio de la función: `ldr r3, [pc]; bx r3`. */
@@ -332,11 +381,17 @@ const jump = (to: number) => halves(0x4b00, 0x4718, to & 0xffff, to >>> 16);
 const jumpKeepingR3 = (to: number) => halves(0xb408, 0x4b02, 0x469c, 0xbc08, 0x4760, 0x46c0, to & 0xffff, to >>> 16);
 
 /** El código para esa versión y dónde empieza cada parte. */
-export function buildCode({ functions, main, objects, saveBlock1 }: GameVersion) {
-  return assemble(SOURCE, CODE_AT, {
+export function buildCode({ functions, main, objects, saveBlock1, controlsLocked, avatar }: GameVersion) {
+  const step = assemble(STEP, STEP_AT, { box: BOX_AT, fieldStep: functions.fieldStep | 1, locked: controlsLocked, avatar });
+  const { bytes, labels } = assemble(SOURCE, CODE_AT, {
     main, objects, block1: saveBlock1, saved: SAVED_OBJECTS, box: BOX_AT,
-    fieldScreen: functions.fieldScreen | 1, fieldStep: functions.fieldStep | 1, remove: functions.remove | 1,
+    fieldScreen: functions.fieldScreen | 1, step: STEP_AT | 1, remove: functions.remove | 1,
   });
+  if (bytes.length > STEP_AT - CODE_AT) throw new Error('El código no cabe antes de `step`');
+  const all = new Uint8Array(STEP_AT - CODE_AT + step.bytes.length).fill(FILLER);
+  all.set(bytes);
+  all.set(step.bytes, STEP_AT - CODE_AT);
+  return { bytes: all, labels };
 }
 
 /**
@@ -377,7 +432,7 @@ export class GameCode {
   start({ func, args, onlyIf }: GameCall): boolean {
     if (args.length > MAX_ARGS) throw new Error(`Una función del juego recibe ${MAX_ARGS} datos como mucho`);
     if (this.state !== 'installed' || this.running()) return false;
-    const box = new Array<number>(BOX_WORDS).fill(0);
+    const box = new Array<number>(CALL_WORDS).fill(0);
     box[BOX.state] = 1;
     box[BOX.func] = this.version.functions[func] | 1;
     args.forEach((v, i) => (box[BOX.args + i] = v));
@@ -394,6 +449,27 @@ export class GameCode {
   /** Retira la pedida que el juego aún no ha empezado: se la encontraría en otro mapa. */
   cancel(): void {
     if (this.state === 'installed' && this.view(BOX_AT, 4)?.u32(BOX_AT) === 1) this.memory.write(this.region, BOX_AT, words(0));
+  }
+
+  /** Si se ha pulsado A y el juego no la ha usado. Solo se dice una vez. */
+  takePress(): boolean {
+    return this.take(BOX.pressed);
+  }
+
+  /** El juego deja de ver las teclas. Hay que repetirlo en cada aviso: si no, caduca. */
+  hold(): void {
+    if (this.state === 'installed') this.memory.write(this.region, wordAt(BOX.hold), words(HOLD_FRAMES));
+  }
+
+  /** Vuelve a verlas. */
+  letGo(): void {
+    this.take(BOX.hold);
+  }
+
+  private take(word: number): boolean {
+    const at = wordAt(word);
+    if (this.state !== 'installed' || !this.view(at, 4)?.u32(at)) return false;
+    return this.memory.write(this.region, at, words(0));
   }
 
   private view = (address: number, length: number) => this.memory.read(this.region, { address, length });

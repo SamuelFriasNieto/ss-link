@@ -1,13 +1,14 @@
 // Los amigos de la sala en el mapa de Esmeralda (ADR 0028): personajes de verdad del juego, que él mismo dibuja. Aquí se
 // decide a quién crear, mover o quitar; el código que lo hace posible está en `code.ts`. Siguen en el mapa con menús, con
 // diálogos y mientras se guarda: nuestro código los deja fuera de la partida.
-import type { Actor, ActorLook, ActorPace, Facing, OnScreen, Overworld, ScreenSpot } from '@ss-link/family-pokemon';
+import type { Actor, ActorLook, ActorPace, Facing, FriendInteraction, OnScreen, Overworld, ScreenSpot } from '@ss-link/family-pokemon';
 import { unavailable } from '@ss-link/core';
 import { program } from '../game';
 import { type Game, u32, view } from '../readers';
 import { COPIES, COPY_PALETTE, FIRST_ID, GameCode, MAX_FRIENDS } from './code';
 import { bob, BORDER, type Field, giveOrder, idAddress, isIdle, type MapObject, readField, RIDING, routineAddress } from './field';
 import { Grid } from './grid';
+import { Talk } from './talk';
 
 const FACINGS: Facing[] = ['down', 'up', 'left', 'right'];
 const LOOKS: ActorLook[] = ['boy', 'girl'];
@@ -80,9 +81,10 @@ function heightOf({ exact }: Actor): number {
   return height >= 1 && height <= MAX_HEIGHT ? height : GROUND;
 }
 
-export function createOverworld(game: Game): Overworld & OnScreen {
+export function createOverworld(game: Game): Overworld & OnScreen & { talk: FriendInteraction } {
   const { memory, region, version, texts } = game;
   const code = new GameCode(memory, region, version);
+  const talk = new Talk(code);
   const grid = new Grid(memory, region, version.namedAt.maps);
 
   /** Qué número tiene cada amigo. */
@@ -172,6 +174,8 @@ export function createOverworld(game: Game): Overworld & OnScreen {
   };
 
   return {
+    talk,
+
     self() {
       code.install();
       const f = readField(game);
@@ -208,6 +212,7 @@ export function createOverworld(game: Game): Overworld & OnScreen {
       const f = readField(game);
       if (!f || !code.install()) {
         code.cancel();
+        talk.cancel();
         settled = false;
         return (shown = new Set()), [];
       }
@@ -231,7 +236,9 @@ export function createOverworld(game: Game): Overworld & OnScreen {
         if (order !== null) giveOrder(game, c, order);
       }
       shown = new Set(present.keys());
-      return [...ids].filter(([, id]) => present.has(id)).map(([player]) => player);
+      const visible = [...ids].filter(([, id]) => present.has(id));
+      talk.look(f, new Map(visible.map(([player, id]) => [player, present.get(id)!])));
+      return visible.map(([player]) => player);
     },
   };
 }
