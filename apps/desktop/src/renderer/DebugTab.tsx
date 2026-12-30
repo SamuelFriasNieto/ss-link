@@ -1,5 +1,5 @@
 // Ajustes → Diagnóstico: cómo está la app ahora mismo, y copiarlo para contar un fallo.
-import type { Locale } from '@ss-link/core';
+import { COLON, type Locale } from '@ss-link/core';
 import { useState } from 'react';
 import { texts } from '../texts';
 import type { DebugLine } from './debug-info';
@@ -9,7 +9,7 @@ export function DebugTab({ info, locale, onReport }: { info: DebugLine[]; locale
   const [done, setDone] = useState('');
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(info.map(([name, value]) => `${name}: ${value}`).join('\n'));
+      await navigator.clipboard.writeText(info.map(([name, value]) => name + COLON[locale] + value).join('\n'));
       setDone(t.copied);
     } catch {
       setDone(t.copyFailed);

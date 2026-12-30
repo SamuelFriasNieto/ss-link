@@ -42,11 +42,13 @@ describe('scaffoldFeature', () => {
       'src/texts/es.ts',
       'src/texts/en.ts',
       'src/texts/pt-BR.ts',
+      'src/texts/fr.ts',
     ]) {
       expect(created).toContain(`packages/features/contador/${f}`);
       expect(existsSync(join(root, 'packages/features/contador', f))).toBe(true);
     }
     expect(existsSync(join(root, 'packages/features/contador/src/desktop'))).toBe(false);
+    expect(readFileSync(join(root, 'packages/features/contador/src/texts/index.ts'), 'utf8')).toContain("= { es, en, 'pt-BR': ptBR, fr };"); // si falta un idioma, no compila
     expect(JSON.parse(readFileSync(join(root, 'packages/features/contador/package.json'), 'utf8')).name).toBe('@ss-link/feature-contador');
     expect(readFileSync(join(root, 'apps/desktop/src/plugins.ts'), 'utf8')).toMatch(
       /import \{ contadorLogic \} from '@ss-link\/feature-contador\/logic';[\s\S]*features: \[[^\]]*contadorLogic/,

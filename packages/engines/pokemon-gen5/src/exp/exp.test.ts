@@ -1,4 +1,4 @@
-import { isUnavailable } from '@ss-link/core';
+import { isUnavailable, type Locale } from '@ss-link/core';
 import { shareFactor } from '@ss-link/family-pokemon';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { program } from '../game';
@@ -22,7 +22,7 @@ const hooked = () => code.sites.every((s, i) => fake.bytes(s.at, 4).join() === b
 const pristine = () => code.sites.every((s) => fake.bytes(s.at, 4).join() === s.game.join());
 const data = () => fake.bytes(BLOCK + DATA_AT, 8);
 
-const open = async (battleCode: () => Promise<typeof battle | null> = async () => battle, locale: 'es' | 'en' = 'es') => {
+const open = async (battleCode: () => Promise<typeof battle | null> = async () => battle, locale: Locale = 'es') => {
   const exp = new GameExp({ texts: texts[locale], memory: fake.memory, region: 'main', battleCode, badges: () => badges });
   for (let i = 0; i < 4; i++) await Promise.resolve();
   return exp;

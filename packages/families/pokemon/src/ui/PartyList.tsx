@@ -82,7 +82,7 @@ export function PartyList({
   const [focused, setFocused] = useState<number | null>(null);
   const list = useRef<HTMLUListElement>(null);
   const baseId = useId();
-  const names = useGameNames(channel);
+  const names = useGameNames(channel, locale);
   const spriteOf = useSprites(channel, mons.filter((_, i) => !unseen?.includes(i)).map(lookOf));
 
   // Un hueco que desaparece con el ratón encima no avisa con `mouseleave`: si el equipo vuelve a crecer, no debe
@@ -126,7 +126,7 @@ export function PartyList({
         const facts = [shows('level') && t.level(mon.level), shows('hp') && t.hp(mon.hp, mon.maxHp)].filter(Boolean);
         const look = lookOf(mon);
         const fainted = !masked && !mon.egg && shows('hp') && mon.hp === 0;
-        const title = [`${mon.nickname} (${speciesName(mon.species)})`, ...facts].join(' · ');
+        const title = [`${mon.nickname} (${speciesName(mon.species, locale)})`, ...facts].join(' · ');
         return (
           <li
             key={`${mon.pid}-${i}`}

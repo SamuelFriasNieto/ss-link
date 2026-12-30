@@ -20,7 +20,7 @@ A controller is optional. If you want to play with friends, each of them needs t
 2. Windows warns you that it doesn't know the publisher, because the app isn't digitally signed yet. Click **More info** and then **Run anyway**.
 3. The app installs and opens by itself. You'll also find it on the desktop and in the Start menu.
 
-The app is in English, Spanish or Brazilian Portuguese, whichever your Windows uses. You can change it in **Settings → Appearance**. Your game stays in its own language.
+The app is in English, Spanish, Brazilian Portuguese or French, whichever your Windows uses. You can change it in **Settings → Appearance**. Your game stays in its own language.
 
 ### If Windows blocks it
 

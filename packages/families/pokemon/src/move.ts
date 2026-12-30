@@ -1,8 +1,11 @@
-import names from '../data/moves-es.json';
+import type { Locale } from '@ss-link/core';
+import es from '../data/moves-es.json';
+import fr from '../data/moves-fr.json';
 
-const NAMES = names as string[];
+/** La app no los tiene en inglés ni en portugués: salen en español (ADR 0042). */
+const NAMES: Record<Locale, readonly string[]> = { es, en: es, 'pt-BR': es, fr };
 
-/** Nombre en español de un movimiento, por su número (hasta la 6.ª generación), o null si no lo es. */
-export function moveName(id: number): string | null {
-  return Number.isInteger(id) && id > 0 ? NAMES[id] || null : null;
+/** Nombre de un movimiento en ese idioma, por su número (hasta la 6.ª generación), o null si no lo es. */
+export function moveName(id: number, locale: Locale = 'es'): string | null {
+  return Number.isInteger(id) && id > 0 ? NAMES[locale][id] || null : null;
 }

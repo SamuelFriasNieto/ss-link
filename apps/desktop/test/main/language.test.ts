@@ -10,6 +10,7 @@ test('sin elegir, el primer idioma del sistema que tenga la app', () => {
   expect(setup(undefined, ['es-ES', 'en-US']).language.state).toEqual({ choice: null, locale: 'es' });
   expect(setup(null, ['en-GB', 'es-ES']).language.locale).toBe('en');
   expect(setup(null, ['ca-ES', 'es-419']).language.locale).toBe('es');
+  expect(setup(null, ['fr-CA', 'en-CA']).language.locale).toBe('fr');
 });
 
 test('con el sistema en portugués, el de Brasil, que es el que hay', () => {
@@ -19,7 +20,7 @@ test('con el sistema en portugués, el de Brasil, que es el que hay', () => {
 });
 
 test('si el sistema no tiene ninguno de los de la app, inglés', () => {
-  expect(setup(null, ['fr-FR', 'de']).language.locale).toBe('en');
+  expect(setup(null, ['it-IT', 'de']).language.locale).toBe('en');
   expect(setup(null, []).language.locale).toBe('en');
 });
 
