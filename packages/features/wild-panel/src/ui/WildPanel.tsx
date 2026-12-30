@@ -1,6 +1,6 @@
 import type { Locale, UiChannel } from '@ss-link/core';
 import { type MonLook, speciesName, speciesTypes, type WildGroup, type WildMethod, type WildMon, type WildPeriod, type WildVariant } from '@ss-link/family-pokemon';
-import { evFact, Facts, Fold, MonSprite, MoveList, PokeBallMark, type Shows, stepsTo, TypeTags, useEvYields, useGameNames, usePin, useShows, useSprites, wayTo } from '@ss-link/family-pokemon/ui';
+import { evFact, Facts, Fold, MonSprite, MoveList, PokeBallMark, type Shows, stepsTo, type Tile, TypeTags, useEvYields, useGameNames, usePin, useShows, useSprites, wayTo } from '@ss-link/family-pokemon/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { NamedArea, WildMsg, WildPanelMessage } from '../messages';
 import { type Texts, texts } from '../texts';
@@ -33,6 +33,11 @@ const hitWhere = (t: Texts, { method, variant, rate, weekday, periods }: Hit): s
 /** Cada fila, para saber cuál está abierta: otro sitio u otro método es otra fila. */
 const rowKey = (place: string | null, { method, variant, active, weekday }: Pick<WildGroup, 'method' | 'variant' | 'active' | 'weekday'>, species: number) =>
   [place, method, variant, active, weekday, species].join('/');
+/** Una casilla exacta: cuánto hay que subir o bajar, y cuánto a los lados. */
+const exactWay = (locale: Locale, at: Tile, { x, y }: Tile): string => {
+  const legs: [boolean, Tile][] = [[y !== at.y, { x: at.x, y }], [x !== at.x, { x, y: at.y }]];
+  return legs.filter(([moves]) => moves).map(([, to]) => wayTo(locale, at, to)).join(', ') || wayTo(locale, at, at);
+};
 /** Con decimales solo si los tiene: un enjambre deja a los demás en fracciones. */
 const percent = (locale: Locale, min: number, max = min) => texts[locale].percent(`${min === max ? '' : `${min.toLocaleString(locale)}–`}${max.toLocaleString(locale)}`);
 
@@ -115,7 +120,7 @@ export function WildPanel({ channel, locale, shows }: { channel: UiChannel<WildP
     return (
       <ul className="wild-tiles" aria-label={t.tiles}>
         {tiles.toSorted((a, b) => stepsTo(at, a) - stepsTo(at, b)).map((tile) => (
-          <li key={`${tile.x}/${tile.y}`}>{wayTo(locale, at, tile)}</li>
+          <li key={`${tile.x}/${tile.y}`}>{exactWay(locale, at, tile)}</li>
         ))}
       </ul>
     );

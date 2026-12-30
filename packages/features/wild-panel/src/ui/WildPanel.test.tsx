@@ -428,7 +428,7 @@ describe('lo que hay que pedir', () => {
     at: { x: 10, y: 10 },
     groups: [
       ROUTE.groups[0],
-      { method: 'any-rod', variant: 'special-tiles', tiles: [{ x: 10, y: 30 }, { x: 13, y: 10 }], mons: [mon(349)] },
+      { method: 'any-rod', variant: 'special-tiles', tiles: [{ x: 10, y: 30 }, { x: 10, y: 10 }, { x: 13, y: 9 }], mons: [mon(349)] },
       { method: 'grass', variant: 'roaming', extra: 'roaming', rate: 25, active: true, mons: [mon(381)] },
       { method: 'grass', variant: 'event', extra: 'event', mons: [mon(179)] },
     ],
@@ -467,7 +467,7 @@ describe('lo que hay que pedir', () => {
     options();
     fireEvent.click(box('Casillas exactas'));
     fireEvent.click(screen.getByRole('button', { name: /Cualquier caña/ }));
-    expect(within(screen.getByRole('list', { name: 'Casillas' })).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['3 pasos a la derecha', '20 pasos abajo']);
+    expect(within(screen.getByRole('list', { name: 'Casillas' })).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['aquí', '1 paso arriba, 3 pasos a la derecha', '20 pasos abajo']);
   });
 
   test('«Todo» pide y quita lo de este juego, sin tocar lo de otro', () => {
