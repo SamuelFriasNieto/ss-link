@@ -20,7 +20,7 @@ mkdirSync(join(data, 'saves'), { recursive: true });
 // Si ya hay una, es la de la otra vez: se sigue desde ahí.
 const copy = join(data, 'saves', `${basename(rom, extname(rom))}.sav`);
 if (!existsSync(copy)) copyFileSync(save, copy);
-/** El motor atiende a una sola ventana, y al irse ella guarda y sale: cada vez que se carga la página, uno nuevo. */
+/** El motor atiende a una sola ventana, y al irse ella guarda y sale: cada vez que se abre el juego, uno nuevo. */
 let engine = null;
 async function start() {
   if (engine && engine.exitCode === null) {
@@ -29,20 +29,35 @@ async function start() {
     await gone;
   }
   engine = spawn(at('src-tauri/target/release/motor'), { env: { ...process.env, SS_ROM: rom, SS_DATA: data, SS_CORES: at('../../../cores') }, stdio: ['pipe', 'pipe', 'inherit'] });
-  const hello = await new Promise((ok) => engine.stdout.once('data', (d) => ok(String(d).split('\n')[0])));
+  const hello = await new Promise((ok, fail) => {
+    engine.stdout.once('data', (d) => ok(String(d).split('\n')[0]));
+    engine.once('error', fail);
+    engine.once('exit', (code) => fail(new Error(`El motor no arranca (${code})`)));
+  });
   engine.stdout.resume();
   forward(JSON.parse(hello).port);
   return hello;
 }
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2' };
+/** De uno en uno: dos a la vez dejarían un motor suelto. */
+let turn = Promise.resolve();
 createServer(async (req, res) => {
-  const name = basename(new URL(req.url, 'http://x').pathname) || 'index.html';
+  const name = basename(req.url.split('?')[0]) || 'index.html';
+  if (name === 'motor') {
+    // Solo desde esta página: otra web abierta en el navegador no puede pedir la clave del motor ni pararlo.
+    if (req.method !== 'POST' || req.headers.origin !== `http://127.0.0.1:${port}`) return void res.writeHead(403).end();
+    const mine = turn.then(start);
+    turn = mine.catch(() => {});
+    return void mine.then(
+      (hello) => res.writeHead(200, { 'content-type': 'application/json' }).end(hello),
+      (err) => (console.error(err), res.writeHead(500).end(err.message)),
+    );
+  }
   try {
-    // La página no admite código suelto (CSP): lo que Tauri le da al abrirse va aquí en su propio archivo.
-    let body = name === 'motor.js' ? `window.__ENGINE__ = ${await start()}` : readFileSync(at(`dist-web/${name}`));
-    if (name === 'index.html') body = String(body).replace('<script src="measure.js"></script>', '').replace('<script src="shim.js">', '<script src="motor.js"></script><script src="shim.js">');
-    res.writeHead(200, { 'content-type': TYPES[extname(name)] ?? 'application/octet-stream' }).end(body);
+    let body = readFileSync(at(`dist-web/${name}`));
+    if (name === 'index.html') body = String(body).replace('<script src="measure.js"></script>', '');
+    res.writeHead(200, { 'content-type': TYPES[extname(name)] ?? 'application/octet-stream', 'cache-control': 'no-store' }).end(body);
   } catch {
     res.writeHead(404).end();
   }
