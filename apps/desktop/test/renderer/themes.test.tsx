@@ -81,7 +81,7 @@ describe('los colores (style.css)', () => {
     const rules = css
       .split('}')
       .map((rule) => rule.split('{'))
-      .filter(([selector, body]) => body && /\[data-theme='high-contrast'\] /.test(selector));
+      .filter(([selector, body]) => body && /\[data-theme='high-contrast'\]\s/.test(selector));
     const withRule = (part: string, style: RegExp) => rules.some(([selector, body]) => selector.includes(part) && style.test(body));
 
     test.each(['.modal', '.popover', '#side section', '.mon-card', '.home-panel', '.update', '.error', "[role='alert']", '.choices label', '.mon-fields label'])('%s tiene borde', (part) => {
