@@ -95,7 +95,7 @@ While you're in a menu, a conversation or a battle, friends may disappear for a 
 
 ## Play the story together
 
-Click a friend in the room and then **Story together**. The app tells you both what is shared before you start. If they accept, you are partners in those two saves, and the app remembers it for next time.
+Click a friend in the room and then **Story together**. The app tells you both what is shared before you start (if you turn that notice off when asking, you can bring it back in **Settings → Game**). If they accept, you are partners in those two saves, and the app remembers it for next time.
 
 You don't need this to see each other on the map: being in the same room is enough.
 

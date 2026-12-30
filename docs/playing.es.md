@@ -95,7 +95,7 @@ Mientras estás en un menú, una conversación o un combate, puede que tus amigo
 
 ## Haced la historia juntos
 
-Pulsa a un amigo en la sala y luego **Historia en pareja**. La app os explica a los dos lo que se comparte antes de empezar. Si acepta, sois pareja en esas dos partidas, y la app lo recuerda para la próxima vez.
+Pulsa a un amigo en la sala y luego **Historia en pareja**. La app os explica a los dos lo que se comparte antes de empezar (si quitas ese aviso al pedirlo, se recupera en **Ajustes → Partida**). Si acepta, sois pareja en esas dos partidas, y la app lo recuerda para la próxima vez.
 
 Para veros en el mapa no hace falta: basta con estar en la misma sala.
 

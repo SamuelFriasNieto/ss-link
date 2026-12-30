@@ -42,6 +42,7 @@ export const en: Texts = {
     asking: {
       title: (name) => `Play the story together with ${name}?`,
       yes: 'Ask',
+      skip: "Don't show this again",
     },
     asked: {
       title: 'Play the story together?',
@@ -124,6 +125,8 @@ export const en: Texts = {
     bosses: 'Bosses',
     trainers: 'Trainers',
     asInGame: 'As in the game',
+    story: 'Story together',
+    explain: 'Explain what is shared before asking',
     soloLevelsMore:
       "Only your opponents' levels go up. The highest level on your team is used. The game works out the prize money from the level of the Trainer's last Pokémon, so you earn more when fighting alone.",
     duoLevelsMore: "Only your opponents' levels go up. The highest level among the Pokémon each player brings to the battle is taken, and the lower of the two is used.",

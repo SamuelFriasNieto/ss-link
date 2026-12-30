@@ -48,6 +48,7 @@ export const es = {
     asking: {
       title: (name: string) => `¿Hacer la historia en pareja con ${name}?`,
       yes: 'Pedírselo',
+      skip: 'No volver a mostrar este aviso',
     },
     asked: {
       title: '¿Hacer la historia en pareja?',
@@ -139,6 +140,9 @@ export const es = {
     bosses: 'Jefes',
     trainers: 'Entrenadores',
     asInGame: 'Como en el juego',
+    story: 'Historia en pareja',
+    /** Recupera la explicación que se quita con `duo.asking.skip`. */
+    explain: 'Explicar lo que se comparte antes de pedirla',
     soloLevelsMore:
       'Solo suben los niveles del contrario. Se toma el nivel más alto de tu equipo. Como el premio lo calcula el juego con el nivel del último Pokémon del entrenador, a solas se gana más dinero.',
     duoLevelsMore: 'Solo suben los niveles del contrario. Se toma el nivel más alto de los Pokémon que lleva cada jugador al combate y se usa el menor de los dos.',

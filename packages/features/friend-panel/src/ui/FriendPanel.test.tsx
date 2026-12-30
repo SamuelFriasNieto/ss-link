@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 import type { UiChannel } from '@ss-link/core';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { lookOf } from '@ss-link/family-pokemon';
 import type { FriendPanelMessage, FriendPanelMsg } from '../messages';
 import { useEffect, useState } from 'react';
 import { FriendPanel, type FriendPanelProps, BattleSettings } from './FriendPanel';
 
+beforeEach(() => localStorage.clear());
 afterEach(cleanup);
 
 function channel() {
@@ -228,6 +229,78 @@ describe('FriendPanel: la historia en pareja', () => {
     expect(screen.getByRole('dialog', { name: '¿Hacer la historia en pareja?' })).toBeTruthy();
     send({ friends });
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  test.each<[string, FriendPanelMsg['dialog']]>([
+    ['le retan', { peer: 'p1', step: 'incoming', options: { wager: 0, exp: false, double: false }, token: 't' }],
+    ['se abre un reto', { peer: 'p1', step: 'options' }],
+  ])('si %s con la explicación abierta, se queda solo el reto: Esc no puede contestar a uno que no se ve', (_, dialog) => {
+    const { send } = askPablo();
+    const friends: FriendPanelMsg['friends'] = [{ ...pablo, duo: { state: 'none' }, challenge: { reason: null, max: 0, double: false } }];
+    send({ friends, dialog });
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Pedírselo' })).toBeNull();
+    send({ friends });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  const skip = 'No volver a mostrar este aviso';
+  const setting = 'Explicar lo que se comparte antes de pedirla';
+  const again = () => fireEvent.click(screen.getByRole('button', { name: 'Historia en pareja' }));
+
+  test('con «No volver a mostrar», la próxima vez lo pide sin explicarlo, también al volver a abrir la app', () => {
+    askPablo();
+    fireEvent.click(screen.getByLabelText(skip));
+    fireEvent.click(screen.getByRole('button', { name: 'Pedírselo' }));
+    cleanup();
+    const { asked } = askPablo();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(asked).toEqual([{ t: 'duo-ask', id: 'p1' }]);
+  });
+
+  test('sin marcarla, o si se marca y se cancela, la explicación vuelve a salir', () => {
+    askPablo();
+    fireEvent.click(screen.getByRole('button', { name: 'Pedírselo' }));
+    again();
+    fireEvent.click(screen.getByLabelText(skip));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    again();
+    expect(screen.getByRole<HTMLInputElement>('checkbox', { name: skip }).checked).toBe(false);
+  });
+
+  test('en Ajustes se puede recuperar, y vale para el panel que ya estaba abierto', () => {
+    askPablo();
+    fireEvent.click(screen.getByLabelText(skip));
+    fireEvent.click(screen.getByRole('button', { name: 'Pedírselo' }));
+    const settings = render(<BattleSettings locale="es" channel={channel().ch} />);
+    const box = screen.getByLabelText<HTMLInputElement>(setting);
+    expect(box.checked).toBe(false);
+    fireEvent.click(box);
+    expect(box.checked).toBe(true);
+    settings.unmount();
+    again();
+    expect(screen.getByRole('dialog')).toBeTruthy();
+  });
+
+  test('de fábrica se explica, y desde Ajustes también se puede quitar', () => {
+    render(<BattleSettings locale="es" channel={channel().ch} />);
+    const box = screen.getByLabelText<HTMLInputElement>(setting);
+    expect(box.checked).toBe(true);
+    fireEvent.click(box);
+    cleanup();
+    expect(askPablo().asked).toEqual([{ t: 'duo-ask', id: 'p1' }]);
+  });
+
+  test('con el aviso quitado, la petición de otro sigue preguntando con toda la explicación', () => {
+    askPablo();
+    fireEvent.click(screen.getByLabelText(skip));
+    fireEvent.click(screen.getByRole('button', { name: 'Pedírselo' }));
+    cleanup();
+    const { ch, send } = channel();
+    render(<InRoom channel={ch} />);
+    send({ friends: [{ ...pablo, duo: { state: 'none' } }], duo: { asked: { id: 'p1', name: 'Pablo' }, partner: null } });
+    expect(within(screen.getByRole('dialog')).getByText(undone)).toBeTruthy();
+    expect(screen.queryByLabelText(skip)).toBeNull();
   });
 
   test('junto a quien no puede, no hay botón', () => {

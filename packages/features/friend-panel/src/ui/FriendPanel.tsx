@@ -176,6 +176,51 @@ function Shares({ t }: { t: Texts['duo']['shares'] }) {
   );
 }
 
+const explainKey = 'friend-panel.duo.explain';
+
+/** Si se explica lo que se comparte antes de pedir la pareja. Es de la ventana: se quita en la propia explicación y se recupera en Ajustes. */
+function explains(): boolean {
+  try {
+    return localStorage.getItem(explainKey) !== 'false';
+  } catch {
+    return true;
+  }
+}
+
+function setExplains(on: boolean) {
+  try { localStorage.setItem(explainKey, String(on)); } catch { /* Sin almacenamiento, se explica siempre. */ }
+}
+
+/** Antes de pedir la pareja. «No volver a mostrar» solo se recuerda si se pide: al cancelar no se ha decidido nada. */
+function AskDialog({ t: all, friend, send, close }: { t: Texts; friend: FriendView; send: Send; close: () => void }) {
+  const t = all.duo;
+  const [skip, setSkip] = useState(false);
+  return (
+    <Dialog title={t.asking.title(friend.name)} onEscape={close}>
+      <Shares t={t.shares} />
+      <label>
+        <input type="checkbox" checked={skip} onChange={(e) => setSkip(e.target.checked)} /> {t.asking.skip}
+      </label>
+      <div className="actions">
+        <button type="button" onClick={close}>
+          {all.cancel}
+        </button>
+        <button
+          type="button"
+          className="primary"
+          onClick={() => {
+            if (skip) setExplains(false);
+            close();
+            send({ t: 'duo-ask', id: friend.id });
+          }}
+        >
+          {t.asking.yes}
+        </button>
+      </div>
+    </Dialog>
+  );
+}
+
 /** Las preguntas de la pareja: la de otro jugador, y confirmar antes de pedirla o de deshacerla. */
 function DuoDialogs({ locale, duo, asking, ending, send, setAsking, setEnding, names }: {
   locale: Locale;
@@ -208,29 +253,7 @@ function DuoDialogs({ locale, duo, asking, ending, send, setAsking, setEnding, n
     );
   }
   if (duo?.battle) return <BattleDialog locale={locale} battle={duo.battle} partner={duo.partner?.name ?? t.partner} send={send} names={names} />;
-  if (asking) {
-    const close = () => setAsking(null);
-    return (
-      <Dialog key="asking" title={t.asking.title(asking.name)} onEscape={close}>
-        <Shares t={t.shares} />
-        <div className="actions">
-          <button type="button" onClick={close}>
-            {all.cancel}
-          </button>
-          <button
-            type="button"
-            className="primary"
-            onClick={() => {
-              close();
-              send({ t: 'duo-ask', id: asking.id });
-            }}
-          >
-            {t.asking.yes}
-          </button>
-        </div>
-      </Dialog>
-    );
-  }
+  if (asking) return <AskDialog t={all} friend={asking} send={send} close={() => setAsking(null)} />;
   if (ending && duo?.partner) {
     const close = () => setEnding(false);
     return (
@@ -270,11 +293,41 @@ function useFriends(channel: UiChannel<FriendPanelMessage>) {
   return msg;
 }
 
+/** Lo de Amigos en Ajustes → Partida: los combates y si se explica la historia en pareja antes de pedirla. */
+export function BattleSettings({ locale, channel }: { locale: Locale; channel: UiChannel<FriendPanelMessage> }) {
+  return (
+    <>
+      <Battles locale={locale} channel={channel} />
+      <ExplainSetting t={texts[locale].settings} />
+    </>
+  );
+}
+
+function ExplainSetting({ t }: { t: Texts['settings'] }) {
+  const [on, setOn] = useState(explains);
+  return (
+    <section>
+      <h3>{t.story}</h3>
+      <label>
+        <input
+          type="checkbox"
+          checked={on}
+          onChange={(e) => {
+            setOn(e.target.checked);
+            setExplains(e.target.checked);
+          }}
+        />{' '}
+        {t.explain}
+      </label>
+    </section>
+  );
+}
+
 /**
  * Comparte canal con Amigos. Al abrir Ajustes → Partida pide el estado actual. Con pareja, sus ajustes, que valen también
  * cuando un combate acaba a solas; sin ella, los propios de los combates a solas (ADR 0047).
  */
-export function BattleSettings({ locale, channel }: { locale: Locale; channel: UiChannel<FriendPanelMessage> }) {
+function Battles({ locale, channel }: { locale: Locale; channel: UiChannel<FriendPanelMessage> }) {
   const t = texts[locale].settings;
   const msg = useFriends(channel);
   const partner = msg?.duo?.partner;
@@ -359,8 +412,10 @@ export function FriendPanel({ locale, channel, people, compact, actions }: Frien
   const names = useGameNames(channel);
   const [ending, setEnding] = useState(false);
   const [askingId, setAsking] = useState<string | null>(null);
-  // Si ya no se le puede pedir, o lo ha pedido él antes, se olvida: que no vuelva a salir sola más tarde.
-  const asking = msg?.duo?.asked ? undefined : msg?.friends.find((f) => f.id === askingId && f.duo?.state === 'none');
+  // Un reto que se ve: con la explicación encima, Esc lo rechazaría sin haberlo leído.
+  const challenged = !!msg?.dialog && msg.dialog.step !== 'starting' && msg.dialog.step !== 'fighting';
+  // Si ya no se le puede pedir, lo ha pedido él antes o hay un reto, se olvida: que no vuelva a salir sola más tarde.
+  const asking = msg?.duo?.asked || challenged ? undefined : msg?.friends.find((f) => f.id === askingId && f.duo?.state === 'none');
   useEffect(() => {
     if (askingId && !asking) setAsking(null);
   }, [askingId, asking]);
@@ -411,7 +466,7 @@ export function FriendPanel({ locale, channel, people, compact, actions }: Frien
                 partner={mine ? partner : undefined}
                 actions={actions?.(p)}
                 send={send}
-                onAsk={() => setAsking(f.id)}
+                onAsk={() => (explains() ? setAsking(f.id) : send({ t: 'duo-ask', id: f.id }))}
                 onEnd={onEnd}
                 channel={channel}
               />
