@@ -17,6 +17,7 @@
   "battlerPositions": "0x02024076",
   "battlers": "0x02024084",
   "opponents": "0x02038BCA",
+  "roamerMap": "0x0203BC86",
   "usedAt": {
     "party": "0x013FF8",
     "partyCount": "0x017D40",
@@ -29,13 +30,22 @@
     "battlerSlots": "0x0328E0",
     "battlerPositions": "0x032750",
     "battlers": "0x033CF0",
-    "opponents": "0x01AB60"
+    "opponents": "0x01AB60",
+    "roamerMap": "0x161B8C"
   },
   "namedAt": {
     "trainers": "0x03587C",
     "learnsets": "0x06930C",
     "moveInfo": "0x1C3EFC",
     "maps": "0x084AA4",
-    "places": "0x123B44"
+    "places": "0x123B44",
+    "wild": "0x0B4D48",
+    "outbreaks": "0x0ED800",
+    "roamerRoutes": "0x161CB8",
+    "pyramidWild": "0x0B5398",
+    "pyramidOpen": "0x1A9C50",
+    "pyramid50": "0x1A9CCC",
+    "pikeWild": "0x0B532C",
+    "pikeMons": "0x1A7C14"
   }
 }

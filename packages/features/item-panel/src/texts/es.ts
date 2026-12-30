@@ -12,19 +12,6 @@ export const es = {
   /** Dónde está cada uno, detrás de su nombre. */
   taken: 'cogido',
   gift: 'regalo',
-  here: 'aquí',
-  steps: (n: number, way: string) => `${n} ${n === 1 ? 'paso' : 'pasos'} ${way}`,
-  /** Hacia dónde queda. */
-  ways: {
-    right: 'a la derecha',
-    downRight: 'abajo a la derecha',
-    down: 'abajo',
-    downLeft: 'abajo a la izquierda',
-    left: 'a la izquierda',
-    upLeft: 'arriba a la izquierda',
-    up: 'arriba',
-    upRight: 'arriba a la derecha',
-  },
 };
 
 export type Texts = typeof es;

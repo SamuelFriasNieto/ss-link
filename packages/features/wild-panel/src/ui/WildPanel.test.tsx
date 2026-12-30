@@ -418,3 +418,100 @@ describe('en inglés', () => {
     expect(screen.getByText("Can't read the wild Pokémon from the ROM.")).toBeTruthy();
   });
 });
+
+describe('lo que hay que pedir', () => {
+  const mon = (species: number) => ({ species, min: 40, max: 40, chance: 100, items: [] });
+  const EXTRAS: typeof ROUTE = {
+    ...ROUTE,
+    period: null,
+    extras: ['tiles', 'roaming', 'event'],
+    at: { x: 10, y: 10 },
+    groups: [
+      ROUTE.groups[0],
+      { method: 'any-rod', variant: 'special-tiles', tiles: [{ x: 10, y: 30 }, { x: 13, y: 10 }], mons: [mon(349)] },
+      { method: 'grass', variant: 'roaming', extra: 'roaming', rate: 25, active: true, mons: [mon(381)] },
+      { method: 'grass', variant: 'event', extra: 'event', mons: [mon(179)] },
+    ],
+  };
+  const titles = () => screen.getAllByRole('button').map((b) => b.textContent);
+  const show = (msg: typeof ROUTE = EXTRAS, locale: 'es' | 'en' = 'es') => {
+    const { ch, send } = channel();
+    const view = render(<WildPanel locale={locale} channel={ch} shows={() => undefined} />);
+    send(msg);
+    return { send, ...view };
+  };
+  const options = () => fireEvent.click(screen.getByRole('button', { name: 'Enseñar también' }));
+  const box = (name: string) => screen.getByRole<HTMLInputElement>('checkbox', { name });
+
+  test('de fábrica no sale nada de eso, ni las casillas', () => {
+    show();
+    expect(titles()).toEqual(['Cualquier caña · En unas casillas', 'Enseñar también']);
+    fireEvent.click(screen.getByRole('button', { name: /Cualquier caña/ }));
+    expect(screen.queryByRole('list', { name: 'Casillas' })).toBeNull();
+  });
+
+  test('cada cosa se pide por separado, y se recuerda', () => {
+    const { unmount } = show();
+    options();
+    expect(screen.getAllByRole('checkbox').map((c) => c.parentElement!.textContent)).toEqual(['Todo', 'Casillas exactas', 'Pokémon errantes', 'Pokémon de eventos']);
+    fireEvent.click(box('Pokémon errantes'));
+    expect(titles()).toEqual(['Cualquier caña · En unas casillas', 'Hierba · Errante (está aquí) (25 %)', 'Enseñar también']);
+    expect(box('Todo').checked).toBe(false);
+    unmount();
+    show();
+    expect(titles()).toContain('Hierba · Errante (está aquí) (25 %)');
+  });
+
+  test('las casillas, de la más cercana a la más lejana', () => {
+    show();
+    options();
+    fireEvent.click(box('Casillas exactas'));
+    fireEvent.click(screen.getByRole('button', { name: /Cualquier caña/ }));
+    expect(within(screen.getByRole('list', { name: 'Casillas' })).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['3 pasos a la derecha', '20 pasos abajo']);
+  });
+
+  test('«Todo» pide y quita lo de este juego, sin tocar lo de otro', () => {
+    localStorage.setItem('sslink.wildExtras', '["battle-facility"]');
+    show();
+    options();
+    fireEvent.click(box('Todo'));
+    expect(['Casillas exactas', 'Pokémon errantes', 'Pokémon de eventos'].map((n) => box(n).checked)).toEqual([true, true, true]);
+    expect(titles()).toContain('Hierba · Evento');
+    fireEvent.click(box('Todo'));
+    expect(localStorage.getItem('sslink.wildExtras')).toBe('["battle-facility"]');
+  });
+
+  test('si en el mapa solo hay de eso, lo dice en vez de que no sale nada', () => {
+    show({ ...EXTRAS, groups: [EXTRAS.groups[2]] });
+    expect(screen.queryByText('Aquí no salen Pokémon salvajes.')).toBeNull();
+    expect(screen.getByText('Aquí solo salen Pokémon de los que tienes ocultos.')).toBeTruthy();
+  });
+
+  test('un juego que no tiene nada de eso no ofrece la elección', () => {
+    show(ROUTE);
+    expect(titles()).toEqual(['Caña Vieja']);
+  });
+
+  test('algo guardado que no se entiende vale como nada', () => {
+    localStorage.setItem('sslink.wildExtras', '{"tiles":');
+    show();
+    expect(titles()).toEqual(['Cualquier caña · En unas casillas', 'Enseñar también']);
+  });
+
+  test('el buscador también lo calla, y dice que está oculto', () => {
+    const { send } = show({ ...EXTRAS, search: true });
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'latios' } });
+    send({ t: 'areas', areas: [{ place: 'Ruta 110', groups: [{ method: 'grass', variant: 'roaming', extra: 'roaming', rate: 25, mons: [mon(381)] }] }] });
+    expect(screen.getByText('Solo sale en lo que tienes oculto: mira en «Enseñar también».')).toBeTruthy();
+    options();
+    fireEvent.click(box('Pokémon errantes'));
+    expect(within(screen.getByRole('list', { name: 'Latios' })).getByText(/Hierba · Errante \(25 %\)/)).toBeTruthy();
+  });
+
+  test('en inglés', () => {
+    show(EXTRAS, 'en');
+    fireEvent.click(screen.getByRole('button', { name: 'Also show' }));
+    fireEvent.click(box('Roaming Pokémon'));
+    expect(titles()).toContain('Grass · Roaming (here now) (25%)');
+  });
+});
