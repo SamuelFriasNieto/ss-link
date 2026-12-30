@@ -28,7 +28,9 @@ export function mapItems(game: Game, rom: Cartridge): MapItems {
   const load = async (map: number) => {
     known.set(map, undefined);
     const world = await rom.once('eventos', () => readWorld(rom));
-    known.set(map, world && (await rom.once(`objetos ${map}`, () => readMap(rom, world, map))));
+    // Un fallo de lectura no dice que no los haya: se vuelve a pedir.
+    if (world) await readMap(rom, world, map).then((data) => known.set(map, data), () => known.delete(map));
+    else known.delete(map);
   };
   const position = positionReader(game);
   const { flags, trees } = program.items;

@@ -175,3 +175,13 @@ test('sin empezar la partida no hay objetos, y al cambiar de mapa salen los suyo
   game.playing(1, 4, 1, 1);
   await vi.waitFor(() => expect(cap.here()).toMatchObject([{ item: NUGGET }]));
 });
+
+test('un fallo de lectura no deja el mapa sin objetos: se vuelve a pedir', async () => {
+  const rom = new FakeCartridge();
+  rom.events(0, 0x13, { people: [{ x: 1, y: 1, script: rom.script(...finds(POTION)), flag: 0x3e8 }] });
+  let fails = 1;
+  const read: FakeCartridge['rom']['read'] = (at, size) => (fails-- > 0 ? Promise.reject(new Error('disco')) : rom.rom.read(at, size));
+  const cap = sessionOf(playing(), undefined, { read }).ctx.capabilities.get(MAP_ITEMS);
+  if (isUnavailable(cap)) throw new Error(cap.reason);
+  await vi.waitFor(() => expect(cap.here()).toMatchObject([{ item: POTION }]));
+});
