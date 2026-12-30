@@ -15,6 +15,7 @@ export const es = {
     white: 'Pokémon Blanco',
     x: 'Pokémon X',
     y: 'Pokémon Y',
+    emerald: 'Pokémon Esmeralda',
   },
   versions: {
     'diamond-es': 'Pokémon Edición Diamante (España)',
@@ -28,6 +29,8 @@ export const es = {
     'white-es': 'Pokémon Edición Blanca (España)',
     'x-eu': 'Pokémon X (Europa)',
     'y-eu': 'Pokémon Y (Europa)',
+    'emerald-es': 'Pokémon Edición Esmeralda (España)',
+    'emerald-en': 'Pokémon Emerald (EE. UU., inglés)',
   },
   unverifiedVersion: (version: string) => `${version} (no verificada)`,
 
@@ -400,12 +403,16 @@ export const es = {
   /** El proceso principal: los diálogos del sistema y lo que falla al elegir o abrir una ROM. */
   library: {
     chooseRom: 'Elige tu ROM',
-    rom: 'ROM de Nintendo DS o 3DS',
+    rom: 'ROM de Nintendo DS, 3DS o Game Boy Advance',
     noList: 'Falta la lista de ROMs',
     damagedList: 'Lista de ROMs dañada',
     damagedEntry: 'Entrada dañada en rom-library.json',
     listNotSaved: (why: string) => `No se pudo guardar rom-library.json: ${why}`,
     unsupported: 'Este juego no es compatible. Elige una ROM de la lista.',
+    /** De una consola con un solo juego. */
+    onlyGame: (console: string, game: string) => `Este juego no es compatible. De ${console}, por ahora solo funciona ${game}.`,
+    /** Un hack que cambia el programa del juego. */
+    modified: (game: string) => `Esta ROM es una versión modificada de ${game} que ss-link no sabe leer. Prueba con el juego original.`,
     notMissing: 'Solo se puede localizar una ROM ausente',
     pathTaken: 'Esa ruta ya pertenece a otra ROM',
     fileChanged: 'El archivo ha cambiado',

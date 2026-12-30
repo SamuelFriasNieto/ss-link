@@ -21,6 +21,9 @@ const GBA = EMERALD.flatMap((code) => on(code, 'gba', 'partida-gba', 'estados-gb
 /** La partida, los estados y la hora, con el motor de la app. */
 const GBA_APP = EMERALD.flatMap((code) => on(code, 'partida-gba', 'estados-gba', 'hora-gba'));
 
+/** Lo que lee el motor de Esmeralda, jugando desde cero. */
+const EMERALD_ENGINE = EMERALD.flatMap((code) => on(code, 'equipo-gba'));
+
 /** Lo principal de cada juego, para lo que lo toca todo. */
 const GENERAL = {
   [HG]: on(HG, 'ganar', 'salvaje', 'sala', 'overworld', 'story', 'saves', 'names'),
@@ -29,7 +32,7 @@ const GENERAL = {
   [BW]: on(BW, 'ganar', 'salvaje', 'sala', 'story', 'saves', 'names'),
 };
 const GEN4 = [...GENERAL[HG], ...on(PT, 'ganar', 'saves')];
-export const WIDE: readonly string[] = [...on(HG, 'ganar', 'sala', 'salvaje', 'overworld', 'saves'), ...on(PT, 'ganar'), ...on(BW, 'ganar', 'sala', 'saves'), ...on(Y, 'n3ds')];
+export const WIDE: readonly string[] = [...on(HG, 'ganar', 'sala', 'salvaje', 'overworld', 'saves'), ...on(PT, 'ganar'), ...on(BW, 'ganar', 'sala', 'saves'), ...on(Y, 'n3ds'), ...on('BPES', 'equipo-gba')];
 
 const LOOK = {
   app: 'Cambia algo que se ve en la app: míralo con `pnpm --filter @ss-link/tools app` (docs/probar-la-app.md).',
@@ -82,7 +85,7 @@ const RULES: Rule[] = [
   { files: /^tools\/names\//, tests: on(HG, 'names') },
   { files: /^tools\/overworld\//, tests: [...on(HG, 'overworld'), ...on(Y, 'overworld-xy')] },
   { files: /^tools\/rematch\//, tests: [...on(HG, 'revancha', 'revancha-mas'), ...on(BW, 'revancha')] },
-  { files: /^tools\/sprites\//, tests: [...on(HG, 'sprites'), ...on(Y, 'n3ds')] },
+  { files: /^tools\/sprites\//, tests: [...on(HG, 'sprites'), ...on(Y, 'n3ds'), ...EMERALD_ENGINE] },
   { files: /^tools\/n3ds\//, tests: on(Y, 'n3ds') },
   { files: /^tools\/states\//, tests: on(HG, 'states') },
   { files: /^tools\/story\/scenes/, look: LOOK.scenes },
@@ -91,9 +94,12 @@ const RULES: Rule[] = [
   { files: /^tools\/story\//, tests: on(HG, 'story', 'saves') },
   { files: /^tools\/wild\//, tests: on(HG, 'wild') },
   { files: /^tools\/sound\//, look: LOOK.sound },
-  { files: /^(tools\/systems\.|tools\/gba-save\/|tools\/headless\/plan-esmeralda|packages\/systems\/gba\/|packages\/adapters\/libretro-desktop\/src\/mgba)/, tests: GBA },
+  { files: /^(tools\/gba-save\/|tools\/headless\/plan-esmeralda|packages\/systems\/gba\/|packages\/adapters\/libretro-desktop\/src\/mgba)/, tests: GBA },
   { files: /^tools\/headless\//, tests: GBA, look: 'Prueba la propia herramienta (docs/herramientas.md).' },
   { files: /^tools\/free-memory\//, look: 'Prueba la propia herramienta (docs/herramientas.md).' },
+
+  // 3.ª generación.
+  { files: /^(tools\/emerald|packages\/engines\/pokemon-gen3|packages\/families\/pokemon\/src\/gen3)\//, tests: EMERALD_ENGINE },
 
   // 4.ª generación.
   { files: at(GEN4_SRC, '(rematch/|games/[^/]+/rematch|testing/rematch)'), tests: [...on(HG, 'revancha', 'revancha-mas'), ...on(PT, 'revancha', 'revancha-mas'), ...on(DP, 'revancha', 'revancha-mas')], look: LOOK.leaders },

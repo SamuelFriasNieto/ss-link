@@ -946,6 +946,7 @@ main > :first-child {
 /*
  * Una ventana pequeña, la de un móvil (`NARROW` y `SHORT`, en media.ts): todo el sitio es para el juego, y la columna se
  * abre encima. En vertical, los iconos van arriba y la columna tapa la mitad de abajo; en horizontal, junto a su tira.
+ * Con los botones en pantalla (`fingers`, una tableta) también se abre encima: a su lado, los alejaría del pulgar.
  */
 main.narrow {
   grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
@@ -968,7 +969,7 @@ main.short {
   padding: 6px 8px 0;
 }
 
-:is(.narrow, .short) > #side {
+:is(.narrow, .short, .fingers) > #side {
   position: absolute;
 }
 
@@ -988,6 +989,11 @@ main.short {
 .short > #side.sheet {
   inset: 0 56px 0 auto;
   padding: 6px;
+}
+
+.fingers > #side.sheet {
+  inset: 0 68px 0 auto; /* los 44 de la tira y sus 12 a cada lado */
+  padding: 12px;
 }
 
 /* Un panel oculto en Ajustes → Aspecto: como la columna oculta, sigue montado y sus diálogos salen. */

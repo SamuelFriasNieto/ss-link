@@ -1,0 +1,25 @@
+{
+  "name": "@ss-link/engine-pokemon-gen3",
+  "version": "0.1.0",
+  "private": true,
+  "license": "GPL-3.0-or-later",
+  "description": "Motor Pokémon (3.ª generación): el código una vez para todas sus versiones, que son datos en versions/*.json.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@ss-link/core": "workspace:*",
+    "@ss-link/family-pokemon": "workspace:*",
+    "@ss-link/system-gba": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

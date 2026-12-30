@@ -10,7 +10,7 @@ import { basename, join, resolve } from 'node:path';
 import { EngineHost } from '../../apps/desktop/src/engine/host';
 import type { FromEngine } from '../../apps/desktop/src/engine/protocol';
 import { romFile } from '../../apps/desktop/src/engine/rom-file';
-import { pluginsFor } from '../../apps/desktop/src/plugins';
+import { plugins } from '../../apps/desktop/src/plugins';
 import { inputState } from '../headless/input';
 import { png } from '../headless/png';
 import { parseCondition, runUntil } from '../headless/until';
@@ -38,7 +38,7 @@ export async function openEmerald(romPath: string, data: string, outDir: string)
   const host = new EngineHost({
     emulator,
     storage: new FsStorage(data),
-    plugins: pluginsFor({ release: false }),
+    plugins,
     post: (m) => posted.push(m),
     readRom: async (path) => new Uint8Array(readFileSync(path)),
     romFile,

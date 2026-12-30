@@ -19,7 +19,7 @@ export interface ToolbarProps {
   /** Volver a la portada. */
   onPick(): void;
   settings: Settings;
-  /** La columna se abre encima del juego (una ventana pequeña): su icono está siempre, y también la cierra. */
+  /** La columna se abre encima del juego (una ventana pequeña, o con los botones en pantalla): su icono está siempre, y también la cierra. */
   columnOver?: boolean;
   onChange(patch: Partial<Settings>): void;
   /** A qué velocidad va de verdad el juego, si se sabe. */

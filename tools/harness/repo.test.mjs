@@ -42,6 +42,16 @@ describe('el repositorio ignora lo que la puerta no debe pedir que se añada', (
     const config = JSON.parse(readFileSync(join(ROOT, '.oxlintrc.json'), 'utf8'));
     expect(config.ignorePatterns).toContain('.claude/worktrees/**');
   });
+
+  test('oxfmt tampoco, ni toca los datos ni los textos, que van colocados a mano', () => {
+    const { ignorePatterns } = JSON.parse(readFileSync(join(ROOT, '.oxfmtrc.json'), 'utf8'));
+    for (const path of ['.claude/worktrees/**', '**/fixtures/**', '**/*.json', '**/*.md', '**/*.html']) expect(ignorePatterns).toContain(path);
+  });
+
+  test('oxfmt va con la versión exacta: otra puede cambiar el formato de todo', () => {
+    const { devDependencies } = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'));
+    expect(devDependencies.oxfmt).toMatch(/^\d+\.\d+\.\d+$/);
+  });
 });
 
 describe('realGit', () => {

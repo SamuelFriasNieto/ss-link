@@ -65,7 +65,7 @@ Además, hay ROMs de 3DS cifradas. Son de la consola, pero no se pueden jugar, y
 
 ## Consecuencias
 
-- Una consola nueva es un sistema, un perfil y una línea en `cores.ts`. La app la ofrece cuando su sistema entra en `plugins.ts`: hasta entonces solo está en las herramientas (la GBA, `tools/systems.ts`).
+- Una consola nueva es un sistema, un perfil y una línea en `cores.ts`. La app y las herramientas la ofrecen cuando su sistema entra en `plugins.ts`.
 - Lo que un motor meta en un juego de 3DS empieza por pedir `OwnMemory`, y sin ella no se ofrece. Antes de usarla en otro juego, `tools/free-memory` comprueba que no le falta.
 - Un motor de 3DS pide siempre trozos. Lo que recorre la memoria entera buscando algo no vale en ella.
 - A más resolución (ADR 0070), Azahar dibuja él solo y no necesita nuestro OpenGL: la que se pide es la que hay. mGBA no sabe: es siempre la de la consola. Lo dice `upscaling`, en el perfil.

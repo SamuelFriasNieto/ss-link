@@ -49,6 +49,17 @@ test.each<[string, FriendPanelMsg]>([
   expect(all()).not.toMatch(SPANISH);
 });
 
+test('la explicación antes de pedir la historia en pareja, en inglés', () => {
+  const { send } = start();
+  send({ friends: [pablo] });
+  fireEvent.click(screen.getByRole('button', { name: 'Pablo' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Story together' }));
+  expect(screen.getByRole('dialog', { name: 'Play the story together with Pablo?' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Ask' })).toBeTruthy();
+  expect(screen.getByLabelText("Don't show this again")).toBeTruthy();
+  expect(all()).not.toMatch(SPANISH);
+});
+
 test('el dinero se escribe como en cada idioma', () => {
   const { send } = start();
   send({ ...panel(), dialog: { peer: 'p1', step: 'incoming', options, token: 't' } });
@@ -70,6 +81,7 @@ test('los ajustes de los combates, en inglés', () => {
   const { send } = start(true);
   send({ friends: [], solo: settings });
   expect(screen.getByText('Solo battles')).toBeTruthy();
+  expect(screen.getByLabelText('Explain what is shared before asking')).toBeTruthy();
   expect(all()).not.toMatch(SPANISH);
   send(panel({ partner: { name: 'Pablo', here: true, settings } }));
   expect(screen.getByText('Duo battles')).toBeTruthy();

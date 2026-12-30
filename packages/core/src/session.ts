@@ -2,7 +2,7 @@ import { CapabilityRegistry } from './capabilities';
 import { EventBus } from './events';
 import { type Disposable, isUnavailable } from './keys';
 import type { Locale } from './locale';
-import type { CoreEvents, FeaturePlugin, FeatureStatus, Plugins, SessionContext, SessionIdentity, SystemPlugin } from './plugin';
+import type { CoreEvents, EngineMatch, EnginePlugin, FeaturePlugin, FeatureStatus, Plugins, SessionContext, SessionIdentity, SystemPlugin } from './plugin';
 import { MEMORY, type PortRegistry, type RomFile } from './ports';
 import { texts } from './texts';
 
@@ -18,7 +18,7 @@ export function systemFor(path: string, plugins: Pick<Plugins, 'systems'>): Syst
 
 /**
  * Identifica una ROM (ADR 0008): el sistema por extensión y cabecera; el motor, por la mejor
- * coincidencia (exacta > código > prefijo). null si ningún sistema la reconoce; falla, con el motivo, si es de una consola
+ * coincidencia (exacta > código > prefijo) que ese motor confirme. null si ningún sistema la reconoce; falla, con el motivo, si es de una consola
  * pero no sirve. No carga el archivo entero (ADR 0072). `locale` es el idioma de ese motivo (ADR 0075).
  */
 export async function identifyRom(rom: RomFile, path: string, plugins: Plugins, locale: Locale = 'es'): Promise<SessionIdentity | null> {
@@ -27,13 +27,15 @@ export async function identifyRom(rom: RomFile, path: string, plugins: Plugins, 
     const header = await system.readHeader(rom, locale);
     if (!header) continue;
     const info = { sha1: await rom.sha1(), header, systemId: system.id };
-    const match =
-      plugins.engines
-        .filter((e) => e.systemId === system.id)
-        .map((e) => e.identify(info))
-        .filter((m) => m !== null)
-        .sort((a, b) => LEVEL_RANK[b.level] - LEVEL_RANK[a.level])[0] ?? null;
-    return { rom: info, match };
+    const found = plugins.engines
+      .filter((e) => e.systemId === system.id)
+      .map((engine) => ({ engine, match: engine.identify(info) }))
+      .filter((f): f is { engine: EnginePlugin; match: EngineMatch } => f.match !== null)
+      .sort((a, b) => LEVEL_RANK[b.match.level] - LEVEL_RANK[a.match.level]);
+    for (const { engine, match } of found) {
+      if (match.level === 'exact' || !engine.confirm || (await engine.confirm(match, rom))) return { rom: info, match };
+    }
+    return { rom: info, match: null };
   }
   return null;
 }

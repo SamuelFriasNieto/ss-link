@@ -20,16 +20,16 @@ interface Prompt {
 /** Todos se llaman «Pokémon …»: en grande sobra. */
 const short = (game: Game) => game.name.replace(/^Pokémon /, '');
 
-/** Un PNG en un lienzo, que se queda escondido hasta que está: la ventana no deja imágenes `data:` (CSP). */
-function usePng(png: () => Promise<Uint8Array | null>, key: string, size: (image: ImageBitmap) => { width: number; height: number }) {
+/** Una imagen en un lienzo, que se queda escondido hasta que está: la ventana no deja imágenes `data:` (CSP). */
+function usePicture(picture: () => Promise<Uint8Array | null>, key: string, size: (image: ImageBitmap) => { width: number; height: number }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [ready, setReady] = useState<string | null>(null);
   useEffect(() => {
     let active = true;
-    void png()
+    void picture()
       .then(async (bytes) => {
         if (!bytes || !active) return;
-        const bitmap = await createImageBitmap(new Blob([new Uint8Array(bytes)], { type: 'image/png' }));
+        const bitmap = await createImageBitmap(new Blob([new Uint8Array(bytes)]));
         const c = canvas.current;
         const ctx = c?.getContext('2d');
         if (active && c && ctx) {
@@ -49,7 +49,7 @@ function usePng(png: () => Promise<Uint8Array | null>, key: string, size: (image
 }
 
 function Cover({ game, api }: { game: Game; api: LibraryApi }) {
-  const { canvas, ready } = usePng(() => api.cover(game.id), game.id, () => ({ width: 384, height: 384 }));
+  const { canvas, ready } = usePicture(() => api.cover(game.id), game.id, () => ({ width: 384, height: 384 }));
   return (
     <span className="game-cover" aria-hidden="true">
       {!ready && short(game)[0]}
@@ -60,7 +60,7 @@ function Cover({ game, api }: { game: Game; api: LibraryApi }) {
 
 /** La pantalla de cuando se guardó, de fondo. En píxeles enteros: la panorámica se ensancha aquí. */
 function Backdrop({ picture }: { picture: Picture }) {
-  const { canvas, ready } = usePng(
+  const { canvas, ready } = usePicture(
     async () => fromBase64(picture.png),
     picture.png,
     (b) => ({ width: Math.round(b.height * picture.ratio), height: b.height }),

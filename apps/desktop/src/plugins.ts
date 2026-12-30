@@ -1,5 +1,6 @@
 // Raíz de composición (ADR 0002): la lista fija de plugins de la app de escritorio (lógica, en el motor).
 import type { Plugins } from '@ss-link/core';
+import { gen3Engine } from '@ss-link/engine-pokemon-gen3';
 import { gen4Engine } from '@ss-link/engine-pokemon-gen4';
 import { gen5Engine } from '@ss-link/engine-pokemon-gen5';
 import { gen6Engine } from '@ss-link/engine-pokemon-gen6';
@@ -19,14 +20,11 @@ import { rematchLogic } from '@ss-link/feature-rematch/logic';
 import { instantTextLogic } from '@ss-link/feature-instant-text/logic';
 
 export const plugins: Plugins = {
-  systems: [ndsSystem, n3dsSystem],
+  systems: [ndsSystem, n3dsSystem, gbaSystem],
   families: [pokemonFamily],
-  engines: [gen4Engine, gen5Engine, gen6Engine],
+  engines: [gen4Engine, gen5Engine, gen6Engine, gen3Engine],
   features: [statusPanelLogic, friendPanelLogic, friendsOnMapLogic, encounterPanelLogic, expShareLogic, wildPanelLogic, itemPanelLogic, repelLogic, instantTextLogic, rematchLogic],
 };
-
-/** Los de esta app. La GBA aún no tiene motor (#486): solo está en desarrollo, y la versión publicada no la ofrece. */
-export const pluginsFor = ({ release }: { release: boolean }): Plugins => (release ? plugins : { ...plugins, systems: [...plugins.systems, gbaSystem] });
 
 /** Las extensiones de las ROMs de todas las consolas, sin el punto: las que deja elegir el selector de archivos. */
 export const romExtensions = ({ systems }: Pick<Plugins, 'systems'>): string[] => systems.flatMap((s) => s.extensions.map((e) => e.slice(1)));

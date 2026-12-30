@@ -56,6 +56,7 @@ export function TouchPad({ place, locale, withoutXY, onButtons }: TouchPadProps)
       }}
       onPointerUp={lift}
       onPointerCancel={lift}
+      onLostPointerCapture={lift}
     >
       {actionName(button, locale)}
     </button>
@@ -85,6 +86,7 @@ export function TouchPad({ place, locale, withoutXY, onButtons }: TouchPadProps)
         }}
         onPointerUp={lift}
         onPointerCancel={lift}
+        onLostPointerCapture={lift}
       >
         {DIRECTIONS.map((d) => (
           <span key={d} className={lit(d)} />

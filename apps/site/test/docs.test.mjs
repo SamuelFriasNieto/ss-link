@@ -150,6 +150,7 @@ describe('la tabla de juegos dice «comprobado» justo donde hay datos de esa ve
     white: ['White', 'Blanco'],
     x: ['X', 'X'],
     y: ['Y', 'Y'],
+    emerald: ['Emerald', 'Esmeralda'],
   };
   const COLUMNS = ['en', 'es', 'other'];
   const engines = join(ROOT, 'packages/engines');

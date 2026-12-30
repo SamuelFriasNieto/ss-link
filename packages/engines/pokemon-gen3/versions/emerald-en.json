@@ -1,0 +1,41 @@
+{
+  "id": "emerald-en",
+  "label": "Pokémon Emerald (EE. UU., inglés)",
+  "sha1": "f3ae088181bf583e55daf962a92bb46f4f1d07b7",
+  "gameCode": "BPEE",
+  "gameId": "emerald",
+  "language": "en",
+  "party": "0x020244EC",
+  "partyCount": "0x020244E9",
+  "saveBlock1": "0x03005D8C",
+  "saveBlock2": "0x03005D90",
+  "mapHeader": "0x02037318",
+  "main": "0x030022C0",
+  "enemyParty": "0x02024744",
+  "battleFlags": "0x02022FEC",
+  "battlerSlots": "0x0202406E",
+  "battlerPositions": "0x02024076",
+  "battlers": "0x02024084",
+  "opponents": "0x02038BCA",
+  "usedAt": {
+    "party": "0x013FF8",
+    "partyCount": "0x017D40",
+    "saveBlock1": "0x00E458",
+    "saveBlock2": "0x00050C",
+    "mapHeader": "0x06EAFC",
+    "main": "0x000488",
+    "enemyParty": "0x014030",
+    "battleFlags": "0x0007F4",
+    "battlerSlots": "0x0328E0",
+    "battlerPositions": "0x032750",
+    "battlers": "0x033CF0",
+    "opponents": "0x01AB60"
+  },
+  "namedAt": {
+    "trainers": "0x03587C",
+    "learnsets": "0x06930C",
+    "moveInfo": "0x1C3EFC",
+    "maps": "0x084AA4",
+    "places": "0x123B44"
+  }
+}

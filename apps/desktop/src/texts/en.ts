@@ -15,6 +15,7 @@ export const en: Texts = {
     white: 'Pokémon White',
     x: 'Pokémon X',
     y: 'Pokémon Y',
+    emerald: 'Pokémon Emerald',
   },
   versions: {
     'diamond-es': 'Pokémon Diamond (Spain)',
@@ -28,6 +29,8 @@ export const en: Texts = {
     'white-es': 'Pokémon White (Spain)',
     'x-eu': 'Pokémon X (Europe)',
     'y-eu': 'Pokémon Y (Europe)',
+    'emerald-es': 'Pokémon Emerald (Spain)',
+    'emerald-en': 'Pokémon Emerald (USA, English)',
   },
   unverifiedVersion: (version) => `${version} (unverified)`,
 
@@ -379,12 +382,14 @@ export const en: Texts = {
 
   library: {
     chooseRom: 'Choose your ROM',
-    rom: 'Nintendo DS or 3DS ROM',
+    rom: 'Nintendo DS, 3DS or Game Boy Advance ROM',
     noList: 'The ROM list is missing',
     damagedList: 'The ROM list is damaged',
     damagedEntry: 'Damaged entry in rom-library.json',
     listNotSaved: (why) => `Couldn't save rom-library.json: ${why}`,
     unsupported: "This game isn't supported. Choose a ROM from the list.",
+    onlyGame: (console, game) => `This game isn't supported. The only ${console} game that works for now is ${game}.`,
+    modified: (game) => `This ROM is a modified version of ${game} that ss-link can't read. Try the original game.`,
     notMissing: 'Only a missing ROM can be located',
     pathTaken: 'That path already belongs to another ROM',
     fileChanged: 'The file has changed',

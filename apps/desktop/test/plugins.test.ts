@@ -1,9 +1,10 @@
 import { isRoomId, MEMORY, NETWORK, PortRegistry, ROM, ROOM_LIMITS, startSession, UI_BRIDGE } from '@ss-link/core';
+import { loadVersions as loadGen3 } from '@ss-link/engine-pokemon-gen3';
 import { loadVersions as loadGen4 } from '@ss-link/engine-pokemon-gen4';
 import { loadVersions as loadGen5 } from '@ss-link/engine-pokemon-gen5';
 import { loadVersions as loadGen6 } from '@ss-link/engine-pokemon-gen6';
 import { expect, test } from 'vitest';
-import { plugins, pluginsFor, romExtensions } from '../src/plugins';
+import { plugins, romExtensions } from '../src/plugins';
 import { gameWarnings } from '../src/renderer/game-warning';
 import { isAppChannel } from '../src/renderer/room-link';
 
@@ -14,7 +15,7 @@ test('los ids de sistemas, familias, motores, versiones y funcionalidades caben 
     ...plugins.families.map((p) => p.id),
     ...plugins.engines.map((p) => p.id),
     ...plugins.features.map((p) => p.id),
-    ...[...loadGen4(), ...loadGen5(), ...loadGen6()].map((v) => v.id),
+    ...[...loadGen3(), ...loadGen4(), ...loadGen5(), ...loadGen6()].map((v) => v.id),
   ];
   for (const id of ids) expect(isRoomId(id), id).toBe(true);
   expect(plugins.features.length).toBeLessThanOrEqual(ROOM_LIMITS.features);
@@ -80,11 +81,13 @@ test.each([['X', 'EKJA'], ['Y', 'EK2A']])('Pokémon %s se ofrece, con tu equipo 
 
 test('cada motor es de una consola que está, y el selector de archivos deja elegir las ROMs de todas', () => {
   for (const e of plugins.engines) expect(plugins.systems.map((s) => s.id), e.id).toContain(e.systemId);
-  expect(romExtensions(plugins)).toEqual(['nds', '3ds', 'cci']);
+  expect(romExtensions(plugins)).toEqual(['nds', '3ds', 'cci', 'gba']);
 });
 
-// Hasta #486: la GBA aún no tiene motor.
-test('la GBA solo está en desarrollo: la versión publicada no la ofrece', () => {
-  expect(romExtensions(pluginsFor({ release: true }))).toEqual(['nds', '3ds', 'cci']);
-  expect(romExtensions(pluginsFor({ release: false }))).toEqual(['nds', '3ds', 'cci', 'gba']);
+test('Pokémon Esmeralda se ofrece, con tu equipo, el rival y los amigos de la sala, y un solo aviso para lo que falta', () => {
+  const session = sessionOf('BPES', 'gba');
+  const status = new Map(session.features.map((f) => [f.id, f]));
+  for (const id of ['status-panel', 'friend-panel', 'encounter-panel']) expect(status.get(id)?.available, id).toBe(true);
+  expect(gameWarnings({ locale: 'es', level: 'exact', features: session.features })).toEqual([expect.stringMatching(/Todavía no se puede en Pokémon Esmeralda\.$/)]);
+  session.dispose();
 });
