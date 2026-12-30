@@ -28,7 +28,7 @@ const mixed = Array.from({ length: 7 }, (_, i) => [variant(i % 2 ? LOOKS.girl1 :
 
 /** Siete vestidos distintos alrededor del jugador, con lo que gasta cada uno. */
 async function seven(game: Game3ds, k: Kit, shot: string) {
-  const state = () => `5d ${k.model(0x5d).free}/${k.model(0x5d).largest} · ${k.room()}`;
+  const state = () => `5a ${k.plain().free}/${k.plain().largest} · 5d ${k.model(0x5d).free}/${k.model(0x5d).largest} · ${k.room()}`;
   log(`antes: ${state()} · personajes ${k.field().characters.length} · libres ${k.field().free}`);
   for (let i = 0; i < 7; i++) {
     const { at, frames } = await k.dressed(i, (i % 4) - 2, i < 4 ? 1 : 2, variant([LOOKS.girl1, LOOKS.red, LOOKS.girl3, LOOKS.full][i % 4], i));
@@ -54,7 +54,7 @@ const crowd = async (k: Kit, count = 7) => {
   return { looks, ats };
 };
 const status = (k: Kit) =>
-  `5d ${k.model(0x5d).free} · ${k.room()} · amigos ${k.friends().length}, dibujados ${k.friends().filter((c) => !c.bare).length} · huecos ${k
+  `5a ${k.plain().free}/${k.plain().largest} · 5d ${k.model(0x5d).free} · ${k.room()} · amigos ${k.friends().length}, dibujados ${k.friends().filter((c) => !c.bare).length} · huecos ${k
     .slots()
     .map((s) => `${s.request}${s.state}`)
     .join(' ')} · jugador ${k.playerHeaps()}`;
@@ -125,6 +125,27 @@ async function alone(game: Game3ds, k: Kit) {
   log(`tendero: ${low()}`);
   game.shot('alone');
 }
+/** Andando a la zona de al lado y de vuelta, con esos. Para en cuanto el juego no contesta. */
+async function cross(game: Game3ds, k: Kit, looks: readonly (Look | null)[]) {
+  const repel = game.cap.get(REPEL);
+  if (!isUnavailable(repel)) game.onFrame(() => void repel.apply('all'));
+  for (const [i, look] of looks.entries()) {
+    if (look) await k.dressed(i, (i % 4) - 2, i < 4 ? 1 : 2, look);
+    else await k.spawn(i, i - 2, 1, null);
+  }
+  await game.run(60);
+  const trip = traveller(game);
+  log(`con ${looks.length}: ${status(k)}`);
+  for (const way of ['DOWN', 'UP', 'DOWN', 'UP']) {
+    const from = trip.at().mapId;
+    await trip.held([way, 'B'], () => trip.at().mapId !== from, 500);
+    await game.run(60);
+    const alive = await k.alive();
+    log(`${from} → ${trip.at().mapId}: ${status(k)} · vivo ${alive}`);
+    if (!alive) return;
+  }
+  game.shot('cross');
+}
 const inMap = (map: number) => async (game: Game3ds, k: Kit) => {
   const repel = game.cap.get(REPEL);
   if (!isUnavailable(repel)) game.onFrame(() => void repel.apply('all'));
@@ -156,6 +177,140 @@ const scenarios: Record<string, (game: Game3ds, k: Kit) => Promise<void>> = {
   m67: inMap(67),
   m222: inMap(222),
   alone,
+  crossGirl: (game, k) => cross(game, k, [LOOKS.girl1]),
+  crossBoy: (game, k) => cross(game, k, [LOOKS.red]),
+  crossGirls: (game, k) => cross(game, k, [LOOKS.girl1, LOOKS.girl3, variant(LOOKS.girl1, 4)]),
+  crossBoys: (game, k) => cross(game, k, [LOOKS.red, LOOKS.full, variant(LOOKS.red, 4)]),
+  crossRival: (game, k) => cross(game, k, [null, null, null]),
+  cross4: (game, k) =>
+    cross(
+      game,
+      k,
+      Array.from({ length: 4 }, (_, i) => variant([LOOKS.girl1, LOOKS.red, LOOKS.girl3, LOOKS.full][i % 4], i)),
+    ),
+  cross5: (game, k) =>
+    cross(
+      game,
+      k,
+      Array.from({ length: 5 }, (_, i) => variant([LOOKS.girl1, LOOKS.red, LOOKS.girl3, LOOKS.full][i % 4], i)),
+    ),
+  /** Solo chicos: sin lo que gasta la primera chica, caben más con la misma memoria libre. */
+  crossB6: (game, k) =>
+    cross(
+      game,
+      k,
+      Array.from({ length: 6 }, (_, i) => variant(LOOKS.red, i)),
+    ),
+  /** Todos los montones de la consola, y cuánto le queda a cada uno con cada chico más. */
+  async every(game, k) {
+    const heaps: number[] = [];
+    for (const [from, to] of [
+      [0x08000000, 0x0a000000],
+      [0x14000000, 0x15800000],
+    ])
+      for (let at = from; at < to; at += 0x1000) {
+        const page = k.raw(at, 0x1000);
+        if (!page) continue;
+        const v = new DataView(page.buffer, page.byteOffset, page.length);
+        for (let o = 0; o < 0x1000; o += 4) if (v.getUint32(o, true) === 0x45585048) heaps.push(at + o);
+      }
+    log(`${heaps.length} montones`);
+    const free = () =>
+      heaps.map((h) => {
+        let [sum, most] = [0, 0];
+        for (let b = k.u32(h + 0x24) ?? 0, n = 0; b && n < 3000; b = k.u32(b + 0x0c) ?? 0, n++) {
+          if (((k.u32(b) ?? 0) & 0xffff) !== 0x4652) break;
+          sum += k.u32(b + 4)!;
+          most = Math.max(most, k.u32(b + 4)!);
+        }
+        return [sum, most];
+      });
+    const rows = [free()];
+    for (let i = 0; i < 6; i++) {
+      await k.dressed(i, (i % 4) - 2, i < 4 ? 1 : 2, variant(LOOKS.red, i));
+      await game.run(30);
+      rows.push(free());
+    }
+    heaps.forEach((h, i) => {
+      if (rows[0][i][0] !== rows[6][i][0]) log(`${hex(k.u32(h + 0x50))}@${hex(h)}: ${rows.map((r) => r[i].join('/')).join(' → ')}`);
+    });
+  },
+  crossSix: (game, k) =>
+    cross(
+      game,
+      k,
+      Array.from({ length: 6 }, (_, i) => variant([LOOKS.girl1, LOOKS.red, LOOKS.girl3, LOOKS.full][i % 4], i)),
+    ),
+  /** Tres con la misma ropa, uno con la del jugador, y todos andando en el sitio. */
+  async twins(game, k) {
+    const mine = k.own();
+    for (let i = 0; i < 3; i++) await k.dressed(i, i - 2, 1, LOOKS.girl1);
+    log(`tres iguales: ${status(k)}`);
+    await k.dressed(3, 1, 1, mine);
+    await k.dressed(4, 2, 1, LOOKS.girl3);
+    await game.run(60);
+    log(`y uno como el jugador: ${status(k)}`);
+    game.shot('twins-0');
+    const go = (action: number, facing: number) => k.commands.update(k.friends().map((who) => ({ who, position: who.position, facing, action })));
+    for (const [i, [action, facing]] of [
+      [26, 3],
+      [27, 2],
+      [77, 1],
+    ].entries()) {
+      log(`acción ${action}: ${go(action, facing)}`);
+      await game.run(6);
+      game.shot(`twins-${i + 1}`);
+      await game.run(30);
+    }
+    log(`${status(k)} · vivo ${await k.alive()}`);
+  },
+  /** Los siete pedidos seguidos, sin esperar a cada uno. */
+  async together(game, k) {
+    const looks = Array.from({ length: 7 }, (_, i) => variant([LOOKS.girl1, LOOKS.red, LOOKS.girl3, LOOKS.full][i % 4], i));
+    let frames = 0;
+    game.onFrame(() => frames++);
+    const entries: number[] = [];
+    for (const look of looks) entries.push((await k.requestWith(look, 1)).entry);
+    log(`pedidos en ${frames} fotogramas`);
+    await k.loaded();
+    log(`cargados en ${frames}`);
+    for (const entry of entries) if (entry) k.write(entry + 0x10, Uint8Array.of(255, 255, 255, 255));
+    for (const [i, look] of looks.entries()) await k.spawn(i, (i % 4) - 2, i < 4 ? 1 : 2, look, 0, 0, true);
+    log(`creados en ${frames}`);
+    await game.run(60);
+    log(`${status(k)} · vivo ${await k.alive()}`);
+    game.shot('together');
+  },
+  /** Con seis, casi en el margen: las pantallas del menú, cruzar de zona y guardar allí. */
+  async live(game, k) {
+    const repel = game.cap.get(REPEL);
+    if (!isUnavailable(repel)) game.onFrame(() => void repel.apply('all'));
+    await crowd(k, 6);
+    await game.run(60);
+    log(`con seis: ${status(k)}`);
+    const spots = [
+      [60, 60],
+      [160, 60],
+      [260, 60],
+      [60, 120],
+      [160, 120],
+      [260, 120],
+    ] as const;
+    for (const [i, spot] of spots.entries()) {
+      await game.press('X', 90);
+      if (i === 0) game.shot('live-menu');
+      await game.touch(spot, 200);
+      game.shot(`live-${i}`);
+      const covered = !onMap(k);
+      for (let b = 0; b < 8; b++) await game.press('B', 60);
+      await game.run(60);
+      log(`pantalla ${i}: tapaba el mapa ${covered} · ${onMap(k) ? status(k) : 'sin mapa'} · vivo ${await k.alive()}`);
+    }
+    const trip = traveller(game);
+    await trip.toShop();
+    log(`al otro lado (${trip.at().mapId}): ${status(k)} · vivo ${await k.alive()}`);
+    game.shot('live-calle');
+  },
   crowd: (game, k) => fill(game, k, mixed, 'crowd'),
   /** El pelo de las chicas: tal cual, con la marca cambiada ya cargada, y cambiada mientras carga. */
   async hair(game, k) {
@@ -379,13 +534,26 @@ const scenarios: Record<string, (game: Game3ds, k: Kit) => Promise<void>> = {
   },
 };
 
+/** `need_<montón>_<KB que se dejan libres>_<cross|save>`: ocupa lo demás con la función de reservar del juego, y prueba. */
+async function need(game: Game3ds, k: Kit, heap: string, left: number, what: string) {
+  const [a, b] = k.wrappers();
+  const now = heap === '5a' ? k.plain() : k.model(0x5d);
+  const got = await k.call(0x122920, [now.largest - left * 1024 - 16, heap === '5a' ? a : b]);
+  log(`reservado ${hex(got)}: 5a ${k.plain().free}/${k.plain().largest} · 5d ${k.model(0x5d).free}`);
+  if (what === 'save') await saveWith(game, k, 0);
+  else await cross(game, k, []);
+}
+
 async function main() {
   mkdirSync(dir, { recursive: true });
   copyFileSync(sav, `${dir}/copia.main`);
   try {
     const game = await play(rom, readFileSync(`${dir}/copia.main`), dir);
     log('en el mapa');
-    await scenarios[name](game, await kit(game));
+    const k = await kit(game);
+    const asked = /^need_(5a|5d)_(\d+)_(cross|save)$/.exec(name);
+    if (asked) await need(game, k, asked[1], Number(asked[2]), asked[3]);
+    else await scenarios[name](game, k);
   } catch (e) {
     log(`FALLO: ${(e as Error).stack}`);
     process.exitCode = 1;

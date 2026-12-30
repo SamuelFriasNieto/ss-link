@@ -99,6 +99,16 @@ export async function kit(game: Game3ds) {
     }
     return out;
   };
+  /** Lo libre y el trozo más grande de `0x5a`, que cuelga de otro montón y no de los de gráficos. */
+  const HEAP_5A = 0x821b18c;
+  const plain = () => {
+    let [free, largest] = [0, 0];
+    for (let b = u32(HEAP_5A + 0x24)!, n = 0; b && n < 3000; b = u32(b + 0x0c)!, n++) {
+      free += u32(b + 4)!;
+      largest = Math.max(largest, u32(b + 4)!);
+    }
+    return { free, largest };
+  };
   const model = (id: number) => [...heaps()].find(([k]) => k.startsWith(`${hex(id)}@`))?.[1] ?? { free: -1, largest: -1 };
   const room = () => `14b ${model(0x14b).free}/${model(0x14b).largest} · 14c ${model(0x14c).free}/${model(0x14c).largest}`;
   const playerHeaps = () => {
@@ -241,6 +251,7 @@ skip:
     alive,
     call,
     code,
+    commands,
     dressed,
     field,
     friends,
@@ -250,6 +261,7 @@ skip:
     model,
     own,
     parts,
+    plain,
     playerHeaps,
     raw,
     release,
