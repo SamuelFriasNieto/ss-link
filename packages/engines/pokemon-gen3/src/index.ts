@@ -4,6 +4,7 @@ import {
   PLAYER_BATTLE, POKEDEX, POSITION, REMATCH, REPEL, SPRITES, STORY, WILD_ENCOUNTERS,
 } from '@ss-link/family-pokemon';
 import { gbaSystem } from '@ss-link/system-gba';
+import { battleReader } from './battle';
 import { Cartridge } from './cartridge';
 import { games } from './game';
 import { ENGINE_ID, identifyGen3, sameProgram } from './identify';
@@ -21,7 +22,7 @@ const versions = loadVersions();
 
 /** Lo que aún no hace este motor (#486 a #492). */
 const NOT_YET = [
-  BATTLE, DUO_BATTLE, EXP_SHARE, FRIEND_INTERACTION, INSTANT_TEXT, LEVEL_CAP, MAP_ITEMS, ON_SCREEN, OVERWORLD, PARTY_CARE,
+  DUO_BATTLE, EXP_SHARE, FRIEND_INTERACTION, INSTANT_TEXT, LEVEL_CAP, MAP_ITEMS, ON_SCREEN, OVERWORLD, PARTY_CARE,
   PLAYER_BATTLE, REMATCH, REPEL, STORY, WIDE_VIEW, WILD_ENCOUNTERS,
 ];
 
@@ -47,6 +48,7 @@ export const gen3Engine: EnginePlugin = {
       ctx.capabilities.provide(PARTY, 'version' in game ? partyReader(game) : game, 'engine'),
       ctx.capabilities.provide(POSITION, 'version' in game ? positionReader(game) : game, 'engine'),
       ctx.capabilities.provide(POKEDEX, 'version' in game ? pokedex(game) : game, 'engine'),
+      ctx.capabilities.provide(BATTLE, 'version' in game ? battleReader(game, rom instanceof Cartridge ? rom : null) : game, 'engine'),
       ctx.capabilities.provide(GAME_TEXT, rom instanceof Cartridge ? gameText(rom) : rom, 'engine'),
       ctx.capabilities.provide(SPRITES, rom instanceof Cartridge ? spriteReader(rom) : rom, 'engine'),
       ctx.capabilities.provide(LEARNSETS, rom instanceof Cartridge ? learnsetReader(rom) : rom, 'engine'),

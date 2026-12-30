@@ -12,15 +12,15 @@ export interface Game {
   texts: Texts;
 }
 
-const PARTY_SIZE = 6;
+export const PARTY_SIZE = 6;
 /** Una coordenada negativa, que el juego guarda con signo: la tiene un instante al salir de un mapa por arriba o por la izquierda. */
 const NEGATIVE = 0x8000;
 
-const view = ({ memory, region }: Game, address: number, length: number) => memory.read(region, { address, length });
-const u32 = (game: Game, address: number) => view(game, address, 4)?.u32(address) ?? 0;
+export const view = ({ memory, region }: Game, address: number, length: number) => memory.read(region, { address, length });
+export const u32 = (game: Game, address: number) => view(game, address, 4)?.u32(address) ?? 0;
 
 /** Si se ha entrado en la partida. En el título la del cartucho ya está cargada, pero aún se puede empezar otra. */
-const started = (game: Game) => u32(game, game.version.mapHeader) !== 0;
+export const started = (game: Game) => u32(game, game.version.mapHeader) !== 0;
 
 /**
  * Lo que hay en los bloques de la partida. El juego los cambia de sitio (al entrar en un combate, por ejemplo), y puede

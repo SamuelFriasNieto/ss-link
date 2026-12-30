@@ -6,6 +6,8 @@ export interface Texts {
   notStarted: string;
   loading: string;
   noParty: string;
+  noBattle: string;
+  unknownBattle: string;
   notYet: string;
 }
 
@@ -16,5 +18,7 @@ export const es: Texts = {
   notStarted: 'La partida aún no ha empezado (¿estás en la pantalla de título?)',
   loading: 'El juego está cargando',
   noParty: 'Todavía no hay equipo',
+  noBattle: 'No hay combate',
+  unknownBattle: 'Esta clase de combate no se sabe leer',
   notYet: 'Todavía no se puede en Pokémon Esmeralda',
 };

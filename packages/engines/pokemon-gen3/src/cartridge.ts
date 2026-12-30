@@ -45,10 +45,10 @@ export class Cartridge {
     return decode(bytes)?.trim() || null;
   }
 
-  /** Una tabla de nombres, cada uno al principio de su fila. Null si alguno no termina: no es la tabla. */
-  async names({ table, count, row, width }: { table: keyof typeof header.tables; count: number; row: number; width: number }): Promise<string[] | null> {
+  /** Una tabla de nombres, cada uno en el byte `at` de su fila. Null si alguno no termina: no es la tabla. */
+  async names({ table, count, row, at = 0, width }: { table: keyof typeof header.tables | Table; count: number; row: number; at?: number; width: number }): Promise<string[] | null> {
     const rows = await this.bytes(await this.table(table), count * row);
-    const names = Array.from({ length: count }, (_, i) => decode(new Uint8Array(rows.buffer, rows.byteOffset + i * row, width)));
+    const names = Array.from({ length: count }, (_, i) => decode(new Uint8Array(rows.buffer, rows.byteOffset + i * row + at, width)));
     return names.every((n) => n !== null) ? names : null;
   }
 

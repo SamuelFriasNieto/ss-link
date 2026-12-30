@@ -7,5 +7,7 @@ export const en: Texts = {
   notStarted: "The save hasn't started yet (are you on the title screen?)",
   loading: 'The game is loading',
   noParty: "You don't have a team yet",
+  noBattle: 'There is no battle',
+  unknownBattle: "This kind of battle can't be read",
   notYet: "This isn't supported in Pokémon Emerald yet",
 };

@@ -10,6 +10,20 @@ export const program = {
   world: 'emerald',
   /** En `main`: la rutina de cada VBlank. Es nula mientras el juego cambia de sitio los bloques de la partida, y en algunas cargas. */
   vblank: 0x0c,
+  /** En `main`: si se está en un combate. Lo demás del combate sigue en la memoria al acabar. */
+  inBattle: { at: 0x439, bit: 0x02 },
+  /** Lo que se mira de la clase de combate (`battleFlags`). */
+  battle: {
+    trainer: 0x08,
+    /** Con un compañero, que lleva tus tres últimos huecos. */
+    partner: 0x40,
+    safari: 0x80,
+    twoTrainers: 0x8000,
+    /** Por cable, grabado, y grabado de uno por cable. */
+    unreadable: 0x02 | 0x0100_0000 | 0x0200_0000,
+    /** El rival no sale de la tabla de entrenadores: Torre Batalla, e-Reader, las demás salas del Frente, Colina Entrenador y base secreta. */
+    otherTrainers: 0x100 | 0x800 | 0x3f_0000 | 0x0400_0000 | 0x0800_0000,
+  },
   /** En el primer bloque: la casilla (X e Y, de 16 bits con signo) y el mapa (grupo y número). */
   place: { at: 0x00, size: 6, x: 0, y: 2, group: 4, map: 5 },
   /** En el segundo bloque: un bit por especie, por su número de la Pokédex nacional. */
@@ -26,6 +40,8 @@ export const cartridge = {
     ability: { table: 'abilities', count: 78, row: 13, width: 13 },
     item: { table: 'items', count: 377, row: 44, width: 14 },
   },
+  /** Los entrenadores: cuántos hay, lo que ocupa cada uno y, en él, su nombre. */
+  trainers: { table: 'trainers', count: 855, row: 0x28, at: 0x04, width: 12 },
   /** Los datos de un movimiento. */
   move: { row: 12, power: 1, type: 2, accuracy: 3, pp: 4 },
   /** En la cabecera de un mapa, su sitio. */

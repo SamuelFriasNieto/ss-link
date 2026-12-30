@@ -75,6 +75,25 @@ export class FakeGame {
     mons.forEach((m, i) => this.set(this.version.party + i * PARTY_BYTES, m instanceof Uint8Array ? m : encodePartyPk3(m)));
   }
 
+  /** En un combate. `field`: el hueco de cada combatiente (el tuyo, el rival, tu segundo y su segundo), o null si aún no lo ha puesto. */
+  battle({ flags = 0, foes, field = [0, 0], opponents = [0, 0] }: { flags?: number; foes: readonly (PartyMon | Uint8Array | null)[]; field?: readonly (number | null)[]; opponents?: readonly [number, number] }): this {
+    const { version } = this;
+    const half = (values: readonly number[]) => new Uint8Array(Uint16Array.from(values).buffer);
+    this.inBattle(true);
+    this.word(version.battleFlags, flags);
+    this.set(version.enemyParty, new Uint8Array(6 * PARTY_BYTES));
+    foes.forEach((m, i) => m && this.set(version.enemyParty + i * PARTY_BYTES, m instanceof Uint8Array ? m : encodePartyPk3(m)));
+    this.set(version.battlerPositions, [0, 1, 2, 3].map((i) => (field[i] == null ? 0xff : i)));
+    this.set(version.battlerSlots, half([0, 1, 2, 3].map((i) => field[i] ?? 0)));
+    this.set(version.opponents, half(opponents));
+    return this;
+  }
+
+  /** Al acabar, el juego solo cambia esto: lo demás se queda como estaba. */
+  inBattle(on: boolean): void {
+    this.set(this.version.main + 0x439, [on ? 2 : 0]);
+  }
+
   /** `caught` y `seen`: números de la Pokédex nacional. */
   dex(caught: readonly number[], seen: readonly number[]): void {
     for (const [at, list] of [[0x28, caught], [0x5c, seen]] as const) {

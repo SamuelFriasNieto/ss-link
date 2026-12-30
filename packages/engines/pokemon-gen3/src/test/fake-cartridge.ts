@@ -62,6 +62,13 @@ export class FakeCartridge {
   abilities = (names: Record<number, string>) => this.names('abilities', 78, 13, names);
   items = (names: Record<number, string>) => this.names('items', 377, 44, names);
 
+  /** Cómo se llaman los entrenadores: cada uno en su fila, tras cuatro bytes de otras cosas. */
+  trainers(names: Record<number, string>): this {
+    const at = this.table('trainers', 855 * 0x28);
+    for (let i = 0; i < 855; i++) this.bytes.set(encodeText3(names[i] ?? ''), at + i * 0x28 + 4);
+    return this;
+  }
+
   /** El sitio de un mapa y cómo se llama. */
   map(group: number, map: number, section: number, name: string): this {
     const groups = this.table('maps', 34 * 4);

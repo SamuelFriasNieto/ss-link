@@ -11,15 +11,26 @@
   "saveBlock2": "0x03005D90",
   "mapHeader": "0x02037318",
   "main": "0x030022C0",
+  "enemyParty": "0x02024744",
+  "battleFlags": "0x02022FEC",
+  "battlerSlots": "0x0202406E",
+  "battlerPositions": "0x02024076",
+  "opponents": "0x02038BCA",
   "usedAt": {
     "party": "0x013FF8",
     "partyCount": "0x017D40",
     "saveBlock1": "0x00E458",
     "saveBlock2": "0x00050C",
     "mapHeader": "0x06EAFC",
-    "main": "0x000488"
+    "main": "0x000488",
+    "enemyParty": "0x014030",
+    "battleFlags": "0x0007F4",
+    "battlerSlots": "0x0328E0",
+    "battlerPositions": "0x032750",
+    "opponents": "0x01AB60"
   },
   "namedAt": {
+    "trainers": "0x03587C",
     "learnsets": "0x06930C",
     "moveInfo": "0x1C3EFC",
     "maps": "0x084AA4",

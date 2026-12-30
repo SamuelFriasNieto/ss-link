@@ -1,7 +1,7 @@
 import { MemoryView } from '@ss-link/core';
-import { expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import { partyMon } from '../testing';
-import { readParty3 } from './party';
+import { readParty3, readSlots3 } from './party';
 import { encodePartyPk3 } from './pk3';
 
 const AT = 0x020244ec;
@@ -37,4 +37,18 @@ test('sin Pokémon no hay nada que leer, y una cantidad imposible o fuera de la 
   expect(readParty3(ram(), AT, 0)).toEqual([]);
   for (const count of [-1, 7, 1.5]) expect(readParty3(ram(), AT, count)).toBeNull();
   expect(readParty3(ram(), BASE + 0x1000 - 300, 1)).toBeNull();
+});
+
+describe('por huecos', () => {
+  test('cada uno en el suyo, con null donde no hay o no se lee', () => {
+    expect(readSlots3(ram(), AT)).toEqual([treecko, ralts, null, null, null, null]);
+    const buf = ram({ bad: true });
+    expect(readSlots3(buf, AT, [treecko, ralts])).toEqual([treecko, null, null, null, null, null]);
+    expect(readSlots3(ram(), BASE + 0x1000 - 300)).toBeNull();
+  });
+
+  test('dos con el mismo PID, como los iguales de un entrenador: el que está a medias es el de su hueco', () => {
+    const twin = { ...treecko, pid: ralts.pid };
+    expect(readSlots3(ram({ half: true }), AT, [twin, ralts])?.[1]).toEqual(ralts);
+  });
 });
