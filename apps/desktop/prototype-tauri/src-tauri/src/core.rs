@@ -4,6 +4,7 @@ use libloading::Library;
 use std::cell::Cell;
 use std::ffi::{c_char, c_void, CStr, CString};
 use std::ptr::{addr_of_mut, null, null_mut};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 #[repr(C)]
 struct SystemInfo { name: *const c_char, version: *const c_char, extensions: *const c_char, need_fullpath: bool, block_extract: bool }
@@ -31,6 +32,8 @@ struct State {
     size: Option<(u32, u32)>,
     audio: Vec<i16>,
 }
+/// El juego no avanza: la app está en segundo plano (solo en Android).
+pub static PAUSED: AtomicBool = AtomicBool::new(false);
 static mut STATE: Option<State> = None;
 fn state() -> &'static mut State {
     unsafe { (*addr_of_mut!(STATE)).as_mut().expect("sin núcleo") }
@@ -175,6 +178,10 @@ impl Core {
     pub fn input(&self, i: Input) { state().input = i }
     /// El tamaño de la imagen nueva, si la hay.
     pub fn run(&self, draw: bool) -> Option<(u32, u32)> {
+        if PAUSED.load(Ordering::Relaxed) {
+            std::thread::sleep(std::time::Duration::from_millis(100)); // sin esto, el motor seguiría dando vueltas y gastando batería
+            return None;
+        }
         let s = state();
         s.drawing = draw;
         s.size = None;

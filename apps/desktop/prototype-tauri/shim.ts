@@ -3,7 +3,7 @@ import type { RomRow, SslinkApi } from '../src/preload/preload';
 import { pipe } from './pipe';
 
 interface Hello { port: number; token: string; worker: boolean }
-declare const window: Window & { __ENGINE__?: Hello; sslink: SslinkApi };
+declare const window: Window & { __ENGINE__?: Hello; sslink: SslinkApi; /** La app de Android (MainActivity.kt). */ sslinkAndroid?: { leave(): void } };
 
 const nothing = async () => {};
 /** En un navegador (interfaz.mjs) cada partida pide su motor al abrirla: si se pidiera con la página, una precarga del navegador pararía el que se está usando. */
@@ -27,6 +27,7 @@ window.sslink = {
   language: { choice: 'es', locale: 'es' } as unknown as SslinkApi['language'],
   setLanguage: async () => window.sslink.language,
   changeGame: async () => {
+    if (window.sslinkAndroid) return window.sslinkAndroid.leave(); // allí la lista de juegos es otra pantalla
     sessionStorage.setItem('portada', '1'); // como en la app, la ventana se vuelve a cargar, y esta vez se queda en la portada
     location.reload();
   },

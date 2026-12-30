@@ -21,6 +21,7 @@ getrandom = "0.3"
 # No trae hecha la unión con QuickJS para Android: la genera con el libclang del NDK.
 [target.'cfg(target_os = "android")'.dependencies]
 rquickjs = { version = "=0.15.0", features = ["array-buffer", "bindgen"] }
+jni = "0.21" # la de Tauri
 
 [[bin]]
 name = "ss-link-prototype"
@@ -31,6 +32,11 @@ required-features = ["window"]
 [[bin]]
 name = "motor"
 path = "src/motor.rs"
+
+# La app de Android (android/build.mjs). En otro sistema queda vacía.
+[lib]
+name = "ss_link_prototype_lib"
+crate-type = ["cdylib"]
 
 [features]
 default = ["window", "custom-protocol"]
