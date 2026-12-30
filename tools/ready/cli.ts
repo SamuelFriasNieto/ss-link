@@ -1,4 +1,4 @@
-// Lo que hay que comprobar de un cambio antes de abrir su PR, en una sola orden: lint, tipos, tests, build y las pruebas con
+// Lo que hay que comprobar de un cambio antes de abrir su PR, en una sola orden: formato, lint, tipos, tests, build y las pruebas con
 // el juego real, en el motor de Rust (ADR 0081), que tocan por los archivos cambiados (`choose.ts`), lo más a la vez que se puede (`run.ts`).
 // Uso: pnpm ready [--plan] [--only <código>:<prueba>,…]
 //   --plan   solo dice qué correría      --only   solo esas pruebas con el juego, sin las comprobaciones
@@ -17,7 +17,7 @@ import { type Job, ownEnv, runAll } from './run';
 import { codeOf, exists, fromScratch, launch, systemOf } from './tests';
 
 const root = resolve(__dirname, '..', '..');
-const CHECKS = ['lint', 'typecheck', 'test', 'build'];
+const CHECKS = ['format:check', 'lint', 'typecheck', 'test', 'build'];
 /** Ninguna de las pruebas elegidas llega a tanto: la que pasa se ha colgado. */
 const MOST_SECONDS = 420;
 /** Lo que tarda una prueba, y las comprobaciones juntas, más o menos: para decir cuánto va a tardar todo. */

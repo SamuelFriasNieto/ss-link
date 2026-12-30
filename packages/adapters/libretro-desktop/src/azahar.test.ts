@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
@@ -46,6 +46,31 @@ test.skipIf(!existsSync(DLL))('es el núcleo propio y ofrece la memoria del jueg
 
 test.skipIf(!ready || !NO_VULKAN)('sin Vulkan rechaza la carga, sin cerrar el proceso', () => {
   expect(() => core!.loadGame(PROGRAM)).toThrow(/Vulkan 1\.1.*controlador/);
+});
+
+/** Un cartucho sin juego: lo justo para que el núcleo lea sus cabeceras. Dice que está cifrado; `readable`, si es mentira. */
+function markedCartridge(name: string, readable: boolean): string {
+  const [NCCH, TITLE] = [0x4000, 0x0004_0000_0005_5e00n];
+  const rom = Buffer.alloc(0x6000);
+  rom.write('NCSD', 0x100);
+  rom.writeUInt32LE(NCCH / 0x200, 0x120); // dónde empieza el juego y cuánto ocupa, en bloques
+  rom.writeUInt32LE((rom.length - NCCH) / 0x200, 0x124);
+  rom.write('NCCH', NCCH + 0x100);
+  rom.writeUInt32LE((rom.length - NCCH) / 0x200, NCCH + 0x104);
+  rom.writeBigUInt64LE(TITLE, NCCH + 0x118);
+  rom.writeUInt32LE(0x400, NCCH + 0x180); // tiene cabecera extendida
+  rom.writeUInt32LE(8, NCCH + 0x1b0); // y archivos
+  rom.writeUInt32LE(1, NCCH + 0x1b4);
+  rom.writeBigUInt64LE(readable ? TITLE : 0xa5a5_a5a5_a5a5_a5a5n, NCCH + 0x400);
+  const path = join(dir, name);
+  writeFileSync(path, rom);
+  return path;
+}
+
+// Sin Vulkan, el núcleo mira la ROM antes que la tarjeta: si se queja de Vulkan es que la ROM le vale.
+test.skipIf(!existsSync(DLL) || !NO_VULKAN)('una copia descifrada que se dice cifrada le vale; una cifrada, no', () => {
+  expect(() => core!.loadGame(markedCartridge('cifrada.3ds', false))).toThrow(/cargar la ROM|cifrada/);
+  expect(() => core!.loadGame(markedCartridge('marcada.3ds', true))).toThrow(/Vulkan 1\.1/);
 });
 
 test.skipIf(!ready || NO_VULKAN)(

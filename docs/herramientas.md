@@ -147,7 +147,7 @@ pnpm --filter @ss-link/tools headless -- <rom> <vacia.sav> <carpeta-salida> tool
 
 ## Todo lo que pide un cambio, en una orden
 
-`pnpm ready` corre a la vez lint, tipos, tests y build y, si pasan, también a la vez, las pruebas con el juego que tocan por los archivos que cambia la rama, incluso sin commit. Reparte el procesador con los huecos de `duo-battle`, así que respeta lo que estén probando otras sesiones. Solo enseña lo que falla, un resumen y, al final, lo que tienes que mirar tú.
+`pnpm ready` corre a la vez formato, lint, tipos, tests y build y, si pasan, también a la vez, las pruebas con el juego que tocan por los archivos que cambia la rama, incluso sin commit. Reparte el procesador con los huecos de `duo-battle`, así que respeta lo que estén probando otras sesiones. Solo enseña lo que falla, un resumen y, al final, lo que tienes que mirar tú.
 
 ```bash
 pnpm ready                                # todo
