@@ -20,7 +20,7 @@ export { type GameVersion, loadVersions } from './versions';
 
 const versions = loadVersions();
 
-/** Lo que aún no hace este motor (#486 a #492). */
+/** Lo que aún no hace este motor (#487 a #492). */
 const NOT_YET = [
   DUO_BATTLE, EXP_SHARE, FRIEND_INTERACTION, INSTANT_TEXT, LEVEL_CAP, MAP_ITEMS, ON_SCREEN, OVERWORLD, PARTY_CARE,
   PLAYER_BATTLE, REMATCH, REPEL, STORY, WIDE_VIEW, WILD_ENCOUNTERS,

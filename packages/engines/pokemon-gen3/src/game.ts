@@ -1,6 +1,6 @@
 import type { EngineGame } from '@ss-link/core';
 
-/** Los juegos del motor (ADR 0008). La app aún no enseña esta carátula, porque solo admite PNG: queda para cuando ofrezca el juego (#486). */
+/** Los juegos del motor (ADR 0008 y 0062). La carátula es un JPEG porque WikiDex no la tiene en PNG. */
 export const games: readonly EngineGame[] = [
   { id: 'emerald', name: 'Pokémon Esmeralda', prefixes: ['BPE'], coverUrl: 'https://images.wikidexcdn.net/mwuploads/wikidex/0/02/latest/20211108123052/Caratula_Esmeralda.jpg' },
 ];

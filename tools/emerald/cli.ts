@@ -9,7 +9,7 @@ import { isUnavailable } from '@ss-link/core';
 import { type GameNames, natureInfo, PARTY, type PartyMon, GAME_TEXT, LEARNSETS, POKEDEX, POSITION, speciesName, SPRITES } from '@ss-link/family-pokemon';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { plugins } from '../systems';
+import { plugins } from '../../apps/desktop/src/plugins';
 import { checkBattles } from './battle';
 import { check, openGame, ready } from './game';
 import { Player } from './player';

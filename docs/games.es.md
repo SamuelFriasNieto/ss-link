@@ -15,9 +15,11 @@ Busca tu juego y su idioma antes de descargar [ss-link](playing.es.md).
 | Pokémon Blanco | ✅ Probado | ✅ Probado | 🟡 Debería ir |
 | Pokémon X | ✅ Probado | ✅ Probado | ✅ Probado |
 | Pokémon Y | ✅ Probado | ✅ Probado | ✅ Probado |
+| Pokémon Esmeralda | ✅ Probado | ✅ Probado | ❌ Todavía no |
 
 - ✅ **Probado**: lo hemos jugado con ss-link.
 - 🟡 **Debería ir**: la app está hecha para todos los idiomas de estos juegos, pero este no lo hemos probado a fondo. Si lo pruebas, [cuéntanos qué tal](https://github.com/SamuelFriasNieto/ss-link/issues/new?template=he-probado-mi-version.yml).
+- ❌ **Todavía no**: puedes jugar y guardar, pero la app no sabe leer el juego, así que no enseña ni tu equipo ni el de tus amigos.
 
 Tú y tus amigos podéis jugar en idiomas distintos. Para saber qué juegos se encuentran en la misma sala, mira [la guía](playing.es.md#qué-juegos-se-encuentran).
 
@@ -30,9 +32,13 @@ Son los juegos más nuevos en ss-link, y [aún faltan algunas cosas](playing.es.
 - Una tarjeta gráfica, o gráficos integrados, con **Vulkan 1.1** y los controladores al día. Si la tuya no lo tiene, la app te lo dice al abrir el juego.
 - Alrededor de 1,5 GB de memoria libre mientras juegas.
 
+### Pokémon Esmeralda
+
+Es el primer juego de Game Boy Advance y acaba de llegar: puedes jugar, guardar y ver el equipo de tus amigos, pero [casi todo lo que añade ss-link aún no está](playing.es.md#pokémon-esmeralda). Hemos probado el juego en español y el de Estados Unidos, en inglés.
+
 ### Otros juegos
 
-Los demás, como Negro 2, Blanco 2, Rubí Omega o Zafiro Alfa, todavía no funcionan: la app dice que no son compatibles y no los abre. Si te gustaría alguno, dínoslo en [Discord](https://ss-link-app.vercel.app/discord).
+Los demás, como Rojo Fuego, Rubí, Negro 2 o Rubí Omega, todavía no funcionan: la app dice que no son compatibles y no los abre. Si te gustaría alguno, dínoslo en [Discord](https://ss-link-app.vercel.app/discord).
 
 ## Qué ROM necesitas
 
@@ -42,15 +48,17 @@ Una ROM es un archivo con una copia de tu cartucho. Tiene que ser tuya: ss-link 
 |---|---|---|
 | HeartGold, SoulSilver, Platino, Diamante, Perla, Negro y Blanco | `.nds` | Si está en un `.zip`, descomprímelo antes |
 | X e Y | `.3ds` o `.cci` | Tiene que estar **descifrada**. Si está cifrada, la app te lo dice |
+| Esmeralda | `.gba` | Si está en un `.zip`, descomprímelo antes |
 
-Los juegos en inglés que hemos probado son los europeos, menos Blanco, que es el mismo en Estados Unidos y en Europa.
+Los juegos en inglés que hemos probado son los europeos, menos Blanco, que es el mismo en Estados Unidos y en Europa, y Esmeralda, que es el de Estados Unidos.
 
 ## Qué te dice la app de tu ROM
 
 Al elegir tu ROM, la app mira lo que lleva dentro, no su nombre. Esto es lo que puede pasar:
 
 - **Se abre sin decir nada**: es justo una de las versiones que hemos probado.
-- **Dice que la versión no está verificada**: es uno de estos juegos, pero de otro idioma o región, o con algún cambio dentro, como un hack. Pulsa **Usar de todos modos** para jugar. Debería funcionar casi todo. Si algo no va, la app te lo dice o lo apaga.
+- **Dice que la versión no está verificada**: es uno de estos juegos, pero de otro idioma o región, o con algún cambio dentro, como un hack. Pulsa **Usar de todos modos** para jugar. En los juegos marcados con ✅ o 🟡 debería funcionar casi todo. Si algo no va, la app te lo dice o lo apaga.
 - **Dice que el juego no es compatible**: no es ninguno de los de la tabla.
+- **Dice que es una versión modificada que no sabe leer**: es un hack de Esmeralda que cambia demasiado el juego. Prueba con el original.
 
 Para ver cuál es la tuya con el juego abierto, ve a **Ajustes → Diagnóstico → Reconocido**.

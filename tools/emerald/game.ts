@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { romFile } from '../../apps/desktop/src/engine/rom-file';
 import { png } from '../headless/png';
-import { plugins } from '../systems';
+import { plugins } from '../../apps/desktop/src/plugins';
 
 export function check(what: string, ok: boolean): void {
   if (!ok) throw new Error(`Mal: ${what}`);

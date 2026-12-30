@@ -18,7 +18,7 @@ const INSTALLER = `${REPO}/releases/latest/download/ss-link-Setup.exe`;
 /** Lo que dice cada página. */
 const WORDS = {
   en: {
-    games: ['HeartGold', 'SoulSilver', 'Platinum', 'Diamond', 'Pearl', 'Black', 'White', 'X and Y'],
+    games: ['HeartGold', 'SoulSilver', 'Platinum', 'Diamond', 'Pearl', 'Black', 'White', 'X and Y', 'Emerald'],
     otherLanguage: 'another language',
     tested: 'in Spanish or English',
     everyLanguage: 'It should. X and Y are the newest',
@@ -33,13 +33,13 @@ const WORDS = {
     followers: 'in HeartGold and SoulSilver, with their Pokémon behind them',
     fans: 'Fan project, not affiliated with Nintendo, Game Freak or The Pokémon Company. No games included.',
     emotes: ['Exclamation', 'Question', 'Heart', 'Smile', 'No', 'Yes', 'Dots', 'Sleepy'],
-    title: 'ss-link: play your DS and 3DS Pokémon games with friends online',
+    title: 'ss-link: play your DS, 3DS and GBA Pokémon games with friends online',
     description: /^Everyone plays their own game.*for Windows\.$/,
     locale: 'en_US',
     share: 'share.jpg',
   },
   es: {
-    games: ['HeartGold', 'SoulSilver', 'Platino', 'Diamante', 'Perla', 'Blanco', 'Negro', 'X e Y'],
+    games: ['HeartGold', 'SoulSilver', 'Platino', 'Diamante', 'Perla', 'Blanco', 'Negro', 'X e Y', 'Esmeralda'],
     otherLanguage: 'otro idioma',
     tested: 'en español o en inglés',
     everyLanguage: 'Debería. X e Y son los más recientes',
@@ -54,7 +54,7 @@ const WORDS = {
     followers: 'en HeartGold y SoulSilver, con su Pokémon detrás',
     fans: 'Proyecto de fans, sin relación con Nintendo, Game Freak ni The Pokémon Company. No incluye ningún juego.',
     emotes: ['Exclamación', 'Pregunta', 'Corazón', 'Sonrisa', 'No', 'Sí', 'Puntos', 'Sueño'],
-    title: 'ss-link: juega a tu Pokémon de DS o 3DS con amigos por internet',
+    title: 'ss-link: juega a tu Pokémon de DS, 3DS o GBA con amigos por internet',
     description: /^Cada uno juega su partida.*para Windows\.$/,
     locale: 'es_ES',
     share: 'share-es.jpg',

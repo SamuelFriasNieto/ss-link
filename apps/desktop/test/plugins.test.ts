@@ -4,13 +4,12 @@ import { loadVersions as loadGen4 } from '@ss-link/engine-pokemon-gen4';
 import { loadVersions as loadGen5 } from '@ss-link/engine-pokemon-gen5';
 import { loadVersions as loadGen6 } from '@ss-link/engine-pokemon-gen6';
 import { expect, test } from 'vitest';
-import { plugins, pluginsFor, romExtensions } from '../src/plugins';
+import { plugins, romExtensions } from '../src/plugins';
 import { gameWarnings } from '../src/renderer/game-warning';
 import { isAppChannel } from '../src/renderer/room-link';
 
 // Los ids van en el anuncio de juego (ADR 0013): si alguno no cupiera, ese jugador desaparecería de la sala sin aviso.
 test('los ids de sistemas, familias, motores, versiones y funcionalidades caben en la sala', () => {
-  const plugins = pluginsFor({ release: false });
   const ids = [
     ...plugins.systems.map((p) => p.id),
     ...plugins.families.map((p) => p.id),
@@ -60,7 +59,7 @@ test.each([['Diamante', 'ADAS'], ['Perla', 'APAE']])('con %s, todas las funciona
 
 // ADR 0062: el selector y la biblioteca guardan estos ids.
 test('los juegos de los motores no comparten id ni prefijo', () => {
-  const games = pluginsFor({ release: false }).engines.flatMap((e) => e.games);
+  const games = plugins.engines.flatMap((e) => e.games);
   expect(games.map((g) => g.id)).toEqual(expect.arrayContaining(['white', 'black', 'x', 'y']));
   for (const list of [games.map((g) => g.id), games.flatMap((g) => g.prefixes)]) expect(new Set(list).size).toBe(list.length);
 });
@@ -82,14 +81,13 @@ test.each([['X', 'EKJA'], ['Y', 'EK2A']])('Pokémon %s se ofrece, con tu equipo 
 
 test('cada motor es de una consola que está, y el selector de archivos deja elegir las ROMs de todas', () => {
   for (const e of plugins.engines) expect(plugins.systems.map((s) => s.id), e.id).toContain(e.systemId);
-  expect(romExtensions(plugins)).toEqual(['nds', '3ds', 'cci']);
+  expect(romExtensions(plugins)).toEqual(['nds', '3ds', 'cci', 'gba']);
 });
 
-// Hasta #486: a Esmeralda aún le falta mucho.
-test('la GBA y su motor solo están en desarrollo: la versión publicada no los ofrece', () => {
-  const engines = (release: boolean) => pluginsFor({ release }).engines.map((e) => e.id);
-  expect(engines(true)).not.toContain('pokemon-gen3');
-  expect(engines(false)).toContain('pokemon-gen3');
-  expect(romExtensions(pluginsFor({ release: true }))).toEqual(['nds', '3ds', 'cci']);
-  expect(romExtensions(pluginsFor({ release: false }))).toEqual(['nds', '3ds', 'cci', 'gba']);
+test('Pokémon Esmeralda se ofrece, con tu equipo, el rival y los amigos de la sala, y un solo aviso para lo que falta', () => {
+  const session = sessionOf('BPES', 'gba');
+  const status = new Map(session.features.map((f) => [f.id, f]));
+  for (const id of ['status-panel', 'friend-panel', 'encounter-panel']) expect(status.get(id)?.available, id).toBe(true);
+  expect(gameWarnings({ locale: 'es', level: 'exact', features: session.features })).toEqual([expect.stringMatching(/Todavía no se puede en Pokémon Esmeralda\.$/)]);
+  session.dispose();
 });

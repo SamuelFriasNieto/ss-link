@@ -20,15 +20,11 @@ import { rematchLogic } from '@ss-link/feature-rematch/logic';
 import { instantTextLogic } from '@ss-link/feature-instant-text/logic';
 
 export const plugins: Plugins = {
-  systems: [ndsSystem, n3dsSystem],
+  systems: [ndsSystem, n3dsSystem, gbaSystem],
   families: [pokemonFamily],
-  engines: [gen4Engine, gen5Engine, gen6Engine],
+  engines: [gen4Engine, gen5Engine, gen6Engine, gen3Engine],
   features: [statusPanelLogic, friendPanelLogic, friendsOnMapLogic, encounterPanelLogic, expShareLogic, wildPanelLogic, itemPanelLogic, repelLogic, instantTextLogic, rematchLogic],
 };
-
-/** Los de esta app. A Esmeralda aún le falta mucho (#486): la GBA y su motor solo están en desarrollo, y la versión publicada no los ofrece. */
-export const pluginsFor = ({ release }: { release: boolean }): Plugins =>
-  release ? plugins : { ...plugins, systems: [...plugins.systems, gbaSystem], engines: [...plugins.engines, gen3Engine] };
 
 /** Las extensiones de las ROMs de todas las consolas, sin el punto: las que deja elegir el selector de archivos. */
 export const romExtensions = ({ systems }: Pick<Plugins, 'systems'>): string[] => systems.flatMap((s) => s.extensions.map((e) => e.slice(1)));

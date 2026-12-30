@@ -7,6 +7,5 @@ Sistema Game Boy Advance (capa `system`, solo depende de `@ss-link/core`).
 - **Una sola región, `main`, con huecos** (ADR 0074), de `0x02000000` a `0x0A000000`: 256 KB de RAM en `0x02000000`, 32 KB en `0x03000000` y la ROM desde `0x08000000`. Pide siempre un trozo: la región entera es null, y uno que se salga de una zona, también.
 - **El código está en la ROM y se cambia ahí**, con `writeCode`. Los estados guardados no llevan la ROM: al cargar uno, la RAM vuelve atrás y lo cambiado en la ROM se queda. `checkpoint` sí deshace las dos.
 - **No hay memoria hasta el primer fotograma**: mGBA monta entonces la consola. Antes, todo es null.
-- La app publicada no la ofrece todavía, ni a su motor (#486): solo está en la de desarrollo (`pluginsFor`, en `apps/desktop/src/plugins.ts`) y en las herramientas (`tools/systems.ts`).
 - `tiles.ts`: los dibujos de la consola (`drawTiles`, baldosas de 8×8 a medio byte por píxel) y sus colores de 15 bits (`rgb15`).
 - No sabe nada de juegos concretos. Nada de `node:*`, Electron ni DOM.

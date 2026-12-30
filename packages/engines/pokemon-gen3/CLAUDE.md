@@ -1,6 +1,6 @@
 # @ss-link/engine-pokemon-gen3
 
-Motor Pokémon (3.ª generación): Esmeralda (capa `engine`: depende de `core`, `family-pokemon` y `system-gba`). **Solo lee**: `PARTY`, `POSITION`, `POKEDEX` y `BATTLE`, de la memoria, y `GAME_TEXT`, `SPRITES` y `LEARNSETS`, de la ROM. Lo demás está en `NOT_YET`, con su motivo (#486 a #492). Solo está en la app de desarrollo y en las herramientas (`pluginsFor`).
+Motor Pokémon (3.ª generación): Esmeralda (capa `engine`: depende de `core`, `family-pokemon` y `system-gba`). **Solo lee**: `PARTY`, `POSITION`, `POKEDEX` y `BATTLE`, de la memoria, y `GAME_TEXT`, `SPRITES` y `LEARNSETS`, de la ROM. Lo demás está en `NOT_YET`, con su motivo (#487 a #492).
 
 - **Las versiones son datos** (`versions/*.json`): `BPES` y `BPEE`. Las direcciones de RAM son las mismas en las dos; las de la ROM, no siempre. Nunca «si es la española». Rojo Fuego, Rubí y los demás son otros programas: cuando entren, lo que cambie de `program` (`game.ts`) pasará a ser dato de cada uno.
 - `identifyGen3`: huella → código completo («no verificada») → prefijo `BPE`, sin datos. Con el código solo no basta: `sameProgram` (el `confirm` del ADR 0008) mira en la ROM que el código del juego nombre cada dirección que leemos donde dice `usedAt`. **Una dirección nueva en los datos lleva su `usedAt`**: un sitio del código del juego, no de una tabla.

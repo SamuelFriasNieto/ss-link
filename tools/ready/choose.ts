@@ -32,7 +32,7 @@ const GENERAL = {
   [BW]: on(BW, 'ganar', 'salvaje', 'sala', 'story', 'saves', 'names'),
 };
 const GEN4 = [...GENERAL[HG], ...on(PT, 'ganar', 'saves')];
-export const WIDE: readonly string[] = [...on(HG, 'ganar', 'sala', 'salvaje', 'overworld', 'saves'), ...on(PT, 'ganar'), ...on(BW, 'ganar', 'sala', 'saves'), ...on(Y, 'n3ds')];
+export const WIDE: readonly string[] = [...on(HG, 'ganar', 'sala', 'salvaje', 'overworld', 'saves'), ...on(PT, 'ganar'), ...on(BW, 'ganar', 'sala', 'saves'), ...on(Y, 'n3ds'), ...on('BPES', 'equipo-gba')];
 
 const LOOK = {
   app: 'Cambia algo que se ve en la app: míralo con `pnpm --filter @ss-link/tools app` (docs/probar-la-app.md).',
@@ -94,7 +94,7 @@ const RULES: Rule[] = [
   { files: /^tools\/story\//, tests: on(HG, 'story', 'saves') },
   { files: /^tools\/wild\//, tests: on(HG, 'wild') },
   { files: /^tools\/sound\//, look: LOOK.sound },
-  { files: /^(tools\/systems\.|tools\/gba-save\/|tools\/headless\/plan-esmeralda|packages\/systems\/gba\/|packages\/adapters\/libretro-desktop\/src\/mgba)/, tests: GBA },
+  { files: /^(tools\/gba-save\/|tools\/headless\/plan-esmeralda|packages\/systems\/gba\/|packages\/adapters\/libretro-desktop\/src\/mgba)/, tests: GBA },
   { files: /^tools\/headless\//, tests: GBA, look: 'Prueba la propia herramienta (docs/herramientas.md).' },
   { files: /^tools\/free-memory\//, look: 'Prueba la propia herramienta (docs/herramientas.md).' },
 

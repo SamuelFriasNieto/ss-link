@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { identifyRom, type Locale, type Plugins } from '@ss-link/core';
+import { identifyRom, type Locale, type Plugins, systemFor } from '@ss-link/core';
 import { romFile } from '../engine/rom-file';
-import { texts, type Texts } from '../texts';
+import { gameName, texts, type Texts } from '../texts';
 import { RomLibrary, type Entry, type LibraryStore } from './rom-library';
 
 function validate(data: unknown, t: Texts['library']): Entry[] {
@@ -102,6 +102,17 @@ export function desktopLibrary(root: string, ask: LibraryStore['ask'], locale: (
         .find((m) => m !== null);
       const game = match?.gameId ?? plugins.engines.flatMap((e) => e.games).find((g) => entry.version?.startsWith(g.id + '-'))?.id;
       return { ...entry, game: game ?? null, code, verified: match?.level === 'exact' };
+    },
+    unsupported({ path, sha1, code = '' }) {
+      const system = systemFor(path, plugins);
+      const engines = plugins.engines.filter((e) => e.systemId === system?.id);
+      const games = engines.flatMap((e) => e.games);
+      const name = (g: (typeof games)[number]) => gameName(g, locale());
+      // Un motor la reconoce por su código, pero al mirarla por dentro no la ha confirmado (ADR 0008): es un hack que cambia el programa.
+      const claimed = engines.map((e) => e.identify({ sha1, systemId: e.systemId, header: { title: '', gameCode: code } })).find((m) => m !== null);
+      const original = games.find((g) => g.id === claimed?.gameId);
+      if (original) return t().modified(name(original));
+      return system && games.length === 1 ? t().onlyGame(system.name, name(games[0])) : t().unsupported;
     },
     async inspect(path) {
       const id = await identifyRom(romFile(path), path, plugins, locale());

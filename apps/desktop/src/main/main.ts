@@ -8,13 +8,13 @@ import { promisify } from 'node:util';
 import type { Locale } from '@ss-link/core';
 import rooms from '../../rooms.json';
 import type { Product } from '../build/product';
-import { cover } from './covers';
+import { cover, pictureSize } from './covers';
 import { Closing } from './closing';
 import { Language } from './language';
 import { devOptions, half, pressMs } from './dev-options';
 import { DISCORD_URL } from './links';
 import { crash, isFailure, toFailure, watchConsole, type Problem } from '../failure';
-import { pluginsFor, romExtensions } from '../plugins';
+import { plugins, romExtensions } from '../plugins';
 import { desktopLibrary } from './library-file';
 import { LibrarySession } from './rom-library';
 import { RomAccess } from './rom-access';
@@ -36,7 +36,6 @@ declare const __PRODUCT__: Product | null;
 declare const __POSTHOG_KEY__: string | null;
 const product = __PRODUCT__;
 const release = product !== null;
-const plugins = pluginsFor({ release });
 
 /**
  * Opciones de desarrollo: `--rom=<ruta>` carga una ROM al abrir; `--screenshot=<png>` captura la ventana (y su texto, en `<png>.txt`) tras `--after=<ms>` y sale;
@@ -240,12 +239,10 @@ function run(): void {
       join(app.getPath('userData'), 'covers'),
       game.coverUrl,
       fetch,
-      (bytes) =>
-        bytes.length >= 24 &&
-        bytes.readUInt32BE(0) === 0x89504e47 &&
-        bytes.readUInt32BE(16) <= 2048 &&
-        bytes.readUInt32BE(20) <= 2048 &&
-        !nativeImage.createFromBuffer(bytes).isEmpty(),
+      (bytes) => {
+        const size = pictureSize(bytes);
+        return size !== null && size.width <= 2048 && size.height <= 2048 && !nativeImage.createFromBuffer(bytes).isEmpty();
+      },
     );
   });
   ipcMain.handle('catalog', async () => ({ games, entries: await session.list() }));

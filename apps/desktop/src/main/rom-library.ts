@@ -29,6 +29,8 @@ export interface LibraryStore {
   stateAndBackupNames(): string[];
   /** Índice elegido o -1 al cancelar. */
   ask(message: string, choices: string[], defaultId?: number): Promise<number>;
+  /** Por qué no se puede jugar a una ROM sin motor. Sin esto, el motivo de siempre. */
+  unsupported?(rom: Rom): string;
   /** El jugador ha elegido un archivo que no se puede jugar: no se ha podido leer, o no es de un juego con motor. Solo para las estadísticas. */
   rejected?(why: 'unreadable_rom' | 'unsupported_rom', path: string): void;
 }
@@ -98,7 +100,7 @@ export class RomLibrary {
     });
     if (!rom.game) {
       this.store.rejected?.('unsupported_rom', path);
-      throw Error(this.t.unsupported);
+      throw Error(this.store.unsupported?.(rom) ?? this.t.unsupported);
     }
     return rom;
   }

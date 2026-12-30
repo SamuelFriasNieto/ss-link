@@ -34,7 +34,7 @@ Para desinstalarla, ve a Configuración → Aplicaciones en Windows. Tus partida
 
 ## Abre tu juego
 
-Pulsa **Abrir una ROM** y elige tu archivo: `.nds` en los juegos de DS, `.3ds` o `.cci` en Pokémon X e Y. Si lo tienes en un `.zip`, descomprímelo antes.
+Pulsa **Abrir una ROM** y elige tu archivo: `.nds` en los juegos de DS, `.3ds` o `.cci` en Pokémon X e Y, y `.gba` en Pokémon Esmeralda. Si lo tienes en un `.zip`, descomprímelo antes.
 
 El juego arranca y se juega como en la consola. Estos son los botones principales; [los demás están más abajo](#controles):
 
@@ -80,8 +80,9 @@ Debajo está el chat. Funciona juegue cada uno a lo que juegue.
 | Diamante o Perla | Diamante, Perla o Platino | Diamante o Perla |
 | Negro o Blanco | Negro o Blanco | Negro o Blanco |
 | X o Y | X o Y | X o Y (aún no podéis combatir uno contra otro) |
+| Esmeralda | Nadie todavía | Nadie todavía |
 
-Vuestros juegos pueden estar en idiomas distintos. Quienes juegan a HeartGold, SoulSilver, Platino, Diamante y Perla ven también el equipo de los demás y dónde están, aunque no puedan encontrarse en el mapa. Con cualquier otra mezcla compartís la sala y el chat.
+Vuestros juegos pueden estar en idiomas distintos. Quienes juegan a HeartGold, SoulSilver, Platino, Diamante y Perla ven también el equipo de los demás y dónde están, aunque no puedan encontrarse en el mapa. También quienes juegan a Esmeralda, entre ellos. Con cualquier otra mezcla compartís la sala y el chat.
 
 ### Os veis por el mapa
 
@@ -94,6 +95,8 @@ Cuando un amigo está en tu mapa, anda por tu juego como un personaje más. En l
 Mientras estás en un menú, una conversación o un combate, puede que tus amigos desaparezcan un momento. Es a propósito: así nunca acaban en tu partida guardada.
 
 ## Haced la historia juntos
+
+En Esmeralda todavía no se puede.
 
 Pulsa a un amigo en la sala y luego **Historia en pareja**. La app os explica a los dos lo que se comparte antes de empezar (si quitas ese aviso al pedirlo, se recupera en **Ajustes → Partida**). Si acepta, sois pareja en esas dos partidas, y la app lo recuerda para la próxima vez.
 
@@ -144,11 +147,11 @@ Cada uno gana su propia Liga, pero podéis hacerla codo con codo. Si los dos hab
 
 Pulsa a un amigo en la sala y luego **Retar**, o háblale en el mapa con la A. Eliges si es individual o doble, si da experiencia y si apostáis dinero.
 
-En X e Y todavía no se puede, y tampoco en el Subsuelo de Diamante, Perla y Platino.
+En X, Y y Esmeralda todavía no se puede, y tampoco en el Subsuelo de Diamante, Perla y Platino.
 
 ## Lo que te cuenta la app mientras juegas
 
-La columna de la derecha lee tu juego y te ayuda sin salir de él:
+La columna de la derecha lee tu juego y te ayuda sin salir de él. En Esmeralda, por ahora, solo tienes tu equipo y tu rival:
 
 - **Dónde estás**, con los Pokémon salvajes que salen ahí, a qué nivel y cada cuánto. Una Poké Ball llena es que ya lo has capturado; una vacía, que solo lo has visto. Pulsa un Pokémon para ver qué puede llevar, qué puntos de esfuerzo da y qué movimientos aprende.
 - **El buscador**: escribe un Pokémon o un objeto en la caja de arriba y te dice dónde encontrarlo en todo el juego.
@@ -162,7 +165,7 @@ Si no quieres la columna, **Opciones → Ocultar la columna** le da su hueco al 
 
 ## Más fácil, más difícil o más rápido
 
-Nada de esto viene encendido. Se cambia cuando quieras en **Ajustes → Partida**, salvo lo que diga otro sitio.
+Nada de esto viene encendido. Se cambia cuando quieras en **Ajustes → Partida**, salvo lo que diga otro sitio. En Esmeralda todavía no está.
 
 - **Dificultad**: los jefes llevan más Pokémon. Con **Hard**, hasta dos más; con **Harder**, todos los que puedan. Algunos jefes conservan siempre su equipo: mira [cada juego](#lo-propio-de-cada-juego).
 - **Igualar niveles**: los niveles de tus rivales suben hasta los de tu equipo. Nunca bajan.
@@ -202,7 +205,7 @@ En el mando cuenta la posición que tiene cada botón en la consola, así que la
 Los iconos de encima de la columna son, por orden: volver a los juegos, estados de guardado, sonido, pantalla completa y **Opciones**.
 
 - **Velocidad**: de 0,5× a 5×. Si tu PC no llega, la app baja a la más alta que pueda mantener.
-- **Música y efectos a 1×**: suenan normales aunque aceleres el juego. En X e Y no se puede.
+- **Música y efectos a 1×**: suenan normales aunque aceleres el juego. En X, Y y Esmeralda no se puede.
 - **Hora del juego**: déjala en la de tu reloj, o fíjala en la mañana, el día, la tarde o la noche.
 - **Tamaño** y **Disposición**: cuánto ocupan las pantallas, y si van apiladas o lado a lado.
 - **Pantalla completa**: solo el juego. `Esc` para salir.
@@ -212,6 +215,8 @@ En **Ajustes → Vídeo** tienes además:
 - **Resolución**: con 2× o 3×, todo lo que está en 3D sale mucho más definido. Necesita una tarjeta gráfica con OpenGL 4.3, o la que ya piden X e Y. Se ve la próxima vez que abras un juego.
 - **Filtro de imagen**: cómo se amplía la imagen. **Píxeles** la deja tal cual.
 - **Panorámica**: en el mapa, la pantalla de arriba enseña más mundo a los lados. Los combates y los menús se quedan igual. X e Y no la necesitan.
+
+En Esmeralda no están la resolución ni la panorámica.
 
 ## Tus partidas
 
@@ -286,6 +291,28 @@ Lo que cambia:
 - La primera vez que ves cada sitio, el juego puede ir más lento un momento.
 
 **En Ciudad Luminalia, guarda bajo techo.** El juego original tiene un fallo: si guardas en algunas calles de la ciudad, puede quedarse atascado al continuar. Si te pasa, ss-link se da cuenta a los 10 segundos, más o menos, y te ofrece **Recuperar partida**: sigues dentro de un edificio de la misma calle, con todo lo demás como estaba. Tu partida original se queda al lado, con un nombre que acaba en `.sav.reparada.bak`.
+
+### Pokémon Esmeralda
+
+Es el primer juego de Game Boy Advance y acaba de llegar. Lo que funciona:
+
+- Jugar y guardar, con estados de guardado, velocidad, mando y filtros de imagen.
+- Tu equipo, con sus datos y los movimientos que le quedan por aprender.
+- Tu rival, durante un combate. En el Frente de Batalla sale su equipo, pero no el nombre del entrenador.
+- Las salas: el chat y, con los amigos que juegan a Esmeralda, su equipo y dónde están.
+
+Lo que aún falta:
+
+- Veros por el mapa.
+- Hacer la historia juntos, y combatir en pareja o uno contra otro.
+- Los Pokémon salvajes, los objetos y el buscador.
+- Curar, el repelente, el texto instantáneo, la revancha, la dificultad, y lo de la experiencia y el tope de nivel.
+- La música a su velocidad normal cuando aceleras el juego.
+
+Lo que cambia:
+
+- Solo va en español y en inglés. En otros idiomas puedes jugar y guardar, pero la app no enseña nada de tu juego.
+- El juego cuenta desde la hora que pones en el reloj de tu cuarto. Si no era la de verdad, **Hora del juego** no coincidirá.
 
 ## Si algo va mal
 
