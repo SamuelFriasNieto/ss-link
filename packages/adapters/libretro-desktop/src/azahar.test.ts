@@ -70,7 +70,7 @@ function markedCartridge(name: string, readable: boolean): string {
 
 // Sin Vulkan, el núcleo mira la ROM antes que la tarjeta: si se queja de Vulkan es que la ROM le vale.
 test.skipIf(!existsSync(DLL) || !NO_VULKAN)('una copia descifrada que se dice cifrada le vale; una cifrada, no', () => {
-  expect(() => core!.loadGame(markedCartridge('cifrada.3ds', false))).toThrow(/^(?!.*Vulkan)/);
+  expect(() => core!.loadGame(markedCartridge('cifrada.3ds', false))).toThrow(/cargar la ROM|cifrada/);
   expect(() => core!.loadGame(markedCartridge('marcada.3ds', true))).toThrow(/Vulkan 1\.1/);
 });
 
