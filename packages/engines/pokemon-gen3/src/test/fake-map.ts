@@ -9,8 +9,8 @@ const ROM = 0x0800_0000;
 const [GRAPHICS, COLORS, GROUPS] = [0x0850_0000, 0x0851_0000, 0x0852_0000];
 const OBJECT = 0x24;
 const SPRITE = 0x44;
-/** Las rutas de prueba, por su grupo y su número: la 1 está encima de la 2, corrida cuatro casillas; el 3 es un interior y el 4, submarino. */
-export const MAP = { north: 0x0001, south: 0x0002, inside: 0x0003, deep: 0x0004 };
+/** Las rutas de prueba, por su grupo y su número: la 1 está encima de la 2, corrida cuatro casillas; el 3 es un interior y el 4, submarino. La 5 toca a las dos por la derecha, y no cierra: por la 2 cae en otro sitio que por la 1. */
+export const MAP = { north: 0x0001, south: 0x0002, inside: 0x0003, deep: 0x0004, east: 0x0005 };
 export const SIZE = { width: 20, height: 30 };
 export const SHIFT = 4;
 
@@ -177,8 +177,9 @@ export class FakeMap extends FakeGame {
         this.set(at + 0x88 + i * 12, [to >> 8, to & 0xff]);
       });
     };
-    map(MAP.north, 3, [[1, -SHIFT, MAP.south], [5, 0, MAP.deep]]);
-    map(MAP.south, 3, [[2, SHIFT, MAP.north]]);
+    map(MAP.north, 3, [[1, -SHIFT, MAP.south], [5, 0, MAP.deep], [4, 0, MAP.east]]);
+    map(MAP.south, 3, [[2, SHIFT, MAP.north], [4, -28, MAP.east]]);
+    map(MAP.east, 3, [[3, 0, MAP.north], [3, 28, MAP.south]]);
     map(MAP.inside, 8, []);
     map(MAP.deep, 5, []);
   }

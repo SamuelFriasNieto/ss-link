@@ -173,8 +173,8 @@ export function createOverworld(game: Game): Overworld & OnScreen {
 
   return {
     self() {
+      code.install();
       const f = readField(game);
-      if (f) code.install();
       if (code.unknown) return unavailable(texts.unknownProgram);
       if (!f) {
         landing ||= hiddenLast;

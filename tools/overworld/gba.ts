@@ -14,7 +14,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { openGame } from '../emerald/game';
 import { Player } from '../emerald/player';
-import { emeraldFriends as AT, emeraldPlay, warpEmerald } from '../engines';
+import { emeraldFriends as AT, emeraldMount, emeraldPlay, warpEmerald } from '../engines';
 import { png } from '../headless/png';
 
 const CASES = ['ver', 'guardar', 'hablar', 'mapas', 'agua'] as const;
@@ -100,7 +100,7 @@ async function run(name: Case, romPath: string, savPath: string, shots: string):
     friends = new Map(Object.entries(list));
     player.run(frames);
   };
-  const version = game.match.versionId === 'emerald-es' ? 'es' : 'en';
+  const versionId = game.match.versionId ?? '';
   const seven = () => Object.fromEntries(Array.from({ length: 7 }, (_, i): [string, Actor] => [`amigo-${i}`, { ...ana, x: here.x - 3 + i, y: here.y + 1 + (i % 2), look: i % 2 ? 'boy' : 'girl', pace: i === 6 ? 'surf' : 'walk' }]));
   /** Dónde está ese amigo, contado desde ti. */
   const near = (id: number) => {
@@ -205,7 +205,7 @@ async function run(name: Case, romPath: string, savPath: string, shots: string):
     check(ours().length === 2, 'y siguen al terminar');
   } else if (name === 'agua') {
     const go = (to: typeof SEA) => {
-      warpEmerald(emu, version, to, (frames) => player.run(frames));
+      warpEmerald(emu, versionId, to, (frames) => player.run(frames));
       player.until('llegar', () => player.place.map === to.map && player.onField && !locked(), [], 1_000);
       player.run(60);
     };
@@ -253,7 +253,7 @@ async function run(name: Case, romPath: string, savPath: string, shots: string):
   function mounts(): number {
     const { count, size, routine, marks } = AT.sprite;
     const all = view(AT.sprites, count * size);
-    const mount = AT.mountRoutine[version] | 1;
+    const mount = emeraldMount(versionId) | 1;
     return Array.from({ length: count }, (_, i) => i * size).filter((at) => all.getUint8(at + marks) & 1 && all.getUint32(at + routine, true) === mount).length;
   }
 }

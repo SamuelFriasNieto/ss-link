@@ -52,7 +52,7 @@ El usuario quiere ver a los demás jugadores de la sala andando por su mapa, y q
 
 **El motor de la 3.ª** (`packages/engines/pokemon-gen3/src/overworld/`) sigue la misma idea con otra consola. Los amigos (200 a 206) siguen en el mapa mientras se guarda. Cambia esto:
 
-- **El código va al final de la ROM en memoria**, en lo que el juego no usa, y cinco funciones del juego saltan a las nuestras. En la GBA `writeCode` es solo escribir, y como la RAM no guarda punteros a nuestro código, un estado de guardado con amigos se puede abrir en una sesión que aún no lo ha puesto. El buzón va en la RAM que el juego no usa.
+- **El código va al final de la ROM en memoria**, en lo que el juego no usa, y cinco funciones del juego saltan a las nuestras. En la GBA `writeCode` es solo escribir, y como la RAM no guarda punteros a nuestro código, un estado de guardado con amigos se puede abrir en una sesión que aún no lo ha puesto. Salvo el que se guardó con el juego en mitad de nuestro código, así que se pone nada más encenderse la consola. El buzón va en la RAM que el juego no usa.
 - **Las funciones van con su dirección en `versions/*.json`**, y antes de escribir se comprueba la huella entera de cada una. Aquí sí tenemos las dos ROMs. Si una no cuadra no se escribe nada.
 - **El juego no tiene marca para dejar a un personaje fuera de la partida:** la función que los copia pasa a ser nuestra, y deja vacío el hueco de los amigos.
 - **Solo hay 16 personajes a la vez.** Si el juego necesita un hueco y no lo hay, un amigo le cede el suyo; al revés, el amigo no se crea. Así no hay que reservar huecos ni contar los de cada mapa.

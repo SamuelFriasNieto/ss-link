@@ -1,7 +1,10 @@
 // Ayudas para las herramientas de `tools/`: no son parte de la API de la app. Importa `@ss-link/engine-pokemon-gen3/testing`.
 import type { Memory } from '@ss-link/core';
 import { encodePartyPk3, type PartyMon, PK3_PARTY_SIZE } from '@ss-link/family-pokemon';
+import { hex } from './num';
 import { BOX, BOX_AT } from './overworld/code';
+import { loadVersions } from './versions';
+import warps from '../versions/testing/warp.json';
 
 /**
  * Dónde está lo que hace falta para jugar solo (`tools/emerald`): las direcciones de pokeemerald, iguales en español y en
@@ -70,13 +73,20 @@ export const emeraldFriends = {
   frames: 0x030022e0,
   sprites: 0x02020630,
   sprite: { size: 0x44, count: 64, routine: 0x1c, marks: 0x3e },
-  /** La rutina del Pokémon de Surf, en cada versión. */
-  mountRoutine: { es: 0x081552fc, en: 0x08155658 },
 } as const;
 
+/** La rutina que mueve al Pokémon de Surf en esa versión. */
+export function emeraldMount(versionId: string): number {
+  const version = loadVersions().find((v) => v.id === versionId);
+  if (!version) throw new Error(`No hay datos de ${versionId}`);
+  return version.functions.updateSurfMount;
+}
+
 /** Lleva al jugador a esa casilla con la función de bucear del juego: en el agua, haciendo Surf. Con el código de los amigos puesto y el mapa en marcha. */
-export function warpEmerald(emu: Memory, version: 'es' | 'en', { map, x, y }: { map: number; x: number; y: number }, run: (frames: number) => void): void {
-  const [setPlace, dive] = version === 'es' ? [0x08084c00, 0x080af780] : [0x08084bec, 0x080af76c];
+export function warpEmerald(emu: Memory, versionId: string, { map, x, y }: { map: number; x: number; y: number }, run: (frames: number) => void): void {
+  const at = (warps as Record<string, { setPlace: string; dive: string } | undefined>)[versionId];
+  if (!at) throw new Error(`Falta ${versionId} en versions/testing/warp.json`);
+  const [setPlace, dive] = [hex(at.setPlace, versionId), hex(at.dive, versionId)];
   for (const [func, args] of [[setPlace, [map >> 8, map & 0xff, -1, x, y]], [dive, []]] as const) {
     const box = new Uint32Array(11);
     box[BOX.func] = func | 1;

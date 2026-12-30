@@ -99,6 +99,16 @@ describe('los amigos', () => {
     expect([o.getInt16(0x10, true) - 7, o.getInt16(0x12, true) - 7]).toEqual([12 + SHIFT, -1]);
   });
 
+  test('entre dos rutas que se tocan se cuenta por donde se tocan, aunque la vuelta a la zona no cierre', () => {
+    const { game, me, show } = setup();
+    game.move(MAP.east, 1, 29);
+    const ana = me();
+    game.move(MAP.south, 16, 2);
+    expect(show({ ana })).toEqual(['ana']);
+    const o = game.object(game.slotOf(FIRST_ID));
+    expect([o[0x10] - 7, o[0x12] - 7]).toEqual([SIZE.width + 1, 1]);
+  });
+
   test('ni lejos, ni en otro mapa, ni en otro mundo, ni en una zona inventada', () => {
     const { game, me, show } = setup();
     const here = me();
@@ -197,6 +207,18 @@ describe('los amigos', () => {
     game.set(game.version.functions.collides, [0, 0]);
     expect(overworld.self()).toMatchObject({ unavailable: true, reason: expect.stringContaining('No se reconoce') });
     expect(game.u32(0x08f0_0000)).toBe(0xffff_ffff);
+  });
+
+  test('el código se pone ya en el título, y no antes de que haya memoria: un estado con amigos puede cargarse desde ahí', () => {
+    const { game, overworld } = setup();
+    game.word(game.version.main + 4, 0x0802_0000);
+    const { read } = game.memory;
+    game.memory.read = () => null;
+    expect(overworld.self()).toBe('away');
+    game.memory.read = read;
+    expect(game.u32(0x08f0_0000)).toBe(0xffff_ffff);
+    expect(overworld.self()).toBe('away');
+    expect(game.u32(0x08f0_0000)).not.toBe(0xffff_ffff);
   });
 
   test('una segunda sesión con el mismo juego abierto reconoce lo suyo', () => {

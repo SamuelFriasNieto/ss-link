@@ -1,6 +1,7 @@
 // El código que se mete en Esmeralda para tener amigos en el mapa (ADR 0028). Va al final de la ROM, en lo que el juego no
 // usa: la que hay en memoria, porque el archivo no se toca. Como la RAM no guarda ningún puntero a él, un estado de guardado
-// con amigos se puede abrir en una sesión que aún no lo ha puesto.
+// con amigos se puede abrir en una sesión que aún no lo ha puesto. Salvo uno: el que se guardó con el juego en mitad de `frame`,
+// que lleva en la pila por dónde seguir. Por eso se pone en cuanto hay memoria, sin esperar a que haya mapa.
 //
 // Cinco funciones del juego saltan a las nuestras, que las sustituyen enteras:
 // - `frame`, la de cada fotograma del mapa: antes de lo suyo hace la llamada que haya pedida en el buzón;
@@ -360,7 +361,8 @@ export class GameCode {
 
   /** Lo pone si no está. False, sin haber tocado nada, si el programa no es el que conocemos. */
   install(): boolean {
-    this.state ??= this.put() ? 'installed' : 'unknown';
+    // La consola no tiene memoria hasta su primer fotograma.
+    if (this.state === null && this.view(CODE_AT, 4)) this.state = this.put() ? 'installed' : 'unknown';
     return this.state === 'installed';
   }
 
