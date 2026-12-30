@@ -90,6 +90,18 @@ describe('los botones', () => {
     expect(button('A')).toBeTruthy();
   });
 
+  test('si el sistema se queda con el dedo sin avisar de que se ha levantado, lo suelta', () => {
+    pad();
+    const cross = screen.getByRole('group', { name: 'Cruceta' });
+    cross.getBoundingClientRect = () => ({ left: 0, top: 0, width: 132, height: 132 }) as DOMRect;
+    fireEvent.pointerDown(button('A'), { pointerId: 1 });
+    fireEvent.pointerDown(cross, { pointerId: 2, clientX: 66, clientY: 10 });
+    fireEvent.lostPointerCapture(button('A'), { pointerId: 1 });
+    expect(pressed).toHaveBeenLastCalledWith(bits('UP'));
+    fireEvent.lostPointerCapture(cross, { pointerId: 2 });
+    expect(pressed).toHaveBeenLastCalledWith(0);
+  });
+
   test('si desaparece con un botón pulsado, lo suelta', () => {
     const { unmount } = pad();
     fireEvent.pointerDown(button('Start'), { pointerId: 1 });

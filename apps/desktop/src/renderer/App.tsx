@@ -60,6 +60,9 @@ const FEATURES = [...new Set([...[featureUis, IN_SETTINGS, IN_HERE, OVER_GAME].f
 /** Los amigos en el mapa: los emotes de las teclas 1 a 8 y el motivo de su aviso son suyos (ADR 0048). */
 const FRIENDS_ON_MAP = 'friends-on-map';
 
+/** Lo que sale de un mensaje del chat sobre el juego, en caracteres: uno largo lo taparía. Entero está en el chat. */
+const CHAT_NOTICE_CHARS = 120;
+
 export function App() {
   const [language, setLanguage] = useState(window.sslink.language);
   const { locale } = language;
@@ -109,10 +112,16 @@ export function App() {
   const touchPad = settings.touchPad === 'on' || (settings.touchPad === 'auto' && fingers);
   const narrow = useMedia(NARROW);
   const short = useMedia(SHORT);
-  /** En una ventana pequeña la columna no cabe junto al juego: se abre encima, y solo cuando se pide. */
-  const small = narrow || short;
+  /**
+   * La columna se abre encima del juego, y solo cuando se pide: en una ventana pequeña no cabe a su lado, y con los
+   * botones en pantalla alejaría los de la derecha del borde, donde está el pulgar.
+   */
+  const over = narrow || short || touchPad;
   const [sheet, setSheet] = useState(false);
-  const column = small ? sheet : settings.column;
+  useEffect(() => {
+    if (home) setSheet(false); // el siguiente juego empieza sin nada encima
+  }, [home]);
+  const column = over ? sheet : settings.column;
   // La sala es de la app, no del juego (ADR 0013): existe sin ROM y sobrevive a los cambios de ROM.
   const [room, setRoom] = useState<{ client: RoomClient | null; version: string } | null>(null);
   // Teclado y mando: qué hace cada tecla y cada botón (se recuerda). Se cambia en la ventana Ajustes.
@@ -124,8 +133,9 @@ export function App() {
   const modal = settingsOpen || !!changing || !!stuck;
   const [padName, setPadName] = useState<string | null>(null);
   /** Para quien lee fuera de React (el bucle del mando, los atajos): siempre al día. */
-  const live = useRef({ t, locale, controls, settingsOpen, shownWide, filter: settings.filter, resolution: settings.resolution });
-  live.current = { t, locale, controls, settingsOpen: modal, shownWide, filter: settings.filter, resolution: settings.resolution };
+  const now = { t, locale, controls, settingsOpen: modal, shownWide, filter: settings.filter, resolution: settings.resolution, column, hidden: settings.hiddenPanels };
+  const live = useRef(now);
+  live.current = now;
   const inputNow = useRef<Input | null>(null);
   const padPress = useRef(new Set<(button: number) => void>());
   const shortcutKeys = useRef<ShortcutListener | null>(null);
@@ -351,13 +361,19 @@ export function App() {
     if (!room?.client) return;
     const c = new RoomChat(room.client);
     setChat(c);
-    // Quién entra y quién sale, también sobre el juego: con la columna oculta, el chat no se ve.
+    // Quién entra y quién sale, también sobre el juego. Lo que escriben los demás, solo si el chat no está a la vista, y
+    // nunca si se ha quitado en Ajustes → Aspecto.
     let seen = 0;
     const sub = c.onChange(() => {
       for (const line of c.lines) {
         if (line.id <= seen) continue;
         seen = line.id;
-        if (line.kind !== 'msg') notify(live.current.t.app[line.kind](line.name));
+        const { t, column, hidden } = live.current;
+        if (line.kind !== 'msg') notify(t.app[line.kind](line.name));
+        else if (!line.mine && (!column || document.fullscreenElement) && !hidden.includes('room') && !hidden.includes('chat')) {
+          const text = Array.from(line.text);
+          notify(`${line.name}: ${text.length > CHAT_NOTICE_CHARS ? `${text.slice(0, CHAT_NOTICE_CHARS).join('')}…` : line.text}`);
+        }
       }
     });
     return () => {
@@ -446,7 +462,7 @@ export function App() {
           {error}
         </p>
       )}
-      <main inert={modal} className={home ? 'home' : narrow ? 'narrow' : short ? 'short no-column' : column ? undefined : 'no-column'}>
+      <main inert={modal} className={home ? 'home' : narrow ? 'narrow' : short ? 'short no-column' : touchPad ? 'fingers no-column' : column ? undefined : 'no-column'}>
         {home ? <Selector locale={locale} api={window.sslink.library} play={load} /> : (
           <GameView
             screens={session?.screens ?? []}
@@ -471,8 +487,8 @@ export function App() {
           home={home && (room?.client ? <HomeRoom locale={locale} room={room.client} open={roomForm} onOpen={setRoomForm} /> : <></>)}
           onPick={requestGame}
           settings={{ ...settings, column }}
-          columnOver={small}
-          onChange={(patch) => (small && patch.column !== undefined ? setSheet(patch.column) : change(patch))}
+          columnOver={over}
+          onChange={(patch) => (over && patch.column !== undefined ? setSheet(patch.column) : change(patch))}
           realSpeed={realSpeed}
           twoScreens={session?.screens.length !== 1}
           onFullscreen={() => void game.current?.requestFullscreen()}
@@ -482,7 +498,7 @@ export function App() {
           onSettings={() => setSettingsOpen(true)}
         />
         {/* Ocultos, la columna y sus paneles siguen montados: sus diálogos (la pregunta de pareja) tienen que salir igual. */}
-        <aside id="side" className={home ? (roomForm ? 'popup' : 'collapsed') : !column ? 'collapsed' : small ? 'sheet' : undefined}>
+        <aside id="side" className={home ? (roomForm ? 'popup' : 'collapsed') : !column ? 'collapsed' : over ? 'sheet' : undefined}>
           {warnings.length > 0 && (
             <section className="game-warning">
               {warnings.map((w) => (
@@ -575,7 +591,7 @@ export function App() {
                   <LanguageTab language={language} playing={session && session.locale} onPick={(choice) => void window.sslink.setLanguage(choice).then(setLanguage, (err) => setError(romError(err)))} />
                   <h3>{t.look.theme}</h3>
                   <ThemeTab locale={locale} theme={settings.theme} onPick={(theme) => change({ theme })} />
-                  <LayoutTab locale={locale} settings={settings} columnOver={small} onChange={change} />
+                  <LayoutTab locale={locale} settings={settings} columnOver={over} onChange={change} />
                 </>
               ),
             },

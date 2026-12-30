@@ -47,6 +47,8 @@ The game starts, and you play it as on the console. These are the main buttons; 
 | Start | `Enter` | Start |
 | Touch screen | Mouse or finger | — |
 
+On a device you use with your fingers, the console's buttons appear on screen, next to the game. You can turn them on or off in **Settings → Controls**.
+
 **Save inside the game, from its own menu, before you close the app.** That is your save, as on the console.
 
 Next time, the home screen shows your game, where you saved and your team. Click **Keep playing** to continue. The covers below are your other games, and **Change ROM** picks another file of the same game. Each ROM keeps its own save.
