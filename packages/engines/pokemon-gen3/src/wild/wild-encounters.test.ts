@@ -130,6 +130,13 @@ describe('los brotes masivos', () => {
     expect(groups.filter((g) => g.variant)).toMatchObject([{ variant: 'swarm', active: true }]);
   });
 
+  test('si esa especie ya salía en la hierba, se suman las dos', async () => {
+    const game = at(ROUTE_102);
+    game.saved(0x2b90, [...half(n(WURMPLE)), 17, 0, 9]);
+    game.saved(0x2ba1, [50]);
+    expect(brief((await here(game))[0])).toEqual(['grass', `${WURMPLE}: 3-9, 70`, `${RALTS}: 3-4, 30`]);
+  });
+
   test('el de otro mapa no cambia nada', async () => {
     const game = at(ROUTE_110);
     game.saved(0x2b90, [...half(n(SEEDOT)), 17, 0, 3]);
@@ -233,6 +240,16 @@ describe('lo que hay que pedir', () => {
     expect(brief((await here(game))[0])).toEqual(['grass/battle-facility', '200: 46-46, 80', '100: 46-46, 20']);
     game.saved(0xe04, half(14 * 20 + 1), 2);
     expect(brief((await here(game))[0])[1]).toBe('200: 45-45, 80');
+  });
+
+  test('el Pike en el nivel libre: su racha, y nunca por debajo del 60', async () => {
+    const game = at(PIKE);
+    game.saved(0xca9, [1], 2);
+    game.saved(0xe04, half(0, 14 * 60 + 1), 2);
+    game.party([torchic(98)]);
+    expect(brief((await here(game))[0])).toEqual(['grass/battle-facility', '200: 91-91, 80', '100: 94-94, 20']);
+    game.party([torchic(62)]);
+    expect(brief((await here(game))[0])[1]).toBe('200: 60-60, 80');
   });
 });
 

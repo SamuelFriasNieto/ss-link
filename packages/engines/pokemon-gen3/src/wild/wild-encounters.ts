@@ -90,8 +90,10 @@ const swarmGroup = (mon: WildMon): WildGroup => ({ method: 'grass', variant: 'sw
 
 /** La hierba con el brote dentro: los demás salen en lo que deja libre. */
 function withSwarm(group: WildGroup, swarm: WildMon): WildGroup {
-  const rest = group.mons.filter((m) => m.species !== swarm.species).map((m) => ({ ...m, chance: Math.round(m.chance * (100 - swarm.chance)) / 100 }));
-  return { ...group, mons: byChance([swarm, ...rest]) };
+  const mons = group.mons.map((m) => ({ ...m, chance: Math.round(m.chance * (100 - swarm.chance)) / 100 }));
+  const own = mons.find((m) => m.species === swarm.species);
+  const all = own ? { ...swarm, min: Math.min(own.min, swarm.min), max: Math.max(own.max, swarm.max), chance: own.chance + swarm.chance } : swarm;
+  return { ...group, mons: byChance([all, ...mons.filter((m) => m !== own)]) };
 }
 
 /** Los de todos los mapas, sin nada de la partida. */
