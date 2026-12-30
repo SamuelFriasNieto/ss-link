@@ -45,6 +45,12 @@ test.skipIf(!existsSync(DLL))('es el núcleo propio y ofrece la memoria del jueg
   expect(regions()).toEqual([]);
 });
 
+// Aquí solo qué ritmos admite: el programa libre no suena. Que el sonido vaya a ese ritmo se mide con un juego (`tools/sound`).
+test.skipIf(!ready)('el sonido puede ir de 10 veces más deprisa a 10 más despacio que el juego', () => {
+  expect([0.1, 0.5, 3, 5, 10, 1].map(setSlowdown)).toEqual([true, true, true, true, true, true]);
+  expect([0, -1, 0.09, 10.1, NaN, Infinity].map(setSlowdown)).toEqual([false, false, false, false, false, false]);
+});
+
 test.skipIf(!ready || !NO_VULKAN)('sin Vulkan rechaza la carga, sin cerrar el proceso', () => {
   expect(() => core!.loadGame(PROGRAM)).toThrow(/Vulkan 1\.1.*controlador/);
 });
@@ -94,6 +100,8 @@ test.skipIf(!ready || NO_VULKAN)('abre Vulkan sin ayuda, entrega la imagen, deja
 const HALF_PAST_TEN = Date.UTC(2026, 11, 26, 22, 30) - Date.UTC(2000, 0, 1);
 
 const setClock = (milliseconds: number): boolean => koffi.load(DLL).func('bool sslink_set_clock(uint64_t milliseconds)')(milliseconds);
+
+const setSlowdown = (slowdown: number): boolean => koffi.load(DLL).func('bool sslink_set_sound_slowdown(double slowdown)')(slowdown);
 
 /** La hora que leen los programas, en la página que la consola comparte con todos: dos fichas, y un contador que dice cuál vale. */
 function consoleClock(read: (address: number, size: number) => Uint8Array | null): number {

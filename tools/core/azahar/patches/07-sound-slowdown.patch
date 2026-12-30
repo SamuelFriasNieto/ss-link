@@ -1,0 +1,77 @@
+diff --git a/src/audio_core/dsp_interface.h b/src/audio_core/dsp_interface.h
+--- a/src/audio_core/dsp_interface.h
++++ b/src/audio_core/dsp_interface.h
+@@ -4,6 +4,7 @@
+ 
+ #pragma once
+ 
++#include <atomic> // ss-link
+ #include <limits>
+ #include <memory>
+ #include <mutex>
+@@ -28,6 +29,10 @@
+ class Sink;
+ enum class SinkType : u32;
+ 
++/// ss-link: how many times slower than the game the sound goes. With the game sped up as many times, it sounds at its
++/// own pace. It stretches the time between audio frames, so the pitch does not change.
++inline std::atomic<double> sound_slowdown{1.0};
++
+ class DspInterface {
+ public:
+     DspInterface(Core::System& system_);
+diff --git a/src/audio_core/hle/hle.cpp b/src/audio_core/hle/hle.cpp
+--- a/src/audio_core/hle/hle.cpp
++++ b/src/audio_core/hle/hle.cpp
+@@ -496,11 +496,7 @@
+     }
+ 
+     // Reschedule recurrent event
+-    const double time_scale =
+-        Settings::values.enable_realtime_audio
+-            ? std::max(0.01, // Arbitrary small value to prevent time_scale from approaching zero
+-                       Core::System::GetInstance().GetStableFrameTimeScale())
+-            : 1.0;
++    const double time_scale = 1.0 / sound_slowdown; // ss-link: set by the frontend, not guessed from the host clock
+     s64 adjusted_ticks = static_cast<s64>(audio_frame_ticks / time_scale - cycles_late);
+     core_timing.ScheduleEvent(adjusted_ticks, tick_event);
+ }
+diff --git a/src/core/hle/service/csnd/csnd_snd.cpp b/src/core/hle/service/csnd/csnd_snd.cpp
+--- a/src/core/hle/service/csnd/csnd_snd.cpp
++++ b/src/core/hle/service/csnd/csnd_snd.cpp
+@@ -170,9 +170,7 @@
+     }
+ 
+     // Keep in sync with the DSP audio frames (see DspHle::Impl::AudioTickCallback).
+-    const double time_scale = Settings::values.enable_realtime_audio
+-                                  ? std::max(0.01, system.GetStableFrameTimeScale())
+-                                  : 1.0;
++    const double time_scale = 1.0 / AudioCore::sound_slowdown; // ss-link
+     frame_length_ticks = std::max<s64>(static_cast<s64>(AudioFrameTicks / time_scale), 1);
+     frame_start_ticks = system.CoreTiming().GetTicks() - cycles_late;
+     system.CoreTiming().ScheduleEvent(frame_length_ticks - cycles_late, audio_tick_event);
+diff --git a/src/citra_libretro/citra_libretro.cpp b/src/citra_libretro/citra_libretro.cpp
+--- a/src/citra_libretro/citra_libretro.cpp
++++ b/src/citra_libretro/citra_libretro.cpp
+@@ -48,6 +48,7 @@
+ #include "core/hle/kernel/kernel.h"
+ #include "core/hle/kernel/memory.h"
+ #include "core/hle/kernel/process.h"
++#include "audio_core/dsp_interface.h" // ss-link
+ #include "core/hle/kernel/shared_page.h" // ss-link
+ #include "core/loader/loader.h"
+ #include "core/memory.h"
+@@ -833,4 +834,13 @@
+     system.Kernel().GetSharedPageHandler().SetSystemTimeSince2000(milliseconds);
+     return true;
+ }
++
++/// Makes the sound go `slowdown` times slower than the game, with its own pitch: 1 is the console's. False, and nothing
++/// changes, out of 0.1 to 10. A state does not carry it.
++RETRO_API bool sslink_set_sound_slowdown(double slowdown) {
++    if (!(slowdown >= 0.1 && slowdown <= 10.0))
++        return false;
++    AudioCore::sound_slowdown = slowdown;
++    return true;
++}
+ }

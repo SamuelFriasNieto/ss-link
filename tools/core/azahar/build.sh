@@ -67,8 +67,8 @@ Es software libre, GPL-3.0 (azahar-LICENSE.txt). Se compila así:
 - MSYS2 MINGW64, con build.sh y source.env (también aquí, y en tools/core/azahar del repositorio de ss-link).
 
 Los cambios: el núcleo abre Vulkan por su cuenta y entrega la imagen en memoria, prepara los gráficos en segundo plano,
-deja leer y escribir la memoria del juego y ponerle la hora, no prepara las imágenes que no se van a ver y abre archivos
-de 2 GB o más.
+deja leer y escribir la memoria del juego, ponerle la hora y llevar el sonido más despacio que el juego, no prepara las
+imágenes que no se van a ver y abre archivos de 2 GB o más.
 EOF
 (cd "$pkg" && cmake -E tar cf "$work/out/azahar_libretro-sslink-win64.zip" --format=zip -- *)
 (cd "$work/out" && sha256sum azahar_libretro-sslink-win64.zip > azahar_libretro-sslink-win64.zip.sha256)

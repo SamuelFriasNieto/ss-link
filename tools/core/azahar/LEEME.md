@@ -12,6 +12,7 @@ cambios:
 | `patches/04-game-memory.patch` | `sslink_read`, `sslink_write` y `sslink_regions`: la memoria del juego por direcciones virtuales |
 | `patches/05-clock.patch` | `sslink_set_clock`: la hora de la consola |
 | `patches/06-unseen-frames.patch` | No trae de la tarjeta gráfica las imágenes que la app no va a enseñar (`GET_AUDIO_VIDEO_ENABLE` sin vídeo). El juego avanza igual |
+| `patches/07-sound-slowdown.patch` | `sslink_set_sound_slowdown`: el sonido, más despacio que el juego |
 | `build.sh` | Lo compila (MSYS2 MINGW64) y lo empaqueta con su licencia, los parches y `FUENTES.txt` |
 
 Para usarlo, la opción `citra_graphics_api` tiene que ser `Vulkan`. Con OpenGL hace falta una ventana oculta y, en tarjetas
@@ -35,6 +36,16 @@ bool sslink_set_clock(uint64_t milliseconds); // desde el 1-1-2000, en hora loca
 
 Desde ahí corre con el juego: acelerado, corre más. Un estado guardado no la lleva. Para que siga a la del PC, se pone antes
 de cada fotograma. Mismas reglas que la memoria.
+
+## El sonido, a su ritmo
+
+```c
+bool sslink_set_sound_slowdown(double slowdown); // cuántas veces más despacio que el juego; false fuera de 0,1 a 10
+```
+
+Con el juego a N× y el sonido N veces más despacio, se oye a su ritmo y con su tono: cada tramo se calcula igual, y lo que
+cambia es cada cuánto toca el siguiente. 1 es el ritmo de la consola. Vale para el DSP y para CSND, se puede llamar sin juego
+y cuenta desde el siguiente tramo. Un estado guardado no lo lleva: sigue el último que se puso.
 
 ## Quién lo compila
 
