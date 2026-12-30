@@ -588,6 +588,7 @@ button {
   font: inherit;
   font-weight: 800;
   cursor: pointer;
+  user-select: none; /* con el dedo encima un rato, el móvil seleccionaría su texto */
 }
 
 /* En la columna, más pequeños: hay varios en poco sitio. `:where` deja que cada panel los cambie. */

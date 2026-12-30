@@ -40,6 +40,11 @@ describe('el sitio que deja al juego', () => {
     expect(PAD.side).toBe(edge + column + 6);
   });
 
+  test('al dejar el dedo en un botón, el móvil no selecciona su texto', () => {
+    const button = /\nbutton \{([^}]*)\}/.exec(readFileSync('src/renderer/style.css', 'utf8'))?.[1];
+    expect(button).toContain('user-select: none');
+  });
+
   test('en un hueco diminuto no sale nada negativo', () => {
     expect(roomBesidePad({ width: 10, height: 20 }).room.height).toBe(0);
     expect(roomBesidePad({ width: 20, height: 10 }).room.width).toBe(0);
