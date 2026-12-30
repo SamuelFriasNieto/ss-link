@@ -6,7 +6,7 @@
 import { spawn } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { basename, extname, join, resolve } from 'node:path';
+import { basename, dirname, extname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 
@@ -25,7 +25,7 @@ const pick = join(resolve(data), 'elegir.txt');
 writeFileSync(pick, chosen ? resolve(chosen) : '');
 const rest = process.argv.indexOf('--');
 const app = spawn(option('motor') ?? at('src-tauri/target/release/motor'), ['--principal', ...(rom ? [`--rom=${resolve(rom)}`] : []), ...(rest < 0 ? [] : process.argv.slice(rest + 1))], {
-  env: { ...process.env, SS_DATA: resolve(data), SS_RESOURCES: at('../../..'), SS_PICK: pick }, stdio: ['pipe', 'pipe', 'inherit'],
+  env: { ...process.env, SS_DATA: resolve(data), SS_RESOURCES: dirname(at('../../../cores')), SS_PICK: pick }, stdio: ['pipe', 'pipe', 'inherit'],
 });
 app.once('exit', (code) => process.exit(code ?? 1));
 const hello = await new Promise((ok) => createInterface(app.stdout).on('line', (line) => (line.includes('"port"') ? ok(line) : console.log(line))));

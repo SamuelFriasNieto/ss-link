@@ -227,7 +227,8 @@ fn send(mut to: TcpStream, out: &Mutex<Outbox>, gone: &AtomicBool) {
             Ok(m) if gone.load(Relaxed) => return out.kept = Some(m), // ya es para la siguiente
             Ok(m) => m,
             Err(RecvTimeoutError::Timeout) => continue,
-            Err(RecvTimeoutError::Disconnected) => return,
+            // Ha acabado. Si su proceso sigue (shell::inside), nadie más le cierra la puerta a la ventana.
+            Err(RecvTimeoutError::Disconnected) => { let _ = to.shutdown(std::net::Shutdown::Both); return }
         };
         if !raw && b.len() > 100_000 {
             let small = lz4_flex::block::compress(&b);

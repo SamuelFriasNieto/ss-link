@@ -5,7 +5,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { decode, encode } from './wire.ts';
@@ -29,7 +29,7 @@ async function until(what, f, ms = 6000) {
 }
 
 function open(...args) {
-  const app = spawn(motor, ['--principal', ...args], { env: { ...process.env, SS_DATA: data, SS_RESOURCES: at('../../..'), SS_PICK: pick }, stdio: ['pipe', 'pipe', 'pipe'] });
+  const app = spawn(motor, ['--principal', ...args], { env: { ...process.env, SS_DATA: data, SS_RESOURCES: dirname(at('../../../cores')), SS_PICK: pick }, stdio: ['pipe', 'pipe', 'pipe'] });
   const said = [];
   const log = [];
   createInterface(app.stdout).on('line', (line) => said.push(JSON.parse(line)));
@@ -118,15 +118,19 @@ try {
   check('la ventana se puede volver a cargar', (await again.invoke('catalog')).entries.length === 1);
   check('el motor sigue', first.engine.socket.readyState === WebSocket.OPEN);
 
-  for (const child of processes(one.app.pid)) process.kill(child);
-  const crash = await again.event('engine-crashed');
-  check('avisa si el motor se cae', typeof crash.args[0] === 'number', crash);
+  // Dentro del mismo proceso (SS_ENGINE=here, como en Android) no se puede caer solo, y solo cabe un juego.
+  const apart = process.env.SS_ENGINE !== 'here';
+  if (apart) {
+    for (const child of processes(one.app.pid)) process.kill(child);
+    const crash = await again.event('engine-crashed');
+    check('avisa si el motor se cae', typeof crash.args[0] === 'number', crash);
+  }
 
   const spanish = (await again.invoke('set-language', 'en')).locale;
   check('cambia de idioma', spanish === 'en');
   check('y lo guarda', JSON.parse(readFileSync(join(data, 'config.json'), 'utf8')).language === 'en');
 
-  if (process.env.SS_ROM) {
+  if (apart && process.env.SS_ROM) {
     writeFileSync(pick, process.env.SS_ROM);
     const seen = await again.invoke('preview-rom');
     check('reconoce el juego que se elige', seen?.game && seen.verified, seen);
@@ -147,6 +151,11 @@ try {
     const accepted = again.invoke('accept-rom');
     const asked = await Promise.race([again.event('ask', from), accepted]);
     check('elegir el que ya está no pregunta nada', asked === id, asked);
+  }
+  if (!apart) {
+    await again.invoke('change-game');
+    await until('que acabe el motor', () => first.engine.socket.readyState === WebSocket.CLOSED);
+    check('el motor acaba dentro del mismo proceso', true);
   }
   one.app.stdin.end();
   check('al cerrar, el motor guarda y todo acaba', (await Promise.race([one.gone, sleep(12000).then(() => 'sigue')])) === 0);
