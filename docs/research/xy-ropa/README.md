@@ -2,7 +2,7 @@
 
 **Se puede.** Un amigo sale con la ropa, el peinado, el color de pelo y la piel que lleva en su partida. Caben de cinco a siete con conjuntos distintos, según el mapa; los demás se quedan con el aspecto de ahora (modelos 147 y 148).
 
-Probado en X e Y europeas 1.0, sin ventana, con copias de las partidas. Las direcciones son las mismas en las dos ROMs y en la X de EE. UU. de RE-DEX. Herramienta: `tools/dress/` (`tsx dress/cli.ts <escenario> <rom> <partida> <carpeta>`, desde `tools/`).
+Probado en X e Y europeas 1.0, sin ventana, con copias de las partidas. Las direcciones son las mismas en las dos ROMs y en la X de EE. UU. de RE-DEX. Los programas con los que se midió, `kit.ts` y `cli.ts`, están en esta carpeta; para usarlos, cópialos a `tools/dress/` sin versionarlos (entran en el código del motor, y en `tools/` eso no se admite) y, desde `tools/`, `npx tsx dress/cli.ts <escenario> <rom> <copia de la partida> <carpeta temporal>`.
 
 Fuente de partida: RE-DEX (MIT, github.com/Recoi1/RE-DEX), `docs/re/x-field-move-models.md`, apartados «Appearance» y «Dressed puppets»; `puppet.rs` y `wardrobe.rs`. Lo marcado con (nuevo) no está allí.
 
@@ -30,7 +30,7 @@ Con la marca a 0 tal cual hay dos problemas, y los dos se arreglan igual (nuevo)
 4. Devolver `+0x10` a -1. Si no, al soltar el conjunto se vacía el hueco del jugador.
 5. Crear al personaje como ahora, con el conjunto de cuarto dato en vez de 0. `CREATE` pone hoy un 0 ahí.
 
-El código está en `requestWith` y `dressed` (`tools/dress/kit.ts`).
+El código está en `requestWith` y `dressed` (`kit.ts`).
 
 ## Cuánto gasta y qué hay que dejar libre
 
