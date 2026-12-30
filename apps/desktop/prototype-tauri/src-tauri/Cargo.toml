@@ -49,3 +49,11 @@ codegen-units = 1
 opt-level = 3
 strip = true
 panic = "abort"
+
+# Para pasar los tests (pruebas.mjs): casi igual de rápido, y se compila en segundos.
+[profile.pruebas]
+inherits = "release"
+lto = false
+codegen-units = 16
+incremental = true
+strip = false

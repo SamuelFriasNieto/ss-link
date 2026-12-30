@@ -3,6 +3,7 @@
 //   split            el de Rust, en otro proceso (este mismo .exe con --engine)
 //   programa|arg     el de siempre, en Bun o en Node
 #![windows_subsystem = "windows"]
+mod clock;
 mod core;
 mod engine;
 use std::io::{BufRead, BufReader, Read};

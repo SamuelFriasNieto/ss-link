@@ -25,6 +25,8 @@ export interface Native {
   input(buttons: number, x: number, y: number, pressed: number, sx: number, sy: number): void;
   run(draw: boolean): number[] | undefined;
   audio(): Int16Array | undefined;
+  /** Copia de la última imagen: solo la piden los tests. */
+  frame(): Uint8Array;
   memory(id: number, offset: number, length: number): Uint8Array | undefined;
   writeMemory(id: number, b: Uint8Array, offset: number): boolean;
   serialize(): Uint8Array | undefined;
@@ -34,6 +36,15 @@ export interface Native {
   gameRegions(max: number): number[];
   setClock(milliseconds: number): boolean;
   removeDir(path: string): void;
+  list(path: string): string[];
+  setModified(path: string, milliseconds: number): void;
+  tmp(): string;
+  /** Segundos que se restan a la hora universal en la hora que lee el núcleo; null: la del equipo. */
+  setZone(secondsWest: number | null): void;
+  /** Los trozos de memoria que anuncia el núcleo: dirección y largo de cada uno, seguidos. */
+  zones(): number[];
+  zoneRead(zone: number, offset: number, length: number): Uint8Array | undefined;
+  zoneWrite(zone: number, offset: number, b: Uint8Array): boolean;
   probe: boolean;
   unload(): void;
 }
@@ -45,6 +56,15 @@ root.performance = { now: () => native.now(), timeOrigin: native.origin() };
 root.TextEncoder = class { encode(s = '') { return native.utf8(s); } };
 root.TextDecoder = class { decode(b: Uint8Array) { return native.text(b); } };
 root.crypto = {
+  /** Solo SHA-1, la huella de una ROM que ya está en memoria (sha1.ts del núcleo). */
+  subtle: {
+    async digest(name: string, b: Uint8Array) {
+      if (name !== 'SHA-1') throw new Error(`Aquí no hay ${name}`);
+      native.sha1Start();
+      native.sha1Update(b);
+      return Uint8Array.from(native.sha1End().match(/../g)!, (h) => parseInt(h, 16)).buffer;
+    },
+  },
   getRandomValues: (b: Uint8Array) => (b.set(native.random(b.length)), b),
   randomUUID: () => [...native.random(16)].map((x, i) => ([4, 6, 8, 10].includes(i) ? '-' : '') + x.toString(16).padStart(2, '0')).join(''),
 };
@@ -60,30 +80,56 @@ Object.assign(root, {
   setInterval: (cb: () => void, ms = 0) => add(cb, ms, Math.max(1, ms)),
   setImmediate: (cb: () => void) => add(cb, 0, null),
   clearTimeout: drop, clearInterval: drop, clearImmediate: drop,
-  /** Llama a los que tocan y dice cuántos ms faltan para el siguiente. */
+  /** Llama al primero que toque y dice cuántos ms faltan para el siguiente. De uno en uno: como en Node, entre dos se atienden las promesas. */
   __timers() {
+    const next = () => [...timers].reduce<[number, Timer] | null>((a, b) => (a && a[1].at <= b[1].at ? a : b), null);
+    const first = next();
     const t = native.now();
-    for (const [n, x] of [...timers]) {
-      if (x.at > t || !timers.has(n)) continue;
+    if (first && first[1].at <= t) {
+      const [n, x] = first;
       if (x.every === null) timers.delete(n);
       else x.at = t + x.every;
       x.cb();
     }
-    let next = 1000;
-    const after = native.now();
-    for (const x of timers.values()) next = Math.min(next, Math.max(0, x.at - after));
-    return next;
+    const after = next();
+    return after ? Math.min(1000, Math.max(0, after[1].at - native.now())) : 1000;
   },
 });
-// Lo piden al cargarse módulos del adaptador que aquí no se usan (OpenGL, procesadores).
-class Bytes extends Uint8Array {
+/** Lo que se usa del Buffer de Node. */
+export class Bytes extends Uint8Array {
   toString(encoding?: string, from = 0, to = this.length) {
     const b = this.subarray(from, to);
+    if (encoding === 'hex') return Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
     return encoding === 'latin1' ? String.fromCharCode(...b) : native.text(b);
   }
   private get view() { return new DataView(this.buffer, this.byteOffset, this.byteLength); }
   readUInt32LE(at = 0) { return this.view.getUint32(at, true); }
   readBigUInt64LE(at = 0) { return this.view.getBigUint64(at, true); }
+  writeUInt32LE(x: number, at = 0) { this.view.setUint32(at, x, true); return at + 4; }
+  writeBigUInt64LE(x: bigint, at = 0) { this.view.setBigUint64(at, x, true); return at + 8; }
+  write(s: string, at = 0) { const b = native.utf8(s); this.set(b, at); return b.length; }
+  equals(b: Uint8Array) { return this.length === b.length && this.every((x, i) => x === b[i]); }
+  override indexOf(x: number | string | Uint8Array, from = 0): number {
+    if (typeof x === 'number') return super.indexOf(x, from);
+    const b = typeof x === 'string' ? native.utf8(x) : x;
+    for (let at = super.indexOf(b[0], from); at >= 0 && at + b.length <= this.length; at = super.indexOf(b[0], at + 1)) if (b.every((v, i) => this[at + i] === v)) return at;
+    return -1;
+  }
 }
-const bytesFrom = (x: string | number[], encoding?: string) => (typeof x !== 'string' ? Bytes.from(x) : encoding === 'hex' ? Bytes.from(x.match(/../g)!.map((h) => parseInt(h, 16))) : native.utf8(x));
-root.Buffer = { alloc: (n: number) => new Bytes(n), from: bytesFrom };
+const bytesFrom = (x: ArrayBuffer | ArrayLike<number> | string, encoding?: string | number, length?: number) => {
+  if (x instanceof ArrayBuffer) return new Bytes(x, encoding as number | undefined, length);
+  if (typeof x !== 'string') return Bytes.from(x);
+  return Bytes.from(encoding === 'hex' ? x.match(/../g)!.map((h) => parseInt(h, 16)) : native.utf8(x));
+};
+const concat = (parts: Uint8Array[]) => {
+  const out = new Bytes(parts.reduce((n, p) => n + p.length, 0));
+  let at = 0;
+  for (const p of parts) { out.set(p, at); at += p.length; }
+  return out;
+};
+root.Buffer = { alloc: (n: number) => new Bytes(n), from: bytesFrom, concat, isBuffer: (x: unknown) => x instanceof Bytes,
+  compare(a: Uint8Array, b: Uint8Array) {
+    for (let i = 0; i < Math.min(a.length, b.length); i++) if (a[i] !== b[i]) return a[i] < b[i] ? -1 : 1;
+    return Math.sign(a.length - b.length);
+  },
+};

@@ -1,6 +1,7 @@
 // PROTOTIPO (#548). La app de Android: la ventana de siempre y el motor de Rust, en el mismo proceso. La abre
 // android/…/MainActivity.kt, que antes dice qué juego es. En otro sistema queda vacía.
 #![cfg(target_os = "android")]
+mod clock;
 mod core;
 mod engine;
 use jni::objects::{JObject, JString};

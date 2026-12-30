@@ -2,15 +2,27 @@
 // Es lo único del emulador que cambia: lo de encima (emulator.ts, game-memory.ts, los perfiles) es el código de siempre.
 import type { AvInfo, CoreCallbacks } from '../../../../packages/adapters/libretro-desktop/src/libretro';
 import type { CoreOptions } from '../../../../packages/adapters/libretro-desktop/src/core-options';
+import type { MappedZone } from '../../../../packages/adapters/libretro-desktop/src/memory-map';
+import type { Locale } from '@ss-link/core';
+import { whyNot } from '../../../../packages/adapters/libretro-desktop/src/cannot-load';
 import { native } from './globals';
 export type { AvInfo, CoreCallbacks };
 
 /** La imagen no pasa por JavaScript: va de Rust a la ventana. Aquí solo hay esta marca, que sigue el camino de siempre. */
 export const FRAME = { frame: 'en Rust' } as unknown as ArrayBuffer;
 const picture = { slice: () => ({ buffer: FRAME }) } as unknown as Uint8ClampedArray<ArrayBuffer>;
+/** Los tests sí miran la imagen (vitest.ts). */
+export const pictures = { real: false };
 const no = () => { throw new Error('Esto no está en el prototipo del motor en Rust'); };
-export const readNative = no;
-export const writeNative = no;
+/** La memoria que anuncia el núcleo (mGBA): `ptr` es el número del trozo, y Rust comprueba que lo pedido quepa. */
+export function readNative(ptr: number, len: number, at = 0): Uint8Array {
+  const bytes = native.zoneRead(ptr, at, len);
+  if (!bytes) throw new Error(`No hay ${len} bytes en ${at} del trozo ${ptr}`);
+  return bytes;
+}
+export function writeNative(ptr: number, bytes: Uint8Array, at = 0): void {
+  if (!native.zoneWrite(ptr, at, bytes)) throw new Error(`No caben ${bytes.length} bytes en ${at} del trozo ${ptr}`);
+}
 
 export class LibretroCore {
   /** Las funciones de nuestro Azahar, por su declaración en C. Las de otros núcleos no están. */
@@ -25,16 +37,19 @@ export class LibretroCore {
     return own[name] ?? no;
   };
   private frames = 0;
-  readonly mapped = [];
+  get mapped(): MappedZone[] {
+    const all = native.zones();
+    return Array.from({ length: all.length / 2 }, (_, i) => ({ address: all[i * 2], length: all[i * 2 + 1], ptr: i, at: 0 }));
+  }
   private readonly info: { name: string; version: string; needFullpath: boolean };
-  constructor(dll: string, dirs: { system: string; save: string }, private readonly cb: CoreCallbacks, options: CoreOptions) {
-    const chosen = (options as unknown as { chosen: Record<string, string> }).chosen;
+  constructor(dll: string, dirs: { system: string; save: string }, private readonly cb: CoreCallbacks, options?: CoreOptions) {
+    const chosen = (options as unknown as { chosen: Record<string, string> } | undefined)?.chosen ?? {};
     this.info = JSON.parse(native.open(dll, dirs.system, dirs.save, Object.entries(chosen).flat()));
   }
   systemInfo() { return this.info; }
-  loadGame(path: string, data?: Uint8Array): AvInfo {
+  loadGame(path: string, data?: Uint8Array, locale: Locale = 'es'): AvInfo {
     const av = native.load(path, data ?? null);
-    if (!av) throw new Error(native.message() ?? 'El núcleo no carga la ROM');
+    if (!av) throw new Error(whyNot(path, native.message() ?? null, locale));
     const [fps, sampleRate, width, height] = av;
     return { fps, sampleRate, width, height };
   }
@@ -47,7 +62,7 @@ export class LibretroCore {
     const size = native.run(draw);
     const samples = native.audio();
     if (samples) this.cb.audio(samples);
-    if (size) this.cb.video(picture, size[0], size[1]);
+    if (size) this.cb.video(pictures.real ? new Uint8ClampedArray(native.frame().buffer as ArrayBuffer) : picture, size[0], size[1]);
   }
   memory(id: 0 | 2, part?: { offset: number; length: number }): Uint8Array | null { return native.memory(id, part?.offset ?? 0, part?.length ?? -1) ?? null; }
   writeMemory(id: 0 | 2, data: Uint8Array, offset = 0): boolean { return native.writeMemory(id, data, offset); }

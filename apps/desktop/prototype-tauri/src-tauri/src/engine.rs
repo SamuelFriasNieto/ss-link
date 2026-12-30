@@ -22,7 +22,10 @@ fn core<'a>(ctx: &Ctx) -> Result<&'a mut Core> {
 
 type Bytes<'js> = TypedArray<'js, u8>;
 fn raw<'a>(b: &'a Bytes) -> &'a [u8] { unsafe { b.as_bytes() }.unwrap_or(&[]) }
-fn fail<T>(ctx: &Ctx, r: std::io::Result<T>) -> Result<T> { r.map_err(|e| Exception::throw_message(ctx, &e.to_string())) }
+/// Un error de disco, con el nombre que le da Node si es que no existe.
+fn fail<T>(ctx: &Ctx, r: std::io::Result<T>) -> Result<T> {
+    r.map_err(|e| Exception::throw_message(ctx, &if e.kind() == std::io::ErrorKind::NotFound { format!("ENOENT: {e}") } else { e.to_string() }))
+}
 
 fn read_at<'js>(ctx: Ctx<'js>, path: String, offset: f64, length: f64) -> Result<Bytes<'js>> {
     let read = || {
@@ -101,6 +104,7 @@ fn install<'js>(ctx: &Ctx<'js>) -> Result<()> {
     n.set("input", Func::from(|ctx: Ctx<'js>, buttons: u32, x: i32, y: i32, p: i32, sx: i32, sy: i32| core(&ctx).map(|c| c.input(Input { buttons, x: x as i16, y: y as i16, pressed: p as i16, sx: sx as i16, sy: sy as i16 }))))?;
     n.set("run", Func::from(|ctx: Ctx<'js>, draw: bool| core(&ctx).map(|c| c.run(draw).map(|(w, h)| vec![w, h]))))?;
     n.set("audio", Func::from(audio))?;
+    n.set("frame", Func::from(|ctx: Ctx<'js>| core(&ctx).and_then(|c| TypedArray::<u8>::new_copy(ctx, c.frame()))))?;
     n.set("memory", Func::from(memory))?;
     n.set("writeMemory", Func::from(write_memory))?;
     n.set("serialize", Func::from(serialize))?;
@@ -109,7 +113,14 @@ fn install<'js>(ctx: &Ctx<'js>) -> Result<()> {
     n.set("gameWrite", Func::from(|ctx: Ctx<'js>, address: f64, b: Bytes<'js>| core(&ctx).map(|c| c.game_write(address as u32, raw(&b)))))?;
     n.set("gameRegions", Func::from(|ctx: Ctx<'js>, max: u32| core(&ctx).map(|c| c.game_regions(max).into_iter().map(f64::from).collect::<Vec<_>>())))?;
     n.set("setClock", Func::from(|ctx: Ctx<'js>, ms: f64| core(&ctx).map(|c| c.set_clock(ms as u64))))?;
+    n.set("setZone", Func::from(|ctx: Ctx<'js>, west: Option<i32>| core(&ctx).map(|c| c.set_zone(west))))?;
+    n.set("zones", Func::from(|ctx: Ctx<'js>| core(&ctx).map(|c| c.zones().iter().flat_map(|z| [z.address as f64, z.length as f64]).collect::<Vec<_>>())))?;
+    n.set("zoneRead", Func::from(|ctx: Ctx<'js>, zone: usize, offset: usize, length: usize| core(&ctx)?.zone(zone, offset, length).map(|b| TypedArray::<u8>::new_copy(ctx, b)).transpose()))?;
+    n.set("zoneWrite", Func::from(|ctx: Ctx<'js>, zone: usize, offset: usize, b: Bytes<'js>| core(&ctx).map(|c| c.zone(zone, offset, raw(&b).len()).map(|to| to.copy_from_slice(raw(&b))).is_some())))?;
     n.set("removeDir", Func::from(|ctx: Ctx<'js>, p: String| fail(&ctx, std::fs::remove_dir_all(p).or_else(|e| if e.kind() == std::io::ErrorKind::NotFound { Ok(()) } else { Err(e) }))))?;
+    n.set("list", Func::from(|ctx: Ctx<'js>, p: String| fail(&ctx, std::fs::read_dir(p).map(|all| all.flatten().map(|f| f.file_name().to_string_lossy().into_owned()).collect::<Vec<_>>()))))?;
+    n.set("setModified", Func::from(|ctx: Ctx<'js>, p: String, ms: f64| fail(&ctx, std::fs::File::options().write(true).open(p).and_then(|f| f.set_modified(UNIX_EPOCH + Duration::from_secs_f64(ms / 1000.0))))))?;
+    n.set("tmp", Func::from(|| std::env::temp_dir().to_string_lossy().into_owned()))?;
     n.set("probe", std::env::var_os("SS_PROBE").is_some())?;
     n.set("unload", Func::from(|ctx: Ctx<'js>| core(&ctx).map(|c| c.unload())))?;
     ctx.globals().set("native", n)

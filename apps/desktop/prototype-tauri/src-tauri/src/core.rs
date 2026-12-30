@@ -1,5 +1,6 @@
-// PROTOTIPO (#544). Anfitrión libretro: lo que hacen libretro.ts y core-options.ts con koffi, para melonDS DS por software.
+// PROTOTIPO (#544). Anfitrión libretro: lo que hacen libretro.ts, core-options.ts y memory-map.ts con koffi, por software.
 // Un proceso, un juego: el núcleo es global, y esto también.
+use crate::clock;
 use libloading::Library;
 use std::cell::Cell;
 use std::ffi::{c_char, c_void, CStr, CString};
@@ -16,6 +17,55 @@ struct AvInfo { base_width: u32, base_height: u32, max_width: u32, max_height: u
 #[repr(C)]
 struct Variable { key: *const c_char, value: *const c_char }
 
+#[repr(C)]
+struct Descriptor { flags: u64, ptr: *mut u8, offset: usize, start: usize, select: usize, disconnect: usize, len: usize, addrspace: *const c_char }
+#[repr(C)]
+struct MemoryMap { descriptors: *const Descriptor, count: u32 }
+
+/// Un trozo de la memoria de la consola: por la dirección que ve el juego, y dónde lo tiene el núcleo.
+#[derive(Debug, PartialEq)]
+pub struct Zone { pub address: usize, pub length: usize, at: *mut u8 }
+/// Más trozos que estos no los tiene ninguna consola: con un número disparatado no se sigue leyendo memoria.
+const MAX_ZONES: u32 = 256;
+
+/// Los trozos que anuncia un núcleo (`SET_MEMORY_MAPS`). Se copian: la lista solo vale durante la llamada.
+unsafe fn read_memory_map(map: *const MemoryMap) -> Vec<Zone> {
+    if map.is_null() || (*map).descriptors.is_null() || (*map).count > MAX_ZONES {
+        return vec![];
+    }
+    std::slice::from_raw_parts((*map).descriptors, (*map).count as usize).iter()
+        .filter(|d| !d.ptr.is_null() && d.len > 0)
+        .map(|d| Zone { address: d.start, length: d.len, at: d.ptr.add(d.offset) })
+        .collect()
+}
+
+/// Cómo vienen los píxeles. El primero es el de libretro si el núcleo no pide otro.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Format { Rgb1555, Xrgb8888, Rgb565 }
+impl Format {
+    /// Los que acepta la app (`RETRO_ENVIRONMENT_SET_PIXEL_FORMAT`).
+    fn asked(n: i32) -> Option<Format> {
+        match n { 1 => Some(Format::Xrgb8888), 2 => Some(Format::Rgb565), _ => None }
+    }
+    fn bytes(self) -> usize { if self == Format::Xrgb8888 { 4 } else { 2 } }
+    /// Una línea de la imagen, en RGBA.
+    fn to_rgba(self, line: &[u8], out: &mut [u8]) {
+        let short = |c: &[u8]| u16::from_le_bytes([c[0], c[1]]);
+        match self {
+            Format::Xrgb8888 => for (o, c) in out.chunks_exact_mut(4).zip(line.chunks_exact(4)) {
+                let c = u32::from_le_bytes([c[0], c[1], c[2], c[3]]);
+                o.copy_from_slice(&(0xff000000 | (c & 0xff00) | ((c & 0xff) << 16) | ((c >> 16) & 0xff)).to_le_bytes());
+            },
+            Format::Rgb565 => for (o, c) in out.chunks_exact_mut(4).zip(line.chunks_exact(2).map(short)) {
+                o.copy_from_slice(&[((c >> 11) << 3) as u8, (((c >> 5) & 0x3f) << 2) as u8, ((c & 0x1f) << 3) as u8, 255]);
+            },
+            Format::Rgb1555 => for (o, c) in out.chunks_exact_mut(4).zip(line.chunks_exact(2).map(short)) {
+                o.copy_from_slice(&[(((c >> 10) & 0x1f) << 3) as u8, (((c >> 5) & 0x1f) << 3) as u8, ((c & 0x1f) << 3) as u8, 255]);
+            },
+        }
+    }
+}
+
 #[derive(Default)]
 pub struct Input { pub buttons: u32, pub x: i16, pub y: i16, pub pressed: i16, pub sx: i16, pub sy: i16 }
 
@@ -25,7 +75,10 @@ struct State {
     save: CString,
     options: Vec<(CString, CString)>,
     message: Option<String>,
-    xrgb: bool,
+    format: Format,
+    zones: Vec<Zone>,
+    /// La zona horaria que ve el núcleo (clock.rs).
+    west: Option<i32>,
     drawing: bool,
     input: Input,
     frame: Vec<u8>,
@@ -55,13 +108,12 @@ unsafe extern "C" fn environment(cmd: u32, data: *mut c_void) -> bool {
         }
         9 => *(data as *mut *const c_char) = s.system.as_ptr(),
         31 => *(data as *mut *const c_char) = s.save.as_ptr(),
-        10 => match *(data as *const i32) {
-            1 => s.xrgb = true,
-            2 => s.xrgb = false,
-            _ => return false,
+        10 => match Format::asked(*(data as *const i32)) {
+            Some(format) => s.format = format,
+            None => return false,
         },
-        // SET_VARIABLES: hay que aceptarlo, o melonDS DS arranca sin JIT. SET_MEMORY_MAPS: la DS no lo necesita.
-        16 | 36 => {}
+        16 => {} // SET_VARIABLES: hay que aceptarlo, o melonDS DS arranca sin JIT
+        36 => s.zones = read_memory_map(data.cast()),
         15 => {
             let v = &mut *(data as *mut Variable);
             if v.key.is_null() {
@@ -80,25 +132,13 @@ unsafe extern "C" fn environment(cmd: u32, data: *mut c_void) -> bool {
 
 unsafe extern "C" fn video(data: *const c_void, width: u32, height: u32, pitch: usize) {
     let s = state();
-    if !s.drawing || data.is_null() {
+    if !s.drawing || data.is_null() || width == 0 {
         return;
     }
     let (w, h) = (width as usize, height as usize);
     s.frame.resize(w * h * 4, 0);
-    for y in 0..h {
-        let line = (data as *const u8).add(y * pitch);
-        let out = &mut s.frame[y * w * 4..(y + 1) * w * 4];
-        if s.xrgb {
-            let from = std::slice::from_raw_parts(line as *const u32, w);
-            for (o, c) in out.chunks_exact_mut(4).zip(from) {
-                o.copy_from_slice(&(0xff000000 | (c & 0xff00) | ((c & 0xff) << 16) | ((c >> 16) & 0xff)).to_le_bytes());
-            }
-        } else {
-            let from = std::slice::from_raw_parts(line as *const u16, w);
-            for (o, c) in out.chunks_exact_mut(4).zip(from) {
-                o.copy_from_slice(&[((c >> 11) << 3) as u8, (((c >> 5) & 0x3f) << 2) as u8, ((c & 0x1f) << 3) as u8, 255]);
-            }
-        }
+    for (y, out) in s.frame.chunks_exact_mut(w * 4).enumerate() {
+        s.format.to_rgba(std::slice::from_raw_parts((data as *const u8).add(y * pitch), w * s.format.bytes()), out);
     }
     s.size = Some((width, height));
 }
@@ -139,7 +179,7 @@ impl Core {
         unsafe {
             STATE = Some(State {
                 system: c(system), save: c(save), options: options.chunks(2).map(|p| (c(&p[0]), c(&p[1]))).collect(),
-                message: None, xrgb: false, drawing: true, input: Input::default(), frame: vec![], size: None, audio: vec![],
+                message: None, format: Format::Rgb1555, zones: vec![], west: None, drawing: true, input: Input::default(), frame: vec![], size: None, audio: vec![],
             })
         };
         // Los perfiles de los núcleos nombran los de Windows.
@@ -186,10 +226,12 @@ impl Core {
         s.drawing = draw;
         s.size = None;
         self.ram.set((null_mut(), 0));
-        call!(self, b"retro_run", fn(),);
+        let west = s.west;
+        clock::during(west, || call!(self, b"retro_run", fn(),));
         state().size
     }
     pub fn take_audio(&self) -> Vec<i16> { std::mem::take(&mut state().audio) }
+    pub fn frame(&self) -> &[u8] { &state().frame }
     pub fn take_frame(&self) -> Vec<u8> { std::mem::take(&mut state().frame) }
     /// La RAM se pide una vez por fotograma: el núcleo escribe una línea por consola cada vez, y se lee cientos de veces por segundo.
     pub fn memory(&self, id: u32) -> Option<&mut [u8]> {
@@ -229,12 +271,24 @@ impl Core {
         out.truncate(n as usize * 2);
         out
     }
+    /// La hora de los demás núcleos: en qué zona horaria creen estar. None: la del equipo.
+    pub fn set_zone(&self, west: Option<i32>) {
+        state().west = west;
+        clock::set(west);
+    }
+    pub fn zones(&self) -> &[Zone] { &state().zones }
+    /// Unos bytes de uno de los trozos, o None si no caben enteros.
+    pub fn zone(&self, index: usize, offset: usize, length: usize) -> Option<&mut [u8]> {
+        let z = state().zones.get(index)?;
+        (offset.checked_add(length)? <= z.length).then(|| unsafe { std::slice::from_raw_parts_mut(z.at.add(offset), length) })
+    }
     pub fn set_clock(&self, ms: u64) -> bool { call!(self, b"sslink_set_clock", fn(u64) -> bool, ms) }
     pub fn unload(&mut self) {
         if self.loaded {
             call!(self, b"retro_unload_game", fn(),);
         }
         self.loaded = false;
+        state().zones.clear();
         call!(self, b"retro_deinit", fn(),);
         self.rom = vec![];
     }
@@ -289,3 +343,114 @@ pub fn separate_threads() -> u32 {
 }
 #[cfg(not(windows))]
 pub fn separate_threads() -> u32 { 0 }
+
+// Lo que en Electron prueban memory-map.test.ts, core-options.test.ts y native-copy.test.ts. Con los núcleos de verdad, pruebas.mjs.
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::{Mutex, MutexGuard};
+
+    fn piece(ptr: *mut u8, offset: usize, start: usize, len: usize) -> Descriptor {
+        Descriptor { flags: 0, ptr, offset, start, select: 0, disconnect: 0, len, addrspace: null() }
+    }
+    fn announced(list: &[Descriptor]) -> Vec<Zone> {
+        unsafe { read_memory_map(&MemoryMap { descriptors: list.as_ptr(), count: list.len() as u32 }) }
+    }
+
+    #[test]
+    fn copia_los_trozos_que_anuncia_el_nucleo() {
+        let mut memory = [0u8; 64];
+        memory[40] = 7;
+        let at = memory.as_mut_ptr();
+        let zones = announced(&[piece(at, 0, 0x0300_0000, 32), piece(at, 32, 0x0200_0000, 16)]);
+        assert_eq!(zones.iter().map(|z| (z.address, z.length)).collect::<Vec<_>>(), [(0x0300_0000, 32), (0x0200_0000, 16)]);
+        assert_eq!(unsafe { *zones[1].at.add(8) }, 7);
+    }
+
+    #[test]
+    fn los_que_no_llevan_memoria_no_cuentan_y_sin_lista_no_hay_ninguno() {
+        let mut memory = [0u8; 16];
+        assert_eq!(announced(&[piece(null_mut(), 0, 0x0e00_0000, 16), piece(memory.as_mut_ptr(), 0, 0x0200_0000, 0)]), []);
+        assert_eq!(announced(&[]), []);
+        assert_eq!(unsafe { read_memory_map(null()) }, []);
+        let one = piece(memory.as_mut_ptr(), 0, 0, 16);
+        assert_eq!(unsafe { read_memory_map(&MemoryMap { descriptors: &one, count: MAX_ZONES + 1 }) }, []);
+    }
+
+    #[test]
+    fn cada_formato_de_imagen_acaba_en_rgba() {
+        let rgba = |format: Format, line: &[u8]| { let mut out = vec![0; line.len() / format.bytes() * 4]; format.to_rgba(line, &mut out); out };
+        assert_eq!(rgba(Format::Xrgb8888, &[0x33, 0x22, 0x11, 0, 0xff, 0, 0, 0]), [0x11, 0x22, 0x33, 255, 0, 0, 255, 255]);
+        assert_eq!(rgba(Format::Rgb565, &0xf800u16.to_le_bytes()), [248, 0, 0, 255]);
+        assert_eq!(rgba(Format::Rgb565, &0x07e0u16.to_le_bytes()), [0, 252, 0, 255]);
+        assert_eq!(rgba(Format::Rgb1555, &0x7c00u16.to_le_bytes()), [248, 0, 0, 255]);
+        assert_eq!(rgba(Format::Rgb1555, &0x03e0u16.to_le_bytes()), [0, 248, 0, 255]);
+        assert_eq!(rgba(Format::Rgb1555, &0x001fu16.to_le_bytes()), [0, 0, 248, 255]);
+    }
+
+    /// El estado es uno para todo el proceso: estos van de uno en uno.
+    static TURN: Mutex<()> = Mutex::new(());
+    fn fresh(options: &[(&str, &str)]) -> MutexGuard<'static, ()> {
+        let turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
+        let c = |s: &str| CString::new(s).unwrap();
+        unsafe {
+            STATE = Some(State {
+                system: c("sistema"), save: c("partidas"), options: options.iter().map(|(k, v)| (c(k), c(v))).collect(), message: None,
+                format: Format::Rgb1555, zones: vec![], west: None, drawing: true, input: Input::default(), frame: vec![], size: None, audio: vec![],
+            })
+        };
+        turn
+    }
+    fn ask<T>(cmd: u32, data: &mut T) -> bool { unsafe { environment(cmd, (data as *mut T).cast()) } }
+
+    #[test]
+    fn responde_con_el_valor_elegido_y_de_los_demas_no_dice_nada() {
+        let _turn = fresh(&[("uno", "b")]);
+        let mut question = Variable { key: c"uno".as_ptr(), value: null() };
+        assert!(ask(15, &mut question));
+        assert_eq!(unsafe { CStr::from_ptr(question.value) }, c"b");
+        let mut question = Variable { key: c"dos".as_ptr(), value: null() };
+        assert!(!ask(15, &mut question));
+        assert!(question.value.is_null());
+        assert!(!unsafe { environment(15, null_mut()) });
+    }
+
+    #[test]
+    fn acepta_que_el_nucleo_anuncie_sus_opciones() {
+        let _turn = fresh(&[]);
+        assert!(ask(16, &mut Variable { key: null(), value: null() })); // si no, melonDS DS arranca sin JIT
+        assert!(!unsafe { environment(16, null_mut()) });
+    }
+
+    #[test]
+    fn la_imagen_se_pide_solo_en_los_fotogramas_que_se_van_a_ver_y_el_sonido_siempre() {
+        let _turn = fresh(&[]);
+        let mut answer = -1i32;
+        assert!(ask(47 | 0x10000, &mut answer));
+        assert_eq!(answer, 3);
+        state().drawing = false;
+        assert!(ask(47 | 0x10000, &mut answer));
+        assert_eq!(answer, 2);
+    }
+
+    #[test]
+    fn solo_acepta_los_formatos_de_imagen_que_sabe_leer() {
+        let _turn = fresh(&[]);
+        assert!(!ask(10, &mut 0i32));
+        assert!(!ask(10, &mut 9i32));
+        assert_eq!(state().format, Format::Rgb1555);
+        assert!(ask(10, &mut 2i32));
+        assert_eq!(state().format, Format::Rgb565);
+    }
+
+    #[test]
+    fn la_imagen_salta_lo_que_sobra_al_final_de_cada_linea() {
+        let _turn = fresh(&[]);
+        state().format = Format::Rgb565;
+        let red = 0xf800u16;
+        let lines = [red, 0, 0xffff, 0, red, 0xffff]; // dos de dos píxeles, y uno de relleno
+        unsafe { video(lines.as_ptr().cast(), 2, 2, 6) };
+        assert_eq!(state().size, Some((2, 2)));
+        assert_eq!(state().frame, [248, 0, 0, 255, 0, 0, 0, 255, 0, 0, 0, 255, 248, 0, 0, 255]);
+    }
+}
