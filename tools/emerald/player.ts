@@ -91,6 +91,11 @@ export class Player {
       .map((at) => ({ x: v.getInt16(at + 0x10, true) - BORDER, y: v.getInt16(at + 0x12, true) - BORDER }));
   }
 
+  /** Que ningún entrenador de los que hay alrededor lo vea. */
+  unseen(): void {
+    for (let i = 1; i < OBJECTS.count; i++) this.emu.write('main', AT.objects + i * OBJECTS.size + 7, Uint8Array.of(0));
+  }
+
   /** Las puertas del mapa y adónde llevan. */
   private doors(): (Tile & { to: number })[] {
     const events = this.u32(AT.header + 4);
@@ -101,7 +106,7 @@ export class Player {
   }
 
   /** Las casillas del mapa, con las siete de alrededor, que son de los de al lado: su tamaño y si en una se puede pisar. */
-  private ground() {
+  ground() {
     const layout = this.view(AT.layout, 12);
     const [width, height] = [layout.getInt32(0, true), layout.getInt32(4, true)];
     const blocks = this.view(layout.getUint32(8, true), width * height * 2);
@@ -115,7 +120,7 @@ export class Player {
     const isGrass = (t: Tile) => behavior(t) === TILES.grass;
     const isWater = (b: number) => b >= TILES.water[0] && b <= TILES.water[1];
     const walkable = (t: Tile) => !(at(t) & 0x0c00) && !isWater(behavior(t));
-    return { w: width - 2 * BORDER - 1, h: height - 2 * BORDER, walkable, isGrass };
+    return { w: width - 2 * BORDER - 1, h: height - 2 * BORDER, walkable, isGrass, isWater: (t: Tile) => !(at(t) & 0x0c00) && isWater(behavior(t)) };
   }
 
   /** El camino más corto hasta una casilla que valga, o null. A las de `through` se puede entrar aunque sean pared: son puertas. */
