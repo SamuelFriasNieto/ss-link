@@ -2,6 +2,8 @@
 // acaba con la partida: el núcleo solo sirve para un juego por proceso. La lista de juegos tiene el suyo (el manifiesto).
 package dev.sslink.prototype
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.os.Process
 import android.view.WindowManager
@@ -18,8 +20,8 @@ import androidx.core.view.WindowInsetsControllerCompat
 import kotlin.concurrent.thread
 
 class MainActivity : TauriActivity() {
-    private external fun setGame(rom: String, data: String, cores: String)
-    private external fun stopEngine()
+    private external fun setGame(rom: String, data: String, resources: String)
+    private external fun stopApp()
     private external fun pauseGame(paused: Boolean)
 
     private var leaving = false
@@ -28,7 +30,7 @@ class MainActivity : TauriActivity() {
         val files = GameFiles(this)
         val game = intent.getStringExtra(GAME)!!
         // Antes de super.onCreate, que es quien arranca Rust.
-        setGame(files.rom(game).path, files.data.path, files.cores(applicationInfo.nativeLibraryDir).path)
+        setGame(files.rom(game).path, files.data.path, files.resources(applicationInfo.nativeLibraryDir).path)
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -48,6 +50,12 @@ class MainActivity : TauriActivity() {
         webView.addJavascriptInterface(object {
             @JavascriptInterface
             fun leave() = runOnUiThread { this@MainActivity.leave() }
+
+            /** Una página, en el navegador. */
+            @JavascriptInterface
+            fun open(url: String) = runOnUiThread {
+                if (url.startsWith("https://")) runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+            }
         }, "sslinkAndroid")
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -66,7 +74,7 @@ class MainActivity : TauriActivity() {
         leaving = true
         Toast.makeText(this, "Guardando…", Toast.LENGTH_SHORT).show()
         thread {
-            stopEngine()
+            stopApp()
             runOnUiThread { finish() }
         }
     }
@@ -82,7 +90,7 @@ class MainActivity : TauriActivity() {
     }
 
     override fun onDestroy() {
-        stopEngine()
+        stopApp()
         super.onDestroy()
         if (isFinishing) Process.killProcess(Process.myPid())
     }

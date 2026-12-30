@@ -5,7 +5,7 @@ import { pictures } from './libretro';
 
 pictures.real = true;
 
-type Fn = () => unknown;
+type Fn = (...a: any[]) => unknown;
 interface Suite { name: string; skip: boolean; before: Fn[]; after: Fn[]; beforeEach: Fn[]; afterEach: Fn[]; items: (Suite | Case)[]; parent: Suite | null }
 interface Case { name: string; skip: boolean; run: Fn }
 const suite = (name: string, skip: boolean, parent: Suite | null): Suite => ({ name, skip, before: [], after: [], beforeEach: [], afterEach: [], items: [], parent });
@@ -55,7 +55,7 @@ function same(a: any, b: any, partial = false): boolean {
   if (typeof a !== 'object' || typeof b !== 'object' || !a || !b) return false;
   if (a instanceof Date && b instanceof Date) return a.getTime() === b.getTime();
   if (ArrayBuffer.isView(a) !== ArrayBuffer.isView(b) || Array.isArray(a) !== Array.isArray(b)) return false;
-  if (a instanceof Map || a instanceof Set) return a.constructor === b.constructor && a.size === b.size && same([...a], [...b]);
+  if ([a, b].some((x) => x instanceof Map || x instanceof Set)) return a.constructor === b.constructor && a.size === b.size && same([...a], [...b]);
   if (ArrayBuffer.isView(a) || Array.isArray(a)) {
     const [x, y] = [a as unknown as ArrayLike<unknown>, b as unknown as ArrayLike<unknown>];
     if (x.length !== y.length) return false;
@@ -142,7 +142,7 @@ export const expect = Object.assign((got: any, note?: string) => Object.assign(m
   any: (type: any): any => ({ [ANY]: (a: unknown) => (a !== null && a !== undefined && (Object(a) instanceof type)) }),
 });
 
-type Mock = ((...a: any[]) => any) & { mock: { calls: any[][] }; mockImplementation(f: (...a: any[]) => any): Mock; mockReturnValue(x: unknown): Mock; mockReturnValueOnce(x: unknown): Mock; mockRejectedValueOnce(e: unknown): Mock; mockClear(): Mock; mockRestore(): void };
+type Mock = ((...a: any[]) => any) & { mock: { calls: any[][] }; mockImplementation(f: (...a: any[]) => any): Mock; mockReturnValue(x: unknown): Mock; mockImplementationOnce(f: (...a: any[]) => any): Mock; mockReturnValueOnce(x: unknown): Mock; mockRejectedValueOnce(e: unknown): Mock; mockClear(): Mock; mockRestore(): void };
 const mocked = (first: (...a: any[]) => any, restore = () => {}): Mock => {
   let does = first;
   const calls: any[][] = [];
@@ -151,6 +151,7 @@ const mocked = (first: (...a: any[]) => any, restore = () => {}): Mock => {
   return Object.assign(f, {
     mock: { calls },
     mockImplementation: (g: (...a: any[]) => any) => ((does = g), f),
+    mockImplementationOnce: (g: (...a: any[]) => any) => (once.push(g), f),
     mockReturnValue: (x: unknown) => ((does = () => x), f),
     mockReturnValueOnce: (x: unknown) => (once.push(() => x), f),
     mockRejectedValueOnce: (e: unknown) => (once.push(() => Promise.reject(e)), f),
@@ -249,12 +250,13 @@ async function runSuite(s: Suite, path: string[], each: { before: Fn[]; after: F
     if (why) { count.saltados++; line('---', name, `  (${why})`); continue; }
     if (s.skip || item.skip) { count.saltados++; line('---', name); continue; }
     const from = native.now();
+    const finished: Fn[] = [];
     try {
       try {
         for (const f of inside.before) await f();
-        await item.run();
+        await item.run({ onTestFinished: (f: Fn) => void finished.unshift(f) });
       } finally {
-        for (const f of inside.after) await f();
+        for (const f of [...inside.after, ...finished]) await f();
       }
       count.bien++;
       line('bien', name, `  (${Math.round(native.now() - from)} ms)`);
@@ -267,6 +269,6 @@ async function runSuite(s: Suite, path: string[], each: { before: Fn[]; after: F
   if (!s.skip) try { for (const f of s.after) await f(); } catch (e) { failAll(`afterAll: ${message(e)}`); }
 }
 let over = false;
-Object.assign(globalThis, { __done: () => over, __open() {}, __message() {}, __stop() {} });
+Object.assign(globalThis, { __done: () => over, __open() {}, __message() {}, __closed() {}, __host() {}, __stop() {} });
 // Cuando el archivo haya declarado los suyos.
 setTimeout(() => void runSuite(root, [], { before: [], after: [] }).then(() => { native.log(`RESULTADO ${JSON.stringify(count)}`); over = true; }), 0);

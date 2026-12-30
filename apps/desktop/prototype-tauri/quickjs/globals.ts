@@ -10,6 +10,15 @@ export interface Native {
   sha1Start(): void;
   sha1Update(b: Uint8Array): void;
   sha1End(): string;
+  sha256(b: Uint8Array): string;
+  /** Las partes de una dirección: [origen, ruta]. Nada si no vale. */
+  url(url: string): string[] | undefined;
+  /** Lo que ha puesto quien lo ha arrancado: un JSON. */
+  config: string;
+  /** Le dice algo: un JSON. Contesta por `__host`. */
+  host(json: string): void;
+  lock(path: string): boolean;
+  removeFile(path: string): void;
   size(path: string): number | undefined;
   modified(path: string): number;
   readAt(path: string, offset: number, length: number): Uint8Array;
@@ -68,6 +77,28 @@ root.crypto = {
   getRandomValues: (b: Uint8Array) => (b.set(native.random(b.length)), b),
   randomUUID: () => [...native.random(16)].map((x, i) => ([4, 6, 8, 10].includes(i) ? '-' : '') + x.toString(16).padStart(2, '0')).join(''),
 };
+root.URL = class {
+  readonly origin: string;
+  readonly pathname: string;
+  constructor(readonly href: string) {
+    const parts = native.url(href);
+    if (!parts) throw new TypeError(`No es una dirección: ${href}`);
+    [this.origin, this.pathname] = parts;
+  }
+};
+/** Lo que contesta `fetch` (electron.ts), que ya lo trae todo. */
+export class Response {
+  readonly status: number;
+  constructor(private readonly bytes: Uint8Array = new Uint8Array(), { status = 200 } = {}) { this.status = status; }
+  get ok() { return this.status >= 200 && this.status < 300; }
+  get body() {
+    let left: Uint8Array | null = this.bytes;
+    return { getReader: () => ({ read: async () => { const value = left; left = null; return { done: !value, value }; }, cancel: async () => {} }) };
+  }
+}
+root.Response = Response;
+/** El plazo de una descarga lo pone Rust. */
+root.AbortSignal = { timeout: () => undefined };
 root.process = { on() {}, env: {} };
 
 type Timer = { at: number; every: number | null; cb: () => void };
@@ -103,6 +134,7 @@ export class Bytes extends Uint8Array {
     return encoding === 'latin1' ? String.fromCharCode(...b) : native.text(b);
   }
   private get view() { return new DataView(this.buffer, this.byteOffset, this.byteLength); }
+  readUInt32BE(at = 0) { return this.view.getUint32(at); }
   readUInt32LE(at = 0) { return this.view.getUint32(at, true); }
   readBigUInt64LE(at = 0) { return this.view.getBigUint64(at, true); }
   writeUInt32LE(x: number, at = 0) { this.view.setUint32(at, x, true); return at + 4; }

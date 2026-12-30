@@ -3,18 +3,35 @@
 use crate::core::{separate_threads, Core, Input};
 use rquickjs::{function::Func, ArrayBuffer, CatchResultExt, Context, Ctx, Exception, Function, Object, Result, Runtime, TypedArray};
 use sha1::{Digest, Sha1};
+use sha2::Sha256;
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::net::{TcpListener, TcpStream};
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-enum Event { Open, Message(Vec<u8>), Stop }
+enum Event {
+    /// Se ha conectado la ventana, le ha llegado algo de ella, o se ha ido.
+    Open, Message(Vec<u8>), Closed,
+    /// Algo de quien lo ha arrancado (`Start::host`): un JSON, y bytes si los lleva.
+    Host(String, Vec<u8>),
+    Stop,
+}
+/// Por donde le habla quien lo ha arrancado.
+#[derive(Clone)]
+pub struct Inbox(Sender<Event>);
+impl Inbox {
+    pub fn tell(&self, json: String) { self.tell_with(json, vec![]) }
+    pub fn tell_with(&self, json: String, bytes: Vec<u8>) { let _ = self.0.send(Event::Host(json, bytes)); }
+    pub fn stop(&self) { let _ = self.0.send(Event::Stop); }
+}
 
-/// Lo que usan las funciones de Rust que llama JavaScript. Todo en el hilo del motor.
-struct Shared { core: Option<Core>, out: Sender<(Vec<u8>, Vec<u8>)>, sha1: Sha1, start: Instant }
-static mut SHARED: Option<Shared> = None;
+/// Lo que usan las funciones de Rust que llama JavaScript. Cada QuickJS tiene el suyo, en su hilo.
+struct Shared { core: Option<Core>, out: Sender<(Vec<u8>, Vec<u8>)>, sha1: Sha1, start: Instant, config: String, host: Host, hello: String, lock: Option<std::fs::File> }
+thread_local!(static SHARED: std::cell::Cell<*mut Shared> = const { std::cell::Cell::new(std::ptr::null_mut()) });
 fn shared() -> &'static mut Shared {
-    unsafe { (*std::ptr::addr_of_mut!(SHARED)).as_mut().unwrap() }
+    unsafe { SHARED.get().as_mut() }.expect("fuera del hilo de QuickJS")
 }
 fn core<'a>(ctx: &Ctx) -> Result<&'a mut Core> {
     shared().core.as_mut().ok_or_else(|| Exception::throw_message(ctx, "sin núcleo"))
@@ -77,6 +94,24 @@ fn post_frame(ctx: Ctx, json: String) -> Result<()> {
     Ok(())
 }
 
+/// Se queda con un archivo mientras viva este proceso, y deja al lado cómo hablarle. False si ya lo tiene otro, al que avisa.
+fn lock(path: String) -> bool {
+    let Ok(file) = std::fs::File::options().create(true).truncate(false).write(true).open(&path) else { return false };
+    let address = format!("{path}.json");
+    if file.try_lock().is_ok() {
+        shared().lock = Some(file);
+        let _ = std::fs::write(address, &shared().hello);
+        return true;
+    }
+    let other = std::fs::read(address).ok().and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok());
+    if let Some(other) = other {
+        let _ = tungstenite::connect(format!("ws://127.0.0.1:{}/{}{OTHER}", other["port"], other["token"].as_str().unwrap_or("")));
+    }
+    false
+}
+/// Lo que se añade a la clave para decir solo que se ha intentado abrir otra copia.
+const OTHER: &str = "-otra";
+
 fn install<'js>(ctx: &Ctx<'js>) -> Result<()> {
     let n = Object::new(ctx.clone())?;
     n.set("log", Func::from(|s: String| eprintln!("{s}")))?;
@@ -89,6 +124,12 @@ fn install<'js>(ctx: &Ctx<'js>) -> Result<()> {
     n.set("sha1Start", Func::from(|| shared().sha1 = Sha1::new()))?;
     n.set("sha1Update", Func::from(|b: Bytes<'js>| shared().sha1.update(raw(&b))))?;
     n.set("sha1End", Func::from(|| shared().sha1.finalize_reset().iter().map(|b| format!("{b:02x}")).collect::<String>()))?;
+    n.set("sha256", Func::from(|b: Bytes<'js>| Sha256::digest(raw(&b)).iter().map(|b| format!("{b:02x}")).collect::<String>()))?;
+    n.set("url", Func::from(|s: String| url::Url::parse(&s).ok().map(|u| vec![format!("{}://{}{}", u.scheme(), u.host_str().unwrap_or(""), u.port().map_or(String::new(), |p| format!(":{p}"))), u.path().to_owned()])))?;
+    n.set("config", shared().config.as_str())?;
+    n.set("host", Func::from(|json: String| (shared().host)(json)))?;
+    n.set("lock", Func::from(lock))?;
+    n.set("removeFile", Func::from(|ctx: Ctx<'js>, p: String| fail(&ctx, std::fs::remove_file(p))))?;
     n.set("size", Func::from(|p: String| std::fs::metadata(p).ok().map(|m| m.len() as f64)))?;
     n.set("modified", Func::from(|p: String| std::fs::metadata(p).and_then(|m| m.modified()).map(|t| t.duration_since(UNIX_EPOCH).unwrap().as_secs_f64() * 1000.0).unwrap_or(0.0)))?;
     n.set("readAt", Func::from(read_at))?;
@@ -126,7 +167,7 @@ fn install<'js>(ctx: &Ctx<'js>) -> Result<()> {
     ctx.globals().set("native", n)
 }
 
-fn run(events: Receiver<Event>, config: String) {
+fn run(events: Receiver<Event>, script: Vec<u8>) {
     let rt = Runtime::new().unwrap();
     rt.set_max_stack_size(4 << 20);
     let context = Context::full(&rt).unwrap();
@@ -134,7 +175,7 @@ fn run(events: Receiver<Event>, config: String) {
     let report = |what: &str, r: std::result::Result<(), String>| if let Err(e) = r { eprintln!("{what}: {e}") };
     context.with(|ctx| {
         install(&ctx).unwrap();
-        report("motor", ctx.eval::<(), _>(std::env::var("SS_JS").ok().and_then(|p| std::fs::read(p).ok()).unwrap_or(include_bytes!("../../dist-quickjs/engine.js").to_vec())).catch(&ctx).map_err(|e| e.to_string()));
+        report("motor", ctx.eval::<(), _>(script).catch(&ctx).map_err(|e| e.to_string()));
     });
     jobs();
     loop {
@@ -158,8 +199,10 @@ fn run(events: Receiver<Event>, config: String) {
         context.with(|ctx| {
             let g = |n: &str| ctx.globals().get::<_, Function>(n).unwrap();
             let r = match event {
-                Event::Open => g("__open").call::<_, ()>((config.as_str(),)),
+                Event::Open => g("__open").call::<_, ()>(()),
                 Event::Message(b) => ArrayBuffer::new(ctx.clone(), b).and_then(|b| g("__message").call((b,))),
+                Event::Closed => g("__closed").call(()),
+                Event::Host(json, bytes) => TypedArray::<u8>::new(ctx.clone(), bytes).and_then(|b| g("__host").call((json, b))),
                 Event::Stop => g("__stop").call(()),
             };
             report("mensaje", r.catch(&ctx).map_err(|e| e.to_string()));
@@ -168,10 +211,24 @@ fn run(events: Receiver<Event>, config: String) {
     }
 }
 
-fn send(mut to: TcpStream, out: Receiver<(Vec<u8>, Vec<u8>)>) {
+/// La cola hacia la ventana, y lo que ya se había sacado de ella cuando se fue la anterior.
+struct Outbox { queue: Receiver<(Vec<u8>, Vec<u8>)>, kept: Option<(Vec<u8>, Vec<u8>)> }
+/// Lo que sale hacia la ventana. Lo que quede al irse ella es para la siguiente.
+fn send(mut to: TcpStream, out: &Mutex<Outbox>, gone: &AtomicBool) {
+    let mut out = out.lock().unwrap();
     // Un mensaje de 393 KB le llega a WebView2 un refresco tarde una de cada cincuenta veces; uno pequeño, no.
     let raw = std::env::var_os("SS_RAW").is_some();
-    for (a, mut b) in out {
+    while !gone.load(Relaxed) {
+        let next = match out.kept.take() {
+            Some(m) => Ok(m),
+            None => out.queue.recv_timeout(Duration::from_millis(200)),
+        };
+        let (a, mut b) = match next {
+            Ok(m) if gone.load(Relaxed) => return out.kept = Some(m), // ya es para la siguiente
+            Ok(m) => m,
+            Err(RecvTimeoutError::Timeout) => continue,
+            Err(RecvTimeoutError::Disconnected) => return,
+        };
         if !raw && b.len() > 100_000 {
             let small = lz4_flex::block::compress(&b);
             if small.len() < b.len() { b = small }
@@ -190,54 +247,92 @@ fn send(mut to: TcpStream, out: Receiver<(Vec<u8>, Vec<u8>)>) {
     }
 }
 
-pub struct Engine { pub hello: String, stop: Sender<Event>, thread: std::thread::JoinHandle<()> }
-impl Engine {
-    /// Guarda la partida y espera a que acabe.
-    pub fn stop(self) {
-        let _ = self.stop.send(Event::Stop);
-        let _ = self.thread.join();
-    }
+type Host = Box<dyn Fn(String) + Send>;
+/// Qué corre en un QuickJS nuevo, y con quién habla.
+pub struct Start {
+    pub script: Vec<u8>,
+    /// Lo que JavaScript lee en `native.config`.
+    pub config: String,
+    /// Lo que JavaScript le dice a quien lo ha arrancado, con `native.host`.
+    pub host: Host,
+    /// La ventana se vuelve a cargar y sigue siendo el mismo. El motor, en cambio, es de una sola.
+    pub keep: bool,
+    pub worker: bool,
 }
 
+pub struct Engine { pub hello: String, pub inbox: Inbox, thread: std::thread::JoinHandle<()> }
+impl Engine {
+    pub fn ended(&self) -> bool { self.thread.is_finished() }
+    /// Guarda la partida y espera a que acabe.
+    pub fn stop(self) {
+        self.inbox.stop();
+        self.join();
+    }
+    pub fn join(self) { let _ = self.thread.join(); }
+}
+
+pub fn engine_script() -> Vec<u8> { include_bytes!("../../dist-quickjs/engine.js").to_vec() }
+
+/// El motor de un solo juego, sin quien lo mande: el de los tests y el que se mide.
 pub fn start(rom: String, data: String, cores: String, worker: bool) -> Engine {
     for d in ["system", "saves"] {
         std::fs::create_dir_all(format!("{data}/{d}")).unwrap();
     }
+    let script = std::env::var("SS_JS").ok().and_then(|p| std::fs::read(p).ok()).unwrap_or_else(engine_script);
+    let config = serde_json::json!({ "rom": rom, "data": data, "cores": cores }).to_string();
+    launch(Start { script, config, host: Box::new(|_| ()), keep: false, worker })
+}
+
+pub fn launch(what: Start) -> Engine {
     let mut key = [0u8; 16];
     getrandom::fill(&mut key).unwrap();
     let token: String = key.iter().map(|b| format!("{b:02x}")).collect();
     let server = TcpListener::bind("127.0.0.1:0").unwrap();
-    let hello = serde_json::json!({ "port": server.local_addr().unwrap().port(), "token": token, "worker": worker }).to_string();
+    let hello = serde_json::json!({ "port": server.local_addr().unwrap().port(), "token": token, "worker": what.worker }).to_string();
     let (events, inbox) = channel();
     let (out, outbox) = channel();
-    let config = serde_json::json!({ "rom": rom, "data": data, "cores": cores }).to_string();
+    let outbox = Arc::new(Mutex::new(Outbox { queue: outbox, kept: None }));
+    let Start { script, config, host, keep, .. } = what;
+    let address = hello.clone();
     let thread = std::thread::Builder::new().stack_size(16 << 20).spawn(move || {
-        unsafe { SHARED = Some(Shared { core: None, out, sha1: Sha1::new(), start: Instant::now() }) };
-        run(inbox, config)
+        let mine = Box::into_raw(Box::new(Shared { core: None, out, sha1: Sha1::new(), start: Instant::now(), config, host, hello: address, lock: None }));
+        SHARED.set(mine);
+        run(inbox, script);
+        SHARED.set(std::ptr::null_mut());
+        drop(unsafe { Box::from_raw(mine) });
     }).unwrap();
     let tell = events.clone();
-    std::thread::spawn(move || {
-        let mut outbox = Some(outbox);
-        for tcp in server.incoming().flatten() {
-            let _ = tcp.set_nodelay(true);
-            let writer = tcp.try_clone().unwrap();
-            // Cualquier página web puede intentar abrir un WebSocket a 127.0.0.1: solo quien sepa la clave.
-            #[allow(clippy::result_large_err)]
-            let check = |req: &tungstenite::handshake::server::Request, res| if req.uri().path() == format!("/{token}") { Ok(res) } else {
-                Err(tungstenite::http::Response::builder().status(401).body(None).unwrap())
-            };
-            let Ok(mut socket) = tungstenite::accept_hdr(tcp, check) else { continue };
-            let Some(outbox) = outbox.take() else { return };
-            std::thread::spawn(move || send(writer, outbox));
-            let _ = tell.send(Event::Open);
-            while let Ok(m) = socket.read() {
-                if m.is_binary() {
-                    let _ = tell.send(Event::Message(m.into_data().to_vec()));
-                }
-            }
-            let _ = tell.send(Event::Stop);
-            return;
-        }
+    let taken = Arc::new(AtomicBool::new(false));
+    // Cada una en su hilo: con la ventana puesta, también puede llamar otra copia de la app (`lock`).
+    std::thread::spawn(move || for tcp in server.incoming().flatten() {
+        let (tell, token, outbox, taken) = (tell.clone(), token.clone(), outbox.clone(), taken.clone());
+        std::thread::spawn(move || attend(tcp, &token, &tell, &outbox, || keep || !taken.swap(true, Relaxed)));
     });
-    Engine { hello, stop: events, thread }
+    Engine { hello, inbox: Inbox(events), thread }
+}
+
+/// Una conexión, hasta que se va. La ventana es una: si aún está la anterior, espera a que se vaya. `may`: si se admite otra.
+fn attend(tcp: TcpStream, token: &str, tell: &Sender<Event>, outbox: &Mutex<Outbox>, may: impl Fn() -> bool) {
+    let _ = tcp.set_nodelay(true);
+    let Ok(writer) = tcp.try_clone() else { return };
+    // Cualquier página web puede intentar abrir un WebSocket a 127.0.0.1: solo quien sepa la clave.
+    #[allow(clippy::result_large_err)]
+    let check = |req: &tungstenite::handshake::server::Request, res| if req.uri().path() == format!("/{token}") { Ok(res) } else {
+        if req.uri().path() == format!("/{token}{OTHER}") { let _ = tell.send(Event::Host(r#"{"t":"second-instance"}"#.into(), vec![])); }
+        Err(tungstenite::http::Response::builder().status(401).body(None).unwrap())
+    };
+    let Ok(mut socket) = tungstenite::accept_hdr(tcp, check) else { return };
+    if !may() { return }
+    let gone = AtomicBool::new(false);
+    std::thread::scope(|threads| {
+        threads.spawn(|| send(writer, outbox, &gone));
+        let _ = tell.send(Event::Open);
+        while let Ok(m) = socket.read() {
+            if m.is_binary() {
+                let _ = tell.send(Event::Message(m.into_data().to_vec()));
+            }
+        }
+        gone.store(true, Relaxed);
+    });
+    let _ = tell.send(Event::Closed);
 }

@@ -42,6 +42,7 @@ await Promise.all([
   build({ ...node, entryPoints: ['electron-engine.ts'], plugins: [homebrew], outfile: at('dist-electron/engine.js') }),
   build({ ...node, entryPoints: ['sidecar.ts'], plugins: [homebrew], outfile: at('dist-sidecar/engine.cjs') }),
   build({ ...common, ...FOR_QUICKJS, minify: true, entryPoints: ['quickjs/engine.ts'], plugins: [quickjs, homebrew], outfile: at('dist-quickjs/engine.js') }),
+  build({ ...common, ...FOR_QUICKJS, minify: true, entryPoints: ['quickjs/main.ts'], plugins: [quickjs, homebrew], define: { ...common.define, __POSTHOG_KEY__: 'null', __dirname: '""' }, outfile: at('dist-quickjs/main.js') }),
   build({ ...common, platform: 'browser', entryPoints: ['shim.ts'], outfile: at('dist-web/shim.js') }),
   build({ ...common, platform: 'browser', entryPoints: ['pipe-worker.ts'], outfile: at('dist-web/pipe-worker.js') }),
   build({ ...common, platform: 'browser', entryPoints: ['measure.ts'], outfile: at('dist-web/measure.js') }),
@@ -53,7 +54,11 @@ const page = (dir, scripts) => {
   writeFileSync(file, readFileSync(file, 'utf8').replace('<script src="renderer.js">', `${scripts.map((s) => `<script src="${s}"></script>`).join('')}<script src="renderer.js">`));
 };
 page('dist-electron', ['measure.js']);
-page('dist-web', ['shim.js', 'measure.js']);
+{
+  // Aquí la ventana la carga shim.ts, cuando ya sabe con quién habla.
+  const file = at('dist-web/index.html');
+  writeFileSync(file, readFileSync(file, 'utf8').replace('<script src="renderer.js">', '<script src="shim.js">'));
+}
 for (const f of ['main.js', 'engine.js', 'preload.js']) for (const x of ['', '.map']) rmSync(at('dist-web', f + x), { force: true });
 for (const f of ['renderer.js.map', 'speakers.js.map']) rmSync(at('dist-web', f), { force: true });
 
@@ -61,6 +66,7 @@ for (const f of ['renderer.js.map', 'speakers.js.map']) rmSync(at('dist-web', f)
 if (!existsSync(at('../cores'))) symlinkSync(at('../../../cores'), at('../cores'), 'junction');
 mkdirSync(at('src-tauri/icons'), { recursive: true });
 copyFileSync(at('../assets/icon.ico'), at('src-tauri/icons/icon.ico'));
+// Solo para comparar: el motor en Bun va aparte, y al compilar la app hay que pasarle tauri.bun.conf.json (TAURI_CONFIG).
 const bun = process.argv[2];
 if (bun) {
   mkdirSync(at('src-tauri/binaries'), { recursive: true });

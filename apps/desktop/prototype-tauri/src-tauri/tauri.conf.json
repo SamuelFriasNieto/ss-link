@@ -8,7 +8,6 @@
     "active": true,
     "targets": ["nsis"],
     "icon": ["icons/icon.ico"],
-    "externalBin": ["binaries/engine"],
     "resources": { "../../../../cores/*": "cores/" }
   }
 }

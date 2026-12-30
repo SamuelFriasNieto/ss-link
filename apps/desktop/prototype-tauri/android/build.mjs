@@ -73,8 +73,6 @@ const web = join(here, '../dist-android');
 rmSync(web, { recursive: true, force: true });
 cpSync(join(here, '../dist-web'), web, { recursive: true });
 rmSync(join(web, 'measure.js'));
-const page = join(web, 'index.html');
-writeFileSync(page, readFileSync(page, 'utf8').replace('<script src="measure.js"></script>', ''));
 
 const llvm = join(ANDROID_NDK_HOME, 'toolchains/llvm/prebuilt/windows-x86_64');
 const slashes = (p) => p.replaceAll('\\', '/');

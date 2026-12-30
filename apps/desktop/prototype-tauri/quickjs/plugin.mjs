@@ -8,6 +8,7 @@ export const quickjs = {
   name: 'quickjs',
   setup(b) {
     b.onResolve({ filter: /^node:/ }, () => ({ path: own('node.ts') }));
+    b.onResolve({ filter: /^electron$/ }, () => ({ path: own('electron.ts') }));
     b.onResolve({ filter: /^koffi$/ }, () => ({ path: own('koffi.ts') }));
     b.onResolve({ filter: /^\.\/(libretro|core-clock)$/ }, (a) => (ADAPTER.test(a.resolveDir) ? { path: own(`${a.path.slice(2)}.ts`) } : null));
   },

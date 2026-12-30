@@ -16,13 +16,13 @@ class GameFiles(context: Context) {
     /** Donde la busca y la guarda el motor. */
     fun save(game: String) = File(data, "saves/$game.sav")
 
-    /** La carpeta de núcleos que espera el motor. Android solo instala las bibliotecas que empiezan por «lib». */
-    fun cores(installed: String): File {
+    /** La carpeta que tiene dentro la de núcleos (`cores`), como la espera la app. Android solo instala las bibliotecas que empiezan por «lib». */
+    fun resources(installed: String): File {
         val core = File(coreDir, "melondsds_libretro_android.so")
         core.delete() // la carpeta de instalación cambia con cada versión
         Os.symlink("$installed/libmelondsds.so", core.path)
         File(coreDir, "melondsds_libretro.dll").createNewFile() // el TypeScript mira que exista este nombre
-        return coreDir
+        return coreDir.parentFile!!
     }
 
     companion object {

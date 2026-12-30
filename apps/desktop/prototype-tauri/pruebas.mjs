@@ -29,6 +29,7 @@ const OUT = {
   'azahar.test.ts': 'necesita un programa de 3DS (SSLINK_3DS_PROGRAM); recorrido-3ds.mjs lo mira con un juego',
   'libretro.electron.test.ts': 'es del propio Electron',
   'cpu-placement.test.ts': 'abre otros procesos',
+  'stack.test.ts': 'los mapas del código los lee Node; esta app aún no envía errores',
   'one-code.test.ts': 'mira el código fuente con el compilador de TypeScript, no el motor',
   'core-clock.test.ts': 'cambia la zona horaria de Node; la cuenta es la misma, y con el núcleo la mira clock-hour.test.ts',
 };
@@ -38,13 +39,14 @@ const SKIPPED = {
 };
 const PACKAGES = at('../../../packages');
 const inside = (layer) => readdirSync(join(PACKAGES, layer), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => join(PACKAGES, layer, d.name));
-const FROM = [at('../test/engine'), ...['adapters/libretro-desktop', 'adapters/storage-fs', 'core'].map((p) => join(PACKAGES, p)), ...['systems', 'families', 'engines', 'features'].flatMap(inside)];
+const FROM = [at('../test/engine'), at('../test/main'), ...['adapters/libretro-desktop', 'adapters/storage-fs', 'core'].map((p) => join(PACKAGES, p)), ...['systems', 'families', 'engines', 'features'].flatMap(inside)];
 /** Los archivos, con su ruta entera. */
 const files = FROM.flatMap((from) => readdirSync(from, { recursive: true }).map((f) => join(from, f).replace(/\\/g, '/')))
   .filter((f) => f.endsWith('.test.ts') && !/\/(ui|node_modules)\//.test(f));
 const only = option('solo');
 const chosen = files.filter((f) => !OUT[basename(f)] && (!only || f.includes(only)));
 
+if (!chosen.length) throw new Error(`Ningún archivo de tests lleva «${only}» en su ruta`);
 /** Lo que ve el motor aquí es un intérprete: a unos dobles de la 3DS, que escriben megas byte a byte, les cuesta. Se reparten. */
 const PARTS = Object.entries({ 'pokemon-gen6/src/story/story.test.ts': 4, 'pokemon-gen6/src/overworld/overworld.test.ts': 6, 'pokemon-gen6/src/duo-battle/duel.test.ts': 6, 'pokemon-gen6/src/exp/exp.test.ts': 2, 'engine/host-speed.test.ts': 2 });
 /** Primero los repartidos: son los que más tardan. */
@@ -62,12 +64,13 @@ async function run({ file, part, parts }) {
     define: { __PRODUCT__: 'null', __PART__: JSON.stringify([part, parts]), __SKIPPED__: JSON.stringify(SKIPPED), __dirname: JSON.stringify(dirname(file)) },
     stdin: { contents: `import './quickjs/globals'; import ${JSON.stringify(file)};`, resolveDir: at('.'), loader: 'ts' },
   });
-  const p = spawn(motor, [], { stdio: ['ignore', 'ignore', 'pipe'], env: { ...process.env, SS_JS: js, SS_ROM: '-', SS_DATA: `${js}-datos`, SS_CORES: '-' } });
+  // Desde la carpeta de su paquete, como Vitest.
+  const p = spawn(motor, [], { cwd: file.split(/\/(?:src|test)\//)[0], stdio: ['ignore', 'ignore', 'pipe'], env: { ...process.env, SS_JS: js, SS_ROM: '-', SS_DATA: `${js}-datos`, SS_CORES: '-' } });
   let log = '';
   p.stderr.on('data', (d) => (log += d));
   const from = performance.now();
   const slow = setTimeout(() => p.kill(), 60_000);
-  const code = await new Promise((r) => p.once('exit', r));
+  const code = await new Promise((r) => p.once('close', r));
   clearTimeout(slow);
   const result = /^RESULTADO (.*)$/m.exec(log);
   const count = result ? JSON.parse(result[1]) : { bien: 0, mal: 1, saltados: 0 };
