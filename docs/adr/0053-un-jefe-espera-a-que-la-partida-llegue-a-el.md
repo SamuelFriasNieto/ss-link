@@ -63,6 +63,13 @@ Además, **el juego no marca como vencidos a los jefes:** la marca de entrenador
 - **Corelia espera al rival de la Torre Maestra,** y el rival de Ciudad Témpera, a que cada uno haya subido a lo alto de la torre.
 - **No se comparten** los combates que siguen aunque pierdas; Corelia en lo alto de la Torre Maestra, que da el Mega-Aro y a Lucario; el último combate con Lysson, que lleva al legendario de cada juego; la Liga y lo de después; ni los reclutas y comandantes que vienen y van con la historia.
 
+**En Esmeralda** (#490), con las mismas reglas. Son los ocho líderes, el rival, Blasco, los jefes de los equipos Aqua y Magma y Máximo Peñas en Cascada Meteoro:
+
+- **Usan `exit`** el museo de Ciudad Portual, Candela y Norman. Petra no: su escena salta en la calle esté uno donde esté.
+- **Que la escena sigue pendiente se apunta en tres marcas de entrenador sin usar** (855 a 857): aquí el juego sí marca a los líderes al vencerlos.
+- **La escena de la Ruta 128, tras la Caverna Abisal, se da por pasada:** lleva al jugador a una casilla concreta y no abre nada.
+- **No se comparten** la Liga; el rival de Ciudad Férrica, que es opcional; los reclutas con guion propio; ni los legendarios de Arrecípolis, que no son un combate contra nadie.
+
 ## Alternativas consideradas
 
 - **Dar siempre y saltar hacia delante:** aunque los dos hayan luchado juntos, puede dejar a alguien sin Surf.
@@ -78,5 +85,5 @@ Además, **el juego no marca como vencidos a los jefes:** la marca de entrenador
 - Un jefe nuevo pide decidir su `ready`, su `done` y sus `steps` leyendo su guion entero, con sus llamadas con condición, **lo que pasa entre llegar a él y pelear, y lo que viene después**, y pasar `scenes.ts`.
 - Con el jefe delante no se da: quien va directo a Protón o a Atlas lo combate, aunque su pareja ya lo haya vencido.
 - Los números de los mapas y las casillas de `scenes.ts` salen de pret. La herramienta cambia el destino de una puerta mientras el juego funde a negro: si una versión del núcleo lo impidiera, fallaría al llegar, no en silencio.
-- Comprobado con SoulSilver España. Falta HeartGold, donde cambian el ala, la campana y el sitio del baile. Los jefes de Platino, con España y Europa (inglés). Los de Diamante, con España: también perder contra Dialga tras recibir a Helio. Vencerlo o capturarlo así no se ha probado. En Blanco y Negro, con España: las escenas de los 22 jefes en Blanco y las de los líderes, Cheren y N en Negro. En X e Y (Europa 1.0), las de todos en los dos, menos Amapola y Melia en los Laboratorios Lysson, que solo se han dado, guardado y releído. Jugar la historia entera seguida, recibiendo jefes, no se ha probado.
+- Comprobado con SoulSilver España. Falta HeartGold, donde cambian el ala, la campana y el sitio del baile. Los jefes de Platino, con España y Europa (inglés). Los de Diamante, con España: también perder contra Dialga tras recibir a Helio. Vencerlo o capturarlo así no se ha probado. En Blanco y Negro, con España: las escenas de los 22 jefes en Blanco y las de los líderes, Cheren y N en Negro. En X e Y (Europa 1.0), las de todos en los dos, menos Amapola y Melia en los Laboratorios Lysson, que solo se han dado, guardado y releído. Jugar la historia entera seguida, recibiendo jefes, no se ha probado. En Esmeralda (España e inglés), las escenas de los 18 jefes que tienen; los otros seis solo se han dado, guardado y releído.
 - Sin comprobar: vencer a los Electrode de la guarida y recibir la MO05 de Lance tras haber recibido a Atenea. Lance está y habla, y es el mismo estado en que queda el juego si sales y vuelves a entrar.

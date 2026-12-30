@@ -51,6 +51,15 @@ El usuario quiere hacerse la historia con su compañero. En esta primera fase: d
 - **Lo que llega va al final de su bolsillo,** como hace el juego, que no ordena la mochila. Las medicinas tienen un bolsillo propio.
 - **En el archivo no hay copia de respaldo** (ADR 0043): si no cuadra la suma de un bloque, no hay nada guardado.
 
+**En Esmeralda** (#490) la historia es `emerald`:
+
+- **Los bloques de la partida cambian de sitio** al entrar en un combate, entre otras cosas. Se lee y se escribe por su puntero, y solo mientras el juego tiene su rutina de VBlank.
+- **Las cantidades de la bolsa van cifradas** con la mitad baja de una clave que cambia en cada combate. Si en los bolsillos no sale algo posible, la bolsa no se toca.
+- **Las MT se gastan:** si ya hay una, se suma otra, y el juego apunta cuáles ha dado. Lo que llega va al primer hueco libre, como hace el juego, que ordena al abrir la bolsa.
+- **Las medallas y los líderes vencidos son marcas,** como los demás entrenadores.
+- **Un jefe puede quitar un objeto (`Changes.take`):** el del museo entrega las Piezas Devon, y con ellas en la bolsa la partida diría dos cosas a la vez.
+- **En el cartucho hay dos copias de catorce sectores,** que se turnan y giran de sitio en cada guardado (ADR 0043): vale la de contador más alto con todos los sectores bien, contando con que el contador da la vuelta.
+
 ## Alternativas consideradas
 
 - **Meter la MT llamando a `Bag_AddItem` con `GameCaller`:** habría que buscar otra huella y compartir el código que se engancha al protagonista con los amigos del mapa. Hacer lo mismo que hace el juego con el bolsillo basta, y no ejecuta nada.
@@ -61,7 +70,7 @@ El usuario quiere hacerse la historia con su compañero. En esta primera fase: d
 ## Consecuencias
 
 - **Es la primera parte de la app que cambia la partida a propósito, y no se puede deshacer.** Un dato mal puesto en la tabla podría dejar una historia incoherente. Cada jefe tiene que pasar `pnpm --filter @ss-link/tools story` con una copia de una partida real antes de darlo por bueno.
-- Comprobado con SoulSilver España y 15 de los 16 líderes: medalla, andar, abrir el menú, guardar y reabrir. También con dos apps en una sala: emparejarse y que a una le llegue Pegaso de la otra. Débora y los jefes con escena, con `story-scenes` (ADR 0053). **Faltan HeartGold y los demás idiomas.** En Platino, España y Europa (inglés), todos los jefes de su tabla, con la MO03 y la Master Ball leídas por la mochila del juego. En Blanco y en Negro, España, los 22 de la suya, vistos en la bolsa y en la tarjeta de entrenador. En X y en Y (Europa 1.0), los 26 de la suya, vistos en los cinco bolsillos y releídos tras guardar y reabrir.
+- Comprobado con SoulSilver España y 15 de los 16 líderes: medalla, andar, abrir el menú, guardar y reabrir. También con dos apps en una sala: emparejarse y que a una le llegue Pegaso de la otra. Débora y los jefes con escena, con `story-scenes` (ADR 0053). **Faltan HeartGold y los demás idiomas.** En Platino, España y Europa (inglés), todos los jefes de su tabla, con la MO03 y la Master Ball leídas por la mochila del juego. En Blanco y en Negro, España, los 22 de la suya, vistos en la bolsa y en la tarjeta de entrenador. En X y en Y (Europa 1.0), los 26 de la suya, vistos en los cinco bolsillos y releídos tras guardar y reabrir. En Esmeralda, España e inglés, los 24 de la suya, vistos en los cinco bolsillos y releídos tras guardar dos veces y reabrir.
 - **Corregido el 2026-12-13:** las versiones 0.3.14 a 0.3.17 escribían la mochila 32 bytes antes (`+0x634`): faltaban los efectos de los zumos de Bonguri, que van detrás del equipo. Las MT recibidas no se veían, y a quien ya tenía le desaparecían las ocho primeras. Nada se borró: al abrir la partida, el motor lo devuelve a su bolsillo (`repairBag`). No se vio antes porque las pruebas leían con la misma posición con la que se escribía. Desde entonces, `tools/story` abre la mochila en el juego y la lee por donde dice él: así se han repetido las siete MT de Pegaso a Fredo, y los objetos clave de la Torre Radio y de las chicas kimono.
 - **Una posición de la partida no se da por buena sumando tamaños:** hay que encontrar en ella algo conocido, o que la enseñe el propio juego. Si en los bolsillos no hay lo que debe, la mochila no se toca y el jefe espera.
 - Lo que se da está en la memoria hasta que el jugador guarde. Si no guarda, la pareja se lo vuelve a dar.

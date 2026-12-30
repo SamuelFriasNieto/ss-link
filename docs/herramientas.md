@@ -164,7 +164,9 @@ A la vez, los objetos (`items.ts`): en la Ruta 104 coge uno del suelo, uno ocult
 
 Y a la vez, las ayudas (`care.ts`): un equipo herido, envenenado, dormido y sin PP queda curado, y sigue así al guardar y reabrir; y el repelente, andando con él y sin él por la hierba, una cueva y el agua, con el primero del equipo a varios niveles y con un estado guardado con él puesto. Deja `curar-1-antes.png` y `curar-2-despues.png`.
 
-Con la carpeta ya hecha se puede correr solo una de las tres cosas, y los salvajes y las ayudas también por casos:
+También a la vez, la historia (`story.ts`) y, al final, la revancha (`rematch.ts`), que se pueden pedir con `story`, `story-scenes` y `rematch`, más abajo.
+
+Con la carpeta ya hecha se puede correr solo una de las tres primeras cosas, y los salvajes y las ayudas también por casos:
 
 ```bash
 cd tools && pnpm exec tsx emerald/wild.ts "ruta/a/la.rom.gba" salida [feebas-1 errante …]
@@ -228,6 +230,13 @@ pnpm --filter @ss-link/tools story -- "ruta/a/la.rom.3ds" copia-de-main [jefe…
 pnpm --filter @ss-link/tools story-scenes -- "ruta/a/la.rom.3ds" copia-de-main gym-clemont gym-olympia [--capturas carpeta]
 ```
 
+En Esmeralda, lo mismo, con cualquier copia de una partida con Pokédex. `story` da los jefes, enseña lo que cambia en la partida guardada si son tres o menos, guarda dos veces y la reabre: unos veinte segundos. `story-scenes` va en varios procesos a la vez y tarda alrededor de un minuto con todos.
+
+```bash
+pnpm --filter @ss-link/tools story -- "ruta/a/la.rom.gba" copia.sav [jefe…] [--capturas carpeta]
+pnpm --filter @ss-link/tools story-scenes -- "ruta/a/la.rom.gba" copia.sav [jefe…] [--capturas carpeta]
+```
+
 ## Comprobar la memoria libre
 
 El código de ss-link va en la memoria que el juego declara libre (ADR 0028). Antes de meter nada en otro juego de la 4.ª generación, `tools/free-memory` comprueba con el juego real que nadie más la usa: la llena de marcas y mira si siguen tras andar, abrir los menús, guardar, un combate y un cambio de mapa. También pide al juego una función que solo mira y comprueba lo que contesta. En Platino, Diamante y Perla el cambio de mapa es el de perder el combate, así que usa una partida con poco equipo.
@@ -283,6 +292,8 @@ pnpm --filter @ss-link/tools exec tsx duo-battle/reto.ts <carpeta temporal> indi
 pnpm --filter @ss-link/tools rematch -- "ruta/a/la.rom.nds" copia.sav [--casos ganar,no] [--capturas carpeta]
 pnpm --filter @ss-link/tools rematch -- "ruta/a/la.rom.nds" copia.sav --lideres todos   # o sus números de entrenador: 20,21,30 (en Blanco y Negro, 21,22,23)
 ```
+
+En Esmeralda los casos son `ganar`, `perder`, `no`, `sin-app`, `estado`, `hermanas` y `pokenav` (que la revancha del propio juego va antes). Guarda en el juego tras cada combate, compara esa partida con la misma guardada sin combatir y la vuelve a abrir. Todos los casos y los ocho líderes van en varios procesos a la vez, y tardan menos de un minuto.
 
 ## Comprobar los iconos de los Pokémon
 

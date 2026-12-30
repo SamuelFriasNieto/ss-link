@@ -164,6 +164,9 @@ describe('las pruebas que tocan', () => {
       'tools/overworld/gba.ts',
     ])
       expect(tests(file), file).toEqual(both);
+    // La historia y la revancha comparten herramienta con los demás juegos, y las reglas de la historia, código.
+    for (const file of ['tools/story/cli.ts', 'tools/story/scenes.ts', 'tools/rematch/cli.ts', 'packages/families/pokemon/src/story/story.ts'])
+      expect(tests(file), file).toEqual(expect.arrayContaining(both));
     for (const id of both) expect([systemOf(id), fromScratch(id)]).toEqual(['gba', true]);
   });
 
