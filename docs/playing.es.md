@@ -278,6 +278,7 @@ Son los primeros juegos de 3DS y los más nuevos en ss-link. Lo que aún falta:
 - Combatir uno contra otro.
 - Luchar en pareja contra los salvajes y en la Liga Pokémon.
 - La revancha.
+- La música a su velocidad normal cuando aceleras el juego.
 
 Lo que cambia:
 
