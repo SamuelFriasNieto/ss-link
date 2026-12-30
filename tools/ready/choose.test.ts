@@ -61,6 +61,17 @@ describe('las pruebas que tocan', () => {
     expect(tests('tools/overworld/cli.ts')).toEqual(['IPGS:overworld', 'EK2A:overworld-xy']);
   });
 
+  test('la ropa de los amigos de Kalos se comprueba en X y en Y, en dos partes que corren a la vez', () => {
+    const both = ['EK2A:ropa-xy', 'EK2A:ropa-mas-xy', 'EKJA:ropa-xy', 'EKJA:ropa-mas-xy'];
+    expect(tests('tools/overworld/outfits.ts')).toEqual(both);
+    for (const file of ['engines/pokemon-gen6/src/overworld/wardrobe.ts', 'engines/pokemon-gen6/src/game.ts', 'systems/3ds/src/heap.ts'])
+      expect(tests(`packages/${file}`), file).toEqual(expect.arrayContaining(both));
+    for (const id of both) {
+      expect(systemOf(id)).toBe('3ds');
+      expect(exists(id)).toBe(true);
+    }
+  });
+
   test('la experiencia de Kalos se comprueba en X y en Y, en dos partes que corren a la vez', () => {
     const both = ['EK2A:reparto-xy', 'EK2A:tope-xy', 'EKJA:reparto-xy', 'EKJA:tope-xy'];
     for (const file of ['packages/engines/pokemon-gen6/src/exp/code.ts', 'tools/n3ds/exp.ts']) expect(tests(file), file).toEqual(both);

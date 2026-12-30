@@ -36,6 +36,9 @@ const TOOLS: Record<string, (rom: string, sav: string, out: string) => [cli: str
   names: (rom) => ['names/cli.ts', rom],
   overworld: (rom, sav) => ['overworld/cli.ts', rom, sav, '--dialogo', '--interaccion'],
   'overworld-xy': (rom, sav, out) => ['overworld/cli.ts', rom, sav, out],
+  // Los amigos con su ropa, en dos partes, para que corran a la vez.
+  'ropa-xy': (rom, sav, out) => ['overworld/outfits.ts', rom, sav, out, '--casos=aparecen,cambian,nadan,hablan,zonas,luminalia'],
+  'ropa-mas-xy': (rom, sav, out) => ['overworld/outfits.ts', rom, sav, out, '--casos=puerta,boutique,combate,pantalla,estados,guardar'],
   // En dos partes, para que corran a la vez.
   revancha: (rom, sav) => ['rematch/cli.ts', rom, sav, '--casos', 'ganar,no,sin-app'],
   'revancha-mas': (rom, sav) => ['rematch/cli.ts', rom, sav, '--casos', 'perder,estado,pareja,hermanos'],

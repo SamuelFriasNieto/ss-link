@@ -106,7 +106,8 @@ async function friendsOnTheMap(game: Game3ds, rom: string, dir: string, check: (
   };
   /** Un amigo a tantas casillas del jugador, como lo mandaría su app. */
   const beside = (dx: number, dy: number, change: Partial<Actor> = {}): Actor => {
-    const from = me();
+    // Sin la ropa: con ella, que tarda en cargar, los prueba outfits.ts.
+    const { outfit: _, ...from } = me();
     const [x, y] = [from.x + dx, from.y + dy];
     return { ...from, x, y, facing: 'down', look: 'girl', pace: 'walk', exact: { x: x * 16 + 8, y: y * 16 + 8, height: from.exact!.height }, ...change };
   };

@@ -3,7 +3,7 @@
 // mapa, con un estado guardado a media carga y al guardar.
 // Uso: pnpm --filter @ss-link/tools exec tsx overworld/outfits.ts <rom> <copia del archivo main> <carpeta> [--casos=a,b]
 import { isUnavailable } from '@ss-link/core';
-import { type Actor, BATTLE, OVERWORLD, REPEL } from '@ss-link/family-pokemon';
+import { type Actor, BATTLE, FRIEND_INTERACTION, OVERWORLD, REPEL } from '@ss-link/family-pokemon';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { friendsInXY, outfitRoomXY } from '../engines';
@@ -12,11 +12,12 @@ import { closeGame, type Game3ds, play } from '../n3ds/play';
 import { traveller } from '../n3ds/travel';
 import { reopened } from './xy';
 
-const SHOP = 10;
-/** «Guardar» y «Equipo» en el menú, en la pantalla de abajo. */
-const [SAVE, TEAM] = [
+const [SHOP, LUMIOSE, BOUTIQUE] = [10, 67, 57];
+/** «Guardar» y «Equipo» en el menú, y «Cambiarse» en el probador, en la pantalla de abajo. */
+const [SAVE, TEAM, CHANGE] = [
   [60, 180],
   [60, 60],
+  [264, 197],
 ] as const;
 /** Lo que se da a siete para estar todos en el mapa, y a lo que se va para soltarse. */
 const [ALL_IN, ALL_OUT] = [900, 200];
@@ -40,8 +41,8 @@ type Check = (ok: boolean, what: string) => void;
 
 async function stage(game: Game3ds, check: Check, rom: string, dir: string) {
   const { cap, emu, onFrame, press, run, shot, touch } = game;
-  const [overworld, battle, repel] = [cap.get(OVERWORLD), cap.get(BATTLE), cap.get(REPEL)];
-  if (isUnavailable(overworld) || isUnavailable(battle) || isUnavailable(repel)) throw new Error('faltan capacidades');
+  const [overworld, battle, repel, talk] = [cap.get(OVERWORLD), cap.get(BATTLE), cap.get(REPEL), cap.get(FRIEND_INTERACTION)];
+  if (isUnavailable(overworld) || isUnavailable(battle) || isUnavailable(repel) || isUnavailable(talk)) throw new Error('faltan capacidades');
   let friends = new Map<string, Actor>();
   let seen: string[] = [];
   let calm = true;
@@ -115,9 +116,11 @@ async function stage(game: Game3ds, check: Check, rom: string, dir: string) {
       await run(600);
       check(seen.length === 7 && dressed() >= 5, `  y así se quedan: ${state()}`);
       friends = new Map();
+      const gone = await until(() => ours().length === 0, 100);
+      check(gone <= 40, `al irse, desaparecen en ${gone} fotogramas`);
       await run(ALL_OUT);
       const after = outfitRoomXY(emu);
-      check(ours().length === 0, `al irse, no queda nadie: ${state()}`);
+      check(ours().length === 0, `  y no queda nadie: ${state()}`);
       // Lo que el juego se queda es el modelo de la chica, hasta cambiar de zona: no puede ir a más.
       for (let i = 0; i < 3; i++) {
         await all();
@@ -160,6 +163,18 @@ async function stage(game: Game3ds, check: Check, rom: string, dir: string) {
       shot('corren');
       check(dressed() === 4 && ours().every((c) => c.action === 27), 'y corriendo');
     },
+    async hablan() {
+      friends = new Map([['ana', beside(0, 1, outfit(0))]]);
+      await until(() => seen.length === 1, ALL_IN);
+      await press('DOWN', 20, 2);
+      talk.listen();
+      await press('A', 60);
+      check(dressed() === 1 && talk.peer === 'ana', 'se le habla con la A a uno vestido');
+      shot('hablan');
+      talk.cancel();
+      await run(20);
+      check(await alive(), '  y el jugador se suelta');
+    },
     async zonas() {
       await all();
       for (const way of ['DOWN', 'UP', 'DOWN', 'UP']) {
@@ -184,6 +199,53 @@ async function stage(game: Game3ds, check: Check, rom: string, dir: string) {
       await run(180);
       await all();
       check(trip.at().mapId !== SHOP && dressed() >= 5, `y otra vez fuera: ${state()}`);
+    },
+    async luminalia() {
+      await trip.toShop();
+      check(await trip.goTo(LUMIOSE), 'llega a una calle de Luminalia, donde se va sobre raíles');
+      await run(200);
+      const frames = await all();
+      shot('luminalia');
+      check(seen.length === 7 && dressed() >= 5, `en ${frames} fotogramas: ${state()}`);
+      const [from, before] = [trip.at(), dressed()];
+      for (const way of ['LEFT', 'RIGHT'] as const) await trip.held([way], () => false, 150);
+      await trip.held(['UP'], () => false, 60);
+      await run(60);
+      const moved = Math.abs(trip.at().x - from.x) + Math.abs(trip.at().y - from.y);
+      await all();
+      shot('luminalia-andando');
+      check(moved > 0 && dressed() >= before, `tras andar ${moved} casillas por la calle: ${state()}`);
+    },
+    // El jugador se compra una gorra en el probador, con ellos delante.
+    async boutique() {
+      await trip.toShop();
+      check(await trip.goTo(BOUTIQUE), 'entra en la boutique de Novarte');
+      await run(150);
+      await trip.held(['UP'], () => false, 60);
+      for (let i = 0; i < 3; i++) await press('A', 120);
+      await trip.held(['UP'], () => false, 60);
+      await trip.held(['RIGHT'], () => false, 120);
+      await trip.held(['LEFT'], () => false, 9);
+      await run(60);
+      await all(3);
+      const [before, mine] = [dressed(), me().outfit];
+      await trip.held(['UP'], () => false, 40);
+      await run(200);
+      for (let i = 0; i < 40 && onMap(); i++) await press('A', 30);
+      await run(200);
+      check(before >= 2 && !onMap(), `en el probador, con ${before} vestidos fuera`);
+      for (let i = 0; i < 2; i++) await press('A', 150);
+      await touch(CHANGE, 150);
+      // Confirmar la ropa, pagarla y despedirse de la dependienta.
+      for (let i = 0; i < 25 && !(onMap() && me().outfit !== mine); i++) await press('A', 100);
+      for (let i = 0; i < 4; i++) await press('B', 60);
+      const frames = await until(() => seen.length === 3, ALL_IN);
+      await run(60);
+      shot('boutique');
+      check(me().outfit !== mine, `el jugador sale con otra ropa: ${mine} y ${me().outfit}`);
+      check(seen.length === 3 && dressed() >= before && (await alive()), `y ellos, igual que antes en ${frames} fotogramas: ${state()}`);
+      await trip.held(['DOWN'], () => false, 90);
+      check(await alive(), `y se puede andar: ${JSON.stringify(trip.at())}`);
     },
     async combate() {
       await all();
