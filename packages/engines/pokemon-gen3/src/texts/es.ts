@@ -8,6 +8,8 @@ export interface Texts {
   noParty: string;
   noBattle: string;
   unknownBattle: string;
+  readingWild: string;
+  noWild: string;
   notYet: string;
 }
 
@@ -20,5 +22,7 @@ export const es: Texts = {
   noParty: 'Todavía no hay equipo',
   noBattle: 'No hay combate',
   unknownBattle: 'Esta clase de combate no se sabe leer',
+  readingWild: 'Leyendo los salvajes del mapa',
+  noWild: 'No se pueden leer los salvajes de este mapa',
   notYet: 'Todavía no se puede en Pokémon Esmeralda',
 };

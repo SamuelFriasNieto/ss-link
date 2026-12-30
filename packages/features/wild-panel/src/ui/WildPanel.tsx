@@ -1,9 +1,11 @@
 import type { Locale, UiChannel } from '@ss-link/core';
 import { type MonLook, speciesName, speciesTypes, type WildGroup, type WildMethod, type WildMon, type WildPeriod, type WildVariant } from '@ss-link/family-pokemon';
-import { evFact, Facts, Fold, MonSprite, MoveList, PokeBallMark, type Shows, TypeTags, useEvYields, useGameNames, usePin, useShows, useSprites } from '@ss-link/family-pokemon/ui';
+import { evFact, Facts, Fold, MonSprite, MoveList, PokeBallMark, type Shows, stepsTo, type Tile, TypeTags, useEvYields, useGameNames, usePin, useShows, useSprites, wayTo } from '@ss-link/family-pokemon/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { NamedArea, WildMsg, WildPanelMessage } from '../messages';
 import { type Texts, texts } from '../texts';
+import { ExtrasPicker } from './ExtrasPicker';
+import { useWildExtras } from './useWildExtras';
 import { bySpecies, canSearch, hereFirst, type Hit, searchAreas } from './search';
 
 /** Un método, una variante o un momento de un juego que esta versión de la app aún no conoce (ADR 0060). */
@@ -11,7 +13,8 @@ const methodName = (t: Texts, m: WildMethod): string => (Object.hasOwn(t.methods
 const variantName = (t: Texts, v: WildVariant): string => (Object.hasOwn(t.variants, v) ? t.variants[v] : t.other);
 /** El método y, si solo es lo que cambia algo del juego, qué lo cambia y si es hoy; o qué día sale. Si no sale siempre, cuántas veces. */
 const groupName = (t: Texts, { method, variant, active, rate, weekday }: Omit<WildGroup, 'mons'>): string => {
-  const today = active === undefined ? '' : ` ${active ? t.today : t.notToday}`;
+  const [yes, no] = variant === 'roaming' ? [t.isHere, t.isNotHere] : [t.today, t.notToday];
+  const today = active === undefined ? '' : ` ${active ? yes : no}`;
   const name = [methodName(t, method), variant && `${variantName(t, variant)}${today}`, weekday !== undefined && t.weekdays[weekday]].filter(Boolean).join(' · ');
   return rate === undefined ? name : `${name} (${t.percent(`${rate}`)})`;
 };
@@ -30,6 +33,11 @@ const hitWhere = (t: Texts, { method, variant, rate, weekday, periods }: Hit): s
 /** Cada fila, para saber cuál está abierta: otro sitio u otro método es otra fila. */
 const rowKey = (place: string | null, { method, variant, active, weekday }: Pick<WildGroup, 'method' | 'variant' | 'active' | 'weekday'>, species: number) =>
   [place, method, variant, active, weekday, species].join('/');
+/** Una casilla exacta: cuánto hay que subir o bajar, y cuánto a los lados. */
+const exactWay = (locale: Locale, at: Tile, { x, y }: Tile): string => {
+  const legs: [boolean, Tile][] = [[y !== at.y, { x: at.x, y }], [x !== at.x, { x, y: at.y }]];
+  return legs.filter(([moves]) => moves).map(([, to]) => wayTo(locale, at, to)).join(', ') || wayTo(locale, at, at);
+};
 /** Con decimales solo si los tiene: un enjambre deja a los demás en fracciones. */
 const percent = (locale: Locale, min: number, max = min) => texts[locale].percent(`${min === max ? '' : `${min.toLocaleString(locale)}–`}${max.toLocaleString(locale)}`);
 
@@ -70,9 +78,13 @@ export function WildPanel({ channel, locale, shows }: { channel: UiChannel<WildP
     return () => sub.dispose();
   }, [channel]);
   const here = msg && 'groups' in msg ? msg.place : null;
-  const groups = msg && 'groups' in msg ? msg.groups : [];
-  const found = useMemo(() => (areas && searching ? searchAreas(areas, query, names.item) : []), [areas, searching, query, names]);
-  const shown = useMemo(() => bySpecies(hereFirst(found, here).slice(0, MAX_PLACES), here), [found, here]);
+  const extras = useWildExtras();
+  const asks = (g: Pick<WildGroup, 'extra'>) => g.extra === undefined || extras.has(g.extra);
+  const all = msg && 'groups' in msg ? msg.groups : [];
+  const groups = all.filter(asks);
+  const everywhere = useMemo(() => (areas && searching ? searchAreas(areas, query, names.item) : []), [areas, searching, query, names]);
+  const found = everywhere.map((p) => ({ ...p, hits: p.hits.filter(asks) })).filter((p) => p.hits.length > 0);
+  const shown = bySpecies(hereFirst(found, here).slice(0, MAX_PLACES), here);
   const species = [...new Set([...groups.flatMap((g) => g.mons.map((m) => m.species)), ...shown.map((s) => s.species)])];
   const spriteOf = useSprites(channel, species.map(lookOf));
 
@@ -101,6 +113,18 @@ export function WildPanel({ channel, locale, shows }: { channel: UiChannel<WildP
         </Fold>
       </div>
     );
+  /** Las casillas donde sale, si se han pedido: de la más cercana a la más lejana. */
+  const tilesOf = ({ tiles }: WildGroup) => {
+    const { at } = msg;
+    if (!tiles || !at || !extras.has('tiles')) return null;
+    return (
+      <ul className="wild-tiles" aria-label={t.tiles}>
+        {tiles.toSorted((a, b) => stepsTo(at, a) - stepsTo(at, b)).map((tile) => (
+          <li key={`${tile.x}/${tile.y}`}>{exactWay(locale, at, tile)}</li>
+        ))}
+      </ul>
+    );
+  };
   const monsOf = (g: WildGroup) => (
     <ul className="wild-list" aria-label={groupName(t, g)}>
       {g.mons.map((m) => {
@@ -150,7 +174,7 @@ export function WildPanel({ channel, locale, shows }: { channel: UiChannel<WildP
             ) : areas === null ? (
               <p className="muted">{t.search.unreadable}</p>
             ) : (
-              found.length === 0 && <p className="muted">{t.search.nothing}</p>
+              found.length === 0 && <p className="muted">{everywhere.length > 0 ? t.search.onlyHidden : t.search.nothing}</p>
             )}
             {shown.map(({ species, min, places }) => {
               const key = foundKey(species);
@@ -185,11 +209,12 @@ export function WildPanel({ channel, locale, shows }: { channel: UiChannel<WildP
           </>
         ) : (
           <>
-            {!first && <p className="muted">{t.noWild}</p>}
+            {!first && <p className="muted">{all.length > 0 ? t.extras.onlyHidden : t.noWild}</p>}
             {first && (
               <section className="wild-group">
                 <h3>{groupName(t, first)}</h3>
                 {monsOf(first)}
+                {tilesOf(first)}
               </section>
             )}
             {others.map((g, i) => (
@@ -205,11 +230,13 @@ export function WildPanel({ channel, locale, shows }: { channel: UiChannel<WildP
                 }
               >
                 {monsOf(g)}
+                {tilesOf(g)}
               </Fold>
             ))}
           </>
         )}
       </div>
+      {msg.extras && msg.extras.length > 0 && <ExtrasPicker t={t} offered={msg.extras} chosen={extras} />}
     </>
   );
 }

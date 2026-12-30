@@ -165,6 +165,14 @@ Cómo se mantiene y qué hacer si falla está en [`tools/architecture/CLAUDE.md`
 
 Tras jugar comprueba los combates (`battle.ts`), tres casos a la vez: un entrenador con cuatro Pokémon, uno que lucha en doble y dos que te ven a la vez, y después de cada uno, dos salvajes. En cada fotograma compara a los que `BATTLE` dice que están en el campo, y sus PS, con los datos con los que el juego calcula el combate, y al entrenador, con el texto que lo nombra. Contra el de cuatro, además, cambia de Pokémon con el menú de equipo, que mientras está abierto reordena el tuyo en la memoria. Para los dos primeros cambia a un entrenador por otro en una copia de la ROM, y para el tercero, a dos de sitio en la memoria.
 
+Y al final, los salvajes (`wild.ts`), contra los que salen de verdad. Cada caso lleva una copia de la partida a otro sitio, como cuando el juego continúa en otro mapa, provoca unos cuantos encuentros y mira que la especie y el nivel de todos estén en lo que dice `WILD_ENCOUNTERS`: una ruta, una cueva, el agua, un brote, el errante, la Cueva Cambiante con otra tabla, la Pirámide y el Pike. En la Ruta 119 pesca en las seis casillas de Feebas de esa partida, donde tiene que picar, y en otra, donde no. Es más o menos otro minuto. Con la carpeta ya hecha se puede correr solo eso, entero o por casos:
+
+```bash
+cd tools && pnpm exec tsx emerald/wild.ts "ruta/a/la.rom.gba" salida [feebas-1 errante …]
+```
+
+Para el juego entero:
+
 ```bash
 pnpm --filter @ss-link/tools emerald -- "ruta/a/la.rom.gba" salida
 ```

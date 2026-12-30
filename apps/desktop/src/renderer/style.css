@@ -1568,6 +1568,11 @@ button.person-name:focus-visible::after {
   min-width: 42px;
 }
 
+.wild-tiles {
+  color: var(--muted);
+  font-size: 13px;
+}
+
 .wild-where {
   grid-column: 1 / -1;
   grid-row: 2;
@@ -1767,7 +1772,8 @@ button.person-name:focus-visible::after {
   text-decoration: line-through;
 }
 
-.item-name-hidden {
+.item-name-hidden,
+.wild-extra {
   display: flex;
   align-items: center;
   gap: 6px;
