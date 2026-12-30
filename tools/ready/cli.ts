@@ -1,4 +1,4 @@
-// Lo que hay que comprobar de un cambio antes de abrir su PR, en una sola orden: lint, tipos, tests, build y las pruebas con
+// Lo que hay que comprobar de un cambio antes de abrir su PR, en una sola orden: formato, lint, tipos, tests, build y las pruebas con
 // el juego real que tocan por los archivos cambiados (`choose.ts`), lo más a la vez que se puede (`run.ts`).
 // Uso: pnpm ready [--plan] [--only <código>:<prueba>,…]
 //   --plan   solo dice qué correría      --only   solo esas pruebas con el juego, sin las comprobaciones
@@ -16,7 +16,7 @@ import { type Job, ownEnv, runAll } from './run';
 import { codeOf, exists, fromScratch, launch, systemOf } from './tests';
 
 const root = resolve(__dirname, '..', '..');
-const CHECKS = ['lint', 'typecheck', 'test', 'build'];
+const CHECKS = ['format:check', 'lint', 'typecheck', 'test', 'build'];
 /** Ninguna de las pruebas elegidas llega a tanto: la que pasa se ha colgado. */
 const MOST_SECONDS = 420;
 /** Lo que tarda una prueba, y las comprobaciones juntas, más o menos: para decir cuánto va a tardar todo. */
@@ -41,7 +41,9 @@ function check(name: string): Job {
         const parts: Buffer[] = [];
         for (const stream of [child.stdout, child.stderr]) stream.on('data', (d: Buffer) => parts.push(d));
         child.once('error', (err) => parts.push(Buffer.from(String(err))));
-        child.once('close', (code) => done({ state: code === 0 ? 'bien' : 'mal', output: Buffer.concat(parts).toString('utf8'), seconds: (Date.now() - start) / 1000 }));
+        child.once('close', (code) =>
+          done({ state: code === 0 ? 'bien' : 'mal', output: Buffer.concat(parts).toString('utf8'), seconds: (Date.now() - start) / 1000 }),
+        );
       }),
   };
 }
@@ -57,7 +59,9 @@ async function main(): Promise<boolean> {
   const clone = dirname(git('rev-parse', '--path-format=absolute', '--git-common-dir'));
   const fixed = join(clone, '.pruebas', 'fijas');
   const saves = findSaves(fixed);
-  const roms = tests.length ? await findRoms([process.env.SS_LINK_ROMS ?? '', join(clone, '.pruebas', 'roms'), join(homedir(), 'Downloads')].filter(Boolean)) : new Map<string, string>();
+  const roms = tests.length
+    ? await findRoms([process.env.SS_LINK_ROMS ?? '', join(clone, '.pruebas', 'roms'), join(homedir(), 'Downloads')].filter(Boolean))
+    : new Map<string, string>();
   const ready = tests.filter((id) => roms.has(codeOf(id)) && (fromScratch(id) || saves.has(codeOf(id))));
   const missing = tests.filter((id) => !ready.includes(id));
   // Quien pide una prueba por su nombre quiere verla correr: sin ella no hay «Todo bien».

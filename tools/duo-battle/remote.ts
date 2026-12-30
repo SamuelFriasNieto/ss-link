@@ -27,7 +27,13 @@ export class Player {
   static instantText = '';
   /** Los pasos del arranque al mapa. Los cambia quien prueba un juego con otra entrada (`TestData.toTheMap`). */
   static toTheMap: NonNullable<TestData['toTheMap']> = [
-    { wait: 400 }, { press: 'START', after: 120 }, { press: 'A', after: 120 }, { press: 'A', after: 120 }, { press: 'A', after: 200 }, { press: 'A', after: 300 }, { press: 'B', after: 60 },
+    { wait: 400 },
+    { press: 'START', after: 120 },
+    { press: 'A', after: 120 },
+    { press: 'A', after: 120 },
+    { press: 'A', after: 200 },
+    { press: 'A', after: 300 },
+    { press: 'B', after: 60 },
   ];
   private readonly child: ChildProcess;
   private next = 0;
@@ -40,9 +46,18 @@ export class Player {
   /** Fotogramas en los que ha mandado algo. */
   sent: number[] = [];
 
-  constructor(readonly name: string, rom: string, sav: string, speed = 1) {
+  constructor(
+    readonly name: string,
+    rom: string,
+    sav: string,
+    speed = 1,
+  ) {
     // Lo que escribe el núcleo no interesa, y son cientos de líneas.
-    this.child = fork(join(__dirname, 'player.ts'), [rom, sav, String(speed), Player.draws ? 'yes' : 'no', Player.instantText.includes(name[0]) ? 'instant' : 'typed'], { execArgv: process.execArgv, stdio: ['ignore', 'ignore', process.env.DUO_DEBUG ? 'inherit' : 'ignore', 'ipc'] });
+    this.child = fork(
+      join(__dirname, 'player.ts'),
+      [rom, sav, String(speed), Player.draws ? 'yes' : 'no', Player.instantText.includes(name[0]) ? 'instant' : 'typed'],
+      { execArgv: process.execArgv, stdio: ['ignore', 'ignore', process.env.DUO_DEBUG ? 'inherit' : 'ignore', 'ipc'] },
+    );
     this.label = new Promise((ok, no) => this.waiting.set(0, { ok: (v) => ok(v as string), no }));
     this.child.on('message', (a: Answer) => {
       const w = this.waiting.get(a.id);

@@ -57,7 +57,8 @@ describe('teclado', () => {
 });
 
 describe('pantalla táctil con el ratón', () => {
-  const mouse = (type: string, clientX: number, clientY: number, on: EventTarget = canvas) => on.dispatchEvent(new MouseEvent(type, { clientX, clientY, button: 0, bubbles: true }));
+  const mouse = (type: string, clientX: number, clientY: number, on: EventTarget = canvas) =>
+    on.dispatchEvent(new MouseEvent(type, { clientX, clientY, button: 0, bubbles: true }));
   /** El píxel de la imagen completa que recibe el emulador. */
   const pixel = () => {
     const { x, y } = input.state.pointer;

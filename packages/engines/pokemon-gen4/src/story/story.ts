@@ -59,7 +59,9 @@ function layoutOf(program: StoryProgram, { bosses }: StoryTables) {
     editions: new Map(Object.entries(program.version).map(([key, value]) => [value, key])),
     isKeyItem: (item: number) => item >= keyItems.from && item <= keyItems.to,
     /** Los objetos clave que puede dar un jefe. */
-    given: new Set(bosses.flatMap((b) => [...(b.steps ?? []), b, ...Object.values(b.editions ?? {})]).flatMap((c: Changes) => (c.items ?? []).map((i) => i.item))),
+    given: new Set(
+      bosses.flatMap((b) => [...(b.steps ?? []), b, ...Object.values(b.editions ?? {})]).flatMap((c: Changes) => (c.items ?? []).map((i) => i.item)),
+    ),
   };
 }
 type Layout = ReturnType<typeof layoutOf>;
@@ -185,7 +187,11 @@ class Save implements StorySave {
   /** En cada bolsillo hay lo que tiene que haber. Si no, es que no están donde creemos, y no se toca la mochila. */
   bagLooksRight = () => {
     const { keyPocket, tmPocket, ballPocket } = this.at.program;
-    return this.pocket(keyPocket).every((s) => this.at.isKeyItem(s.item)) && this.pocket(tmPocket).every((s) => isMachine(s.item)) && (!ballPocket || this.pocket(ballPocket).every((s) => isBall(s.item)));
+    return (
+      this.pocket(keyPocket).every((s) => this.at.isKeyItem(s.item)) &&
+      this.pocket(tmPocket).every((s) => isMachine(s.item)) &&
+      (!ballPocket || this.pocket(ballPocket).every((s) => isBall(s.item)))
+    );
   };
 
   /**
@@ -203,13 +209,18 @@ class Save implements StorySave {
     // Corre sola, en la partida de cualquiera: con algo que no se reconoce, no se toca nada.
     if (![...keys, ...tms].every((s) => isMachine(s.item) || isKeyItem(s.item))) return;
     const machines = new Map<number, number>();
-    for (const s of [...tms.filter((x) => isMachine(x.item)), ...lostMachines]) machines.set(s.item, Math.min(QUANTITY_MAX, (machines.get(s.item) ?? 0) + s.quantity));
+    for (const s of [...tms.filter((x) => isMachine(x.item)), ...lostMachines])
+      machines.set(s.item, Math.min(QUANTITY_MAX, (machines.get(s.item) ?? 0) + s.quantity));
     const kept = keys.filter((s) => !isMachine(s.item));
     for (const s of lostKeys) if (!kept.some((k) => k.item === s.item)) kept.push({ item: s.item, quantity: 1 });
     if (machines.size > tmPocket.slots || kept.length > keyPocket.slots) return;
     this.fill(tmPocket, byNumber([...machines].map(([item, quantity]) => ({ item, quantity }))));
     this.fill(keyPocket, kept);
-    if (items.some((s) => given.has(s.item))) this.fill(itemPocket, items.filter((s) => !given.has(s.item)));
+    if (items.some((s) => given.has(s.item)))
+      this.fill(
+        itemPocket,
+        items.filter((s) => !given.has(s.item)),
+      );
   }
 
   /** Mete una MT en su bolsillo como el juego: si ya hay, suma; si no, entra; y lo ordena por número. False si no cabe. */
@@ -228,7 +239,13 @@ class Save implements StorySave {
 /**
  * `watch`: el mapa en marcha, compartido con los amigos del mapa; sin él (no hay memoria donde escribir) nunca se da nada.
  */
-export function createStory(ctx: Pick<SessionContext, 'ports' | 'memory' | 'locale'>, locate: LocateBlock, program: StoryProgram, tables: StoryTables, watch: FieldWatch | null): Story {
+export function createStory(
+  ctx: Pick<SessionContext, 'ports' | 'memory' | 'locale'>,
+  locate: LocateBlock,
+  program: StoryProgram,
+  tables: StoryTables,
+  watch: FieldWatch | null,
+): Story {
   const t = texts[ctx.locale];
   const layout = layoutOf(program, tables);
   const memory = ctx.ports.get(MEMORY);

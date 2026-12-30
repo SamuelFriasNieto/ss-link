@@ -7,16 +7,27 @@ import type { GameVersion, Table } from './versions';
 
 /** Donde la consola pone la ROM. */
 const BASE = 0x0800_0000;
+/** Lo más que ocupa una ROM. */
+const ROM_MAX = 0x0200_0000;
 const END = 0xff;
 /** Lo que no es una letra de un nombre: el cambio de línea, la «er» de «1.er» y los cinco dibujos con los que escribe «POKéBLOCK». */
 const GLYPHS: Readonly<Record<number, string>> = { 0xfe: ' ', 0x2c: 'er', 0x55: 'POKéBLOCK', 0x56: '', 0x57: '', 0x58: '', 0x59: '' };
+/** Lo que se lee de una vez con `gather`, y lo que se lee de más, para que un dato no quede entre dos trozos. */
+const PAGE = 0x2000;
+const OVERLAP = 0x800;
 /** Más que cualquier texto de los que se leen. */
 const TEXT_MAX = 256;
+
+/** Lo que hay en una dirección, hasta `OVERLAP` bytes. Null si aún no se ha leído o si no es de la ROM. */
+export type Peek = (address: number, size: number) => DataView | null;
 
 export class Cartridge {
   private readonly known = new Map<string, Promise<unknown>>();
 
-  constructor(private readonly rom: RomReader, private readonly version: GameVersion) {}
+  constructor(
+    private readonly rom: RomReader,
+    private readonly version: GameVersion,
+  ) {}
 
   /** Lo que haya desde ahí, que al final de la ROM puede ser menos. Rechaza fuera de ella. */
   private async upTo(address: number, size: number): Promise<Uint8Array> {
@@ -46,10 +57,52 @@ export class Cartridge {
   }
 
   /** Una tabla de nombres, cada uno en el byte `at` de su fila. Null si alguno no termina: no es la tabla. */
-  async names({ table, count, row, at = 0, width }: { table: keyof typeof header.tables | Table; count: number; row: number; at?: number; width: number }): Promise<string[] | null> {
+  async names({
+    table,
+    count,
+    row,
+    at = 0,
+    width,
+  }: {
+    table: keyof typeof header.tables | Table;
+    count: number;
+    row: number;
+    at?: number;
+    width: number;
+  }): Promise<string[] | null> {
     const rows = await this.bytes(await this.table(table), count * row);
     const names = Array.from({ length: count }, (_, i) => decode(new Uint8Array(rows.buffer, rows.byteOffset + i * row + at, width)));
     return names.every((n) => n !== null) ? names : null;
+  }
+
+  /**
+   * Para seguir muchos punteros. `compute` mira lo que quiera, sin esperas, y se repite, ya con lo que le faltaba, hasta que lo
+   * tiene todo. Lectura a lectura, cada una esperaría a que el motor acabe su fotograma.
+   */
+  async gather<T>(compute: (peek: Peek) => T): Promise<T> {
+    const pages = new Map<number, DataView>();
+    for (;;) {
+      const missing = new Set<number>();
+      const value = compute((address, size) => {
+        const at = address - BASE;
+        if (at < 0 || at >= ROM_MAX || size > OVERLAP) return null;
+        const number = Math.floor(at / PAGE);
+        const page = pages.get(number);
+        if (!page) {
+          missing.add(number);
+          return null;
+        }
+        const from = at - number * PAGE;
+        return from + size <= page.byteLength ? new DataView(page.buffer, page.byteOffset + from, size) : null;
+      });
+      if (!missing.size) return value;
+      await Promise.all(
+        [...missing].map(async (number) => {
+          const bytes = await this.rom.read(number * PAGE, PAGE + OVERLAP);
+          pages.set(number, new DataView(bytes.buffer, bytes.byteOffset, bytes.length));
+        }),
+      );
+    }
   }
 
   /** Lee una vez, y comparte la lectura en curso. Nunca rechaza: lo que no se pueda leer es null, y se reintenta. */

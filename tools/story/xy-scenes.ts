@@ -210,7 +210,11 @@ export async function scenesInXY(rom: string, sav: string, only: readonly string
           }
         }
         const [before, after] = people;
-        if (visit.gone && after) check(visit.gone.every((id) => before.includes(id) && !after.includes(id)), `${boss.key}: ${visit.what}: se van los que tienen que irse`);
+        if (visit.gone && after)
+          check(
+            visit.gone.every((id) => before.includes(id) && !after.includes(id)),
+            `${boss.key}: ${visit.what}: se van los que tienen que irse`,
+          );
       }
     }
     return right;

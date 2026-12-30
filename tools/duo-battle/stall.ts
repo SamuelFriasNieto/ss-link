@@ -23,7 +23,8 @@ export const news = (players: readonly Seen[]): string => JSON.stringify(players
 export function sight(seen: Seen): string {
   if (!seen) return 'se ha ido';
   const { player, foes = [] } = (seen.battle ?? {}) as { player?: Side; foes?: Side[] };
-  const field = (sides: Side[]) => sides.map(({ active, mons }) => active.map((slot) => `${mons[slot]?.species} (${mons[slot]?.hp}/${mons[slot]?.maxHp})`).join(' y ') || 'nadie').join(' y ');
+  const field = (sides: Side[]) =>
+    sides.map(({ active, mons }) => active.map((slot) => `${mons[slot]?.species} (${mons[slot]?.hp}/${mons[slot]?.maxHp})`).join(' y ') || 'nadie').join(' y ');
   const sides = [...(player ? [`el suyo: ${field([player])}`] : []), ...(foes.length ? [`enfrente: ${field(foes)}`] : [])];
   return `${seen.phase}, ${seen.packets} paquetes; ${sides.join('; ') || 'BATTLE no ve ningún combate'}`;
 }

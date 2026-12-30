@@ -147,7 +147,8 @@ export class DuoBattles {
     const b = this.battle;
     if (b?.wild && b.step !== 'fighting' && b.step !== 'closing') return null; // con unos salvajes no se pregunta ni se espera
     if (b?.step === 'asked') return { state: 'asked', names: b.names };
-    if (b?.step === 'asking' || b?.step === 'coming') return { state: 'waiting', coming: b.step === 'coming', ...(this.comes(b) ? { later: true as const } : {}) };
+    if (b?.step === 'asking' || b?.step === 'coming')
+      return { state: 'waiting', coming: b.step === 'coming', ...(this.comes(b) ? { later: true as const } : {}) };
     const [move] = this.deps.duel()?.moves() ?? [];
     return move ? { state: 'move', pokemon: move.name, move: move.move, knows: move.knows } : null;
   }
@@ -206,7 +207,8 @@ export class DuoBattles {
       const ok = duel.available();
       // Estar en otro combate es pasajero: no hace falta contarlo.
       // Sin poder mirar la partida (leída a medias, por ejemplo), lo que le queda por delante es lo último que se supo.
-      this.able = ok === true ? { at: now, yes: duel.phase() !== 'busy', ahead: this.aheadOf(duel) } : { at: now, yes: false, why: ok.reason, ahead: this.able.ahead };
+      this.able =
+        ok === true ? { at: now, yes: duel.phase() !== 'busy', ahead: this.aheadOf(duel) } : { at: now, yes: false, why: ok.reason, ahead: this.able.ahead };
     }
     if (!partner) {
       this.them = null;
@@ -214,7 +216,15 @@ export class DuoBattles {
     } else {
       const wild = this.able.yes && this.deps.joinWild?.get() !== false && duel.wildReady?.() === true;
       const ahead = this.able.ahead.length > 0 ? { ahead: this.able.ahead } : {};
-      const mine: BattleMsg = { v: BATTLE_VERSION, t: 'ready', able: this.able.yes, battle: this.battle?.id ?? null, ...(this.able.why ? { why: this.able.why, lang: this.deps.locale } : {}), ...(wild ? { wild: true as const } : {}), ...ahead };
+      const mine: BattleMsg = {
+        v: BATTLE_VERSION,
+        t: 'ready',
+        able: this.able.yes,
+        battle: this.battle?.id ?? null,
+        ...(this.able.why ? { why: this.able.why, lang: this.deps.locale } : {}),
+        ...(wild ? { wild: true as const } : {}),
+        ...ahead,
+      };
       const told = partner.id + JSON.stringify(mine);
       if (told !== this.told) {
         const back = !this.told.startsWith(partner.id);
@@ -227,7 +237,13 @@ export class DuoBattles {
     // La pareja espera ante un miembro de la Liga (ADR 0057): si a este lo reta el mismo, su combate tiene que esperar para
     // entrar a su lado. Con su invitación delante (`asked`), o sin ella si ya se rechazó por estar ocupado.
     const seat = this.theirSeat;
-    const theyWait = partner !== null && this.them?.able === true && seat !== null && this.them.battle === seat.id && duel.fightBeside !== undefined && (this.battle === null || this.battle.id === seat.id);
+    const theyWait =
+      partner !== null &&
+      this.them?.able === true &&
+      seat !== null &&
+      this.them.battle === seat.id &&
+      duel.fightBeside !== undefined &&
+      (this.battle === null || this.battle.id === seat.id);
     duel.expect(ok || theyWait, ok && this.them?.wild === true && this.deps.near?.() === true);
   }
 
@@ -278,8 +294,7 @@ export class DuoBattles {
       else if (asked.cleared && !challenge.cleared) {
         this.battle = null; // decide este: su invitación llega y la pareja entra
         unanswered = asked.id;
-      }
-      else return this.beside(duel, asked);
+      } else return this.beside(duel, asked);
     }
     if (!challenge || this.battle) return;
     const partner = this.deps.partner();
@@ -298,12 +313,38 @@ export class DuoBattles {
     const wild = challenge.wild ? { wild: challenge.wild } : {};
     const intro = challenge.intro && !challenge.wild ? { intro: challenge.intro } : {};
     const seat = challenge.seat === undefined ? {} : { seat: challenge.seat, ...(challenge.cleared ? { cleared: true as const } : {}) };
-    this.deps.send(partner.id, { v: BATTLE_VERSION, t: 'invite', battle: id, trainers: challenge.trainers, names: challenge.names, ...scene, ...wild, ...intro, ...seat });
+    this.deps.send(partner.id, {
+      v: BATTLE_VERSION,
+      t: 'invite',
+      battle: id,
+      trainers: challenge.trainers,
+      names: challenge.names,
+      ...scene,
+      ...wild,
+      ...intro,
+      ...seat,
+    });
   }
 
   private begin(id: string, side: 0 | 1, step: Step, { trainers, names, scene, wild, intro, seat, cleared }: DuoChallenge, partnerName: string): void {
     const shared = seat === undefined ? {} : { seat, ...(cleared ? { cleared } : {}) };
-    this.battle = { id, side, step, until: this.now() + INVITE_MS, trainers, names, ...(scene === undefined ? {} : { scene }), ...(wild ? { wild } : {}), ...(intro ? { intro } : {}), ...shared, partnerName, pipe: null, inbox: [], lostAt: null, alone: false };
+    this.battle = {
+      id,
+      side,
+      step,
+      until: this.now() + INVITE_MS,
+      trainers,
+      names,
+      ...(scene === undefined ? {} : { scene }),
+      ...(wild ? { wild } : {}),
+      ...(intro ? { intro } : {}),
+      ...shared,
+      partnerName,
+      pipe: null,
+      inbox: [],
+      lostAt: null,
+      alone: false,
+    };
   }
 
   /** Si el combate que espera aquí y el de la pareja son ante el mismo contrario, y este juego sabe ser su compañero. */
@@ -321,7 +362,14 @@ export class DuoBattles {
     this.notify();
   }
 
-  private challengeOf = (b: Battle): DuoChallenge => ({ trainers: b.trainers, names: b.names, ...(b.scene === undefined ? {} : { scene: b.scene }), ...(b.wild ? { wild: b.wild } : {}), ...(b.intro ? { intro: b.intro } : {}), ...(b.seat === undefined ? {} : { seat: b.seat, ...(b.cleared ? { cleared: b.cleared } : {}) }) });
+  private challengeOf = (b: Battle): DuoChallenge => ({
+    trainers: b.trainers,
+    names: b.names,
+    ...(b.scene === undefined ? {} : { scene: b.scene }),
+    ...(b.wild ? { wild: b.wild } : {}),
+    ...(b.intro ? { intro: b.intro } : {}),
+    ...(b.seat === undefined ? {} : { seat: b.seat, ...(b.cleared ? { cleared: b.cleared } : {}) }),
+  });
 
   receive(from: string, raw: unknown): void {
     const msg = parseBattleMsg(raw);
@@ -334,7 +382,15 @@ export class DuoBattles {
         this.told = '';
         this.battle?.pipe?.resend();
       }
-      this.them = { id: from, able: msg.able, battle: msg.battle, ...(msg.why ? { why: msg.why } : {}), ...(msg.lang ? { lang: msg.lang } : {}), ...(msg.wild ? { wild: true as const } : {}), ...(msg.ahead ? { ahead: msg.ahead } : {}) };
+      this.them = {
+        id: from,
+        able: msg.able,
+        battle: msg.battle,
+        ...(msg.why ? { why: msg.why } : {}),
+        ...(msg.lang ? { lang: msg.lang } : {}),
+        ...(msg.wild ? { wild: true as const } : {}),
+        ...(msg.ahead ? { ahead: msg.ahead } : {}),
+      };
       // Está en la sala, pero ya no en este combate: ha cerrado la app o ha cargado otra partida.
       const b = this.battle;
       if (b && (b.step === 'fighting' || b.step === 'closing') && msg.battle !== b.id) this.lost(duel);
@@ -347,7 +403,19 @@ export class DuoBattles {
     }
     if (msg.t === 'invite') {
       const seat = msg.seat === undefined ? {} : { seat: msg.seat, ...(msg.cleared ? { cleared: true } : {}) };
-      return this.invited(duel, msg.battle, { trainers: msg.trainers, names: msg.names, ...(msg.scene === undefined ? {} : { scene: msg.scene }), ...(msg.wild ? { wild: msg.wild } : {}), ...(msg.intro ? { intro: msg.intro } : {}), ...seat }, partner);
+      return this.invited(
+        duel,
+        msg.battle,
+        {
+          trainers: msg.trainers,
+          names: msg.names,
+          ...(msg.scene === undefined ? {} : { scene: msg.scene }),
+          ...(msg.wild ? { wild: msg.wild } : {}),
+          ...(msg.intro ? { intro: msg.intro } : {}),
+          ...seat,
+        },
+        partner,
+      );
     }
     if (msg.t === 'over' && this.awaited?.id === msg.battle) {
       this.awaited = null;
@@ -361,8 +429,7 @@ export class DuoBattles {
         b.step = 'coming';
         // Con unos salvajes, el plazo corto era para contestar: ya dentro, se le espera lo normal a que se prepare.
         if (b.wild) b.until = this.now() + INVITE_MS;
-      }
-      else this.alone();
+      } else this.alone();
     } else if (msg.t === 'here' && b.step === 'coming') {
       b.pipe = this.pipeFor(b);
       b.step = 'fighting';

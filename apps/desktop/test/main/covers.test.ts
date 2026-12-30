@@ -66,6 +66,14 @@ describe('el tamaño que dice la cabecera de una imagen, sin abrirla', () => {
 
   test('de otra cosa, o cortada, ninguno', () => {
     const cut = jpeg(855, 861);
-    for (const bytes of [Buffer.alloc(0), Buffer.from('GIF89a, que no vale aquí'), png(1, 1).subarray(0, 20), cut.subarray(0, 12), cut.subarray(0, 18), jpeg(855, 861, 0xc4)]) expect(pictureSize(bytes)).toBeNull();
+    for (const bytes of [
+      Buffer.alloc(0),
+      Buffer.from('GIF89a, que no vale aquí'),
+      png(1, 1).subarray(0, 20),
+      cut.subarray(0, 12),
+      cut.subarray(0, 18),
+      jpeg(855, 861, 0xc4),
+    ])
+      expect(pictureSize(bytes)).toBeNull();
   });
 });

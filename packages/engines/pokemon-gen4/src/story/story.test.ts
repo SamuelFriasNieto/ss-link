@@ -79,13 +79,38 @@ function start({ map = NEW_BARK, name = 'LIRA', version = 8 } = {}) {
     [++count, SAVED_SIZE, 0x20060623, 0].forEach((v, i) => footer.setUint32(i * 4, v, true));
     footer.setUint16(14, crc16(sram.subarray(at, at + SAVED_SIZE - 16)), true);
   };
-  const story: Story = createStory({ locale: 'es', ports, memory: () => game.memory.read('main') }, blockAt(POINTER, texts.es), hgss, tables, watchField(game.memory, 'main', hgss));
+  const story: Story = createStory(
+    { locale: 'es', ports, memory: () => game.memory.read('main') },
+    blockAt(POINTER, texts.es),
+    hgss,
+    tables,
+    watchField(game.memory, 'main', hgss),
+  );
   const putKeyItem = (slot: number, item: number) => game.w(KEY_ITEMS + 4 * slot, item | (1 << 16));
   const goTo = (to: number) => game.w(BLOCK + SAVE_LAYOUT.location, to);
   const items = () => pocket(ITEMS, 165).map(([item]) => item);
   /** Un objeto en una posición cualquiera de la mochila, como las dejaban las versiones 0.3.14 a 0.3.17. */
   const putAt = (offset: number, item: number, quantity = 1) => game.w(BLOCK + offset, item | (quantity << 16));
-  return { sram, saveGame, ports, items, putAt, game, story, flag, setFlag, variable, setVar, badges, setBadges, tms, putTm, putKeyItem, goTo, keyItems: () => pocket(KEY_ITEMS, 50).map(([item]) => item) };
+  return {
+    sram,
+    saveGame,
+    ports,
+    items,
+    putAt,
+    game,
+    story,
+    flag,
+    setFlag,
+    variable,
+    setVar,
+    badges,
+    setBadges,
+    tms,
+    putTm,
+    putKeyItem,
+    goTo,
+    keyItems: () => pocket(KEY_ITEMS, 50).map(([item]) => item),
+  };
 }
 
 const FALKNER = 20;
@@ -205,7 +230,11 @@ describe('alcanzar a la otra partida', () => {
     s.putTm(2, 378, 1); // MT51, comprada
     settle(s);
     s.story.catchUp(['gym-falkner']);
-    expect(s.tms()).toEqual([[330, 1], [378, 2], [400, 2]]);
+    expect(s.tms()).toEqual([
+      [330, 1],
+      [378, 2],
+      [400, 2],
+    ]);
   });
 
   test('la MT se coloca en orden entre las que ya hay', () => {
@@ -214,7 +243,11 @@ describe('alcanzar a la otra partida', () => {
     s.putTm(1, 400, 2);
     settle(s);
     s.story.catchUp(['gym-falkner']);
-    expect(s.tms()).toEqual([[330, 1], [378, 1], [400, 2]]);
+    expect(s.tms()).toEqual([
+      [330, 1],
+      [378, 1],
+      [400, 2],
+    ]);
   });
 
   test('con 99 de esa MT no cabe: da la medalla, y la MT queda sin entregar', () => {
@@ -601,7 +634,11 @@ describe('los jefes con escena: el rival, el Team Rocket, las chicas kimono y Ro
   });
 
   test('tampoco las condiciones', () => {
-    const conditions = BOSSES.flatMap((b) => [...(b.ready ?? []), ...(b.done ? [b.done] : []), ...(b.steps ?? []).flatMap((x) => [x.unless, ...(x.when ? [x.when] : [])])]);
+    const conditions = BOSSES.flatMap((b) => [
+      ...(b.ready ?? []),
+      ...(b.done ? [b.done] : []),
+      ...(b.steps ?? []).flatMap((x) => [x.unless, ...(x.when ? [x.when] : [])]),
+    ]);
     for (const c of conditions) {
       if ('flag' in c) expect(c.flag > 0 && c.flag < 2912).toBe(true);
       else if ('var' in c) expect(c.var >= 0x4000 && c.var < 0x4170 && c.min > 0).toBe(true);
@@ -730,7 +767,20 @@ describe('lo que las versiones 0.3.14 a 0.3.17 dejaron fuera de su bolsillo', ()
     had.forEach((item, i) => s.putAt(0x990 + 4 * i, item, i === 2 ? 3 : 1));
     s.putTm(3, 419, 1); // otra que le dieron después, en el primer hueco que vio el juego
     s.story.catchUp([]);
-    expect(s.tms()).toEqual([[328, 1], [330, 1], [335, 3], [340, 1], [350, 1], [360, 1], [378, 1], [400, 1], [410, 1], [419, 1], [420, 1], [421, 1]]);
+    expect(s.tms()).toEqual([
+      [328, 1],
+      [330, 1],
+      [335, 3],
+      [340, 1],
+      [350, 1],
+      [360, 1],
+      [378, 1],
+      [400, 1],
+      [410, 1],
+      [419, 1],
+      [420, 1],
+      [421, 1],
+    ]);
     expect(s.keyItems()).toEqual([]);
   });
 

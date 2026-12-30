@@ -1,6 +1,32 @@
 import type { Locale, UiChannel } from '@ss-link/core';
-import { type MonLook, speciesName, speciesTypes, type WildGroup, type WildMethod, type WildMon, type WildPeriod, type WildVariant } from '@ss-link/family-pokemon';
-import { evFact, Facts, Fold, MonSprite, MoveList, PokeBallMark, type Shows, stepsTo, type Tile, TypeTags, useEvYields, useGameNames, usePin, useShows, useSprites, wayTo } from '@ss-link/family-pokemon/ui';
+import {
+  type MonLook,
+  speciesName,
+  speciesTypes,
+  type WildGroup,
+  type WildMethod,
+  type WildMon,
+  type WildPeriod,
+  type WildVariant,
+} from '@ss-link/family-pokemon';
+import {
+  evFact,
+  Facts,
+  Fold,
+  MonSprite,
+  MoveList,
+  PokeBallMark,
+  type Shows,
+  stepsTo,
+  type Tile,
+  TypeTags,
+  useEvYields,
+  useGameNames,
+  usePin,
+  useShows,
+  useSprites,
+  wayTo,
+} from '@ss-link/family-pokemon/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { NamedArea, WildMsg, WildPanelMessage } from '../messages';
 import { type Texts, texts } from '../texts';
@@ -15,7 +41,9 @@ const variantName = (t: Texts, v: WildVariant): string => (Object.hasOwn(t.varia
 const groupName = (t: Texts, { method, variant, active, rate, weekday }: Omit<WildGroup, 'mons'>): string => {
   const [yes, no] = variant === 'roaming' ? [t.isHere, t.isNotHere] : [t.today, t.notToday];
   const today = active === undefined ? '' : ` ${active ? yes : no}`;
-  const name = [methodName(t, method), variant && `${variantName(t, variant)}${today}`, weekday !== undefined && t.weekdays[weekday]].filter(Boolean).join(' · ');
+  const name = [methodName(t, method), variant && `${variantName(t, variant)}${today}`, weekday !== undefined && t.weekdays[weekday]]
+    .filter(Boolean)
+    .join(' · ');
   return rate === undefined ? name : `${name} (${t.percent(`${rate}`)})`;
 };
 const periodName = (t: Texts, p: WildPeriod): string | null => (Object.hasOwn(t.periods, p) ? t.periods[p] : null);
@@ -35,11 +63,20 @@ const rowKey = (place: string | null, { method, variant, active, weekday }: Pick
   [place, method, variant, active, weekday, species].join('/');
 /** Una casilla exacta: cuánto hay que subir o bajar, y cuánto a los lados. */
 const exactWay = (locale: Locale, at: Tile, { x, y }: Tile): string => {
-  const legs: [boolean, Tile][] = [[y !== at.y, { x: at.x, y }], [x !== at.x, { x, y: at.y }]];
-  return legs.filter(([moves]) => moves).map(([, to]) => wayTo(locale, at, to)).join(', ') || wayTo(locale, at, at);
+  const legs: [boolean, Tile][] = [
+    [y !== at.y, { x: at.x, y }],
+    [x !== at.x, { x, y: at.y }],
+  ];
+  return (
+    legs
+      .filter(([moves]) => moves)
+      .map(([, to]) => wayTo(locale, at, to))
+      .join(', ') || wayTo(locale, at, at)
+  );
 };
 /** Con decimales solo si los tiene: un enjambre deja a los demás en fracciones. */
-const percent = (locale: Locale, min: number, max = min) => texts[locale].percent(`${min === max ? '' : `${min.toLocaleString(locale)}–`}${max.toLocaleString(locale)}`);
+const percent = (locale: Locale, min: number, max = min) =>
+  texts[locale].percent(`${min === max ? '' : `${min.toLocaleString(locale)}–`}${max.toLocaleString(locale)}`);
 
 /**
  * Los salvajes que pueden salir en el mapa donde está el jugador: el sitio, el buscador y las especies del primer método con sus
@@ -100,7 +137,11 @@ export function WildPanel({ channel, locale, shows }: { channel: UiChannel<WildP
   const itemsText = (items: WildMon['items']) => items.map((it) => `${names.item(it.item) ?? `#${it.item}`}, ${percent(locale, it.chance)}`).join(' · ');
   /** Lo que dice la Pokédex de una especie (ADR 0061): capturada, solo vista o, si ni eso o no se puede leer, nada. */
   const mark = (species: number) =>
-    dex?.caught.includes(species) ? <PokeBallMark locale={locale} dex="caught" /> : dex?.seen.includes(species) ? <PokeBallMark locale={locale} dex="seen" /> : null;
+    dex?.caught.includes(species) ? (
+      <PokeBallMark locale={locale} dex="caught" />
+    ) : dex?.seen.includes(species) ? (
+      <PokeBallMark locale={locale} dex="seen" />
+    ) : null;
   /** Lo que lleva una fila que se puede pulsar. */
   const pressable = (key: string) => ({ tabIndex: 0, title: pin.at === key ? undefined : t.press, ...pin.rowProps(key, key) });
   /** Lo que se abre debajo de ella. */
@@ -119,9 +160,11 @@ export function WildPanel({ channel, locale, shows }: { channel: UiChannel<WildP
     if (!tiles || !at || !extras.has('tiles')) return null;
     return (
       <ul className="wild-tiles" aria-label={t.tiles}>
-        {tiles.toSorted((a, b) => stepsTo(at, a) - stepsTo(at, b)).map((tile) => (
-          <li key={`${tile.x}/${tile.y}`}>{exactWay(locale, at, tile)}</li>
-        ))}
+        {tiles
+          .toSorted((a, b) => stepsTo(at, a) - stepsTo(at, b))
+          .map((tile) => (
+            <li key={`${tile.x}/${tile.y}`}>{exactWay(locale, at, tile)}</li>
+          ))}
       </ul>
     );
   };

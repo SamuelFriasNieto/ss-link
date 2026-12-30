@@ -20,7 +20,7 @@ A controller is optional. If you want to play with friends, each of them needs t
 2. Windows warns you that it doesn't know the publisher, because the app isn't digitally signed yet. Click **More info** and then **Run anyway**.
 3. The app installs and opens by itself. You'll also find it on the desktop and in the Start menu.
 
-The app is in English or Spanish, whichever your Windows uses. You can change it in **Settings → Appearance**. Your game stays in its own language.
+The app is in English, Spanish or Brazilian Portuguese, whichever your Windows uses. You can change it in **Settings → Appearance**. Your game stays in its own language.
 
 ### If Windows blocks it
 
@@ -80,15 +80,15 @@ The chat is below. It works whatever game each of you is playing.
 | Diamond or Pearl | Diamond, Pearl or Platinum | Diamond or Pearl |
 | Black or White | Black or White | Black or White |
 | X or Y | X or Y | X or Y (you can't battle against each other yet) |
-| Emerald | Nobody yet | Nobody yet |
+| Emerald | Emerald | Nobody yet |
 
-Your games can be in different languages. HeartGold, SoulSilver, Platinum, Diamond and Pearl players also see each other's team and location, even if they can't meet on the map. So do Emerald players with each other. With any other mix, you share the room and the chat.
+Your games can be in different languages. HeartGold, SoulSilver, Platinum, Diamond and Pearl players also see each other's team and location, even if they can't meet on the map. With any other mix, you share the room and the chat.
 
 ### See each other on the map
 
 When a friend is on your map, they walk around in your game like any other character. Outdoors, you see them up to 20 tiles away. You can walk through them.
 
-- **Talk to them** with A to open a menu where you can challenge them.
+- **Talk to them** with A to open a menu where you can challenge them. In Emerald the menu opens, but you can't challenge them yet.
 - **Send an emote** with keys `1` to `8` or the right stick of the controller: a bubble appears over your character for 2 seconds.
 - **Follow** them to always know where they are. A label tells you how far away they are, with an arrow in their color. You can follow several people at once.
 
@@ -151,12 +151,12 @@ It isn't available in X, Y and Emerald yet, and you can't battle in the Undergro
 
 ## What the app tells you while you play
 
-The column to the right of the game reads your game and helps you without leaving it. Items aren't available in Emerald yet:
+The column to the right of the game reads your game and helps you without leaving it:
 
 - **Where you are**, with the wild Pokémon that appear there, at what level and how often. A full Poké Ball means you've caught it; an empty one, that you've only seen it. Click a Pokémon to see what it may hold, which EVs it gives and which moves it learns.
 - **Search**: type a Pokémon or an item in the box at the top, and it tells you where to find it in the whole game.
 - **Also show** (Emerald): what's hidden at first so as not to spoil it. You choose what you want to see, or **Everything**: the exact tiles where Feebas bites in your save, the roaming Latias and Latios, the Pokémon that needed a Nintendo event, and those in the Battle Pyramid and the Battle Pike. The search follows your choice too.
-- **Items**: the two closest ones, with how many steps away they are and in which direction. **All items** shows everything on the map and crosses out what you already have. Hidden ones appear as «???» so as not to spoil them; **Name hidden items** tells you what they are.
+- **Items**: the two closest ones, with how many steps away they are and in which direction. **All items** shows everything on the map and crosses out what you already have. Hidden ones appear as «???» so as not to spoil them; **Name hidden items** tells you what they are. Emerald also has the berries on the trees, only in the full list.
 - **Your team**: click your own name in the room. Click a Pokémon to see its stats and the moves it has yet to learn.
 - **Your opponent**, during a battle. You choose what it shows in **Settings → Game**: you can hide whatever you want to find out for yourself.
 
@@ -166,7 +166,7 @@ If you don't want the column, **Options → Hide the column** gives its space to
 
 ## Make the game easier, harder or faster
 
-None of this is on when you start. You can change it at any time in **Settings → Game**, unless we say otherwise. They aren't available in Emerald yet.
+None of this is on when you start. You can change it at any time in **Settings → Game**, unless we say otherwise. In Emerald, only **Instant text**, **Repel** and **Heal** are available for now.
 
 - **Difficulty**: bosses bring more Pokémon. With **Hard**, up to two more; with **Harder**, as many as they can. Some bosses always keep their team: see [each game](#whats-different-in-each-game).
 - **Match levels**: your opponents' levels go up to match your team's. They never go down.
@@ -206,7 +206,7 @@ The letters on the controller follow the position they have on the console, so A
 The icons above the column are, in order: back to the games, save states, sound, full screen and **Options**.
 
 - **Speed**: from 0.5× to 5×. If your PC can't keep up, the app goes down to the highest speed it can hold.
-- **Music and effects at 1×**: they sound normal even when you speed up the game. Not available in X, Y and Emerald.
+- **Music and effects at 1×**: they sound normal even when you speed up the game. Not available in X and Y.
 - **Time in the game**: leave it on your PC's clock, or fix it in the morning, day, evening or night.
 - **Size** and **Layout**: how much space the screens take, and whether they go stacked or side by side.
 - **Full screen**: only the game. `Esc` to exit.
@@ -300,16 +300,16 @@ It's the first Game Boy Advance game, and it has just arrived. What works:
 - Playing and saving, with save states, speed, controller and image filters.
 - Your team, with its stats and the moves it has yet to learn.
 - Wild Pokémon and the search, with mass outbreaks and Feebas. Some things are hidden until you ask for them in **Also show**.
+- Instant text, on the map and in battles.
+- Healing your team from the room, and Repel. In the Battle Pyramid and the Battle Pike, **Weak** does nothing: the game's own Repels don't work there either.
+- Items on the map: on the ground, hidden, the ones people give you, and the berries on the trees.
 - Your opponent, during a battle. In the Battle Frontier it shows the team but not the Trainer's name.
-- Rooms: the chat, and with your friends who play Emerald, their team and where they are.
+- Rooms: the chat, and with your friends who play Emerald, their team, and you see each other on the map, with emotes and the arrow to follow someone, and you can talk to them with A. On a bike, friends always ride the Mach Bike.
 
 What's still missing:
 
-- Seeing each other on the map.
 - Playing the story together, and battling with your partner or against each other.
-- Items on the map.
-- Healing, Repel, instant text, rematches, difficulty, and the experience and level options.
-- Music at its normal speed when you speed up the game.
+- Rematches, difficulty, and the experience and level options.
 
 What's different:
 

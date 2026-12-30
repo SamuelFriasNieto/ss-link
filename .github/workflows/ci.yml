@@ -29,6 +29,9 @@ jobs:
       - name: Núcleo melonDS DS
         run: pnpm fetch-core
 
+      - name: Formato
+        run: pnpm format:check
+
       - name: Lint y reglas de capas
         run: pnpm lint
 

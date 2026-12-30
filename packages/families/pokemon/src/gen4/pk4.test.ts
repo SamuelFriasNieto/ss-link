@@ -20,7 +20,10 @@ const cyndaquil = (pid: number): PartyMon => ({
   evs: { hp: 4, atk: 252, def: 0, spa: 1, spd: 255, spe: 128 },
   ability: 0,
   item: 249,
-  moves: [{ id: 52, pp: 25 }, { id: 43, pp: 30 }],
+  moves: [
+    { id: 52, pp: 25 },
+    { id: 43, pp: 30 },
+  ],
 });
 
 /**
@@ -218,7 +221,10 @@ test('los movimientos y sus PP están al principio del bloque B (0x28 y 0x30), s
 });
 
 test('los movimientos sobreviven a codificar y descodificar', () => {
-  const moves = [{ id: 33, pp: 35 }, { id: 45, pp: 40 }];
+  const moves = [
+    { id: 33, pp: 35 },
+    { id: 45, pp: 40 },
+  ];
   const mon = partyMon({ pid: 0x1641a4af, species: 152, nickname: 'CHIKORITA', level: 5, hp: 20, maxHp: 20, moves });
   expect(decodePartyPk4(encodePartyPk4(mon))?.moves).toEqual(moves);
 });

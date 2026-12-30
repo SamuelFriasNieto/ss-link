@@ -8,7 +8,8 @@ const GAME = [0xe5d40023, 0xe5d4102a];
 const INSTANT = [0xe3a00000, 0xe3a010ff]; // mov r0, #0 · mov r1, #255
 
 let game: FakeMap;
-const open = (end: () => number | null | undefined = () => BLOCK) => instantText({ memory: game.memory, region: 'main', version: loadVersions()[0], texts: texts.es }, end);
+const open = (end: () => number | null | undefined = () => BLOCK) =>
+  instantText({ memory: game.memory, region: 'main', version: loadVersions()[0], texts: texts.es }, end);
 
 beforeEach(() => {
   game = new FakeMap();

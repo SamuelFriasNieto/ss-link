@@ -8,7 +8,16 @@ test('los PP máximos: cada Más PP suma un quinto de los base, sin decimales', 
 });
 
 describe('en plena forma: nada que curar', () => {
-  const fine = { egg: false, hp: 20, maxHp: 20, status: 0, moves: [{ id: 33, pp: 35, ppUps: 0 }, { id: 75, pp: 35, ppUps: 2 }] };
+  const fine = {
+    egg: false,
+    hp: 20,
+    maxHp: 20,
+    status: 0,
+    moves: [
+      { id: 33, pp: 35, ppUps: 0 },
+      { id: 75, pp: 35, ppUps: 2 },
+    ],
+  };
   const base = (id: number) => ({ 33: 35, 75: 25 })[id] ?? null;
   test('con todos los PS, sin estado y con los PP al máximo', () => expect(isHealthy(fine, base)).toBe(true));
   test('sin todos los PS, no', () => expect(isHealthy({ ...fine, hp: 19 }, base)).toBe(false));

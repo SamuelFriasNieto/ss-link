@@ -18,8 +18,7 @@ import { TABLE } from './wild/table';
 const gameOf = (memory: Memory) => ({ memory, region: 'main', version: loadVersions()[0], texts: texts.es });
 
 /** Los amigos que hay ahora mismo en el mapa del juego, o null si no hay mapa. */
-export const friendsInXY = (memory: Memory): MapCharacter[] | null =>
-  readField(gameOf(memory))?.characters.filter(isOurs) ?? null;
+export const friendsInXY = (memory: Memory): MapCharacter[] | null => readField(gameOf(memory))?.characters.filter(isOurs) ?? null;
 
 /** Cambia a cada Pokémon del equipo en marcha. False si alguno no se puede. */
 export function editTeamXY(memory: Memory, change: (mon: TeamMonEdit, slot: number) => void): boolean {
@@ -27,39 +26,59 @@ export function editTeamXY(memory: Memory, change: (mon: TeamMonEdit, slot: numb
   const at = started(game);
   const team = typeof at === 'number' && follow(game, at + program.party);
   const slots = (team && teamSlots(game, team)) || [];
-  return slots.length > 0 && slots.every((slot, i) => {
-    const raw = pokemon(game, slot);
-    const mon = follow(game, slot);
-    if (!raw || !mon) return false;
-    const { data, battle, dataSize } = program.pokemon;
-    const edited = editPartyPk6(raw, (view) =>
-      change({
-        level: (n) => view.setUint8(0xec, n),
-        hurt: () => {
-          view.setUint16(0xf0, 1, true);
-          view.setUint32(0xe8, POISONED, true);
-          for (let move = 0; move < 4; move++) view.setUint8(0x62 + move, 0);
-        },
-        faint: () => view.setUint16(0xf0, 0, true),
-        egg: () => view.setUint32(0x74, view.getUint32(0x74, true) | (1 << 30), true),
-        strong(move) {
-          for (let stat = 0xf0; stat <= 0xfc; stat += 2) view.setUint16(stat, 999, true);
-          view.setUint16(0x5a, move, true);
-          view.setUint8(0x62, 10);
-        },
-        exp: () => view.getUint32(0x10, true),
-        veteran(level = 60) {
-          view.setUint32(0x10, level ** 3, true);
-          view.setUint8(0xec, level);
-        },
-        owner: (id) => view.setUint32(0x0c, id, true),
-        become(species, item) {
-          view.setUint16(0x08, species, true);
-          view.setUint16(0x0a, item, true);
-        },
-      }, i));
-    return edited !== null && memory.write(game.region, follow(game, mon + data)!, edited.subarray(0, dataSize)) && memory.write(game.region, follow(game, mon + battle)!, edited.subarray(dataSize));
-  });
+  return (
+    slots.length > 0 &&
+    slots.every((slot, i) => {
+      const raw = pokemon(game, slot);
+      const mon = follow(game, slot);
+      if (!raw || !mon) return false;
+      const { data, battle, dataSize } = program.pokemon;
+      const edited = editPartyPk6(raw, (view) =>
+        change(
+          {
+            level: (n) => view.setUint8(0xec, n),
+            hurt: () => {
+              view.setUint16(0xf0, 1, true);
+              view.setUint32(0xe8, POISONED, true);
+              for (let move = 0; move < 4; move++) view.setUint8(0x62 + move, 0);
+            },
+            faint: () => view.setUint16(0xf0, 0, true),
+            egg: () => view.setUint32(0x74, view.getUint32(0x74, true) | (1 << 30), true),
+            strong(move) {
+              for (let stat = 0xf0; stat <= 0xfc; stat += 2) view.setUint16(stat, 999, true);
+              view.setUint16(0x5a, move, true);
+              view.setUint8(0x62, 10);
+            },
+            exp: () => view.getUint32(0x10, true),
+            veteran(level = 60) {
+              view.setUint32(0x10, level ** 3, true);
+              view.setUint8(0xec, level);
+            },
+            pupil({ species, level, exp, moves }) {
+              view.setUint16(0x08, species, true);
+              view.setUint8(0xec, level);
+              view.setUint32(0x10, exp, true);
+              for (let i = 0; i < 4; i++) {
+                view.setUint16(0x5a + i * 2, moves[i] ?? 0, true);
+                view.setUint8(0x62 + i, moves[i] ? 10 : 0);
+              }
+            },
+            owner: (id) => view.setUint32(0x0c, id, true),
+            become(species, item) {
+              view.setUint16(0x08, species, true);
+              view.setUint16(0x0a, item, true);
+            },
+          },
+          i,
+        ),
+      );
+      return (
+        edited !== null &&
+        memory.write(game.region, follow(game, mon + data)!, edited.subarray(0, dataSize)) &&
+        memory.write(game.region, follow(game, mon + battle)!, edited.subarray(dataSize))
+      );
+    })
+  );
 }
 const POISONED = 8;
 export interface TeamMonEdit {
@@ -76,6 +95,8 @@ export interface TeamMonEdit {
   exp(): number;
   /** De nivel 60 o el que se diga, con su experiencia: los rivales de las pruebas no le hacen subir, que rehace sus estadísticas. */
   veteran(level?: number): void;
+  /** De esa especie, con ese nivel, esa experiencia y esos movimientos, para que suba en el combate. */
+  pupil(as: { species: number; level: number; exp: number; moves: readonly number[] }): void;
   /** De ese entrenador: a uno sin medallas, los de otro no le obedecen. */
   owner(id: number): void;
   /** De otra especie, con ese objeto. */
@@ -111,7 +132,10 @@ export function onlyHordesXY(memory: Memory, species: number, level: number): bo
   if (!file || part?.length !== TABLE.size) return false;
   const [first, count] = [79, 15];
   const hordes = Uint8Array.from({ length: count * 4 }, (_, i) => [species & 0xff, species >> 8, level, level][i % 4]);
-  return memory.write(game.region, file + part.from + TABLE.hordeRate, Uint8Array.of(100)) && memory.write(game.region, file + part.from + TABLE.slots + first * 4, hordes);
+  return (
+    memory.write(game.region, file + part.from + TABLE.hordeRate, Uint8Array.of(100)) &&
+    memory.write(game.region, file + part.from + TABLE.slots + first * 4, hordes)
+  );
 }
 
 /** En el combate en marcha, el Repartir Exp. del juego. False si no lo hay. */
@@ -139,7 +163,11 @@ export function trainerIdXY(memory: Memory, id: number): boolean {
   const game = gameOf(memory);
   const at = started(game);
   const data = typeof at === 'number' && follow(game, at + program.gameData);
-  return !!data && memory.write(game.region, data + program.story.blocks.trainer.memory + program.story.profile.trainerId, new Uint8Array(Uint32Array.of(id).buffer)) && editTeamXY(memory, (mon) => mon.owner(id));
+  return (
+    !!data &&
+    memory.write(game.region, data + program.story.blocks.trainer.memory + program.story.profile.trainerId, new Uint8Array(Uint32Array.of(id).buffer)) &&
+    editTeamXY(memory, (mon) => mon.owner(id))
+  );
 }
 
 /** El código de los combates está puesto en el juego y retendría el siguiente. */
@@ -150,7 +178,13 @@ export const duoReadyXY = (memory: Memory): boolean => bytes(gameOf(memory), box
  * combates en pareja ya puestos en el juego: los datos van en su memoria. `end` es donde acaba el programa; `ally`, el
  * entrenador que pelea al lado del jugador.
  */
-export async function challengeXY(memory: Memory, end: number, trainers: readonly number[], run: (frames: number) => Promise<void>, ally = 0): Promise<boolean> {
+export async function challengeXY(
+  memory: Memory,
+  end: number,
+  trainers: readonly number[],
+  run: (frames: number) => Promise<void>,
+  ally = 0,
+): Promise<boolean> {
   const game = gameOf(memory);
   const { loopSite: site, loopStep: to, gamePointer } = game.version;
   const code = findDuoCode(readProgram(game, end)!);
@@ -188,10 +222,11 @@ export function weakenFoesXY(memory: Memory): boolean {
   const context = data && follow(game, data.address + at);
   if (!context) return false;
   let any = false;
-  for (const group of [0, 1]) for (let i = 0; i < program.partySize; i++) {
-    const foe = follow(game, context + slots + perSide + (group * program.partySize + i) * 4);
-    if (foe) any = memory.write(game.region, foe + mon.hp, Uint8Array.of(1, 0));
-  }
+  for (const group of [0, 1])
+    for (let i = 0; i < program.partySize; i++) {
+      const foe = follow(game, context + slots + perSide + (group * program.partySize + i) * 4);
+      if (foe) any = memory.write(game.region, foe + mon.hp, Uint8Array.of(1, 0));
+    }
   return any;
 }
 
@@ -224,7 +259,11 @@ export function progressXY(memory: Memory) {
     variable: (id: number) => now()[2 * (id - vars.first)] | (now()[2 * (id - vars.first) + 1] << 8),
     put(moment: Moment) {
       for (const bit of moment.badges ?? []) setBit(misc + badges, bit, true);
-      for (const [list, on] of [[moment.set, true], [moment.clear, false]] as const) for (const f of list ?? []) setBit(events + flags + (f >> 3), f & 7, on);
+      for (const [list, on] of [
+        [moment.set, true],
+        [moment.clear, false],
+      ] as const)
+        for (const f of list ?? []) setBit(events + flags + (f >> 3), f & 7, on);
       for (const [id, value] of moment.vars ?? []) memory.write(game.region, events + 2 * (id - vars.first), Uint8Array.of(value & 0xff, value >> 8));
     },
   };
@@ -251,12 +290,14 @@ export function scenesXY(memory: Memory) {
     const [size, room] = [count * EVENT_SIZE, bytes(game, zone + LIVE.from, LIVE.size)];
     const found = count && room ? Buffer.from(room).indexOf(bytes(game, from, size)!) : -1;
     const copy = Uint8Array.from(bytes(game, from, size) ?? []);
-    return found < 0 ? null : {
-      count,
-      view: new DataView(copy.buffer),
-      // También en el archivo, para volver a encontrarla: se busca por lo que dice él.
-      write: () => [from, zone + LIVE.from + found].every((to) => memory.write(game.region, to, copy)),
-    };
+    return found < 0
+      ? null
+      : {
+          count,
+          view: new DataView(copy.buffer),
+          // También en el archivo, para volver a encontrarla: se busca por lo que dice él.
+          write: () => [from, zone + LIVE.from + found].every((to) => memory.write(game.region, to, copy)),
+        };
   };
   return {
     busy: () => readField(game)?.busy ?? true,
@@ -283,7 +324,9 @@ export function scenesXY(memory: Memory) {
         const [x, height, z] = field.player.position.map(Math.floor);
         const AROUND = 5;
         // Las demás, donde no se pisen.
-        const place = mine ? [Math.max(0, Math.floor(x / program.tile) - AROUND), Math.max(0, Math.floor(z / program.tile) - AROUND), 2 * AROUND + 1, 2 * AROUND + 1, height] : [0, 0, 1, 1, 0];
+        const place = mine
+          ? [Math.max(0, Math.floor(x / program.tile) - AROUND), Math.max(0, Math.floor(z / program.tile) - AROUND), 2 * AROUND + 1, 2 * AROUND + 1, height]
+          : [0, 0, 1, 1, 0];
         [TILE.x, TILE.y, TILE.width, TILE.depth, TILE.height].forEach((part, n) => tiles.view.setUint16(at(part), place[n], true));
       }
       return any && tiles!.write();
@@ -312,19 +355,21 @@ export const trashLists = {
   /** Las listas que no son iguales, por su número. */
   different(raw: Uint8Array): number[] {
     const v = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
-    return Object.values(trashCans.maps).flatMap((lists) => lists ?? []).flatMap(({ list, mons }) => {
-      const found = new Map<number, { species: number; min: number; max: number; chance: number }>();
-      let before = 0;
-      for (let i = 0; i < HOLE.count; i++) {
-        const at = (list * HOLE.count + i) * HOLE.size;
-        const [species, level, upTo] = [0, HOLE.level, HOLE.upTo].map((o) => v.getUint32(at + o, true));
-        if (!species || upTo <= before) continue; // los de detrás del cien no salen nunca
-        const seen = found.get(species) ?? { species, min: level, max: level, chance: 0 };
-        found.set(species, { species, min: Math.min(seen.min, level), max: Math.max(seen.max, level), chance: seen.chance + upTo - before });
-        before = upTo;
-      }
-      return JSON.stringify([...found.values()].sort((a, b) => b.chance - a.chance)) === JSON.stringify(mons) ? [] : [list];
-    });
+    return Object.values(trashCans.maps)
+      .flatMap((lists) => lists ?? [])
+      .flatMap(({ list, mons }) => {
+        const found = new Map<number, { species: number; min: number; max: number; chance: number }>();
+        let before = 0;
+        for (let i = 0; i < HOLE.count; i++) {
+          const at = (list * HOLE.count + i) * HOLE.size;
+          const [species, level, upTo] = [0, HOLE.level, HOLE.upTo].map((o) => v.getUint32(at + o, true));
+          if (!species || upTo <= before) continue; // los de detrás del cien no salen nunca
+          const seen = found.get(species) ?? { species, min: level, max: level, chance: 0 };
+          found.set(species, { species, min: Math.min(seen.min, level), max: Math.max(seen.max, level), chance: seen.chance + upTo - before });
+          before = upTo;
+        }
+        return JSON.stringify([...found.values()].sort((a, b) => b.chance - a.chance)) === JSON.stringify(mons) ? [] : [list];
+      });
   },
 };
 

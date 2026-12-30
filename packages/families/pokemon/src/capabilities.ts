@@ -453,8 +453,25 @@ export const GAME_TEXT = defineKey<GameText>('pokemon.game-text');
 
 /** El tipo de un movimiento. `unknown`: el «???» de Maldición, o uno que el motor no conozca. */
 export type MoveType =
-  | 'normal' | 'fighting' | 'flying' | 'poison' | 'ground' | 'rock' | 'bug' | 'ghost' | 'steel' | 'unknown'
-  | 'fire' | 'water' | 'grass' | 'electric' | 'psychic' | 'ice' | 'dragon' | 'dark' | 'fairy';
+  | 'normal'
+  | 'fighting'
+  | 'flying'
+  | 'poison'
+  | 'ground'
+  | 'rock'
+  | 'bug'
+  | 'ghost'
+  | 'steel'
+  | 'unknown'
+  | 'fire'
+  | 'water'
+  | 'grass'
+  | 'electric'
+  | 'psychic'
+  | 'ice'
+  | 'dragon'
+  | 'dark'
+  | 'fairy';
 
 /** Un movimiento que una especie aprende al llegar a un nivel, con sus datos (ADR 0066). Su nombre está en `GAME_TEXT`. */
 export interface LearnedMove {
@@ -514,10 +531,27 @@ export type WildPeriod = 'morning' | 'day' | 'night' | 'spring' | 'summer' | 'au
  * techo o en el cielo, y los de los cubos de basura. El último es de Esmeralda: lo que se pesca igual con cualquier caña.
  */
 export type WildMethod =
-  | 'grass' | 'surf' | 'rock-smash' | 'old-rod' | 'good-rod' | 'super-rod'
-  | 'dark-grass' | 'shaking-grass' | 'dust-cloud' | 'bridge-shadow' | 'rippling-surf' | 'rippling-rod'
-  | 'yellow-flowers' | 'purple-flowers' | 'red-flowers' | 'rough-terrain' | 'horde'
-  | 'bush' | 'ceiling' | 'sky-shadow' | 'trash-can'
+  | 'grass'
+  | 'surf'
+  | 'rock-smash'
+  | 'old-rod'
+  | 'good-rod'
+  | 'super-rod'
+  | 'dark-grass'
+  | 'shaking-grass'
+  | 'dust-cloud'
+  | 'bridge-shadow'
+  | 'rippling-surf'
+  | 'rippling-rod'
+  | 'yellow-flowers'
+  | 'purple-flowers'
+  | 'red-flowers'
+  | 'rough-terrain'
+  | 'horde'
+  | 'bush'
+  | 'ceiling'
+  | 'sky-shadow'
+  | 'trash-can'
   | 'any-rod';
 
 /** Un objeto que puede llevar un salvaje: su número en el juego y la probabilidad, en tanto por ciento. */
@@ -662,18 +696,18 @@ export interface Repel {
 export const REPEL = defineKey<Repel>('pokemon.repel');
 
 /**
- * Cómo se consigue un objeto del mapa (ADR 0067): cogiéndolo del suelo, encontrándolo escondido o porque lo dan. Lista cerrada
+ * Cómo se consigue un objeto del mapa (ADR 0067): cogiéndolo del suelo, encontrándolo escondido, porque lo dan o de un árbol de bayas. Lista cerrada
  * que crece con cada juego: quien la enseñe debe tener un nombre genérico para lo que no conozca.
  */
-export type MapItemKind = 'ball' | 'hidden' | 'gift';
+export type MapItemKind = 'ball' | 'hidden' | 'gift' | 'berry';
 
-/** Un objeto que se puede conseguir una vez en un mapa. */
+/** Un objeto que se puede conseguir en un mapa: una sola vez, salvo las bayas, que vuelven a crecer. */
 export interface MapItem {
   kind: MapItemKind;
   /** Su número en el juego. */
   item: number;
   count: number;
-  /** La partida ya lo tiene cogido. */
+  /** La partida ya lo tiene cogido. De un árbol, que ahora no tiene bayas maduras. */
   taken: boolean;
   /** Su casilla, en las coordenadas de `POSITION`; null las dos si no se sabe dónde está (lo da una escena). */
   x: number | null;

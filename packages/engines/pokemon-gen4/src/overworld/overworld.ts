@@ -2,7 +2,17 @@
 // dibuja y mueve. Aquí se decide a quién crear, mover o quitar; todo lo que se escribe en el juego sale de aquí.
 import type { MapProgram } from '../game';
 import { MEMORY, type SessionContext, unavailable } from '@ss-link/core';
-import { type Actor, type ActorLook, type ActorPace, type Facing, type Follower, MAX_SPECIES, type OnScreen, type Overworld, type ScreenSpot } from '@ss-link/family-pokemon';
+import {
+  type Actor,
+  type ActorLook,
+  type ActorPace,
+  type Facing,
+  type Follower,
+  MAX_SPECIES,
+  type OnScreen,
+  type Overworld,
+  type ScreenSpot,
+} from '@ss-link/family-pokemon';
 import { type Field, FLAG, FOLLOW_MON_ID, giveOrder, idAddress, isIdle, type MapCharacter, setFlags } from './field';
 import { type FieldWatch, watchField } from './field-watch';
 import type { FollowerLook } from './follower-look';
@@ -15,7 +25,10 @@ import { texts } from '../texts';
 const FACINGS: Facing[] = ['up', 'down', 'left', 'right'];
 
 /** Los aspectos del protagonista (`SPRITE_HERO`, `SPRITE_HEROINE`, sus bicis y sentados haciendo Surf, `SPRITE_SWIMHERO…`). */
-const SPRITES: Record<ActorLook, { foot: number; bike: number; surf: number }> = { boy: { foot: 0, bike: 21, surf: 178 }, girl: { foot: 97, bike: 98, surf: 179 } };
+const SPRITES: Record<ActorLook, { foot: number; bike: number; surf: number }> = {
+  boy: { foot: 0, bike: 21, surf: 178 },
+  girl: { foot: 97, bike: 98, surf: 179 },
+};
 
 /** Órdenes del juego; se les suma la dirección. Las de andar no distinguen cómo se anda: solo cuánto se tarda. */
 const ORDER = { face: 0, step16: 12, step8: 16, step4: 20, step2: 84, run: 88 };
@@ -122,7 +135,11 @@ export interface OverworldParts {
 }
 
 /** `data`: los datos del programa en marcha. */
-export function createOverworld(ctx: Pick<SessionContext, 'ports' | 'locale'>, data: MapProgram, { shared, calls, monLook, talk, surf }: OverworldParts = {}): Overworld & OnScreen {
+export function createOverworld(
+  ctx: Pick<SessionContext, 'ports' | 'locale'>,
+  data: MapProgram,
+  { shared, calls, monLook, talk, surf }: OverworldParts = {},
+): Overworld & OnScreen {
   const t = texts[ctx.locale];
   const memory = ctx.ports.get(MEMORY);
   const region = memory?.regions()[0]?.name;
@@ -216,12 +233,12 @@ export function createOverworld(ctx: Pick<SessionContext, 'ports' | 'locale'>, d
       const code = watch.code();
       if (!f || !code) {
         if (talk?.peer) talk.cancel();
-        return (shown = new Set()), [];
+        return ((shown = new Set()), []);
       }
       // Antes de reasignar números, para que una baja no transfiera el diálogo al siguiente.
       const target = talk?.current(f) ?? null;
       const peer = target !== null && shown.has(target) ? [...ids].find(([, id]) => id === target)?.[0] : undefined;
-      const held = peer && friends.has(peer) ? f.characters.find(c => c.id === target) : undefined;
+      const held = peer && friends.has(peer) ? f.characters.find((c) => c.id === target) : undefined;
       if (talk) {
         talk.peer = held ? peer! : null;
         if (target !== null && !held) talk.cancel();
@@ -236,7 +253,10 @@ export function createOverworld(ctx: Pick<SessionContext, 'ports' | 'locale'>, d
       if (held) wanted.set(held.id, { x: held.x, y: held.z, sprite: held.sprite, facing: FACINGS[f.player.facing ^ 1], pace: 'walk' });
       // Detrás de los amigos, sus Pokémon, si el juego está listo para dibujarlos como el tuyo: se crean después.
       const follower = code.follower;
-      const maker = follower && visible.some(([, a]) => a.follower) ? (monLook?.keep({ create: code.create, setParams: follower.setParams, redraw: follower.redraw }) ?? null) : null;
+      const maker =
+        follower && visible.some(([, a]) => a.follower)
+          ? (monLook?.keep({ create: code.create, setParams: follower.setParams, redraw: follower.redraw }) ?? null)
+          : null;
       for (const [id, { follower: mon, pace, x, y }] of visible) {
         const beside = mon && Math.abs(mon.x - x) + Math.abs(mon.y - y) <= MON_REACH;
         if (mon && beside && follower && maker) wanted.set(id + MON_AFTER, { ...mon, pace, sprite: follower.sprite(mon.species, mon.form, mon.female), mon });
@@ -254,7 +274,12 @@ export function createOverworld(ctx: Pick<SessionContext, 'ports' | 'locale'>, d
 
       // El Pokémon de Surf se borra solo con su personaje: el que no está, o es otro, ya no lo tiene.
       for (const [id, at] of mounted) if (present.get(id)?.at !== at) mounted.delete(id);
-      const unmounted = mount === null ? undefined : [...present.values()].find((c) => c.sprite === wanted.get(c.id)?.sprite && Object.values(SPRITES).some((s) => s.surf === c.sprite) && !mounted.has(c.id));
+      const unmounted =
+        mount === null
+          ? undefined
+          : [...present.values()].find(
+              (c) => c.sprite === wanted.get(c.id)?.sprite && Object.values(SPRITES).some((s) => s.surf === c.sprite) && !mounted.has(c.id),
+            );
 
       if (!caller.running()) {
         if (creating !== null && !present.has(creating)) retryAt.set(creating, frame + RETRY_FRAMES);
@@ -266,7 +291,8 @@ export function createOverworld(ctx: Pick<SessionContext, 'ports' | 'locale'>, d
         } else if (unmounted && mount !== null) {
           // Recién creado: con `sigue` a 1, el Pokémon de Surf va con él desde su casilla.
           const args = [unmounted.at, unmounted.x, unmounted.z, unmounted.facing, 1];
-          if (caller.start(f.playerTask, { func: mount, args, onlyIf: { address: idAddress(unmounted), value: unmounted.id } })) mounted.set(unmounted.id, unmounted.at);
+          if (caller.start(f.playerTask, { func: mount, args, onlyIf: { address: idAddress(unmounted), value: unmounted.id } }))
+            mounted.set(unmounted.id, unmounted.at);
         } else {
           const next = [...wanted].find(([id]) => !present.has(id) && frame >= (retryAt.get(id) ?? 0));
           if (next) {

@@ -19,8 +19,7 @@ export const isAppChannel = (ch: string) => ch.startsWith('app.');
 export function linkRoomToEngine(room: RoomLike, engine: EngineLike): Disposable {
   /** El de este motor, que se sabe cuando arranca: en él enseña a qué juega cada amigo (ADR 0075). */
   let locale: Locale | null = null;
-  const named = (peers: RoomPeer[]) =>
-    peers.map((p) => (p.game && locale ? { ...p, game: { ...p.game, label: versionName(p.game, locale) } } : p));
+  const named = (peers: RoomPeer[]) => peers.map((p) => (p.game && locale ? { ...p, game: { ...p.game, label: versionName(p.game, locale) } } : p));
   const subs = [
     engine.on('session', (m) => {
       locale = m.locale;

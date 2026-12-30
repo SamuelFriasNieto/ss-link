@@ -205,7 +205,10 @@ body {
   margin: 0;
   overflow-x: clip;
   color: var(--ink);
-  font: 500 max(15px, calc(1.35 * var(--u))) / 1.5 'Figtree', system-ui, sans-serif;
+  font:
+    500 max(15px, calc(1.35 * var(--u))) / 1.5 'Figtree',
+    system-ui,
+    sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 main {
@@ -1625,7 +1628,10 @@ footer nav a {
   border-radius: 0.35em;
   background: var(--panel);
   color: var(--text);
-  font: 0.88em ui-monospace, Consolas, monospace;
+  font:
+    0.88em ui-monospace,
+    Consolas,
+    monospace;
 }
 .table {
   overflow-x: auto;

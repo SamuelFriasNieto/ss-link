@@ -14,7 +14,10 @@ import { closeGame, play } from './play';
 
 const from = process.env.INIT_CWD ?? process.cwd();
 const HEALTHY = '--sano';
-const [romPath, savPath, outDir] = process.argv.slice(2).filter((a) => !a.startsWith('--')).map((a) => resolve(from, a));
+const [romPath, savPath, outDir] = process.argv
+  .slice(2)
+  .filter((a) => !a.startsWith('--'))
+  .map((a) => resolve(from, a));
 if (!outDir) {
   console.error('Uso: pnpm --filter @ss-link/tools aids-xy -- <rom> <copia del archivo main> <carpeta-salida>');
   process.exit(1);
@@ -36,7 +39,8 @@ const NOTICE = { x: 48, y: 252, width: 290, height: 32 };
 /** Cuánto hay escrito en él: sus píxeles blancos. */
 function ink({ rgba, width }: VideoFrame): number {
   let white = 0;
-  for (let y = NOTICE.y; y < NOTICE.y + NOTICE.height; y++) for (let x = NOTICE.x; x < NOTICE.x + NOTICE.width; x++) if (rgba[(y * width + x) * 4] > 200) white++;
+  for (let y = NOTICE.y; y < NOTICE.y + NOTICE.height; y++)
+    for (let x = NOTICE.x; x < NOTICE.x + NOTICE.width; x++) if (rgba[(y * width + x) * 4] > 200) white++;
   return white;
 }
 
@@ -90,7 +94,12 @@ async function main(): Promise<void> {
     shot('1-salvaje');
     check(care.blocked() === 'battle', 'en un combate no se cura');
   }
-  for (const [wanted, level, appears] of [['all', 1, false], ['weak', 0, false], ['weak', 1, true], ['off', 0, true]] as const) {
+  for (const [wanted, level, appears] of [
+    ['all', 1, false],
+    ['weak', 0, false],
+    ['weak', 1, true],
+    ['off', 0, true],
+  ] as const) {
     await back();
     if (level) editTeamXY(emu, (mon) => mon.level(level));
     mode = wanted;
@@ -137,9 +146,15 @@ async function main(): Promise<void> {
 
   // La cura.
   await back();
-  check(editTeamXY(emu, (mon) => mon.hurt()), 'el equipo, con un PS, envenenado y sin PP');
+  check(
+    editTeamXY(emu, (mon) => mon.hurt()),
+    'el equipo, con un PS, envenenado y sin PP',
+  );
   await run(5);
-  const pp = () => party().map((m) => `${m.hp}/${m.maxHp} PS y ${m.moves.map((move) => move.pp).join('+')} PP`).join(', ');
+  const pp = () =>
+    party()
+      .map((m) => `${m.hp}/${m.maxHp} PS y ${m.moves.map((move) => move.pp).join('+')} PP`)
+      .join(', ');
   console.log(`      antes: ${pp()}`);
   await press('X', 120);
   shot('3-herido');
@@ -147,7 +162,10 @@ async function main(): Promise<void> {
   await press('B', 90);
   check(care.heal() === 'started', 'se pide la cura');
   await run(5);
-  check(!care.healing() && care.blocked() === 'healthy' && party().every((m) => m.hp === m.maxHp && m.moves.every((move) => move.pp > 0)), `y el juego lo cura: ${pp()}`);
+  check(
+    !care.healing() && care.blocked() === 'healthy' && party().every((m) => m.hp === m.maxHp && m.moves.every((move) => move.pp > 0)),
+    `y el juego lo cura: ${pp()}`,
+  );
   await press('X', 120);
   shot('4-curado');
   await touch(SAVE, 200);
@@ -171,7 +189,12 @@ async function main(): Promise<void> {
 /** El arranque con la partida que se acaba de guardar. */
 async function reopened(): Promise<void> {
   const { care, party } = await open(savPath);
-  check(care.blocked() === 'healthy', `equipo ${care.blocked() === 'healthy' ? 'sano' : `no sano (${care.blocked()})`}: ${party().map((m) => `${m.hp}/${m.maxHp}`).join(', ')}`);
+  check(
+    care.blocked() === 'healthy',
+    `equipo ${care.blocked() === 'healthy' ? 'sano' : `no sano (${care.blocked()})`}: ${party()
+      .map((m) => `${m.hp}/${m.maxHp}`)
+      .join(', ')}`,
+  );
   closeGame();
 }
 

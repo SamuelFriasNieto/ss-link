@@ -5,7 +5,7 @@ import { rawPk6 } from '@ss-link/family-pokemon/testing';
 import type { Fingerprint } from '@ss-link/system-3ds';
 import { runArm } from '@ss-link/system-3ds/testing';
 import { Duel } from '../duo-battle/duel';
-import { EVENT_CLASS, GAME, NET, NET_FUNCTIONS, type NetFunction, ONE_FOE } from '../duo-battle/functions';
+import { DELIVER, EVENT_CLASS, GAME, NET, NET_FUNCTIONS, type NetFunction, ONE_FOE } from '../duo-battle/functions';
 import { boxAt, EVENT, type Field, SETUP } from '../duo-battle/program';
 import { program } from '../game';
 import { readField } from '../overworld/field';
@@ -29,26 +29,58 @@ const EVENT_AT = 0x0a00_0000;
 const SETUP_AT = EVENT_AT + EVENT.setup;
 const [TRAINERS, PARTIES, MONS, HEAP, BUFFER] = [0x0a01_0000, 0x0a02_0000, 0x0a03_0000, 0x0a10_0000, 0x0a20_0000];
 const BATTLE_CODE = 0x0070_0000;
+/** En la pieza del combate, la función que entrega la experiencia; y lo que recibe: el equipo que lucha y la tabla. */
+const DELIVER_AT = BATTLE_CODE + 0x400;
+const [FIGHTERS, GAINS] = [0x0a30_0000, 0x0a30_2000];
 const DELETE = 0x0042_9200;
 const FINISHED = 8;
 
-const MON = { pid: 0x18, exp: 0x10, move: 0x5a, level: 0xec, hp: 0xf0, maxHp: 0xf2 };
-interface Mon { pid: number; level: number; hp?: number; species?: number; egg?: boolean; exp?: number }
-export const mon = ({ pid, level, hp = 20, species = 653, egg = false, exp = level ** 3 }: Mon): Uint8Array =>
-  editPartyPk6(rawPk6({ species, hp, egg }), (d) => (d.setUint32(MON.pid, pid, true), d.setUint32(MON.exp, exp, true), d.setUint8(MON.level, level)))!;
+const MON = { pid: 0x18, exp: 0x10, move: 0x5a, level: 0xec, hp: 0xf0, maxHp: 0xf2, pp: 0x62 };
+interface Mon {
+  pid: number;
+  level: number;
+  hp?: number;
+  species?: number;
+  egg?: boolean;
+  exp?: number;
+  moves?: readonly number[];
+}
+export const mon = ({ pid, level, hp = 20, species = 653, egg = false, exp = level ** 3, moves }: Mon): Uint8Array =>
+  editPartyPk6(rawPk6({ species, hp, egg }), (d) => {
+    d.setUint32(MON.pid, pid, true);
+    d.setUint32(MON.exp, exp, true);
+    d.setUint8(MON.level, level);
+    d.setUint16(MON.maxHp, 20 + level, true);
+    if (moves) for (let i = 0; i < 4; i++) d.setUint16(MON.move + i * 2, moves[i] ?? 0, true);
+  })!;
 /** Con ese primer movimiento. */
 const withMove = (raw: Uint8Array, move: number) => editPartyPk6(raw, (d) => d.setUint16(MON.move, move, true))!;
-const team = (trainerClass: number, ...mons: [species: number, level: number][]): TrainerTeam => ({ trainerClass, moves: false, mons: mons.map(([species, level]) => ({ species, level, form: 0 })) });
+const team = (trainerClass: number, ...mons: [species: number, level: number][]): TrainerTeam => ({
+  trainerClass,
+  moves: false,
+  mons: mons.map(([species, level]) => ({ species, level, form: 0 })),
+});
 /**
  * El 1 lleva uno solo; el 2, tres; el 3 y el 4, dos; el 5, de la clase del 1, tiene uno que prestarle. El 573, el 438 y el 324
  * son los de Beni, un jefe: del último, a este le tocan dos. El 269 es Malva, del Alto Mando.
  */
-const TEAMS: (TrainerTeam | null)[] = Object.assign([null, team(1, [504, 10]), team(2, [504, 11], [505, 12], [506, 13]), team(3, [504, 9], [505, 9]), team(3, [504, 8], [505, 8]), team(1, [519, 10])], {
-  573: { ...team(4, [341, 7]), moves: true }, 438: team(4, [341, 16]), 324: team(4, [663, 48], [407, 49], [342, 52]),
-  269: team(5, [668, 63], [324, 63]),
-});
+const TEAMS: (TrainerTeam | null)[] = Object.assign(
+  [null, team(1, [504, 10]), team(2, [504, 11], [505, 12], [506, 13]), team(3, [504, 9], [505, 9]), team(3, [504, 8], [505, 8]), team(1, [519, 10])],
+  {
+    573: { ...team(4, [341, 7]), moves: true },
+    438: team(4, [341, 16]),
+    324: team(4, [663, 48], [407, 49], [342, 52]),
+    269: team(5, [668, 63], [324, 63]),
+  },
+);
 /** Los movimientos: los propios de un entrenador, los de su nivel al nacer, y los de su nivel cuando se le vuelven a poner. */
 export const MOVES = { own: 1, born: 2, relearned: 3 };
+/** Lo que aprende cualquiera, y a qué nivel. */
+export const LEARNS = [
+  { level: 9, id: 510 },
+  { level: 10, id: 154 },
+  { level: 12, id: 281 },
+];
 /** Lo que paga cada entrenador por nivel de su último Pokémon. */
 const RATE = 10;
 
@@ -66,6 +98,8 @@ export class FakeDuo extends FakeMap {
   canCheckpoint = true;
   /** Los Pokémon que ha creado y aún no ha borrado. */
   created = 0;
+  /** El tope de nivel de este jugador. */
+  cap: number | null = null;
   /** Cuántos sube la función del juego antes de dejar de hacer su trabajo. */
   raises = Infinity;
 
@@ -73,7 +107,11 @@ export class FakeDuo extends FakeMap {
     super();
     this.party(mons);
     this.put(GAME_DATA + program.story.blocks.misc.memory, new Uint8Array(0x100));
-    for (const [prints, places] of [[NET, NET_AT], [GAME, GAME_AT], [{ create: EVENT_CLASS.print }, { create: CREATE }]] as [Record<string, Fingerprint>, Record<string, number>][])
+    for (const [prints, places] of [
+      [NET, NET_AT],
+      [GAME, GAME_AT],
+      [{ create: EVENT_CLASS.print }, { create: CREATE }],
+    ] as [Record<string, Fingerprint>, Record<string, number>][])
       for (const [name, print] of Object.entries(prints)) print.forEach(({ value }, i) => this.w32(places[name] + i * 4, value));
     this.w32(CREATE + EVENT_CLASS.table, 0xe59f_0000); // ldr r0, [pc]
     this.w32(CREATE + EVENT_CLASS.table + 8, CLASS);
@@ -83,6 +121,9 @@ export class FakeDuo extends FakeMap {
     this.put(EVENT_AT, new Uint8Array(0x1000));
     this.put(BUFFER, new Uint8Array(0x1000));
     Object.values(ONE_FOE).forEach(({ print }, i) => print.forEach(({ value }, j) => this.w32(BATTLE_CODE + i * 0x100 + j * 4, value)));
+
+    DELIVER.forEach(({ value }, i) => this.w32(DELIVER_AT + i * 4, value));
+    for (const at of [FIGHTERS, FIGHTERS + 0x1000, GAINS]) this.put(at, new Uint8Array(0x1000));
 
     const { calls } = this;
     calls.set(ONE, () => 1);
@@ -97,14 +138,35 @@ export class FakeDuo extends FakeMap {
     calls.set(GAME_AT.againstTwo, (r) => this.against(r[2], r[3], this.r32(r[13] + 4)));
     calls.set(GAME_AT.clearMon, ([where]) => this.put(this.r32(where + 4), new Uint8Array(232)));
     calls.set(GAME_AT.addLevels, ([where, levels]) => {
-      if (this.raises-- > 0) this.edit(where, (d) => (d.setUint8(MON.level, d.getUint8(MON.level) + levels), d.setUint16(MON.maxHp, 90, true)));
+      if (this.raises-- > 0)
+        this.edit(where, (d) => {
+          const level = d.getUint8(MON.level) + levels;
+          d.setUint8(MON.level, level);
+          d.setUint32(MON.exp, level ** 3, true);
+          d.setUint16(MON.maxHp, 90, true);
+        });
     });
+    // Su nivel sale de la experiencia, y sus PS máximos, del nivel: los que tiene suben lo mismo, aunque esté debilitado.
+    calls.set(GAME_AT.setExp, ([where, exp]) =>
+      this.edit(where, (d) => {
+        const level = Math.floor(Math.cbrt(exp) + 1e-9);
+        d.setUint32(MON.exp, exp, true);
+        d.setUint8(MON.level, level);
+        d.setUint16(MON.hp, d.getUint16(MON.hp, true) + 20 + level - d.getUint16(MON.maxHp, true), true);
+        d.setUint16(MON.maxHp, 20 + level, true);
+      }),
+    );
+    calls.set(GAME_AT.setMove, ([where, slot, move]) => this.edit(where, (d) => (d.setUint16(MON.move + slot * 2, move, true), d.setUint8(MON.pp + slot, 15))));
     calls.set(GAME_AT.levelMoves, ([where]) => this.edit(where, (d) => d.setUint16(MON.move, MOVES.relearned, true)));
     this.w32(version.pokemonClass + 8, DELETE);
     calls.set(DELETE, () => void this.created--);
     calls.set(GAME_AT.newMon, ([where, , data]) => {
       this.created++;
-      this.object(where, this.reserve(0x200), withMove(mon({ pid: this.r32(data + 0x10), species: this.r16(data + 0x18), level: this.r16(data + 0x1c) }), MOVES.born));
+      this.object(
+        where,
+        this.reserve(0x200),
+        withMove(mon({ pid: this.r32(data + 0x10), species: this.r16(data + 0x18), level: this.r16(data + 0x1c) }), MOVES.born),
+      );
       return where;
     });
     calls.set(GAME_AT.addMon, ([party, one]) => {
@@ -122,8 +184,12 @@ export class FakeDuo extends FakeMap {
     };
     const game = { memory: this.memory, region: 'main', version, texts: texts.es };
     this.duel = new Duel(game, {
-      now: () => this.now, end: () => BLOCK, trainers: async () => ({ teams: TEAMS, previous: new Map() }),
+      now: () => this.now,
+      end: () => BLOCK,
+      trainers: async () => ({ teams: TEAMS, previous: new Map() }),
       field: () => (typeof started(game) === 'number' ? readField(game) : null),
+      cap: () => this.cap,
+      learns: async () => LEARNS,
     });
   }
 
@@ -175,8 +241,16 @@ export class FakeDuo extends FakeMap {
       this.put(trainer + 0x17, [RATE]);
       this.w32(trainer + 0x28, trainer + 0x40);
       this.w32(trainer + 0x44, trainer + 0x60);
-      this.put(trainer + 0x60, [...`T${id}\0`].flatMap((c) => [c.charCodeAt(0), 0]));
-      this.fill(seat, TEAMS[id]!.mons.map((m, slot) => withMove(mon({ pid: 100 * id + slot, level: m.level, species: m.species }), TEAMS[id]!.moves ? MOVES.own : MOVES.born)));
+      this.put(
+        trainer + 0x60,
+        [...`T${id}\0`].flatMap((c) => [c.charCodeAt(0), 0]),
+      );
+      this.fill(
+        seat,
+        TEAMS[id]!.mons.map((m, slot) =>
+          withMove(mon({ pid: 100 * id + slot, level: m.level, species: m.species }), TEAMS[id]!.moves ? MOVES.own : MOVES.born),
+        ),
+      );
     });
   }
   private createEvent(first: number, second: number): number {
@@ -191,7 +265,10 @@ export class FakeDuo extends FakeMap {
   /** Un entrenador, o dos, retan al jugador. `script`: lo abre un guion, que sigue después. */
   challenge(first: number, second = 0, { rule = second ? 1 : 0, canLose = 0, marks = 0, foe = 1, script = 0 } = {}): void {
     this.createEvent(first, second);
-    this.put(SETUP_AT + SETUP.scene, Array.from({ length: 24 }, (_, i) => i + 1));
+    this.put(
+      SETUP_AT + SETUP.scene,
+      Array.from({ length: 24 }, (_, i) => i + 1),
+    );
     this.put(SETUP_AT, [foe, rule]);
     this.w32(SETUP_AT + SETUP.marks, marks);
     this.put(EVENT_AT + EVENT.canLose, [canLose]);
@@ -207,7 +284,7 @@ export class FakeDuo extends FakeMap {
     if (step === 0) {
       this.modules('DllBattle');
       this.w32(0x006a_5300, BATTLE_CODE);
-      this.w32(0x006a_5304, 0x400);
+      this.w32(0x006a_5304, 0x500);
       this.w32(event + 0x300, 0);
       return go(1);
     }
@@ -254,8 +331,30 @@ export class FakeDuo extends FakeMap {
       this.net('send', [0, BUFFER, 4, 1]);
       this.w32(stage, 2);
     } else if (now === 2) {
-      while (this.net('receive', [0, BUFFER + 0x10, BUFFER + 0x20, 4], [1, BUFFER + 0x14])) this.heard.push([this.r32(BUFFER + 0x10), [...this.bytes(BUFFER + 0x20, this.r16(BUFFER + 0x14))]]);
+      while (this.net('receive', [0, BUFFER + 0x10, BUFFER + 0x20, 4], [1, BUFFER + 0x14]))
+        this.heard.push([this.r32(BUFFER + 0x10), [...this.bytes(BUFFER + 0x20, this.r16(BUFFER + 0x14))]]);
     }
+  }
+
+  /**
+   * Cae un rival: el juego entrega la experiencia a los de este jugador, cada uno por su sitio en el equipo, en el orden en que
+   * estén en el campo. Devuelve lo que contesta la función: 0 si no ha dado nada.
+   */
+  defeat(...gains: { slot: number; exp: number; evs?: number[] }[]): number {
+    const seat = this.setupByte(SETUP.seat);
+    gains.forEach(({ slot, exp, evs = [0, 0, 0, 0, 0, 0] }, i) => {
+      const fighter = FIGHTERS + 0x100 + i * 0x200;
+      this.w32(FIGHTERS + i * 4, fighter);
+      this.put(fighter + 0x19, [seat * 3 + slot]); // de seis en seis: los del compañero, desde el 6
+      this.w32(GAINS + i * 20, exp);
+      evs.forEach((n, k) => this.w16(GAINS + i * 20 + 4 + k * 2, n));
+    });
+    this.put(FIGHTERS + program.partyCount, [gains.length]);
+    const r = new Uint32Array(16);
+    r.set([0, FIGHTERS, GAINS]);
+    r[13] = STACK;
+    runArm({ r, load32: this.r32, store32: this.w32, calls: this.calls }, DELIVER_AT, { maxSteps: 4000 });
+    return r[0];
   }
 
   /** El combate acaba así, y su equipo, así. */
@@ -275,7 +374,7 @@ export class FakeDuo extends FakeMap {
   setBox = (field: Field, value: number) => this.w32(boxAt(field), value);
   battleWord = (piece: keyof typeof ONE_FOE) => this.r32(BATTLE_CODE + Object.keys(ONE_FOE).indexOf(piece) * 0x100 + ONE_FOE[piece].at);
   /** Otra versión de la pieza del combate. */
-  otherBattle = () => this.put(BATTLE_CODE, new Uint8Array(0x400));
+  otherBattle = () => this.put(BATTLE_CODE, new Uint8Array(0x500));
   /** Las funciones de la conexión son las del juego. */
   clean = () => NET_FUNCTIONS.every((name) => NET[name].every(({ value }, i) => this.r32(NET_AT[name] + i * 4) === value));
 

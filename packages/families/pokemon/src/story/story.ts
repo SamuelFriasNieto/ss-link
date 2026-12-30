@@ -80,14 +80,22 @@ const bossOf = (b: KnownBoss): StoryBoss => ({ key: b.key, name: b.name });
 const beatenIn = (save: StoryReading, b: KnownBoss) => holds(save, b.badge ? { badge: b.badge.bit } : b.done!);
 
 /** Los cambios que le tocan a esta partida: los pasos que le falten, lo del jefe y lo de su juego. */
-const changesFor = (save: StorySave, b: Boss): Changes[] =>
-  [...(b.steps ?? []).filter((step) => !holds(save, step.unless) && (!step.when || holds(save, step.when))), b, b.editions?.[save.edition()!] ?? {}];
-const newItems = (save: StorySave, b: Boss) => changesFor(save, b).flatMap((c) => c.items ?? []).filter(({ item }) => !save.hasItem(item));
+const changesFor = (save: StorySave, b: Boss): Changes[] => [
+  ...(b.steps ?? []).filter((step) => !holds(save, step.unless) && (!step.when || holds(save, step.when))),
+  b,
+  b.editions?.[save.edition()!] ?? {},
+];
+const newItems = (save: StorySave, b: Boss) =>
+  changesFor(save, b)
+    .flatMap((c) => c.items ?? [])
+    .filter(({ item }) => !save.hasItem(item));
 
 /** ¿Se le puede dar ya? Los objetos clave y las MO tienen que caber: sin ellos, la historia se atascaría. */
 const readyIn = (save: StorySave, b: Boss, map: number | null) =>
   save.bagLooksRight() &&
-  (b.ready ?? []).every((c) => holds(save, c)) && !(map !== null && b.awayFrom.includes(map)) && save.fitsItems(newItems(save, b).map((i) => i.item));
+  (b.ready ?? []).every((c) => holds(save, c)) &&
+  !(map !== null && b.awayFrom.includes(map)) &&
+  save.fitsItems(newItems(save, b).map((i) => i.item));
 
 function apply(save: StorySave, c: Changes): void {
   for (const f of c.set ?? []) save.setFlag(f);
@@ -130,7 +138,10 @@ export interface ReadableGame {
 }
 
 /** La mitad de `Story` que solo lee: de quién es la partida y qué ha vencido, en marcha y en lo guardado. */
-export function storyReader({ bosses, trainers: shared }: { bosses: readonly KnownBoss[]; trainers: ReadonlySet<number> }, game: ReadableGame): Pick<Story, 'run' | 'beaten' | 'trainers' | 'saved'> {
+export function storyReader(
+  { bosses, trainers: shared }: { bosses: readonly KnownBoss[]; trainers: ReadonlySet<number> },
+  game: ReadableGame,
+): Pick<Story, 'run' | 'beaten' | 'trainers' | 'saved'> {
   const trainersIn = (save: StoryReading) => [...shared].filter((t) => save.hasBeaten(t));
   const bossesIn = (save: StoryReading) => bosses.filter((b) => beatenIn(save, b)).map(bossOf);
   const reading = <T>(read: (save: StoryReading) => T): T | Unavailable => {

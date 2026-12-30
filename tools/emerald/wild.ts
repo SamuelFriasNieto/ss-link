@@ -6,19 +6,22 @@ import { isUnavailable } from '@ss-link/core';
 import { BATTLE, internalSpecies3, type PartyMon, POSITION, speciesName, WILD_ENCOUNTERS, type WildGroup } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { spawn } from 'node:child_process';
-import { readFileSync } from 'node:fs';
 import { cpus } from 'node:os';
-import { join } from 'node:path';
-import { emeraldPlay, emeraldWild as AT, setEmeraldTeam } from '../engines';
-import { check, openGame, ready } from './game';
-import { Player, type Tile } from './player';
+import { emeraldWild as AT, setEmeraldTeam } from '../engines';
+import { check, ready } from './game';
+import type { Tile } from './player';
+import { half, openSave } from './travel';
 
 const [ROUTE_102, ROUTE_119, GRANITE_CAVE, ALTERING_CAVE, PIKE_ROOM, PYRAMID_FLOOR] = [0x0011, 0x0022, 0x1807, 0x186a, 0x1a27, 0x1a1a];
 const [LATIOS, SEEDOT, FEEBAS] = [381, 273, 349];
 const TEAM: PartyMon[] = [partyMon({ pid: 0x222, species: 260, nickname: 'PRUEBA', level: 60, hp: 400, maxHp: 400 })];
 /** El lado de una casilla desde el que se mira. */
-const SIDES = [['UP', 0, 1], ['DOWN', 0, -1], ['LEFT', 1, 0], ['RIGHT', -1, 0]] as const;
-const half = (...values: number[]) => new Uint8Array(Uint16Array.from(values).buffer);
+const SIDES = [
+  ['UP', 0, 1],
+  ['DOWN', 0, -1],
+  ['LEFT', 1, 0],
+  ['RIGHT', -1, 0],
+] as const;
 
 interface Case {
   map: number;
@@ -40,9 +43,18 @@ interface Case {
 
 const CASES: Record<string, Case> = {
   ruta: { map: ROUTE_102, method: 'grass', meetings: 15 },
-  brote: { map: ROUTE_102, method: 'grass', meetings: 15, must: SEEDOT, save: (write) => (write(AT.outbreak, new Uint8Array([...half(internalSpecies3(SEEDOT)!), 17, 0, 3, 0, 0, 0, ...half(117, 106, 73, 0), 0, 50, ...half(5)]))) },
+  brote: {
+    map: ROUTE_102,
+    method: 'grass',
+    meetings: 15,
+    must: SEEDOT,
+    save: (write) => write(AT.outbreak, new Uint8Array([...half(internalSpecies3(SEEDOT)!), 17, 0, 3, 0, 0, 0, ...half(117, 106, 73, 0), 0, 50, ...half(5)])),
+  },
   errante: {
-    map: ROUTE_102, method: 'grass', meetings: 25, must: LATIOS,
+    map: ROUTE_102,
+    method: 'grass',
+    meetings: 25,
+    must: LATIOS,
     save: (write) => write(AT.roamer, new Uint8Array([0, 0, 0, 0, 1, 2, 3, 4, ...half(internalSpecies3(LATIOS)!, 100), 40, 0, 0, 0, 0, 0, 0, 1])),
     here: (write) => write(AT.roamerMap, Uint8Array.of(0, 17)),
   },
@@ -62,36 +74,12 @@ const ENOUGH = 3;
 
 async function meet(name: string, romPath: string, outDir: string): Promise<void> {
   const { map, door, at: entrance, method, meetings, must, spot, save, here } = CASES[name];
-  const game = await openGame(romPath, outDir);
+  const { game, player, view, u32, write, inSave, arrive, go } = await openSave(romPath, outDir, 'hierba.sav');
   const { emu } = game;
-  emu.writeSaveRam(new Uint8Array(readFileSync(join(outDir, 'hierba.sav'))));
   const [battle, position, wild] = [game.capability(BATTLE), game.capability(POSITION), game.capability(WILD_ENCOUNTERS)];
-  const player = new Player(emu);
-  const view = (address: number, length: number) => {
-    const raw = emu.read('main', { address, length })!.raw;
-    return new DataView(raw.buffer, raw.byteOffset, length);
-  };
-  const u32 = (address: number) => view(address, 4).getUint32(0, true);
-  const write = (address: number, bytes: Uint8Array) => check(`escribir en 0x${address.toString(16)}`, emu.write('main', address, bytes));
-  const inSave = (at: number, bytes: Uint8Array) => write(u32(emeraldPlay.block) + at, bytes);
   const foe = () => {
     const now = battle.read();
     return isUnavailable(now) ? null : (now.foes[0]?.mons[0] ?? null);
-  };
-  const arrive = (to: number) => {
-    player.until(`el mapa ${to}`, () => player.place.map === to && u32(emeraldPlay.header) !== 0, ['A', 'START'], 8_000);
-    player.run(200);
-  };
-  /** Guarda para seguir en otro sitio y reinicia, con los cuatro botones del propio juego. */
-  const go = (to: number, at?: Tile) => {
-    const flags = u32(AT.block2) + AT.elsewhere.at;
-    write(flags, Uint8Array.of(view(flags, 1).getUint8(0) | AT.elsewhere.bit));
-    inSave(AT.destination, new Uint8Array([to >> 8, to & 0xff, at ? 0xff : 0, 0, ...half(at?.x ?? 0, at?.y ?? 0)]));
-    player.save();
-    player.run(10, 'A', 'B', 'START', 'SELECT');
-    player.until('el reinicio', () => u32(emeraldPlay.header) === 0, [], 600);
-    arrive(to);
-    player.until('el mapa libre', () => player.onField, ['B'], 2_000);
   };
   /** Los que dice el motor, cuando ya ha leído la ROM. */
   const groups = async (): Promise<WildGroup[]> => {
@@ -131,7 +119,9 @@ async function meet(name: string, romPath: string, outDir: string): Promise<void
     const at = ready(position.read());
     game.shot(`salvajes-${name}`);
     check(`está en el mapa ${at.mapId}`, at.mapId === map);
-    const mine = said.filter((g) => (method === 'rod' ? g.method === 'old-rod' || g.method === 'any-rod' : g.method === method) && g.active !== false && g.variant !== 'event');
+    const mine = said.filter(
+      (g) => (method === 'rod' ? g.method === 'old-rod' || g.method === 'any-rod' : g.method === method) && g.active !== false && g.variant !== 'event',
+    );
     check('el motor no da nada para este método', mine.length > 0);
 
     if (method === 'grass' && map === ROUTE_102) player.toGrass();
@@ -139,7 +129,12 @@ async function meet(name: string, romPath: string, outDir: string): Promise<void
     let [there, back] = ['LEFT', 'RIGHT'];
     if (method !== 'rod' && map !== ROUTE_102) {
       const start = emu.saveState()!;
-      const ways = [['UP', 'DOWN'], ['DOWN', 'UP'], ['LEFT', 'RIGHT'], ['RIGHT', 'LEFT']];
+      const ways = [
+        ['UP', 'DOWN'],
+        ['DOWN', 'UP'],
+        ['LEFT', 'RIGHT'],
+        ['RIGHT', 'LEFT'],
+      ];
       const way = ways.find(([forth]) => {
         emu.loadState(start);
         const from = player.place;
@@ -165,7 +160,8 @@ async function meet(name: string, romPath: string, outDir: string): Promise<void
       // Al aparecer mira hacia abajo: pulsar hacia donde ya se mira es andar.
       if (look !== 'DOWN') player.run(4, look);
       player.run(16);
-      const tasks = () => Array.from({ length: AT.tasks.count }, (_, i) => view(AT.tasks.at + i * AT.tasks.size, AT.tasks.size)).filter((t) => t.getUint8(AT.tasks.active));
+      const tasks = () =>
+        Array.from({ length: AT.tasks.count }, (_, i) => view(AT.tasks.at + i * AT.tasks.size, AT.tasks.size)).filter((t) => t.getUint8(AT.tasks.active));
       const before = new Set(tasks().map((t) => t.getUint32(0, true)));
       player.run(6, 'SELECT');
       for (let i = 0, idle = 0; i < 1_200 && idle < 60 && !met(); i++) {
@@ -178,7 +174,8 @@ async function meet(name: string, romPath: string, outDir: string): Promise<void
       }
     };
     for (let i = 1, count = 0; count < meetings && !(must !== undefined && count >= ENOUGH && seen.has(speciesName(must))); i++) {
-      if (i > meetings * TRIES) throw new Error(`En ${JSON.stringify(player.place)}, mirando a ${look}: solo ${count} encuentros en ${i} intentos y ${player.frames} fotogramas`);
+      if (i > meetings * TRIES)
+        throw new Error(`En ${JSON.stringify(player.place)}, mirando a ${look}: solo ${count} encuentros en ${i} intentos y ${player.frames} fotogramas`);
       emu.loadState(base);
       player.run(i * 7);
       if (method === 'rod') cast();
@@ -188,12 +185,20 @@ async function meet(name: string, romPath: string, outDir: string): Promise<void
       count++;
       const { species, level } = mon;
       const known = mine.some((g) => g.mons.some((m) => m.species === species && level >= m.min && level <= m.max));
-      check(`ha salido ${speciesName(species)} al ${level}, y el motor dice ${mine.flatMap((g) => g.mons).map((m) => `${speciesName(m.species)} ${m.min}-${m.max}`).join(', ')}`, known);
+      check(
+        `ha salido ${speciesName(species)} al ${level}, y el motor dice ${mine
+          .flatMap((g) => g.mons)
+          .map((m) => `${speciesName(m.species)} ${m.min}-${m.max}`)
+          .join(', ')}`,
+        known,
+      );
       check('Feebas fuera de sus casillas', species !== FEEBAS || typeof spot === 'number');
       seen.set(speciesName(species), (seen.get(speciesName(species)) ?? 0) + 1);
     }
     check(`no ha salido ${must && speciesName(must)}`, must === undefined || seen.has(speciesName(must)));
-    console.log(`${name} (${player.frames} fotogramas): ${[...seen].map(([species, n]) => `${species} ${n}`).join(', ')} · el motor: ${mine.flatMap((g) => g.mons.map((m) => `${speciesName(m.species)} ${m.chance} %${g.rate ? ` de ${g.rate} %` : ''}`)).join(', ')}`);
+    console.log(
+      `${name} (${player.frames} fotogramas): ${[...seen].map(([species, n]) => `${species} ${n}`).join(', ')} · el motor: ${mine.flatMap((g) => g.mons.map((m) => `${speciesName(m.species)} ${m.chance} %${g.rate ? ` de ${g.rate} %` : ''}`)).join(', ')}`,
+    );
   } catch (err) {
     game.shot(`parado-${name}`);
     throw new Error(`${name}: ${(err as Error).message}. Mira parado-${name}.png`, { cause: err });
@@ -219,8 +224,11 @@ export async function checkWild(romPath: string, outDir: string, names = Object.
 
 if (require.main === module) {
   const [romPath, outDir, flag, ...names] = process.argv.slice(2);
-  (flag === '--caso' ? meet(names[0], romPath, outDir) : checkWild(romPath, outDir, flag ? [flag, ...names] : undefined)).then(() => process.exit(0), (err: Error) => {
-    console.error(err.message);
-    process.exit(1);
-  });
+  (flag === '--caso' ? meet(names[0], romPath, outDir) : checkWild(romPath, outDir, flag ? [flag, ...names] : undefined)).then(
+    () => process.exit(0),
+    (err: Error) => {
+      console.error(err.message);
+      process.exit(1);
+    },
+  );
 }

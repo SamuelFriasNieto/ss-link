@@ -37,7 +37,15 @@ function WildMoves({ locale, mon, learnsets, names }: Required<Pick<MonFactsProp
  * La ficha de un Pokémon siempre abierta en la columna (el salvaje en combate): lo que decide si merece la pena, a la vista
  * (movimientos, naturaleza, habilidad, IVs), y lo demás, plegado. `hidden` quita lo que no se debe enseñar.
  */
-export function MonSheet({ locale, mon, hidden = [], names = gameNames(), evYield: gives, level, learnsets }: { level: number; learnsets: LearnsetChannel } & MonFactsProps) {
+export function MonSheet({
+  locale,
+  mon,
+  hidden = [],
+  names = gameNames(),
+  evYield: gives,
+  level,
+  learnsets,
+}: { level: number; learnsets: LearnsetChannel } & MonFactsProps) {
   const t = texts[locale];
   const shows = (f: MonField) => !hidden.includes(f);
   return (

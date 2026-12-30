@@ -14,7 +14,10 @@ import { closeGame, play } from '../n3ds/play';
 /** Con esto delante, solo abre la partida y dice qué hay vencido en ella. */
 export const LIST_ONLY = '--listar';
 /** En el menú, en la pantalla de abajo. */
-const [SAVE, BAG] = [[60, 180], [60, 120]] as const;
+const [SAVE, BAG] = [
+  [60, 180],
+  [60, 120],
+] as const;
 /** En la bolsa, los bolsillos: del de los objetos al de las bayas. */
 const POCKETS = { objetos: [17, 20], medicinas: [49, 20], mt: [81, 20], bayas: [113, 20], clave: [145, 20] } as const;
 /** Un entrenador corriente, de la Ruta 3. */
@@ -56,7 +59,11 @@ function reopened(rom: string, saved: Uint8Array, dir: string): Promise<string> 
   const copy = join(dir, 'guardada.main');
   writeFileSync(copy, saved);
   const args = [...process.execArgv, join(__dirname, 'cli.ts'), LIST_ONLY, rom, copy];
-  return new Promise((done) => execFile(process.execPath, args, { encoding: 'utf8' }, (_, stdout, stderr) => done(/^vencido: (.*)$/m.exec(stdout)?.[1] ?? `no se ha podido abrir: ${stderr.trim()}`)));
+  return new Promise((done) =>
+    execFile(process.execPath, args, { encoding: 'utf8' }, (_, stdout, stderr) =>
+      done(/^vencido: (.*)$/m.exec(stdout)?.[1] ?? `no se ha podido abrir: ${stderr.trim()}`),
+    ),
+  );
 }
 
 /** True si todo está bien. `only`: esos jefes; sin ninguno, todos. `shots`: dónde dejar las capturas. */
@@ -113,7 +120,10 @@ export async function storyXY(rom: string, sav: string, only: readonly string[],
     const file = emu.saveRam()!.slice();
     await tell(true);
     const after = now();
-    check(bosses.every((b) => after.split(/[; ]/).includes(b.key)) && story.catchUp(bosses.map((b) => b.key)).length === 0, 'quedan todos vencidos, y pedirlos otra vez no da nada');
+    check(
+      bosses.every((b) => after.split(/[; ]/).includes(b.key)) && story.catchUp(bosses.map((b) => b.key)).length === 0,
+      'quedan todos vencidos, y pedirlos otra vez no da nada',
+    );
     check(Buffer.compare(file, emu.saveRam()!) === 0 || saved() !== after, 'sin guardar, lo guardado no los tiene');
     const waiting = story.pending!();
     const doors = bosses.filter((b) => b.exit).length;
@@ -124,7 +134,9 @@ export async function storyXY(rom: string, sav: string, only: readonly string[],
 
     const changes = compareSaves(without, given, bosses);
     const wrong = changes.filter((c) => !c.expected);
-    console.log(`      en la partida guardada cambian ${changes.length} cosas${bosses.length > 3 ? '' : `:${changes.map((c) => `\n        ${c.what}`).join('')}`}`);
+    console.log(
+      `      en la partida guardada cambian ${changes.length} cosas${bosses.length > 3 ? '' : `:${changes.map((c) => `\n        ${c.what}`).join('')}`}`,
+    );
     for (const c of wrong) console.log(`      ! ${c.what}`);
     check(changes.length > 0 && wrong.length === 0, 'solo cambia lo que dan los jefes');
 

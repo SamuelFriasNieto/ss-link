@@ -16,12 +16,16 @@ export function readSlots3(view: MemoryView, addr: number, before: readonly (Par
     const at = addr + i * PK3_PARTY_SIZE;
     const raw = view.bytes(at, PK3_PARTY_SIZE)!;
     const pid = view.u32(at);
-    return decodePartyPk3(raw) ?? (isBadEgg3(raw) ? null : [before[i], ...before].find((m) => m?.pid === pid) ?? null);
+    return decodePartyPk3(raw) ?? (isBadEgg3(raw) ? null : ([before[i], ...before].find((m) => m?.pid === pid) ?? null));
   });
 }
 
 /** Los `count` primeros, sin los que no se leen. El juego guarda la cantidad en otro sitio, así que la da el motor. Null si es imposible. */
 export function readParty3(view: MemoryView, addr: number, count: number, before: readonly PartyMon3[] = []): PartyMon3[] | null {
   if (!Number.isInteger(count) || count < 0 || count > CAPACITY) return null;
-  return readSlots3(view, addr, before)?.slice(0, count).filter((m) => m !== null) ?? null;
+  return (
+    readSlots3(view, addr, before)
+      ?.slice(0, count)
+      .filter((m) => m !== null) ?? null
+  );
 }

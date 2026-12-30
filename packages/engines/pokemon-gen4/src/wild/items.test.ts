@@ -12,7 +12,10 @@ function personal(common: number, rare: number, length = 44): Uint8Array {
 
 describe('parseHeldItems', () => {
   test('el del 50 % y el del 5 %', () => {
-    expect(parseHeldItems(personal(155, 156))).toEqual([{ item: 155, chance: 50 }, { item: 156, chance: 5 }]);
+    expect(parseHeldItems(personal(155, 156))).toEqual([
+      { item: 155, chance: 50 },
+      { item: 156, chance: 5 },
+    ]);
   });
   test('solo uno de los dos', () => {
     expect(parseHeldItems(personal(0, 156))).toEqual([{ item: 156, chance: 5 }]);

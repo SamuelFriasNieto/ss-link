@@ -62,7 +62,8 @@ export function groundItem(file: Uint8Array, index: number): GivenItem | null {
 }
 
 /** La marca que se dice detrás del objeto y la cantidad, o null si no se dice. */
-const flagAfter = (u16: (at: number) => number, pair: number) => (u16(pair + PAIR) === SET.value && u16(pair + PAIR + 2) === GIVEN_FLAG ? u16(pair + PAIR + 4) : null);
+const flagAfter = (u16: (at: number) => number, pair: number) =>
+  u16(pair + PAIR) === SET.value && u16(pair + PAIR + 2) === GIVEN_FLAG ? u16(pair + PAIR + 4) : null;
 
 /** El oculto número `index`, del suyo, con su marca. */
 export function hiddenItem(file: Uint8Array, index: number): FlaggedItem | null {

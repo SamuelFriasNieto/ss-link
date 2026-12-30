@@ -6,7 +6,7 @@ import type { ItemPanelMessage, ItemsMsg } from '../messages';
 import { type Texts, texts } from '../texts';
 
 /** En el orden en que se enseñan. Las que no están (de un juego que esta versión aún no conoce, ADR 0067) van juntas, al final. */
-const KINDS = Object.keys({ ball: 0, hidden: 0, gift: 0 } satisfies Record<MapItemKind, 0>) as MapItemKind[];
+const KINDS = Object.keys({ ball: 0, hidden: 0, gift: 0, berry: 0 } satisfies Record<MapItemKind, 0>) as MapItemKind[];
 
 /** Dónde se recuerda si se dice qué es cada oculto. De fábrica no, para no destripar. */
 export const NAME_HIDDEN_STORAGE_KEY = 'sslink.nameHidden';
@@ -33,7 +33,7 @@ const steps = (item: MapItem, at: Tile | null) => {
 };
 
 function whereIs(locale: Locale, t: Texts, item: MapItem, at: Tile | null): string {
-  if (item.taken) return t.taken;
+  if (item.taken) return item.kind === 'berry' ? t.noBerries : t.taken;
   const tile = tileOf(item);
   if (!tile) return item.kind === 'gift' ? t.gift : '';
   return at ? wayTo(locale, at, tile) : '';
@@ -47,7 +47,7 @@ const inOrder = (items: MapItem[], at: Tile | null) =>
   items.toSorted((a, b) => Number(a.taken) - Number(b.taken) || (steps(a, at) ?? Number.MAX_SAFE_INTEGER) - (steps(b, at) ?? Number.MAX_SAFE_INTEGER));
 
 /**
- * Los objetos que se pueden conseguir en el mapa donde está el jugador: en el suelo, ocultos y regalados, con hacia dónde y a
+ * Los objetos que se pueden conseguir en el mapa donde está el jugador: en el suelo, ocultos, regalados y las bayas, con hacia dónde y a
  * cuántos pasos están, y los que ya tiene tachados. A la vista, solo los más cercanos de los que quedan; la lista entera, plegada. Sin objetos en el mapa, no
  * pinta nada.
  */
@@ -77,7 +77,8 @@ export function ItemPanel({ channel, locale, shows }: { channel: UiChannel<ItemP
   ].filter((g) => g.own.length > 0);
   const hiddenName = (i: MapItem) => i.kind === 'hidden' && !i.taken && !nameHidden;
   const left = inOrder(items, at).filter((i) => !i.taken);
-  const near = left.filter((i) => steps(i, at) !== null).slice(0, NEAR);
+  // Las bayas vuelven a crecer: ahí taparían lo que se consigue una sola vez.
+  const near = left.filter((i) => i.kind !== 'berry' && steps(i, at) !== null).slice(0, NEAR);
   const details = (
     <>
       {groups.map(({ name, own }) => (

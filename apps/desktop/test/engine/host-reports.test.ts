@@ -9,7 +9,14 @@ afterEach(() => vi.restoreAllMocks());
 const load = (s: ReturnType<typeof setup>) => s.host.handle({ t: 'load', romPath: PATH });
 
 test('cuenta cada funcionalidad que no está en este juego', async () => {
-  const feature = (id: string, requiresPorts: { id: string }[] = []) => ({ kind: 'feature' as const, id, name: id, requires: [], requiresPorts, activate: () => noop });
+  const feature = (id: string, requiresPorts: { id: string }[] = []) => ({
+    kind: 'feature' as const,
+    id,
+    name: id,
+    requires: [],
+    requiresPorts,
+    activate: () => noop,
+  });
   const s = setup({ features: [feature('esta'), feature('falta', [{ id: 'ninguno' }])] });
   await load(s);
   expect(s.problems).toEqual([['feature_unavailable', { feature: 'falta' }]]);

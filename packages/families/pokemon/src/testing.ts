@@ -11,7 +11,18 @@ const flat = (n: number): StatSet => ({ hp: n, atk: n, def: n, spa: n, spd: n, s
  * pasa una `nature` que no es la del PID (en Gen 4 se descodifica siempre del PID).
  */
 export function partyMon(m: Pick<PartyMon, 'pid' | 'species' | 'nickname' | 'level' | 'hp' | 'maxHp'> & Partial<PartyMon>): PartyMon {
-  return { egg: false, form: 0, nature: (m.pid >>> 0) % 25, stats: { ...flat(10), hp: m.maxHp }, ivs: flat(0), evs: flat(0), ability: 0, item: 0, moves: [], ...m };
+  return {
+    egg: false,
+    form: 0,
+    nature: (m.pid >>> 0) % 25,
+    stats: { ...flat(10), hp: m.maxHp },
+    ivs: flat(0),
+    evs: flat(0),
+    ability: 0,
+    item: 0,
+    moves: [],
+    ...m,
+  };
 }
 
 /** Un archivo de textos de la 5.ª generación, cifrado como lo hace el juego. */
@@ -49,7 +60,25 @@ function messagesFile(units: readonly Uint16Array[]): Uint8Array {
  * 0x13fff eligen el orden BCDA, el único que hace; el PID elegiría ABCD. `plainBattle`: con la parte de combate sin cifrar,
  * como en las copias a medias.
  */
-export function rawPk6({ species = 653, key = 0x12001, plainBattle = false, item = 17, ability = 66, move = 52, sex = 0, egg = true, hp = 18, status = 0, pp = [33, 0, 20], ppUps = [0] }: Partial<Record<'species' | 'key' | 'item' | 'ability' | 'move' | 'sex' | 'hp' | 'status', number>> & { plainBattle?: boolean; egg?: boolean; pp?: readonly number[]; ppUps?: readonly number[] } = {}): Uint8Array {
+export function rawPk6({
+  species = 653,
+  key = 0x12001,
+  plainBattle = false,
+  item = 17,
+  ability = 66,
+  move = 52,
+  sex = 0,
+  egg = true,
+  hp = 18,
+  status = 0,
+  pp = [33, 0, 20],
+  ppUps = [0],
+}: Partial<Record<'species' | 'key' | 'item' | 'ability' | 'move' | 'sex' | 'hp' | 'status', number>> & {
+  plainBattle?: boolean;
+  egg?: boolean;
+  pp?: readonly number[];
+  ppUps?: readonly number[];
+} = {}): Uint8Array {
   if (key >>> 13 !== 9) throw new Error('Con esa clave el orden es otro');
   const buf = new Uint8Array(260);
   const dv = new DataView(buf.buffer);

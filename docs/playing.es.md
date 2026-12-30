@@ -20,7 +20,7 @@ El mando es opcional. Si quieres jugar con amigos, cada uno necesita también la
 2. Windows avisa de que no conoce al editor, porque la app aún no lleva firma digital. Pulsa **Más información** y luego **Ejecutar de todas formas**.
 3. La app se instala y se abre sola. También la tienes en el escritorio y en el menú Inicio.
 
-La app sale en español o en inglés, según tu Windows. Puedes cambiarlo en **Ajustes → Aspecto**. Tu juego sigue en su idioma.
+La app sale en español, en inglés o en portugués de Brasil, según tu Windows. Puedes cambiarlo en **Ajustes → Aspecto**. Tu juego sigue en su idioma.
 
 ### Si Windows la bloquea
 
@@ -80,15 +80,15 @@ Debajo está el chat. Funciona juegue cada uno a lo que juegue.
 | Diamante o Perla | Diamante, Perla o Platino | Diamante o Perla |
 | Negro o Blanco | Negro o Blanco | Negro o Blanco |
 | X o Y | X o Y | X o Y (aún no podéis combatir uno contra otro) |
-| Esmeralda | Nadie todavía | Nadie todavía |
+| Esmeralda | Esmeralda | Nadie todavía |
 
-Vuestros juegos pueden estar en idiomas distintos. Quienes juegan a HeartGold, SoulSilver, Platino, Diamante y Perla ven también el equipo de los demás y dónde están, aunque no puedan encontrarse en el mapa. También quienes juegan a Esmeralda, entre ellos. Con cualquier otra mezcla compartís la sala y el chat.
+Vuestros juegos pueden estar en idiomas distintos. Quienes juegan a HeartGold, SoulSilver, Platino, Diamante y Perla ven también el equipo de los demás y dónde están, aunque no puedan encontrarse en el mapa. Con cualquier otra mezcla compartís la sala y el chat.
 
 ### Os veis por el mapa
 
 Cuando un amigo está en tu mapa, anda por tu juego como un personaje más. En la calle lo ves hasta a 20 casillas. Puedes atravesarlo.
 
-- **Habla con él** con la A para abrir un menú en el que puedes retarlo.
+- **Habla con él** con la A para abrir un menú en el que puedes retarlo. En Esmeralda el menú se abre, pero todavía no se puede retar.
 - **Manda un emote** con las teclas `1` a `8` o el stick derecho del mando: sale un bocadillo sobre tu personaje durante 2 segundos.
 - **Síguelo** para saber siempre dónde está. Una etiqueta te dice a qué distancia, con una flecha de su color. Puedes seguir a varios a la vez.
 
@@ -151,12 +151,12 @@ En X, Y y Esmeralda todavía no se puede, y tampoco en el Subsuelo de Diamante, 
 
 ## Lo que te cuenta la app mientras juegas
 
-La columna de la derecha lee tu juego y te ayuda sin salir de él. En Esmeralda todavía no están los objetos:
+La columna de la derecha lee tu juego y te ayuda sin salir de él:
 
 - **Dónde estás**, con los Pokémon salvajes que salen ahí, a qué nivel y cada cuánto. Una Poké Ball llena es que ya lo has capturado; una vacía, que solo lo has visto. Pulsa un Pokémon para ver qué puede llevar, qué puntos de esfuerzo da y qué movimientos aprende.
 - **El buscador**: escribe un Pokémon o un objeto en la caja de arriba y te dice dónde encontrarlo en todo el juego.
 - **Enseñar también** (Esmeralda): lo que al principio está oculto, para no destriparlo. Eliges qué quieres ver, o **Todo**: las casillas exactas donde pica Feebas en tu partida, los errantes Latias y Latios, los Pokémon que pedían un evento de Nintendo y los de la Pirámide Batalla y el Pike Batalla. El buscador también sigue lo que elijas.
-- **Los objetos**: los dos más cercanos, con a cuántos pasos están y hacia dónde. **Todos los objetos** enseña los del mapa entero y tacha los que ya tienes. Los ocultos salen como «???» para no destriparlos; **Nombrar ocultos** te dice cuáles son.
+- **Los objetos**: los dos más cercanos, con a cuántos pasos están y hacia dónde. **Todos los objetos** enseña los del mapa entero y tacha los que ya tienes. Los ocultos salen como «???» para no destriparlos; **Nombrar ocultos** te dice cuáles son. En Esmeralda están también las bayas de los árboles, solo en la lista entera.
 - **Tu equipo**: pulsa tu nombre en la sala. Pulsa un Pokémon para ver sus datos y los movimientos que le quedan por aprender.
 - **Tu rival**, durante un combate. Lo que enseña lo eliges en **Ajustes → Partida**: puedes esconder lo que prefieras descubrir por tu cuenta.
 
@@ -166,7 +166,7 @@ Si no quieres la columna, **Opciones → Ocultar la columna** le da su hueco al 
 
 ## Más fácil, más difícil o más rápido
 
-Nada de esto viene encendido. Se cambia cuando quieras en **Ajustes → Partida**, salvo lo que diga otro sitio. En Esmeralda todavía no está.
+Nada de esto viene encendido. Se cambia cuando quieras en **Ajustes → Partida**, salvo lo que diga otro sitio. En Esmeralda, de momento solo están el **Texto instantáneo**, el **Repelente** y **Curar**.
 
 - **Dificultad**: los jefes llevan más Pokémon. Con **Hard**, hasta dos más; con **Harder**, todos los que puedan. Algunos jefes conservan siempre su equipo: mira [cada juego](#lo-propio-de-cada-juego).
 - **Igualar niveles**: los niveles de tus rivales suben hasta los de tu equipo. Nunca bajan.
@@ -206,7 +206,7 @@ En el mando cuenta la posición que tiene cada botón en la consola, así que la
 Los iconos de encima de la columna son, por orden: volver a los juegos, estados de guardado, sonido, pantalla completa y **Opciones**.
 
 - **Velocidad**: de 0,5× a 5×. Si tu PC no llega, la app baja a la más alta que pueda mantener.
-- **Música y efectos a 1×**: suenan normales aunque aceleres el juego. En X, Y y Esmeralda no se puede.
+- **Música y efectos a 1×**: suenan normales aunque aceleres el juego. En X e Y no se puede.
 - **Hora del juego**: déjala en la de tu reloj, o fíjala en la mañana, el día, la tarde o la noche.
 - **Tamaño** y **Disposición**: cuánto ocupan las pantallas, y si van apiladas o lado a lado.
 - **Pantalla completa**: solo el juego. `Esc` para salir.
@@ -300,16 +300,16 @@ Es el primer juego de Game Boy Advance y acaba de llegar. Lo que funciona:
 - Jugar y guardar, con estados de guardado, velocidad, mando y filtros de imagen.
 - Tu equipo, con sus datos y los movimientos que le quedan por aprender.
 - Los Pokémon salvajes y el buscador, con los brotes masivos y con Feebas. Algunas cosas están ocultas hasta que las pides en **Enseñar también**.
+- El texto instantáneo, en el mapa y en los combates.
+- Curar el equipo desde la sala, y el repelente. En la Pirámide y el Pike Batalla, **Débiles** no hace nada: ahí tampoco valen los Repelentes del juego.
+- Los objetos del mapa: los del suelo, los ocultos, los que te dan y las bayas de los árboles.
 - Tu rival, durante un combate. En el Frente de Batalla sale su equipo, pero no el nombre del entrenador.
-- Las salas: el chat y, con los amigos que juegan a Esmeralda, su equipo y dónde están.
+- Las salas: el chat y, con los amigos que juegan a Esmeralda, su equipo, y os veis por el mapa, con los emotes y la flecha para seguir a alguien, y podéis hablaros con la A. En bici, los amigos llevan siempre la de carreras.
 
 Lo que aún falta:
 
-- Veros por el mapa.
 - Hacer la historia juntos, y combatir en pareja o uno contra otro.
-- Los objetos del mapa.
-- Curar, el repelente, el texto instantáneo, la revancha, la dificultad, y lo de la experiencia y el tope de nivel.
-- La música a su velocidad normal cuando aceleras el juego.
+- La revancha, la dificultad, y lo de la experiencia y el tope de nivel.
 
 Lo que cambia:
 

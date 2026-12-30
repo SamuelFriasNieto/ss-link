@@ -9,4 +9,5 @@ export interface Prizes {
 export const MAX_MONEY = 999_999;
 
 /** `level`: el del último Pokémon de su equipo. `pair`: un solo entrenador que siempre saca dos a la vez. */
-export const prizeFor = ({ byClass, unknown }: Prizes, trainerClass: number, level: number, pair: boolean): number => level * 4 * (byClass[trainerClass] ?? unknown) * (pair ? 2 : 1);
+export const prizeFor = ({ byClass, unknown }: Prizes, trainerClass: number, level: number, pair: boolean): number =>
+  level * 4 * (byClass[trainerClass] ?? unknown) * (pair ? 2 : 1);

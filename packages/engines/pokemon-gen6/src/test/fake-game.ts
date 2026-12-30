@@ -88,7 +88,10 @@ export class FakeGame {
       const at = 0x006a_5000 + i * 0x2000;
       this.w32(previous + 0x88, at);
       this.w32(at + 0x84, at + 0x200);
-      this.put(at + 0x200, [...`${name}\0`].map((c) => c.charCodeAt(0)));
+      this.put(
+        at + 0x200,
+        [...`${name}\0`].map((c) => c.charCodeAt(0)),
+      );
       this.w32(at + 0xc8, at + 0x300);
       this.w32(at + 0x300 + 2 * 12, FIELD_DATA);
       previous = at;
@@ -126,15 +129,16 @@ export class FakeGame {
   otherProgram = () => this.w32(GAME_DATA, 0x1234_5678);
 
   /** Si esas direcciones están en uso. */
-  protected used = (address: number, length: number) => Array.from({ length: ((address + length - 1) >>> 12) - (address >>> 12) + 1 }, (_, i) => (address >>> 12) + i).every((page) => this.pages.has(page));
+  protected used = (address: number, length: number) =>
+    Array.from({ length: ((address + length - 1) >>> 12) - (address >>> 12) + 1 }, (_, i) => (address >>> 12) + i).every((page) => this.pages.has(page));
   protected drop = (address: number) => void this.pages.delete(address >>> 12);
 
   memory = {
     regions: () => [MAIN],
     read: (_: string, part?: MemoryPart) => {
-      if (!part) return this.whole++, null;
+      if (!part) return (this.whole++, null);
       const bytes = new Uint8Array(part.length);
-      for (let i = 0; i < part.length; ) {
+      for (let i = 0; i < part.length;) {
         const page = this.pages.get((part.address + i) >>> 12);
         if (!page) return null;
         const rest = page.subarray((part.address + i) & 0xfff);

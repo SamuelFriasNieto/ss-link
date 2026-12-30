@@ -14,7 +14,7 @@ export function identifyGen4(rom: RomInfo, versions: GameVersion[]): EngineMatch
   const sha1 = rom.sha1.toLowerCase();
   const exact = versions.find((v) => v.sha1 === sha1);
   const code = exact?.gameCode ?? rom.header.gameCode;
-  const game = games.find(g => g.prefixes.some(prefix => code.startsWith(prefix)));
+  const game = games.find((g) => g.prefixes.some((prefix) => code.startsWith(prefix)));
   if (!game) return null;
   const ids = { engineId: ENGINE_ID, gameId: game.id };
   if (exact) return { ...ids, level: 'exact', versionId: exact.id, label: exact.label };

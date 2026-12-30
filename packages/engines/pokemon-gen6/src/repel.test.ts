@@ -11,11 +11,19 @@ const STEPS = 0x08c6_727c + 0x15fae;
 const [ROUTE, OTHER] = [259, 262];
 const slots = (species: number) => [[species, 5] as const];
 const GROUPS = {
-  grass: { kind: 1, slots: slots(16) }, yellow: { kind: 2, slots: slots(17) }, rough: { kind: 4, slots: slots(18) },
-  surf: { kind: 1, slots: slots(19) }, rock: { kind: 1, slots: slots(20) }, oldRod: { kind: 1, slots: slots(21) }, horde: { kind: 5, slots: slots(22) },
+  grass: { kind: 1, slots: slots(16) },
+  yellow: { kind: 2, slots: slots(17) },
+  rough: { kind: 4, slots: slots(18) },
+  surf: { kind: 1, slots: slots(19) },
+  rock: { kind: 1, slots: slots(20) },
+  oldRod: { kind: 1, slots: slots(21) },
+  horde: { kind: 5, slots: slots(22) },
 };
 /** Un arbusto, y el ave legendaria, que se mueve de otra manera. */
-const LURKERS = [{ id: 5, model: 0x2002, movement: 9, range: 3 }, { id: 6, model: 0x2005, movement: 4, range: 7 }];
+const LURKERS = [
+  { id: 5, model: 0x2002, movement: 9, range: 3 },
+  { id: 6, model: 0x2005, movement: 4, range: 7 },
+];
 const FILES = { [ROUTE]: mapFile(GROUPS, LURKERS), [OTHER]: mapFile({ grass: { kind: 1, slots: slots(30) } }) };
 const RATES = [1, 2, 0, 0, 4, 1, 1, 1, 0, 0, 5];
 

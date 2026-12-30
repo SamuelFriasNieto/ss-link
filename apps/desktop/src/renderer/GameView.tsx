@@ -76,7 +76,12 @@ export function GameView({ screens, status, arrangement, size, wide, shownWide, 
             style={boxes[i]}
           />
         ))}
-      {over && screens.length > 0 && over(screens.map((area, i) => ({ area, ...boxes[i] })), space)}
+      {over &&
+        screens.length > 0 &&
+        over(
+          screens.map((area, i) => ({ area, ...boxes[i] })),
+          space,
+        )}
       {full && error && <p className="alert">{error}</p>}
       <div className="notices" role="status">
         {notices.map((n) => (

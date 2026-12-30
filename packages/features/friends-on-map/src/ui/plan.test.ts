@@ -30,7 +30,9 @@ test('la etiqueta, en inglés', () => {
   const near = (tiles: number) => labelOf({ ...ana, where: { kind: 'near', tiles, dx: 0, dy: tiles } }, 'en');
   expect([near(11), near(1), near(0)]).toEqual(['Ana · 11 tiles', 'Ana · 1 tile', 'Ana · here']);
   expect(labelOf({ ...ana, where: { kind: 'map' } }, 'en')).toBe('Ana · on another map');
-  expect(planOverlay('en', msg({ friends: [{ ...ana, where: { kind: 'game', game: 'Pokémon HeartGold' } }] }), ['p1'], TOP).labels[0].text).toBe('Ana · playing Pokémon HeartGold');
+  expect(planOverlay('en', msg({ friends: [{ ...ana, where: { kind: 'game', game: 'Pokémon HeartGold' } }] }), ['p1'], TOP).labels[0].text).toBe(
+    'Ana · playing Pokémon HeartGold',
+  );
 });
 
 test('un nombre muy largo se recorta: la etiqueta no se sale de la pantalla', () => {
@@ -52,7 +54,12 @@ describe('planOverlay: qué se dibuja encima del juego', () => {
   });
 
   test('un emote de alguien fuera de la pantalla no se dibuja', () => {
-    const plan = planOverlay('es', msg({ spots: { self: null, friends: { p1: { screen: 0, x: 400, y: 40 } } }, emotes: { self: 'heart', friends: { p1: 'zzz' } } }), [], TOP);
+    const plan = planOverlay(
+      'es',
+      msg({ spots: { self: null, friends: { p1: { screen: 0, x: 400, y: 40 } } }, emotes: { self: 'heart', friends: { p1: 'zzz' } } }),
+      [],
+      TOP,
+    );
     expect(plan.bubbles).toEqual([]);
   });
 
@@ -107,7 +114,12 @@ describe('planOverlay: qué se dibuja encima del juego', () => {
 
   test('siete colores; si se siguen más, se repiten', () => {
     const many = Array.from({ length: 9 }, (_, i): MapFriend => ({ id: `p${i}`, name: `J${i}`, where: { kind: 'map' } }));
-    const plan = planOverlay('es', msg({ friends: many }), many.map((f) => f.id), TOP);
+    const plan = planOverlay(
+      'es',
+      msg({ friends: many }),
+      many.map((f) => f.id),
+      TOP,
+    );
     expect(COLORS).toHaveLength(7);
     expect(plan.labels[7].color).toBe(COLORS[0]);
   });

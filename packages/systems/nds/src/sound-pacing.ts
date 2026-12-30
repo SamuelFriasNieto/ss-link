@@ -62,7 +62,16 @@ const timerVaries = ({ pitchTable }: KnownDriver['timer']) => [pitchTable];
 const squareVaries = ({ decay, masterPan, channels, volumes, pans }: KnownDriver['square']) => [decay, masterPan, channels, volumes, pans];
 
 /** La onda cuadrada, igual en los juegos de 2008 en adelante. */
-const LATER_SQUARE: KnownDriver['square'] = { head: [0xe92d40f8, 0xe59f408c, 0xe1a07001, 0xe594c000], words: 43, decay: 23, masterPan: 38, channels: 39, volumes: 40, pans: 41, hash: 0xff592525 };
+const LATER_SQUARE: KnownDriver['square'] = {
+  head: [0xe92d40f8, 0xe59f408c, 0xe1a07001, 0xe594c000],
+  words: 43,
+  decay: 23,
+  masterPan: 38,
+  channels: 39,
+  volumes: 40,
+  pans: 41,
+  hash: 0xff592525,
+};
 
 const DRIVERS: KnownDriver[] = [
   // HeartGold, SoulSilver y Platino.
@@ -76,7 +85,16 @@ const DRIVERS: KnownDriver[] = [
   // Diamante, hecho con unas herramientas anteriores (#271).
   {
     timer: { head: [0xe92d4030, 0xe24dd004, 0xe1a05000, 0xe3a04000], words: 73, pitchTable: 15, hash: 0x3816d8cc },
-    square: { head: [0xe92d40f0, 0xe24dd004, 0xe1a07001, 0xe1a06003], words: 46, decay: 25, masterPan: 42, channels: 44, volumes: 43, pans: 41, hash: 0x7deeadc1 },
+    square: {
+      head: [0xe92d40f0, 0xe24dd004, 0xe1a07001, 0xe1a06003],
+      words: 46,
+      decay: 25,
+      masterPan: 42,
+      channels: 44,
+      volumes: 43,
+      pans: 41,
+      hash: 0x7deeadc1,
+    },
     beat: { code: [0xe59f000c, 0xe3a01001, 0xe3a02000, 0xe59fc004, 0xe12fff1c], send: 6 },
     bits: 0x059f10dc,
     beforeSquare: [0xe5991044, 0xe20320ff, 0xe1a03443],
@@ -390,7 +408,10 @@ function pacingOf({ at, code }: { at: number; code: Uint32Array }, known: KnownD
     patches: [
       put(timer, timerCode({ pitchTable: pitchTable * 4, beat: beat.at * 4, alarm: beat.alarm, moved, channelIn }, timer * 4)),
       put(beat.at, [branch(JUMP, beat.at * 4, (timer + BEAT_CODE) * 4)]),
-      put(square, squareCode({ decay: decay * 4, channels, masterPan: code[square + known.square.masterPan], waves: beat.loadedAt + (timer + WAVES) * 4 }, square * 4)),
+      put(
+        square,
+        squareCode({ decay: decay * 4, channels, masterPan: code[square + known.square.masterPan], waves: beat.loadedAt + (timer + WAVES) * 4 }, square * 4),
+      ),
       put(squareCall, [branch(CALL, squareCall * 4, (square + SQUARE_CODE) * 4)]),
       put(toneCall + AFTER_TONE_WORDS, [NOTHING]), // con 32 pasos por ciclo, esos dos bits ya se notarían
       ...(direct === null || retune === null ? [] : [put(direct, directCode()), put(retune, retuneCode())]),

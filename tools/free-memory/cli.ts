@@ -92,7 +92,17 @@ async function run(name: Case, rom: Uint8Array): Promise<void> {
     console.log(`  libre: ${hex(marks.from)} a ${hex(marks.to)} (${Math.round((marks.to - marks.from) / 1024)} KiB), sin contar el sitio de GameCaller`);
     const intact = (when: string) => {
       const changed = marks.changed();
-      check(changed.length === 0, `intacta ${when}${changed.length ? `: ${changed.slice(0, 5).map(([a, b]) => `${hex(a)}-${hex(b)}`).join(', ')} (${changed.length} tramos)` : ''}`);
+      check(
+        changed.length === 0,
+        `intacta ${when}${
+          changed.length
+            ? `: ${changed
+                .slice(0, 5)
+                .map(([a, b]) => `${hex(a)}-${hex(b)}`)
+                .join(', ')} (${changed.length} tramos)`
+            : ''
+        }`,
+      );
       shot(when.replaceAll(' ', '-'));
     };
 

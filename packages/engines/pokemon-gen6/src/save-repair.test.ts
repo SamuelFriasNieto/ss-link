@@ -95,13 +95,23 @@ describe('el cuelgue de Ciudad Luminalia (#445)', () => {
 describe('la partida reparada', () => {
   const { repair } = open(new FakeGame()).repair;
 
-  test.each([[63, 88], [64, 91], [65, 114], [66, 109], [67, 122], [68, 117]])('de la calle %i se vuelve al edificio %i, que da a ella', (street, building) => {
+  test.each([
+    [63, 88],
+    [64, 91],
+    [65, 114],
+    [66, 109],
+    [67, 122],
+    [68, 117],
+  ])('de la calle %i se vuelve al edificio %i, que da a ella', (street, building) => {
     const save = fakeSave(street);
     const before = save.slice();
     const fixed = repair(save)!;
     expect(save).toEqual(before); // la que recibe no se toca
     const v = new DataView(fixed.buffer);
-    for (const [map, rails] of [[PLACE + 0x02, PLACE + 0x0c], [PLACE + 0xf4, PLACE + 0x100]]) {
+    for (const [map, rails] of [
+      [PLACE + 0x02, PLACE + 0x0c],
+      [PLACE + 0xf4, PLACE + 0x100],
+    ]) {
       expect(v.getUint16(map, true)).toBe(building);
       expect(v.getUint32(rails, true)).toBe(0); // ya no va sobre raíles
       expect([28, 32, 36, 40].map((o) => v.getFloat32(rails + o - 12, true))).toEqual([0, 0, 0, 1]); // mirando al fondo
@@ -114,8 +124,18 @@ describe('la partida reparada', () => {
     const fixed = repair(save)!;
     const table = SAVE_SIZE - 0x200 + 0x14;
     const allowed = (i: number) =>
-      [[PLACE + 2, 2], [PLACE + 6, 2], [PLACE + 0x0c, 44], [PLACE + 0xf4, 2], [PLACE + 0xf6, 2], [PLACE + 0x100, 44], [PLACE + 0x143, 1], [0x2000, 0x2100], [table + 4 * 8 + 6, 2], [table + 10 * 8 + 6, 2]]
-        .some(([at, length]) => i >= at && i < at + length);
+      [
+        [PLACE + 2, 2],
+        [PLACE + 6, 2],
+        [PLACE + 0x0c, 44],
+        [PLACE + 0xf4, 2],
+        [PLACE + 0xf6, 2],
+        [PLACE + 0x100, 44],
+        [PLACE + 0x143, 1],
+        [0x2000, 0x2100],
+        [table + 4 * 8 + 6, 2],
+        [table + 10 * 8 + 6, 2],
+      ].some(([at, length]) => i >= at && i < at + length);
     expect([...fixed.keys()].filter((i) => fixed[i] !== save[i] && !allowed(i))).toEqual([]);
     expect(fixed.subarray(0x2000, 0x4100).every((b) => b === 0)).toBe(true);
     const v = new DataView(fixed.buffer);

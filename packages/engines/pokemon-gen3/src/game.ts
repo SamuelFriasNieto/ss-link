@@ -2,12 +2,19 @@ import type { EngineGame } from '@ss-link/core';
 
 /** Los juegos del motor (ADR 0008 y 0062). La carátula es un JPEG porque WikiDex no la tiene en PNG. */
 export const games: readonly EngineGame[] = [
-  { id: 'emerald', name: 'Pokémon Esmeralda', prefixes: ['BPE'], coverUrl: 'https://images.wikidexcdn.net/mwuploads/wikidex/0/02/latest/20211108123052/Caratula_Esmeralda.jpg' },
+  {
+    id: 'emerald',
+    name: 'Pokémon Esmeralda',
+    prefixes: ['BPE'],
+    coverUrl: 'https://images.wikidexcdn.net/mwuploads/wikidex/0/02/latest/20211108123052/Caratula_Esmeralda.jpg',
+  },
 ];
 
 /** Cómo son por dentro las estructuras del programa. Dónde empiezan, en `versions/*.json`. */
 export const program = {
   world: 'emerald',
+  /** En `main`: la rutina que dibuja la pantalla de ahora. */
+  screen: 0x04,
   /** En `main`: la rutina de cada VBlank. Es nula mientras el juego cambia de sitio los bloques de la partida, y en algunas cargas. */
   vblank: 0x0c,
   /** En `main`: si se está en un combate. Lo demás del combate sigue en la memoria al acabar. */
@@ -41,6 +48,13 @@ export const program = {
     /** El errante. El PID es cero hasta que sale, y al capturarlo o debilitarlo deja de estar activo. */
     roamer: { at: 0x31dc, size: 0x14, pid: 4, species: 8, level: 0x0c, active: 0x13 },
   },
+  /** Los pasos que le quedan al Repelente, en el primer bloque: 250 como mucho, así que caben en su primer byte. */
+  repel: 0x13de,
+  /** Los objetos, en el primer bloque: las marcas de la partida, un bit cada una, y los árboles: su baya, su estado (el bit alto es otra cosa) y cuántas da. */
+  items: {
+    flags: { at: 0x1270, size: 0x12c },
+    trees: { at: 0x169c, count: 128, row: 8, stage: 1, ripe: 5, yield: 4 },
+  },
   /** El Frente de Batalla, en el segundo bloque: el nivel del reto (0, el 50; 1, el libre), el piso, y la racha en cada nivel. */
   frontier: { mode: 0xca9, floor: 0xcb2, pike: 0xe04, pyramid: 0xe1a },
 } as const;
@@ -59,8 +73,20 @@ export const cartridge = {
   trainers: { table: 'trainers', count: 855, row: 0x28, at: 0x04, width: 12 },
   /** Los datos de un movimiento. */
   move: { row: 12, power: 1, type: 2, accuracy: 3, pp: 4 },
-  /** En la cabecera de un mapa, su sitio. */
-  map: { section: 0x14 },
+  /** En la cabecera de un mapa, sus eventos, sus guiones y su sitio. Los mapas van en `groups` listas seguidas y, detrás, la que lleva a ellas. */
+  map: { groups: 34, events: 0x04, scripts: 0x08, section: 0x14 },
+  /** Los eventos de un mapa: cuántos hay de cada clase, de un byte, y detrás, a cada lista. */
+  events: {
+    lists: 4,
+    people: { list: 0, row: 24, x: 4, y: 6, movement: 9, tree: 14, script: 16, flag: 20 },
+    steps: { list: 2, row: 16, script: 12 },
+    /** En un oculto (`hidden`), en vez del guion van el objeto y su número entre los ocultos. */
+    signs: { list: 3, row: 12, x: 0, y: 2, kind: 5, script: 8, item: 8, number: 10, scripts: 5, hidden: 7 },
+    /** Cómo se mueve un árbol de bayas. */
+    tree: 12,
+  },
+  /** La marca del primer oculto, la primera que no se borra al salir del mapa, y el objeto de la primera baya. */
+  items: { hidden: 0x1f4, lasting: 0x20, berry: 133, berries: 43 },
   /** Los sitios: cuántos hay y, en su fila, el puntero al nombre. */
   place: { count: 213, row: 8, name: 4 },
   /** Los datos de las especies: cuántas hay y, en su fila, los dos objetos que puede llevar una salvaje. */
@@ -75,7 +101,11 @@ export const cartridge = {
       [['grass', [20, 20, 10, 10, 10, 10, 5, 5, 4, 4, 1, 1]]],
       [['surf', [60, 30, 5, 4, 1]]],
       [['rock-smash', [60, 30, 5, 4, 1]]],
-      [['old-rod', [70, 30]], ['good-rod', [60, 20, 20]], ['super-rod', [40, 40, 15, 4, 1]]],
+      [
+        ['old-rod', [70, 30]],
+        ['good-rod', [60, 20, 20]],
+        ['super-rod', [40, 40, 15, 4, 1]],
+      ],
     ],
   },
   /** Los brotes: la fila lleva la especie, el nivel y el número del mapa, que es del grupo 0. */

@@ -26,7 +26,8 @@ const w32 = (a: number, v: number) => new DataView(ram.buffer).setUint32(a - RAM
 const bytes = (a: number, n: number) => ram.slice(a - RAM.base, a - RAM.base + n);
 const memory = {
   regions: () => [RAM],
-  read: (_: string, part?: MemoryPart) => (part ? new MemoryView({ name: 'main', base: part.address, size: part.length }, bytes(part.address, part.length)) : new MemoryView(RAM, ram.slice())),
+  read: (_: string, part?: MemoryPart) =>
+    part ? new MemoryView({ name: 'main', base: part.address, size: part.length }, bytes(part.address, part.length)) : new MemoryView(RAM, ram.slice()),
   write: (_: string, address: number, b: Uint8Array) => (writes.push({ how: 'write', address }), put(address, b), true),
   writeCode: (_: string, pieces: readonly { address: number; bytes: Uint8Array }[]) => {
     for (const p of pieces) writes.push({ how: 'code', address: p.address });
@@ -88,7 +89,10 @@ test('apagarlo es poner a cero su dato, y encenderlo otra vez no para el juego',
   expect([hooked(), data()]).toEqual([true, 0]);
   frames(text, true, 5);
   expect(data()).toBe(1);
-  expect(writes).toEqual([{ how: 'write', address: BLOCK + DATA_AT }, { how: 'write', address: BLOCK + DATA_AT }]);
+  expect(writes).toEqual([
+    { how: 'write', address: BLOCK + DATA_AT },
+    { how: 'write', address: BLOCK + DATA_AT },
+  ]);
 });
 
 test('mientras el juego arranca, espera', async () => {

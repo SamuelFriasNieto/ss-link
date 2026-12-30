@@ -1,4 +1,5 @@
 import { testing } from '../engines';
+import { overworldGba } from './gba';
 import { COUNT_ONLY, countXY, overworldXY } from './xy';
 import { game, partnerPath, required, requireSameProgram, UnavailableTest } from '../game';
 import { plugins } from '../../apps/desktop/src/plugins';
@@ -8,12 +9,26 @@ import { plugins } from '../../apps/desktop/src/plugins';
 // Uso (desde la raíz): pnpm --filter @ss-link/tools overworld -- <rom> <copia.sav> [--rom-b <rom>] [carpeta-de-capturas] [plan.json] [--casilla mapa,x,y] [--dialogo] [--interaccion]
 // Lo del Pokémon que sigue, solo en los juegos que lo tienen. --casilla: empieza ahí en vez de en el sitio de siempre.
 // --dialogo lleva al jugador delante de un personaje. Con --interaccion también se comprueba la prioridad al hablar.
+// En Esmeralda (`gba.ts`): overworld -- <rom> <inicial.sav, de emerald> [carpeta-de-capturas]
 // En X e Y (`xy.ts`): overworld -- <rom> <copia del archivo main> [carpeta-de-capturas]
 // Usa siempre una copia de la partida.
 import { JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
-import { CapabilityRegistry, EventBus, identifyRom, isUnavailable, MEMORY, PortRegistry, ROM, systemFor, type CoreEvents, type VideoFrame, romBytes } from '@ss-link/core';
+import {
+  CapabilityRegistry,
+  EventBus,
+  identifyRom,
+  isUnavailable,
+  MEMORY,
+  PortRegistry,
+  ROM,
+  systemFor,
+  type CoreEvents,
+  type VideoFrame,
+  romBytes,
+} from '@ss-link/core';
 import { type Actor, ON_SCREEN, OVERWORLD } from '@ss-link/family-pokemon';
 import { n3dsSystem } from '@ss-link/system-3ds';
+import { gbaSystem } from '@ss-link/system-gba';
 import { ndsSystem } from '@ss-link/system-nds';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -36,7 +51,9 @@ if (tile && (tile.length !== 3 || tile.some((n) => !Number.isInteger(n)))) throw
 const countOnly = args[0] === COUNT_ONLY;
 const [romPath, savPath, shotsDir, planPath] = args.slice(countOnly ? 1 : 0).map((a) => (a ? resolve(from, a) : ''));
 if (!savPath) {
-  console.error('Uso: pnpm --filter @ss-link/tools overworld -- <rom> <copia.sav> [--rom-b <rom>] [carpeta-de-capturas] [plan.json] [--dialogo] [--interaccion]');
+  console.error(
+    'Uso: pnpm --filter @ss-link/tools overworld -- <rom> <copia.sav> [--rom-b <rom>] [carpeta-de-capturas] [plan.json] [--dialogo] [--interaccion]',
+  );
   process.exit(1);
 }
 
@@ -50,7 +67,6 @@ const TO_THE_MAP: unknown = [
   { press: 'B', after: 60 },
 ];
 
-
 const work = mkdtempSync(join(tmpdir(), 'sslink-mapa-'));
 process.on('exit', () => rmSync(work, { recursive: true, force: true }));
 if (shotsDir) mkdirSync(shotsDir, { recursive: true });
@@ -62,6 +78,10 @@ const check = (ok: boolean, what: string) => {
 };
 
 async function main(): Promise<void> {
+  if (systemFor(romPath, plugins) === gbaSystem) {
+    failed = !(await overworldGba(romPath, savPath, shotsDir || null));
+    return;
+  }
   if (systemFor(romPath, plugins) === n3dsSystem) {
     if (countOnly) return countXY(romPath, savPath);
     failed = !(await overworldXY(romPath, savPath, shotsDir || null));
@@ -87,7 +107,18 @@ async function main(): Promise<void> {
   const capabilities = new CapabilityRegistry();
   const engine = plugins.engines.find((e) => e.id === id.match?.engineId);
   if (!engine) throw new Error('No hay motor para esta ROM');
-  engine.activate({ ...id, match: id.match, locale: 'es', capabilities, ports, events: new EventBus<CoreEvents>(), memory: (region, part) => emu.read(region ?? 'main', part) }, id.match);
+  engine.activate(
+    {
+      ...id,
+      match: id.match,
+      locale: 'es',
+      capabilities,
+      ports,
+      events: new EventBus<CoreEvents>(),
+      memory: (region, part) => emu.read(region ?? 'main', part),
+    },
+    id.match,
+  );
   const normal = capabilities.get(OVERWORLD);
   if (isUnavailable(normal)) throw new Error(normal.reason);
   let overworld = normal;
@@ -131,7 +162,10 @@ async function main(): Promise<void> {
     for (const spot of [self, ...spots.values()]) {
       if (!spot) continue;
       for (let d = -4; d <= 4; d++) {
-        for (const [x, y] of [[Math.round(spot.x) + d, Math.round(spot.y)], [Math.round(spot.x), Math.round(spot.y) + d]]) {
+        for (const [x, y] of [
+          [Math.round(spot.x) + d, Math.round(spot.y)],
+          [Math.round(spot.x), Math.round(spot.y) + d],
+        ]) {
           if (x < 0 || y < 0 || x >= marked.width || y >= 192) continue;
           marked.rgba.set([255, 0, 255, 255], ((y + spot.screen * 192) * marked.width + x) * 4);
         }
@@ -151,13 +185,20 @@ async function main(): Promise<void> {
     const copy = join(work, 'guardada.sav');
     writeFileSync(copy, emu.saveRam()!);
     const child = spawnSync(process.execPath, [...process.execArgv, __filename, COUNT_ONLY, romPath, copy, '', planPath ?? ''], { encoding: 'utf8' });
-    return /amigos en la partida: (\d+)/.exec(child.stdout)?.[1] ?? `no se ha podido abrir: ${child.stderr.split('\n').find((l) => l.includes('Error')) ?? child.status}`;
+    return (
+      /amigos en la partida: (\d+)/.exec(child.stdout)?.[1] ??
+      `no se ha podido abrir: ${child.stderr.split('\n').find((l) => l.includes('Error')) ?? child.status}`
+    );
   };
   follow(parsePlan(planPath ? JSON.parse(readFileSync(planPath, 'utf8')) : (kit.toTheMap ?? TO_THE_MAP)));
 
   if (!countOnly && !planPath) {
     const here = overworld.self();
-    if (typeof here !== 'string' && !isUnavailable(here) && (here.mapId !== outside.map || here.x !== outside.x || here.y !== outside.y || (interaction >= 0 && here.facing !== 'up'))) {
+    if (
+      typeof here !== 'string' &&
+      !isUnavailable(here) &&
+      (here.mapId !== outside.map || here.x !== outside.x || here.y !== outside.y || (interaction >= 0 && here.facing !== 'up'))
+    ) {
       kit.travel(emu, outside);
       run(420);
     }
@@ -283,13 +324,16 @@ async function main(): Promise<void> {
   }
 
   // Lo peor que puede pasar: la sala llena, a 5× y guardando sin soltar la A. El último hace Surf (sin Pokémon detrás).
-  const withMon = (a: Actor, i: number): Actor => !follows ? a : ({ ...a, follower: { ...quilava, species: 152 + i, shiny: i % 2 === 0, x: a.x, y: a.y - 1 } });
+  const withMon = (a: Actor, i: number): Actor => (!follows ? a : { ...a, follower: { ...quilava, species: 152 + i, shiny: i % 2 === 0, x: a.x, y: a.y - 1 } });
   const someone = (i: number): Actor => (i === 6 ? { ...ana, x: ana.x - i, pace: 'surf' } : withMon({ ...ana, x: ana.x - i, look: i % 2 ? 'boy' : 'girl' }, i));
   friends = new Map(Array.from({ length: 7 }, (_, i): [string, Actor] => [`amigo-${i}`, someone(i)]));
   const everyone = follows ? 13 : 7;
   run(60);
   shot('10-siete');
-  check(inTheGame() === everyone && ours([232, 238]).some((c) => c.sprite === girl.surf && c.lifted), `caben siete amigos${follows ? ' con sus Pokémon' : ''}, uno haciendo Surf (hay ${inTheGame()})`);
+  check(
+    inTheGame() === everyone && ours([232, 238]).some((c) => c.sprite === girl.surf && c.lifted),
+    `caben siete amigos${follows ? ' con sus Pokémon' : ''}, uno haciendo Surf (hay ${inTheGame()})`,
+  );
   /** Abre el menú y baja hasta «Guardar». Devuelve los fotogramas que han pasado. */
   const openMenu = (option: number): number => {
     press(['X'], 4, 26);
@@ -337,7 +381,9 @@ async function main(): Promise<void> {
     console.log(`      la partida empieza a escribirse a los ${frames} fotogramas`);
     check(clean === null && inTheGame() === everyone, `mientras se guarda siguen todos en el mapa (hay ${inTheGame()})`);
   } else {
-    console.log(`      tras ${saveTouch ? 'tocar Guardar' : 'abrir el menú'}, los amigos tardan ${clean ?? '?'} fotogramas en irse y la partida empieza a escribirse a los ${frames}`);
+    console.log(
+      `      tras ${saveTouch ? 'tocar Guardar' : 'abrir el menú'}, los amigos tardan ${clean ?? '?'} fotogramas en irse y la partida empieza a escribirse a los ${frames}`,
+    );
     check(inTheGame() === 0, 'mientras se guarda no hay ningún amigo en el juego');
   }
   shot('5-guardando');
@@ -345,7 +391,10 @@ async function main(): Promise<void> {
   for (let i = 0; i < 4; i++) press(['B'], 4, 60);
   run(120);
   shot('6-despues');
-  check(inTheGame() === everyone && ours([232, 238]).some((c) => c.sprite === girl.surf && c.lifted), `al terminar están todos, también el que hace Surf (hay ${inTheGame()})`);
+  check(
+    inTheGame() === everyone && ours([232, 238]).some((c) => c.sprite === girl.surf && c.lifted),
+    `al terminar están todos, también el que hace Surf (hay ${inTheGame()})`,
+  );
 
   const counted = inTheSave();
   check(counted === '0', `la partida guardada está limpia (amigos dentro: ${counted})`);
@@ -360,7 +409,10 @@ async function main(): Promise<void> {
     const other = conversation?.above();
     if (other) {
       put({ x: other.x, y: other.z }, 30);
-      check(ours().some((c) => c.id === 232 && c.x === other.x && c.z === other.z), 'Ana comparte casilla con el personaje');
+      check(
+        ours().some((c) => c.id === 232 && c.x === other.x && c.z === other.z),
+        'Ana comparte casilla con el personaje',
+      );
       shot('a-solapados');
       press(['A'], 4, 40);
       check(talkingTo() === other.at, 'el personaje del juego tiene prioridad');

@@ -75,19 +75,31 @@ export function rematchTest(match: EngineMatch) {
       const events = file && (await openNarc(file));
       const headers = await mapHeaders(rom, maps);
       if (!events || !headers) throw new Error('No se leen los mapas de la ROM');
-      return Promise.all(data.leaders.map(async ([map, script, trainer]) => {
-        const people = parseEvents((await events.file(headers.u16(map, EVENTS_COLUMN))) ?? new Uint8Array())?.people ?? [];
-        const one = people.find((p) => p.script === script);
-        if (!one) throw new Error(`El líder ${trainer} no está en el mapa ${map}`);
-        return { trainer, map, x: one.x, y: one.y + 1, walk: 'UP' as const, ...(one.flag ? { hiddenBy: one.flag } : {}), flags: AFTER_WIN[trainer] ?? [], variable: GYM_DONE[name]?.[trainer] };
-      }));
+      return Promise.all(
+        data.leaders.map(async ([map, script, trainer]) => {
+          const people = parseEvents((await events.file(headers.u16(map, EVENTS_COLUMN))) ?? new Uint8Array())?.people ?? [];
+          const one = people.find((p) => p.script === script);
+          if (!one) throw new Error(`El líder ${trainer} no está en el mapa ${map}`);
+          return {
+            trainer,
+            map,
+            x: one.x,
+            y: one.y + 1,
+            walk: 'UP' as const,
+            ...(one.flag ? { hiddenBy: one.flag } : {}),
+            flags: AFTER_WIN[trainer] ?? [],
+            variable: GYM_DONE[name]?.[trainer],
+          };
+        }),
+      );
     },
     /** Sube al jugador a la altura de quien tiene delante: en un gimnasio con pisos, el viaje lo deja en el de abajo. */
     sameFloor(emu: Emulator & Memory, place: RematchPlace) {
       const field = watchField(emu, 'main', program).read();
       const other = field?.characters.find((c) => c.x === place.x && c.z === place.y - 1);
       if (!field || !other || other.position[1] === field.player.position[1]) return;
-      for (const offset of [game.object.x + 4, game.object.position + 4]) emu.write('main', field.player.at + offset, emu.read('main', { address: other.at + offset, length: 4 })!.raw.slice());
+      for (const offset of [game.object.x + 4, game.object.position + 4])
+        emu.write('main', field.player.at + offset, emu.read('main', { address: other.at + offset, length: 4 })!.raw.slice());
     },
     /** Todas las medallas: el equipo de prueba obedece y los líderes están vencidos. */
     allBadges(emu: Emulator & Memory) {

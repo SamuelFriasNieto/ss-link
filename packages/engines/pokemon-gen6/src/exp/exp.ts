@@ -37,6 +37,9 @@ export class GameExp implements ExpShare, LevelCap {
     return can === true ? info : can;
   }
 
+  /** El tope que hay ahora, o null. */
+  cap = (): number | null => this.limit;
+
   /** Las medallas de la partida, un bit cada una, o null si no hay partida. */
   private badges(): number | null {
     const at = running(this.game);
@@ -51,15 +54,19 @@ export class GameExp implements ExpShare, LevelCap {
     const module = modules(game).get(program.battle.module);
     const code = module ? moduleSegment(game.memory, game.region, module, 'code') : null;
     const constants = module ? moduleSegment(game.memory, game.region, module, 'constants') : null;
-    if (!code || !constants) return hooks.keep(null, () => null, dataOf(0, null)), true;
+    if (!code || !constants) return (hooks.keep(null, () => null, dataOf(0, null)), true);
     const base = Math.ceil((code.address + code.length) / ALIGN) * ALIGN;
     const data = dataOf(percent, limit);
-    if (percent === 0 && limit === null) return hooks.off(base, data), true;
-    const put = hooks.keep(code, (view) => {
-      const built = buildHooks(view, base);
-      this.found = built && base + built.block.bytes.length > constants.address ? 'full' : built;
-      return this.found === 'full' ? null : this.found;
-    }, data);
+    if (percent === 0 && limit === null) return (hooks.off(base, data), true);
+    const put = hooks.keep(
+      code,
+      (view) => {
+        const built = buildHooks(view, base);
+        this.found = built && base + built.block.bytes.length > constants.address ? 'full' : built;
+        return this.found === 'full' ? null : this.found;
+      },
+      data,
+    );
     if (put) return true;
     if (this.found === null) return unavailable(game.texts.noExp);
     const taken = this.found === 'full' || hooks.look(base, this.found.block.bytes.length) === 'taken';

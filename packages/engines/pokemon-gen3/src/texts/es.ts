@@ -10,7 +10,12 @@ export interface Texts {
   unknownBattle: string;
   readingWild: string;
   noWild: string;
+  noInstantText: string;
+  noWideView: string;
+  readingItems: string;
+  noItems: string;
   notYet: string;
+  unknownProgram: string;
 }
 
 export const es: Texts = {
@@ -24,5 +29,10 @@ export const es: Texts = {
   unknownBattle: 'Esta clase de combate no se sabe leer',
   readingWild: 'Leyendo los salvajes del mapa',
   noWild: 'No se pueden leer los salvajes de este mapa',
+  noInstantText: 'Esta versión del juego no permite el texto instantáneo',
+  noWideView: 'La Game Boy Advance no dibuja más ancho que su pantalla',
+  readingItems: 'Leyendo los objetos del mapa',
+  noItems: 'No se pueden leer los objetos de este mapa',
   notYet: 'Todavía no se puede en Pokémon Esmeralda',
+  unknownProgram: 'No se reconoce el programa de esta versión: aquí no se ven los amigos en el mapa',
 };

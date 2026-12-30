@@ -6,12 +6,17 @@ import { loadTrainers } from './trainers';
 const { data, teams, count } = archives.trainers;
 
 /** De cada especie, cómo, con qué y en quién evoluciona. */
-const evolution = (method: number, level: number, species: number) => new Uint8Array(Uint16Array.of(method, level, species, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0).buffer);
+const evolution = (method: number, level: number, species: number) =>
+  new Uint8Array(Uint16Array.of(method, level, species, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0).buffer);
 const files = {
   [data]: archive(count, { 36: Uint8Array.of(0, 5, 0, 1) }),
   [teams]: archive(count, { 36: Uint8Array.of(30, 0, 7, 0, 664 & 0xff, 664 >> 8, 0, 0) }),
   // La 653 sube de nivel de noche (un método de la 6.ª) y la 25, con una piedra.
-  [archives.evolutions]: archive(722, { ...Object.fromEntries(Array.from({ length: 722 }, (_, i) => [i, new Uint8Array(48)])), 653: evolution(32, 16, 654), 25: evolution(8, 83, 26) }),
+  [archives.evolutions]: archive(722, {
+    ...Object.fromEntries(Array.from({ length: 722 }, (_, i) => [i, new Uint8Array(48)])),
+    653: evolution(32, 16, 654),
+    25: evolution(8, 83, 26),
+  }),
 };
 
 test('los de la ROM, por su número, y de quién viene cada especie', async () => {

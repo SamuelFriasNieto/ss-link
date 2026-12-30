@@ -24,8 +24,16 @@ export class Game {
   first = '';
   foes: string[] = [];
   mega = false;
-  constructor(readonly name: string, rom: string, sav: string, outDir: string) {
-    this.child = fork(join(__dirname, 'xy-game.ts'), [rom, sav, outDir], { execArgv: process.execArgv, stdio: ['ignore', 'ignore', process.env.XY_DEBUG ? 'inherit' : 'ignore', 'ipc'] });
+  constructor(
+    readonly name: string,
+    rom: string,
+    sav: string,
+    outDir: string,
+  ) {
+    this.child = fork(join(__dirname, 'xy-game.ts'), [rom, sav, outDir], {
+      execArgv: process.execArgv,
+      stdio: ['ignore', 'ignore', process.env.XY_DEBUG ? 'inherit' : 'ignore', 'ipc'],
+    });
     this.ready = new Promise((ok, no) => this.wait.set(0, { ok: ok as never, no }));
     this.child.on('message', (a: { id: number; result?: unknown; error?: string }) => {
       const w = this.wait.get(a.id);

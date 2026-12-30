@@ -90,7 +90,17 @@ function parseRecord(bytes: Uint8Array | null): DuoRecord | null {
     if (!run || typeof name !== 'string') return null;
     // Lo de una versión anterior, o dañado, se olvida: la pareja sigue, y al coincidir con ella se vuelve a saber.
     const saved = (v === 2 && parseProgress(x)) || NOTHING;
-    return { v: 2, partner: run, name, settings: parseEdit(settings) ?? undefined, ...saved, mine: parseProgress(mine) ?? NOTHING, undone: parseProgress(undone) ?? NOTHING, ...(always === true ? { always } : {}), ...(noWild === true ? { noWild } : {}) };
+    return {
+      v: 2,
+      partner: run,
+      name,
+      settings: parseEdit(settings) ?? undefined,
+      ...saved,
+      mine: parseProgress(mine) ?? NOTHING,
+      undone: parseProgress(undone) ?? NOTHING,
+      ...(always === true ? { always } : {}),
+      ...(noWild === true ? { noWild } : {}),
+    };
   } catch {
     return null;
   }
@@ -296,7 +306,12 @@ export class Duo {
     const pending = this.places.length ? { pending: this.places } : {};
     if (!this.record) return { asked, partner: null, ...pending };
     const here = this.partnerId();
-    const partner = { name: here ? this.name(here) : this.record.name, here: here !== null, ...(this.always ? { always: true } : {}), ...(this.joinWild ? {} : { joinWild: false }) };
+    const partner = {
+      name: here ? this.name(here) : this.record.name,
+      here: here !== null,
+      ...(this.always ? { always: true } : {}),
+      ...(this.joinWild ? {} : { joinWild: false }),
+    };
     return { asked, partner, ...pending };
   }
 
@@ -304,7 +319,16 @@ export class Duo {
   private state(): DuoMsg | null {
     if (this.record === undefined) return null;
     const { run, beaten, trainers, saved } = this.mine;
-    return { v: DUO_VERSION, t: 'state', run, partner: this.record?.partner ?? null, ...(this.record?.settings ? { settings: this.record.settings } : {}), beaten, trainers, ...(saved ? { saved } : {}) };
+    return {
+      v: DUO_VERSION,
+      t: 'state',
+      run,
+      partner: this.record?.partner ?? null,
+      ...(this.record?.settings ? { settings: this.record.settings } : {}),
+      beaten,
+      trainers,
+      ...(saved ? { saved } : {}),
+    };
   }
 
   /** Al cambiar de partida, se lee su pareja de donde se guarda. */
@@ -525,7 +549,13 @@ export class Duo {
     const gifts = story.catchUp(beaten, trainers);
     if (gifts.length) {
       const name = here ? this.name(here) : record.name;
-      this.deps.notify(this.t.news(name, gifts.map((g) => g.boss.name), gifts.flatMap((g) => g.got)));
+      this.deps.notify(
+        this.t.news(
+          name,
+          gifts.map((g) => g.boss.name),
+          gifts.flatMap((g) => g.got),
+        ),
+      );
     }
   }
 }

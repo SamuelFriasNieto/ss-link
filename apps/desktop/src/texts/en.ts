@@ -87,7 +87,8 @@ export const en: Texts = {
   },
   repair: {
     title: 'The game is stuck',
-    detail: "Your save is backed up before it's changed, and then the game opens again. If you'd rather not touch it, you can load a save state or open the game again.",
+    detail:
+      "Your save is backed up before it's changed, and then the game opens again. If you'd rather not touch it, you can load a save state or open the game again.",
     later: 'Not now',
     confirm: 'Recover save',
     working: 'Recovering…',
@@ -131,6 +132,14 @@ export const en: Texts = {
       title: (game) => `This ROM is ${game}`,
       detail: (rom, chosen) => `${rom} · You chose ${chosen}. Do you want to add it to the right game?`,
       confirm: (game) => `Add to ${game}`,
+    },
+    needs: {
+      title: (game) => `What you need for ${game}`,
+      confirm: 'Choose ROM',
+      systems: {
+        '3ds':
+          'A complete, decrypted .3ds or .cci file, a graphics card with Vulkan 1.1 and a processor with SSE4.2 (almost all since 2011). We have only tested European cartridges in version 1.0.',
+      },
     },
     unsupported: 'Unsupported game',
   },

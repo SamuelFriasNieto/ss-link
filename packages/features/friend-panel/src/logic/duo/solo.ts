@@ -52,7 +52,10 @@ export class Solo {
       this.current = settings ?? { ...AS_IN_GAME };
       this.changed();
     };
-    this.storage.get(key).then((bytes) => done(parse(bytes)), () => done(null));
+    this.storage.get(key).then(
+      (bytes) => done(parse(bytes)),
+      () => done(null),
+    );
   }
 
   /** Lo que pide la ventana: si no cuadra, o no hay partida, se ignora. */

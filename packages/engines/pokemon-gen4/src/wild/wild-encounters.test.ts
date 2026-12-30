@@ -61,7 +61,9 @@ describe('wildEncounters', () => {
     read(EVENTS + 0x920, ENCOUNTERS.size)![0] = 0;
     const deps = { field: () => FIELD, read, items: () => null };
     expect(at(deps).here()).toMatchObject({ groups: [] });
-    expect(at({ ...deps, original: (_table: Uint8Array, field: number) => (field === FIELD ? whole : _table) }).here()).toMatchObject({ groups: [{ method: 'grass' }] });
+    expect(at({ ...deps, original: (_table: Uint8Array, field: number) => (field === FIELD ? whole : _table) }).here()).toMatchObject({
+      groups: [{ method: 'grass' }],
+    });
   });
 
   test('no disponible sin mapa en marcha, sin eventos o con una tabla que no cuadra', () => {
@@ -108,7 +110,9 @@ test('en Platino, los objetos y los Pokémon del día salen de la ROM la primera
   })!;
   wild.here();
   await vi.waitFor(() =>
-    expect(wild.here()).toMatchObject({ groups: [{ method: 'grass' }, { variant: 'daily', active: true, mons: [{ species: SENTRET, chance: 10, items: [{ item: 155, chance: 5 }] }] }] }),
+    expect(wild.here()).toMatchObject({
+      groups: [{ method: 'grass' }, { variant: 'daily', active: true, mons: [{ species: SENTRET, chance: 10, items: [{ item: 155, chance: 5 }] }] }],
+    }),
   );
   // Los salvajes en pareja eligen el segundo con lo mismo: los del día, en los huecos 6 y 7 (#226).
   expect(slots(FIELD)?.land[0].map((s) => s.species)).toEqual([...Array(6).fill(PIDGEY), SENTRET, SENTRET, ...Array(4).fill(PIDGEY)]);
@@ -119,7 +123,10 @@ describe('all', () => {
 
   test('un fallo de lectura es null y se reintenta; lo leído no se vuelve a leer', async () => {
     const empty = ndsRom({ otro: new Uint8Array(4) });
-    const read = vi.fn<(at: number, length: number) => Promise<Uint8Array>>().mockRejectedValueOnce(new Error('sin disco')).mockImplementation(async (at: number, length: number) => empty.slice(at, at + length));
+    const read = vi
+      .fn<(at: number, length: number) => Promise<Uint8Array>>()
+      .mockRejectedValueOnce(new Error('sin disco'))
+      .mockImplementation(async (at: number, length: number) => empty.slice(at, at + length));
     const { all } = wildOf(program, { ...sources, rom: { read } })!.encounters;
     expect(await all!()).toBeNull();
     const failed = read.mock.calls.length;

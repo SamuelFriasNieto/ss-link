@@ -4,7 +4,7 @@ import { encodeText3 } from '@ss-link/family-pokemon';
 import { type GameVersion, loadVersions, type Table } from '../versions';
 
 const BASE = 0x0800_0000;
-const SIZE = 0x20_0000;
+const SIZE = 0x30_0000;
 /** Donde la cabecera de los datos lleva cada puntero. */
 const HEADER = { icons: 0x138, iconPalettes: 0x13c, palettes: 0x140, moves: 0x148, abilities: 0x1c0, species: 0x1bc, items: 0x1c8, moveData: 0x1cc } as const;
 
@@ -17,6 +17,20 @@ export interface FakeWild {
   rocks?: readonly Slot[];
   rods?: readonly Slot[];
 }
+
+/** Lo que hay en un mapa. `script`: dónde está el suyo (`FakeCartridge.script`). */
+export interface FakeEvents {
+  people?: readonly { x: number; y: number; script?: number; flag?: number; tree?: number }[];
+  signs?: readonly { x: number; y: number; script?: number; hidden?: readonly [item: number, id: number] }[];
+  /** Los de pisar una casilla. */
+  steps?: readonly { x: number; y: number; script: number }[];
+  /** Los del mapa: al entrar (3) y, con una condición, en cada fotograma (2). */
+  onEnter?: number;
+  onFrame?: readonly number[];
+}
+
+/** Los mapas que caben en cada grupo. */
+const GROUP = 64;
 
 export class FakeCartridge {
   readonly bytes = new Uint8Array(SIZE);
@@ -79,13 +93,75 @@ export class FakeCartridge {
     return this;
   }
 
+  /** La cabecera de un mapa. Como en el juego, las listas de los grupos van seguidas y, detrás, la que lleva a ellas. */
+  private header(group: number, map: number): number {
+    if (!this.at.has('maps')) {
+      const lists = this.room(34 * GROUP * 4);
+      const groups = this.table('maps', 34 * 4);
+      for (let g = 0; g < 34; g++) this.pointer(groups + g * 4, lists + g * GROUP * 4);
+    }
+    const entry = this.follow(this.table('maps', 0) + group * 4) + map * 4;
+    if (!this.view.getUint32(entry, true)) this.pointer(entry, this.room(0x1c));
+    return this.follow(entry);
+  }
+
+  /** Un guion, y dónde ha quedado: órdenes en bytes, y los punteros a otros guiones con `to`. */
+  script(...parts: readonly (number | { to: number })[]): number {
+    const bytes = parts.flatMap((part) => (typeof part === 'number' ? [part] : [...new Uint8Array(Uint32Array.of(BASE + part.to).buffer)]));
+    const at = this.room(bytes.length);
+    this.bytes.set(bytes, at);
+    return at;
+  }
+
+  events(group: number, map: number, { people = [], signs = [], steps = [], onEnter, onFrame }: FakeEvents): this {
+    const header = this.header(group, map);
+    const events = this.room(20);
+    const lists = [people.length * 24, 0, steps.length * 16, signs.length * 12].map((size) => this.room(size));
+    this.pointer(header + 4, events);
+    this.bytes.set([people.length, 0, steps.length, signs.length], events);
+    lists.forEach((list, i) => this.pointer(events + 4 + i * 4, list));
+    people.forEach(({ x, y, script, flag = 0, tree }, i) => {
+      const at = lists[0] + i * 24;
+      this.bytes[at] = i + 1;
+      this.halves(at + 4, [x, y]);
+      this.bytes[at + 9] = tree === undefined ? 0 : 12;
+      this.halves(at + 14, [tree ?? 0]);
+      if (script !== undefined) this.pointer(at + 16, script);
+      this.halves(at + 20, [flag]);
+    });
+    steps.forEach(({ x, y, script }, i) => {
+      this.halves(lists[2] + i * 16, [x, y]);
+      this.pointer(lists[2] + i * 16 + 12, script);
+    });
+    signs.forEach(({ x, y, script, hidden }, i) => {
+      const at = lists[3] + i * 12;
+      this.halves(at, [x, y]);
+      this.bytes[at + 5] = hidden ? 7 : 0;
+      if (hidden) this.halves(at + 8, hidden);
+      else this.pointer(at + 8, script!);
+    });
+    if (onEnter !== undefined || onFrame) {
+      const table = onFrame && this.room(onFrame.length * 8 + 2);
+      if (table !== undefined)
+        onFrame!.forEach((script, i) => {
+          this.halves(table + i * 8, [0x4050, 1]);
+          this.pointer(table + i * 8 + 4, script);
+        });
+      const own = this.script(...(onEnter === undefined ? [] : [3, { to: onEnter }]), ...(table === undefined ? [] : [2, { to: table }]), 0);
+      this.pointer(header + 8, own);
+    }
+    return this;
+  }
+
+  /** El guion que planta los árboles al empezar: la baya de cada uno. */
+  newTrees(berries: Readonly<Record<number, number>>): this {
+    this.pointer(this.version.namedAt.newTrees, this.script(...Object.entries(berries).flatMap(([tree, berry]) => [0x8a, Number(tree), berry, 5]), 3));
+    return this;
+  }
+
   /** El sitio de un mapa y cómo se llama. */
   map(group: number, map: number, section: number, name: string): this {
-    const groups = this.table('maps', 34 * 4);
-    const maps = this.room(64 * 4);
-    const header = this.room(0x1c);
-    this.pointer(groups + group * 4, maps);
-    this.pointer(maps + map * 4, header);
+    const header = this.header(group, map);
     this.bytes[header + 0x14] = section;
     if (section < 213) this.pointer(this.table('places', 213 * 8) + section * 8 + 4, this.text(name));
     return this;
@@ -147,7 +223,9 @@ export class FakeCartridge {
     rows.forEach(({ map, land, water, rocks, rods }, i) => {
       const row = at + i * 20;
       this.bytes.set([map >> 8, map & 0xff], row);
-      [land && this.slots(12, land), water && this.slots(5, water), rocks && this.slots(5, rocks), rods && this.slots(10, rods)].forEach((info, n) => info && this.pointer(row + 4 + n * 4, info));
+      [land && this.slots(12, land), water && this.slots(5, water), rocks && this.slots(5, rocks), rods && this.slots(10, rods)].forEach(
+        (info, n) => info && this.pointer(row + 4 + n * 4, info),
+      );
     });
     this.bytes.set([0xff, 0xff], at + rows.length * 20);
     return this;

@@ -45,7 +45,10 @@ describe('buildLook: nuestra función y los saltos a ella', () => {
     r[0] = object;
     r[13] = 0x023ff000;
     const load32 = (a: number) => (a === object + 8 ? id : dv.getUint32(a - BLOCK, true));
-    runThumb({ r, load16: (a) => dv.getUint16(a - BLOCK, true), load32, store32: () => {}, calls: new Map() }, target(look.sites[0].address, look.sites[0].bytes));
+    runThumb(
+      { r, load16: (a) => dv.getUint16(a - BLOCK, true), load32, store32: () => {}, calls: new Map() },
+      target(look.sites[0].address, look.sites[0].bytes),
+    );
     return r[0];
   };
 
@@ -83,7 +86,10 @@ describe('buildLook: nuestra función y los saltos a ella', () => {
         load32: (a) => (inBlock(a) ? dv.getUint32(a - BLOCK, true) : (ram.get(a) ?? 0)),
         store32: (a, v) => void ram.set(a, v),
         calls: new Map<number, (r: Uint32Array) => number>([
-          [GAME.create, (a) => (order.push(`crear ${a[0].toString(16)} ${a[1]} ${a[2]} ${a[3]} ${ram.get(a[13])} ${ram.get(a[13] + 4)} ${ram.get(a[13] + 8)}`), 0x022a2000)],
+          [
+            GAME.create,
+            (a) => (order.push(`crear ${a[0].toString(16)} ${a[1]} ${a[2]} ${a[3]} ${ram.get(a[13])} ${ram.get(a[13] + 4)} ${ram.get(a[13] + 8)}`), 0x022a2000),
+          ],
           [GAME.setParams, (a) => (order.push(`datos ${a[0].toString(16)} ${a[1]} ${a[2]} ${a[3]} (número ${ram.get(a[0] + 8)})`), 0)],
           [GAME.redraw, (a) => (order.push(`dibujo ${a[0].toString(16)} ${a[1]} (número ${ram.get(a[0] + 8)})`), 0)],
         ]),

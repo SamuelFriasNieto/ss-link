@@ -17,7 +17,11 @@ beforeEach(() => {
   calls = [];
   window.sslink = {
     library: {
-      cover: async () => null, catalog: async () => ({ games: [], entries: [] }), preview: async () => null, accept: async () => null, remove: async () => {},
+      cover: async () => null,
+      catalog: async () => ({ games: [], entries: [] }),
+      preview: async () => null,
+      accept: async () => null,
+      remove: async () => {},
       path: async (id) => (calls.push(`path ${id}`), 'y.3ds'),
     },
     language: { choice: null, locale: 'es' },

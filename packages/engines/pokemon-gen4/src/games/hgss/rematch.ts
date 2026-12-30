@@ -4,8 +4,19 @@ import type { RematchData } from '../../rematch/data';
 export const REMATCH: RematchData = {
   vars: 0x8c,
   ops: {
-    setVar: 0x29, subVar: 0x28, waitButton: 0x32, openMsg: 0x34, closeMsg: 0x35, encounterMusic: 0xda, trainerMsgParams: 0xd7, trainerMessage: 0xd6,
-    trainerIsDouble: 0xd9, partyCheckForDouble: 0xde, trainerBattle: 0xd5, checkBattleWon: 0xdc, whiteOut: 0xdb,
+    setVar: 0x29,
+    subVar: 0x28,
+    waitButton: 0x32,
+    openMsg: 0x34,
+    closeMsg: 0x35,
+    encounterMusic: 0xda,
+    trainerMsgParams: 0xd7,
+    trainerMessage: 0xd6,
+    trainerIsDouble: 0xd9,
+    partyCheckForDouble: 0xde,
+    trainerBattle: 0xd5,
+    checkBattleWon: 0xdc,
+    whiteOut: 0xdb,
   },
   battleEnd: [0, 0],
   beforeBattle: [0x1c6], // `ScrCmd_454`: solo cambia cómo se ve el personaje

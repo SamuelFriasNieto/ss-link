@@ -12,7 +12,10 @@ import { exitCode } from '../game';
 import { differences, unnamed } from './compare';
 
 const from = process.env.INIT_CWD ?? process.cwd();
-const [romPath] = process.argv.slice(2).filter((a) => a !== '--').map((a) => resolve(from, a));
+const [romPath] = process.argv
+  .slice(2)
+  .filter((a) => a !== '--')
+  .map((a) => resolve(from, a));
 if (!romPath) {
   console.error('Uso: pnpm --filter @ss-link/tools names -- <rom>');
   process.exit(1);

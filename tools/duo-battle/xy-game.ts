@@ -1,41 +1,77 @@
 // Uno de los dos juegos de xy.ts, en su propio proceso (ADR 0005). Usa el motor tal como la app: la capacidad DUO_BATTLE.
 import { isUnavailable } from '@ss-link/core';
-import { BATTLE, type BattleSide, DUO_BATTLE, type DuoChallenge, type DuoOutcome, type DuoPacket, type DuoPhase, type DuoSettings, EXP_SHARE, REPEL } from '@ss-link/family-pokemon';
+import {
+  BATTLE,
+  type BattleSide,
+  DUO_BATTLE,
+  type DuoChallenge,
+  type DuoOutcome,
+  type DuoPacket,
+  type DuoPhase,
+  type DuoSettings,
+  EXP_SHARE,
+  LEVEL_CAP,
+  REPEL,
+} from '@ss-link/family-pokemon';
 import { n3dsSystem, programTails } from '@ss-link/system-3ds';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { allowMegaXY, challengeXY, compareSaves, duoReadyXY, editTeamXY, fillTeamXY, moneyXY, progressXY, scenesXY, trainerIdXY, weakenFoesXY } from '../engines';
+import {
+  allowMegaXY,
+  challengeXY,
+  compareSaves,
+  duoReadyXY,
+  editTeamXY,
+  fillTeamXY,
+  moneyXY,
+  progressXY,
+  scenesXY,
+  trainerIdXY,
+  weakenFoesXY,
+} from '../engines';
 import { inputState } from '../headless/input';
 import { png } from '../headless/png';
 import type { FriendPanelMsg, FriendPanelRequest } from '../../packages/features/friend-panel/src/messages';
 import { closeGame, play } from '../n3ds/play';
 import { type App, openApp } from './app';
 
-/** Cómo empieza el equipo: gana de un golpe, a los dos rivales o a uno; con uno solo en pie, que cae en el primer turno o que gana; o con uno que megaevoluciona. */
-export type Team = 'strong' | 'tackle' | 'one-weak' | 'lone' | 'mega';
+/** Cómo empieza el equipo: gana de un golpe, a los dos rivales o a uno; con uno solo en pie, que cae en el primer turno o que gana; con uno que megaevoluciona;
+ * o con uno a punto de subir de nivel, que aprende con sitio o sin él, o evoluciona. */
+export type Team = 'strong' | 'tackle' | 'one-weak' | 'lone' | 'mega' | keyof typeof PUPILS;
 export type WirePacket = [from: number, type: number, data: string];
 export type Order =
-  | { op: 'boot'; team: Team; size: number; share?: number; veteran?: number }
+  | { op: 'boot'; team: Team; size: number; share?: number; cap?: number; veteran?: number }
   | { op: 'expect'; partner: boolean }
   | { op: 'challenge'; trainers: number[]; ally?: number }
   /** Va a un mapa y pisa la casilla de un guion, con la historia en ese momento. */
   | { op: 'scene'; map: number; tile: number; vars: [number, number][] }
   /** Las dos mitades de `scene`: llegar al mapa, y pisar la casilla. */
-  | { op: 'travel'; map: number; vars?: [number, number][] } | { op: 'tread'; tile: number }
+  | { op: 'travel'; map: number; vars?: [number, number][] }
+  | { op: 'tread'; tile: number }
   /** Pone una marca de la partida, o dice si está. */
   | { op: 'mark' | 'marked'; flag: number }
   /** Otro número de entrenador: con la misma partida en los dos lados, no son el mismo jugador. */
   | { op: 'stranger' }
   /** El panel de amigos de la app, con la sala (tools/duo-battle/app.ts): desde aquí, los combates los lleva él. */
-  | { op: 'app'; url: string; name: string } | { op: 'enter'; code: string } | { op: 'panel' } | { op: 'click'; request: FriendPanelRequest }
+  | { op: 'app'; url: string; name: string }
+  | { op: 'enter'; code: string }
+  | { op: 'panel' }
+  | { op: 'click'; request: FriendPanelRequest }
   | { op: 'step'; frames: number; keys: string[]; tap?: [number, number]; packets: WirePacket[] }
   /** Los ajustes de los combates a solas (ADR 0047), y el nivel de este jugador. */
-  | { op: 'solo'; settings: DuoSettings } | { op: 'level' }
-  | { op: 'together'; settings?: DuoSettings; level?: number } | { op: 'alone' } | { op: 'gone' } | { op: 'weaken' }
+  | { op: 'solo'; settings: DuoSettings }
+  | { op: 'level' }
+  | { op: 'together'; settings?: DuoSettings; level?: number }
+  | { op: 'alone' }
+  | { op: 'gone' }
+  | { op: 'weaken' }
   | { op: 'join' | 'beside'; challenge: DuoChallenge }
   | { op: 'state' }
-  | { op: 'saveState' } | { op: 'loadState' }
+  /** El primero que espera aprender un movimiento, si lo hay, olvida el de ese hueco. */
+  | { op: 'learn'; instead: number }
+  | { op: 'saveState' }
+  | { op: 'loadState' }
   /** Guarda la partida con el menú del juego. Con `path`, la deja ahí. */
   | { op: 'saveGame'; path?: string }
   /** Deja ahí lo último que ha guardado el juego por su cuenta. */
@@ -58,7 +94,7 @@ export interface Seen {
   packets: number;
 }
 export interface State {
-  team: { species: number; level: number; hp: number; maxHp: number; exp: number }[];
+  team: { species: number; level: number; hp: number; maxHp: number; exp: number; moves: number[] }[];
   money: number;
   map: number;
 }
@@ -70,6 +106,13 @@ process.on('exit', () => rmSync(work, { recursive: true, force: true }));
 const SAVE: [number, number] = [60, 180];
 /** Avalancha da a los dos de enfrente; Placaje, a uno. */
 const MOVES = { strong: 157, tackle: 33, lone: 157, mega: 33 };
+/** A un paso de subir: Pansear al 10, en el que aprende Incineración (510), y Fletchling al 17, en el que evoluciona. */
+const PUPILS = {
+  'pupil-full': { species: 513, level: 9, exp: 999, moves: [157, 10, 43, 122] },
+  'pupil-room': { species: 513, level: 9, exp: 999, moves: [157, 10, 43] },
+  evolves: { species: 661, level: 16, exp: 3119, moves: [157, 33, 45] },
+};
+const isPupil = (team: Team): team is keyof typeof PUPILS => team in PUPILS;
 /** Lucario con su piedra. */
 const [LUCARIO, LUCARIONITE] = [448, 673];
 
@@ -122,39 +165,44 @@ async function main() {
     stop();
   };
   /** De la Ruta 2 a la tienda de Pueblo Acuarela, y su puerta lleva a donde se quiera (tools/story/xy-scenes.ts). */
-  const travel = (map: number, vars: [number, number][]) => quietly(async () => {
-    await held(['DOWN', 'B'], () => at().mapId !== 259, 600);
-    await held(['DOWN', 'B'], () => at().y >= 531, 400);
-    await held(['RIGHT', 'B'], () => at().x >= 468, 200);
-    await run(20);
-    progressXY(emu).put({ vars });
-    const from = at().mapId;
-    if (!scenes.doorsTo(map)) throw new Error(`No hay puertas en ${JSON.stringify(at())}`);
-    for (let i = 0; i < 6 && at().mapId === from; i++) {
-      await held(['DOWN'], () => at().mapId !== from, 14);
-      await held(['RIGHT'], () => at().mapId !== from, 20);
-      await run(60);
-    }
-    // En las salas grandes, la posición tarda en ser la de la sala.
-    for (let i = 0; i < 100 && (at().mapId !== map || scenes.busy()); i++) await run(20);
-    if (at().mapId !== map) throw new Error(`No llega: ${JSON.stringify(at())}`);
-    await run(200);
-  });
-  /** Pisa la casilla de un guion y sigue hasta que reta un entrenador. */
-  const tread = (tile: number) => quietly(async () => {
-    for (const way of ['UP', 'LEFT', 'RIGHT', 'DOWN', 'UP']) {
-      await held([way], () => false, 30);
+  const travel = (map: number, vars: [number, number][]) =>
+    quietly(async () => {
+      await held(['DOWN', 'B'], () => at().mapId !== 259, 600);
+      await held(['DOWN', 'B'], () => at().y >= 531, 400);
+      await held(['RIGHT', 'B'], () => at().x >= 468, 200);
       await run(20);
-      if (scenes.busy()) break;
-      if (!scenes.bringTile(tile)) throw new Error('No está la casilla');
-      await press(way, 10, 20);
-      await run(30);
-      if (scenes.busy()) break;
-    }
-    // Por el panel puede empezar solo, si la pareja ya espera ante el mismo.
-    for (let i = 0; i < 200 && !['challenged', 'joining', 'fighting'].includes(duel.phase()); i++) await press('A', 14, 2);
-    if (!['challenged', 'joining', 'fighting'].includes(duel.phase())) throw new Error(`No empieza ningún combate: ${JSON.stringify(at())}, ocupado ${scenes.busy()}, ${duel.phase()}, ${JSON.stringify(app?.panel()?.duo)}, ${app?.news().join(' · ')}`);
-  });
+      progressXY(emu).put({ vars });
+      const from = at().mapId;
+      if (!scenes.doorsTo(map)) throw new Error(`No hay puertas en ${JSON.stringify(at())}`);
+      for (let i = 0; i < 6 && at().mapId === from; i++) {
+        await held(['DOWN'], () => at().mapId !== from, 14);
+        await held(['RIGHT'], () => at().mapId !== from, 20);
+        await run(60);
+      }
+      // En las salas grandes, la posición tarda en ser la de la sala.
+      for (let i = 0; i < 100 && (at().mapId !== map || scenes.busy()); i++) await run(20);
+      if (at().mapId !== map) throw new Error(`No llega: ${JSON.stringify(at())}`);
+      await run(200);
+    });
+  /** Pisa la casilla de un guion y sigue hasta que reta un entrenador. */
+  const tread = (tile: number) =>
+    quietly(async () => {
+      for (const way of ['UP', 'LEFT', 'RIGHT', 'DOWN', 'UP']) {
+        await held([way], () => false, 30);
+        await run(20);
+        if (scenes.busy()) break;
+        if (!scenes.bringTile(tile)) throw new Error('No está la casilla');
+        await press(way, 10, 20);
+        await run(30);
+        if (scenes.busy()) break;
+      }
+      // Por el panel puede empezar solo, si la pareja ya espera ante el mismo.
+      for (let i = 0; i < 200 && !['challenged', 'joining', 'fighting'].includes(duel.phase()); i++) await press('A', 14, 2);
+      if (!['challenged', 'joining', 'fighting'].includes(duel.phase()))
+        throw new Error(
+          `No empieza ningún combate: ${JSON.stringify(at())}, ocupado ${scenes.busy()}, ${duel.phase()}, ${JSON.stringify(app?.panel()?.duo)}, ${app?.news().join(' · ')}`,
+        );
+    });
 
   const obey = async (o: Order): Promise<unknown> => {
     switch (o.op) {
@@ -164,10 +212,13 @@ async function main() {
           if (o.team === 'mega' && i === 0) mon.become(LUCARIO, LUCARIONITE);
           if (o.veteran) mon.veteran(o.veteran);
           if (o.team === 'one-weak') mon.hurt();
-          else mon.strong(MOVES[o.team]);
+          else mon.strong(isPupil(o.team) ? 157 : MOVES[o.team]);
+          if (i === 0 && isPupil(o.team)) mon.pupil(PUPILS[o.team]);
           if (i > 0 && (o.team === 'one-weak' || o.team === 'lone')) mon.faint();
         });
         if (o.team === 'mega' && !allowMegaXY(emu)) throw new Error('No hay partida en marcha');
+        const limit = cap.get(LEVEL_CAP);
+        if (o.cap !== undefined) onFrame(() => void (isUnavailable(limit) || limit.apply(o.cap!)));
         const share = cap.get(EXP_SHARE);
         if (o.share !== undefined) onFrame(() => void (isUnavailable(share) || share.share(o.share!)));
         await run(10);
@@ -176,9 +227,12 @@ async function main() {
       case 'expect':
         duel.expect(o.partner);
         return ready();
-      case 'challenge': return challengeXY(emu, end, o.trainers, run, o.ally);
-      case 'travel': return travel(o.map, o.vars ?? []);
-      case 'tread': return tread(o.tile);
+      case 'challenge':
+        return challengeXY(emu, end, o.trainers, run, o.ally);
+      case 'travel':
+        return travel(o.map, o.vars ?? []);
+      case 'tread':
+        return tread(o.tile);
       case 'scene':
         await travel(o.map, o.vars);
         return tread(o.tile);
@@ -187,35 +241,73 @@ async function main() {
         emu.setInput(o.tap ? inputState([], o.tap, n3dsSystem.screens) : inputState(o.keys));
         await run(o.frames);
         const fight = isUnavailable(battle) ? battle : battle.read();
-        const side = (s?: BattleSide) => s ? s.mons.map((m) => `${m.species}${m.form ? `-${m.form}` : ''} ${m.hp}`).join(', ') : '';
-        const now = { out: out.splice(0), phase: duel.phase(), challenge: duel.challenge(), outcome, busy: scenes.busy(), battle: isUnavailable(fight) ? null : { mine: side(fight.player), foes: fight.foes.map(side), foeLevels: fight.foes.map((f) => f.mons.map((m) => `${m.species} ${m.level} ${m.moves.map(({ id }) => id).join('.')}`).join(', ')) } } satisfies Step;
+        const side = (s?: BattleSide) => (s ? s.mons.map((m) => `${m.species}${m.form ? `-${m.form}` : ''} ${m.hp}`).join(', ') : '');
+        const now = {
+          out: out.splice(0),
+          phase: duel.phase(),
+          challenge: duel.challenge(),
+          outcome,
+          busy: scenes.busy(),
+          battle: isUnavailable(fight)
+            ? null
+            : {
+                mine: side(fight.player),
+                foes: fight.foes.map(side),
+                foeLevels: fight.foes.map((f) => f.mons.map((m) => `${m.species} ${m.level} ${m.moves.map(({ id }) => id).join('.')}`).join(', ')),
+              },
+        } satisfies Step;
         outcome = null;
         return now;
       }
       case 'solo':
         duel.soloSettings!(o.settings);
         return ready();
-      case 'level': return duel.fighterLevel!();
-      case 'together': return duel.fightTogether(o.settings, o.level);
-      case 'alone': return duel.fightAlone();
-      case 'gone': return duel.partnerGone();
-      case 'join': return duel.join(o.challenge);
-      case 'beside': return duel.fightBeside!(o.challenge);
-      case 'mark': return progressXY(emu).put({ set: [o.flag] });
-      case 'marked': return progressXY(emu).flag(o.flag);
-      case 'stranger': return trainerIdXY(emu, 0x1234_5678);
+      case 'level':
+        return duel.fighterLevel!();
+      case 'together':
+        return duel.fightTogether(o.settings, o.level);
+      case 'alone':
+        return duel.fightAlone();
+      case 'gone':
+        return duel.partnerGone();
+      case 'join':
+        return duel.join(o.challenge);
+      case 'beside':
+        return duel.fightBeside!(o.challenge);
+      case 'mark':
+        return progressXY(emu).put({ set: [o.flag] });
+      case 'marked':
+        return progressXY(emu).flag(o.flag);
+      case 'stranger':
+        return trainerIdXY(emu, 0x1234_5678);
       case 'app':
         duel.expect(true);
         if ((await ready()) !== true) throw new Error('No puede unirse a combates');
         app = openApp(ctx, o.url, o.name, ctx.match!.label);
         return null;
-      case 'enter': return app!.join(o.code);
-      case 'click': return app!.click(o.request);
-      case 'panel': return { panel: app!.panel(), news: app!.news(), busiest: app!.busiest(), packets: app!.packets() } satisfies Seen;
-      case 'weaken': return weakenFoesXY(emu);
-      case 'state': return { team: party().map(({ species, level, hp, maxHp }, i) => ({ species, level, hp, maxHp, exp: exps()[i] })), money: moneyXY(emu), map: at().mapId } satisfies State;
-      case 'saveState': return void (state = emu.saveState());
-      case 'loadState': return emu.loadState(state!);
+      case 'enter':
+        return app!.join(o.code);
+      case 'click':
+        return app!.click(o.request);
+      case 'panel':
+        return { panel: app!.panel(), news: app!.news(), busiest: app!.busiest(), packets: app!.packets() } satisfies Seen;
+      case 'weaken':
+        return weakenFoesXY(emu);
+      case 'learn': {
+        const [asks] = duel.moves();
+        if (asks) duel.learn(asks.pid, asks.move, o.instead);
+        return asks ?? null;
+      }
+      case 'state':
+        return {
+          team: party().map(({ species, level, hp, maxHp, moves }, i) => ({ species, level, hp, maxHp, exp: exps()[i], moves: moves.map(({ id }) => id) })),
+          money: moneyXY(emu),
+          map: at().mapId,
+        } satisfies State;
+      case 'saveState':
+        return void (state = emu.saveState());
+      case 'loadState':
+        return emu.loadState(state!);
       case 'saveGame': {
         const was = emu.saveRam();
         await press('X', 120);
@@ -228,7 +320,8 @@ async function main() {
         if (o.path) writeFileSync(o.path, now);
         return before ? compareSaves(before, now, []).map(({ what }) => what) : [];
       }
-      case 'keepSave': return writeFileSync(o.path, emu.saveRam()!);
+      case 'keepSave':
+        return writeFileSync(o.path, emu.saveRam()!);
       case 'shot': {
         await run(1);
         const frame = image();
@@ -238,7 +331,10 @@ async function main() {
     }
   };
   process.on('message', ({ id, order }: { id: number; order: Order }) => {
-    obey(order).then((result) => process.send!({ id, result: result ?? null }), (e: Error) => process.send!({ id, error: e.stack }));
+    obey(order).then(
+      (result) => process.send!({ id, result: result ?? null }),
+      (e: Error) => process.send!({ id, error: e.stack }),
+    );
   });
   process.on('disconnect', () => (closeGame(), process.exit()));
   process.send!({ id: 0, result: null });

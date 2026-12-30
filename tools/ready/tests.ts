@@ -19,6 +19,8 @@ const TOOLS: Record<string, (rom: string, sav: string, out: string) => [cli: str
   'equipo-gba': (rom, _sav, out) => ['emerald/cli.ts', rom, out],
   'estados-gba': (rom, _sav, out) => ['gba-save/states.ts', rom, out, 'estados'],
   'hora-gba': (rom, _sav, out) => ['gba-save/states.ts', rom, out, 'hora'],
+  // La música del título, acelerada: tiene que parecerse a la de siempre.
+  'sonido-gba': (rom, _sav, out) => ['sound/cli.ts', rom, '-', out, join(__dirname, '..', 'sound', 'plan-titulo-esmeralda.json'), '2,4', '--minimo=0.75'],
   battle: (rom, sav) => ['battle/cli.ts', rom, sav],
   n3ds: (rom, sav, out) => ['n3ds/cli.ts', rom, sav, out],
   // En dos partes, para que corran a la vez.
@@ -26,7 +28,7 @@ const TOOLS: Record<string, (rom: string, sav: string, out: string) => [cli: str
   'tope-xy': (rom, sav, out) => ['n3ds/exp.ts', rom, sav, out, '--casos=tope'],
   // Los combates en pareja, con el mismo juego en los dos lados. En partes, para que corran a la vez.
   'pareja-xy': (rom, sav, out) => ['duo-battle/xy.ts', rom, sav, out, '--casos=ganar,perder,uno-prestado,se-va-b'],
-  'pareja-mas-xy': (rom, sav, out) => ['duo-battle/xy.ts', rom, sav, out, '--casos=relevo,uno,mega'],
+  'pareja-mas-xy': (rom, sav, out) => ['duo-battle/xy.ts', rom, sav, out, '--casos=relevo,uno,mega,aprende-lleno,evoluciona'],
   'pareja-historia-xy': (rom, sav, out) => ['duo-battle/xy.ts', rom, sav, out, '--casos=solo,se-va-a,acompanante,escena'],
   'dificultad-xy': (rom, sav, out) => ['duo-battle/xy.ts', rom, sav, out, '--casos=jefe-hard,lider-harder,niveles,solo-hard,solo-niveles'],
   'liga-xy': (rom, sav, out) => ['duo-battle/xy.ts', rom, sav, out, '--casos=liga,liga-veterano,liga-corte'],

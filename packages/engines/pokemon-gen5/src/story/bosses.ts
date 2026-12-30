@@ -12,10 +12,32 @@ export type BossTable = BossData<StoryTexts>;
 
 /** La variable que dice hasta dónde se ha llegado en cada sitio. */
 const VAR = {
-  accumulaN: 0x407a, route2: 0x407d, striatonExit: 0x4088, route3: 0x4095, nacrene: 0x4092, museum: 0x4084, pinwheel: 0x408c, casteliaPlasma: 0x40d7,
-  castelia: 0x40af, casteliaGate: 0x40ac, casteliaGym: 0x40ad, route4: 0x409c, nimbasaN: 0x408e, route5: 0x4093, driftveil: 0x408f, driftveilGym: 0x409a,
-  chargestone: 0x409b, mistralton: 0x4099, twist: 0x40b4, icirrus: 0x4097, dragonspiral: 0x40a7, dragonspiralMap: 0x4035, route8: 0x40cb, opelucidHouse: 0x40a8,
-  opelucidGym: 0x40a9, opelucid: 0x40b8,
+  accumulaN: 0x407a,
+  route2: 0x407d,
+  striatonExit: 0x4088,
+  route3: 0x4095,
+  nacrene: 0x4092,
+  museum: 0x4084,
+  pinwheel: 0x408c,
+  casteliaPlasma: 0x40d7,
+  castelia: 0x40af,
+  casteliaGate: 0x40ac,
+  casteliaGym: 0x40ad,
+  route4: 0x409c,
+  nimbasaN: 0x408e,
+  route5: 0x4093,
+  driftveil: 0x408f,
+  driftveilGym: 0x409a,
+  chargestone: 0x409b,
+  mistralton: 0x4099,
+  twist: 0x40b4,
+  icirrus: 0x4097,
+  dragonspiral: 0x40a7,
+  dragonspiralMap: 0x4035,
+  route8: 0x40cb,
+  opelucidHouse: 0x40a8,
+  opelucidGym: 0x40a9,
+  opelucid: 0x40b8,
 };
 
 // prettier-ignore

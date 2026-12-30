@@ -2,18 +2,32 @@
 // dos consolas contra dos rivales y, al acabar, deja que cada juego cierre el suyo. Los pasos van en guiones (generadores) que avanzan
 // un poco en cada fotograma: cada llamada a una función del juego tarda al menos uno en volver.
 //
-// A diferencia de la 5.ª generación, aquí la experiencia, el premio y los movimientos que no caben los lleva el propio juego, a cada
-// uno los de los suyos y con su reparto y su tope (`exp/`). Lo que no sabe el del compañero es que han perdido: se le dice.
+// Los dos juegos hacen la cuenta entera del combate, y tienen que hacer la misma: la experiencia se apunta en vez de darla (`gains`),
+// y cada juego la reparte a los suyos al acabar (`pay`), con su reparto y su tope (`exp/`). El premio lo lleva el propio juego. Lo que
+// no sabe el del compañero es que han perdido: se le dice.
 import { type MemoryPiece, type Unavailable, unavailable } from '@ss-link/core';
-import { decodePartyPk6, type DuoBattle, type DuoChallenge, type DuoOutcome, type DuoPacket, type DuoPhase, type DuoSettings, editPartyPk6, type PartyMon, spareFor } from '@ss-link/family-pokemon';
+import {
+  decodePartyPk6,
+  type DuoBattle,
+  type DuoChallenge,
+  type DuoMove,
+  type DuoOutcome,
+  type DuoPacket,
+  type DuoPhase,
+  type DuoSettings,
+  editPartyPk6,
+  type LearnedMove,
+  type PartyMon,
+  spareFor,
+} from '@ss-link/family-pokemon';
 import { type CallPlace, type GameCall, GameCaller, moduleSegment, OwnMemory } from '@ss-link/system-3ds';
 import { program } from '../game';
 import type { Field as MapField } from '../overworld/field';
 import { bytes, flagReader, follow, type Game, loadedMap, modules, pokemon, readProgram, started } from '../readers';
 import { BOSSES, extrasFor } from './difficulty';
-import { type DuoCode, findDuoCode, oneFoePieces, PATCH_SIZE } from './functions';
+import { type DuoCode, findDeliver, findDuoCode, oneFoePieces, PATCH_SIZE } from './functions';
 import { aheadOf, CLEARED, seatOf } from './league';
-import { BOX_SIZE, boxAt, buildProgram, EVENT, type Field, isJump, NEW_MON, OWN, PATIENCE, PHASE, PLACES, type Program, QUEUE, SETUP } from './program';
+import { BOX_SIZE, boxAt, buildProgram, EVENT, type Field, GAIN, isJump, NEW_MON, OWN, PATIENCE, PHASE, PLACES, type Program, QUEUE, SETUP } from './program';
 import type { Trainers } from './trainers';
 import { endPacket, fillIn, helloPacket, isOrder, isSafe, OURS, readOut, readSync, SCENE_SIZE, syncPacket, targetOf } from './wire';
 
@@ -43,7 +57,9 @@ const TRAINER_AT = { id: 0x08, pays: 0x17, name: 0x28 };
 /** Lo más que admite el nombre de un rival al invitar (`parseBattleMsg`). */
 const NAME_MAX = 16;
 /** De un Pokémon, ya descifrado. */
-const MON_AT = { exp: 0x10, hp: 0xf0, maxHp: 0xf2 };
+const MON_AT = { exp: 0x10, evs: 0x1e, hp: 0xf0, maxHp: 0xf2 };
+/** El esfuerzo que admite el juego en cada característica y en todas. */
+const EVS = { each: 252, all: 510 };
 /** Los de más de un jefe: con IV medios y un PID suyo, que no es de variocolor. */
 const EXTRA = { iv: 15, pid: 0x4000_0000 };
 const MAX_LEVEL = 100;
@@ -56,6 +72,10 @@ export interface DuelDeps {
   field(): MapField | null;
   /** De la ROM. Null si no están. */
   trainers(): Promise<Trainers | null>;
+  /** El tope de nivel de este jugador (ADR 0056), o null. */
+  cap(): number | null;
+  /** Lo que aprende esa especie por nivel, o null si no se puede leer. */
+  learns(species: number, form: number): Promise<readonly Pick<LearnedMove, 'id' | 'level'>[] | null>;
   now?: () => number;
 }
 
@@ -75,6 +95,18 @@ interface Member {
 
 const words = (...values: number[]) => new Uint8Array(Uint32Array.from(values, (v) => v >>> 0).buffer);
 const same = (a: Uint8Array | null, b: Uint8Array): boolean => a?.length === b.length && a.every((v, i) => v === b[i]);
+
+/** Suma esfuerzo, sin pasar de lo que admite el juego. */
+function addEvs(data: DataView, gained: readonly number[]): void {
+  const at = (stat: number) => MON_AT.evs + stat;
+  let sum = gained.reduce((all, _, stat) => all + data.getUint8(at(stat)), 0);
+  gained.forEach((n, stat) => {
+    const now = data.getUint8(at(stat));
+    const more = Math.max(0, Math.min(n, EVS.each - now, EVS.all - sum));
+    data.setUint8(at(stat), now + more);
+    sum += more;
+  });
+}
 
 export class Duel implements DuoBattle {
   private readonly now: () => number;
@@ -103,8 +135,10 @@ export class Duel implements DuoBattle {
   /** Hasta dónde ha llegado cada juego, y lo último que ha dicho este. */
   private synced: [number, number] = [0, 0];
   private asked = 0;
-  /** Solo hay un entrenador enfrente, y `DllBattle` aún no lo sabe. */
+  /** Solo hay un entrenador enfrente. */
   private oneFoe = false;
+  /** `DllBattle` aún no tiene nuestros cambios. */
+  private unfitted = false;
   /** Las funciones de la conexión del juego están cambiadas. */
   private linked = false;
   /** El combate ya se ha decidido: que el otro se vaya no cambia nada. */
@@ -113,8 +147,14 @@ export class Duel implements DuoBattle {
   private wayBack: { back(): boolean } | null = null;
   private lost = false;
   private ended: DuoOutcome | null = null;
+  private readonly toLearn: DuoMove[] = [];
+  /** Los que el jugador ya ha dicho que aprendan, hasta que el mapa quede libre. */
+  private readonly taught: { pid: number; move: number; instead: number }[] = [];
 
-  constructor(private readonly game: Game, private readonly deps: DuelDeps) {
+  constructor(
+    private readonly game: Game,
+    private readonly deps: DuelDeps,
+  ) {
     this.now = deps.now ?? (() => Date.now());
   }
 
@@ -142,7 +182,10 @@ export class Duel implements DuoBattle {
   private load(): void {
     if (this.trainers) return;
     this.trainers = 'reading';
-    this.deps.trainers().then((found) => (this.trainers = found ?? 'none'), () => (this.trainers = 'none'));
+    this.deps.trainers().then(
+      (found) => (this.trainers = found ?? 'none'),
+      () => (this.trainers = 'none'),
+    );
   }
 
   /** Si los ajustes a solas cambian algo: solo entonces se retienen los combates sin pareja. */
@@ -156,9 +199,16 @@ export class Duel implements DuoBattle {
   challenge = (): DuoChallenge | null => (this.state === 'challenged' ? this.current : null);
   /** Aquí nadie sigue sin el otro: se vuelve a antes del combate. */
   alone = (): boolean => false;
-  /** Los pregunta el propio juego, en el combate. */
-  moves = (): readonly [] => [];
-  learn = (): void => {};
+  moves = (): readonly DuoMove[] => this.toLearn;
+
+  learn(pid: number, move: number, instead: number | null): void {
+    const i = this.toLearn.findIndex((m) => m.pid === pid && m.move === move);
+    if (i < 0) return;
+    this.toLearn.splice(i, 1);
+    if (instead === null || instead < 0 || instead > 3) return;
+    this.taught.push({ pid, move, instead });
+    for (const other of this.toLearn) if (other.pid === pid) other.knows = other.knows.with(instead, move);
+  }
 
   outcome(): DuoOutcome | null {
     const out = this.ended;
@@ -229,6 +279,7 @@ export class Duel implements DuoBattle {
     if ((this.state === 'challenged' || this.state === 'solo') && !this.held()) this.reset();
     if (this.state === 'idle') this.tidy();
     if (this.state === 'idle' && this.held()) this.hold();
+    if (this.state === 'idle' && !this.script && this.taught.length > 0) this.script = this.teach(this.taught[0]);
     if (this.script) this.advance(this.script);
     if (this.linked) this.carry();
     return this.outbox.splice(0);
@@ -254,7 +305,7 @@ export class Duel implements DuoBattle {
 
   /** Lo que va y viene entre el juego y la conexión. */
   private carry(): void {
-    this.sit();
+    this.fit();
     const used = this.u32(PLACES.out);
     if (used > 0) {
       const raw = used <= QUEUE.size - QUEUE.head ? this.read(PLACES.out + QUEUE.head, used) : null;
@@ -273,19 +324,20 @@ export class Duel implements DuoBattle {
   }
 
   /**
-   * Contra un entrenador solo, `DllBattle` tiene que saber que los dos sitios de enfrente son suyos antes de repartirlos. Hasta
-   * entonces la conexión no está lista, y el juego espera.
+   * Los cambios en `DllBattle`, en cuanto se carga: que la experiencia se apunte y, contra un entrenador solo, que los dos sitios de
+   * enfrente son suyos, antes de que los reparta. Hasta entonces la conexión no está lista, y el juego espera.
    */
-  private sit(): void {
-    if (!this.oneFoe) return;
+  private fit(): void {
+    if (!this.unfitted) return;
     const module = modules(this.game).get(program.battle.module);
     const code = module === undefined ? null : moduleSegment(this.game.memory, this.game.region, module, 'code');
     const view = code && this.game.memory.read(this.game.region, code);
     if (!view) return;
-    const pieces = oneFoePieces(view, this.side === 0);
-    if (!pieces) return this.partnerGone();
-    if (!this.writeCode(pieces)) return;
-    this.oneFoe = false;
+    const deliver = findDeliver(view);
+    const seats = this.oneFoe ? oneFoePieces(view, this.side === 0) : [];
+    if (deliver === null || !seats) return this.partnerGone();
+    if (!this.writeCode([...seats, { address: deliver, bytes: this.program!.gains }])) return;
+    this.unfitted = false;
     this.box('ready', 1);
   }
 
@@ -336,7 +388,9 @@ export class Duel implements DuoBattle {
     this.box('asked', 0);
     this.box('reached', 0);
     this.box('id', this.side);
-    this.box('ready', this.oneFoe ? 0 : 1);
+    this.box('ready', 0);
+    this.unfitted = true;
+    this.write(PLACES.gains, new Uint8Array(program.partySize * GAIN.size));
     if (!this.writeCode(link)) throw new GaveUp();
     this.linked = true;
   }
@@ -392,7 +446,11 @@ export class Duel implements DuoBattle {
     const event = this.box('event');
     const setup = event + EVENT.setup;
     const trainers = this.trainersOf(setup);
-    const usual = this.u8(setup + SETUP.foe) === TRAINER && this.u8(setup + SETUP.rule) <= DOUBLE && this.u8(event + EVENT.canLose) === 0 && !(this.u32(setup + SETUP.marks) & CAN_LOSE);
+    const usual =
+      this.u8(setup + SETUP.foe) === TRAINER &&
+      this.u8(setup + SETUP.rule) <= DOUBLE &&
+      this.u8(event + EVENT.canLose) === 0 &&
+      !(this.u32(setup + SETUP.marks) & CAN_LOSE);
     const seat = seatOf(trainers.map(({ id }) => id));
     const shared = seat && { seat, ...(flagReader(this.game)?.(CLEARED) ? { cleared: true } : {}) };
     const challenge: DuoChallenge = { trainers: trainers.map(({ id }) => id), names: trainers.map(({ name }) => name), ...shared };
@@ -411,7 +469,11 @@ export class Duel implements DuoBattle {
     if (this.partyAt(setup, PARTNER_SEAT) === 0) {
       const foes = this.foesOf(setup);
       const level = this.fighterLevel();
-      const before = foes.map(({ party }) => ({ party, count: this.u8(party + program.partyCount), mons: this.allSlots(party).map((slot) => pokemon(this.game, slot)) }));
+      const before = foes.map(({ party }) => ({
+        party,
+        count: this.u8(party + program.partyCount),
+        mons: this.allSlots(party).map((slot) => pokemon(this.game, slot)),
+      }));
       try {
         for (const foe of foes) yield* this.grow(foe, settings, foes.length > 1 ? 3 : 6);
         for (const foe of foes) yield* this.raise(foe, settings, level);
@@ -476,7 +538,11 @@ export class Duel implements DuoBattle {
 
   /** Lo que pagan, sin lo que multiplica al final: por el nivel del último de cada uno. */
   private prize = (foes: readonly Foe[], setup: number): number =>
-    foes.reduce((sum, { party }, i) => sum + this.u8(this.u32(setup + SETUP.trainers + FOES[i] * 4) + TRAINER_AT.pays) * (this.monAt(this.slots(party).at(-1) ?? 0)?.level ?? 0), 0);
+    foes.reduce(
+      (sum, { party }, i) =>
+        sum + this.u8(this.u32(setup + SETUP.trainers + FOES[i] * 4) + TRAINER_AT.pays) * (this.monAt(this.slots(party).at(-1) ?? 0)?.level ?? 0),
+      0,
+    );
 
   private *asChallenged(settings?: DuoSettings, partnerLevel?: number): Script {
     this.wayBack = this.game.memory.checkpoint();
@@ -618,8 +684,8 @@ export class Duel implements DuoBattle {
     }
     // Sin un guion que lo haga, es el propio evento el que lleva al Centro Pokémon.
     if (!won && this.u32(this.event + EVENT.script) === 0) this.write(this.event + EVENT.goesHome, Uint8Array.of(1));
+    const exp = yield* this.pay(this.partyAt(setup, 0), before);
     if (won) this.keepOneUp(setup);
-    const after = this.membersOf(this.partyAt(setup, 0));
     const prize = won ? Math.max(0, this.u32(setup + SETUP.money) | 0) : 0;
     this.unlink();
     this.box('settled', 1);
@@ -627,11 +693,102 @@ export class Duel implements DuoBattle {
     const [event, over] = [this.event, this.now() + CALL_MS];
     while (this.box('phase') === PHASE.fight && this.box('event') === event && this.now() < over) yield;
     this.wayBack = null;
-    const exp = after.flatMap(({ mon, exp }) => {
-      const was = before.find((m) => m.mon.pid === mon.pid);
-      return was && exp > was.exp ? [{ name: mon.nickname, exp: exp - was.exp, ...(mon.level > was.mon.level ? { level: mon.level } : {}) }] : [];
-    });
     this.finish(won ? 'won' : 'lost', prize, exp);
+  }
+
+  /**
+   * Da a cada uno lo apuntado, en el equipo del combate: después, el juego mira quién evoluciona y lo copia a la partida. Desde aquí el
+   * combate cuenta: si el juego no contesta, se sigue con lo que haya.
+   */
+  private *pay(party: number, before: readonly Member[]): Generator<void, NonNullable<DuoOutcome['exp']>> {
+    const paid: NonNullable<DuoOutcome['exp']> = [];
+    const raw = this.read(PLACES.gains, program.partySize * GAIN.size)!.slice();
+    const gains = new DataView(raw.buffer);
+    try {
+      for (const [i, { mon }] of before.entries()) {
+        const at = i * GAIN.size;
+        const exp = gains.getUint32(at, true);
+        const slots = this.slots(party);
+        const mine = (slot: number | undefined) => slot !== undefined && this.monAt(slot)?.pid === mon.pid;
+        const slot = mine(slots[i]) ? slots[i] : slots.find(mine);
+        if (exp === 0 || slot === undefined) continue;
+        const evs = Array.from({ length: 6 }, (_, k) => gains.getUint16(at + GAIN.evs + k * 2, true));
+        const got = yield* this.raiseMine(slot, exp, evs);
+        if (got) paid.push(got);
+      }
+    } catch (err) {
+      if (!(err instanceof GaveUp)) throw err;
+    }
+    return paid;
+  }
+
+  /** Uno de los de este jugador gana eso, hasta su tope: sube de nivel y aprende lo de cada nivel que sube. */
+  private *raiseMine(slot: number, exp: number, evs: readonly number[]): Generator<void, { name: string; exp: number; level?: number } | null> {
+    const cap = this.deps.cap();
+    const was = this.memberAt(slot);
+    if (!was || (cap !== null && was.mon.level >= cap)) return null;
+    const trained = editPartyPk6(pokemon(this.game, slot)!, (data) => addEvs(data, evs));
+    if (!trained) throw new GaveUp();
+    this.putMon(slot, trained);
+    const at = this.u32(slot);
+    yield* this.call(this.code!.setExp, [at, was.exp + exp]);
+    if (cap !== null && (this.monAt(slot)?.level ?? 0) >= cap) {
+      this.putMon(slot, trained);
+      yield* this.call(this.code!.addLevels, [at, cap - was.mon.level]); // justo al principio de ese nivel
+    }
+    const now = this.memberAt(slot);
+    if (!now) throw new GaveUp();
+    const { name, level } = { name: was.mon.nickname, level: now.mon.level };
+    // El juego le sube los PS lo que suben los máximos, también a uno debilitado, que volvería en sí.
+    const hp = was.mon.hp > 0 ? Math.max(1, Math.min(now.mon.maxHp, was.mon.hp + now.mon.maxHp - was.mon.maxHp)) : 0;
+    const settled = editPartyPk6(pokemon(this.game, slot)!, (data) => data.setUint16(MON_AT.hp, hp, true));
+    if (settled) this.putMon(slot, settled);
+    if (level > was.mon.level) yield* this.learnUpTo(slot, was.mon.level, level);
+    return now.exp > was.exp ? { name, exp: now.exp - was.exp, ...(level > was.mon.level ? { level } : {}) } : null;
+  }
+
+  /** Lo que aprende de un nivel a otro. Lo que no le cabe lo decide el jugador. */
+  private *learnUpTo(slot: number, from: number, to: number): Script {
+    const { pid, nickname, species, form } = this.monAt(slot)!;
+    let list: Awaited<ReturnType<DuelDeps['learns']>> | undefined;
+    this.deps.learns(species, form).then(
+      (read) => (list = read),
+      () => (list = null),
+    );
+    const until = this.now() + CALL_MS;
+    while (list === undefined && this.now() < until) yield;
+    for (const { id, level } of list ?? []) {
+      if (level <= from || level > to) continue;
+      const knows = this.monAt(slot)?.moves.map((m) => m.id) ?? [];
+      if (knows.includes(id)) continue;
+      if (knows.length < 4) yield* this.call(this.code!.setMove, [this.u32(slot), knows.length, id]);
+      else if (!this.toLearn.some((m) => m.pid === pid && m.move === id)) this.toLearn.push({ pid, name: nickname, move: id, knows });
+    }
+  }
+
+  /** Le enseña el que ha dicho el jugador, con el mapa libre. Si entre medias empieza otra cosa, se vuelve a probar después. */
+  private *teach(wanted: { pid: number; move: number; instead: number }): Script {
+    const { pid, move, instead } = wanted;
+    const slotOf = () => {
+      const at = started(this.game);
+      const party = typeof at === 'number' ? follow(this.game, at + program.party) : null;
+      return party ? this.slots(party).find((slot) => this.monAt(slot)?.pid === pid) : undefined;
+    };
+    try {
+      let field = this.deps.field();
+      while (!field || field.busy) {
+        yield;
+        field = this.deps.field();
+      }
+      const slot = slotOf();
+      if (slot !== undefined) {
+        yield* this.call(this.code!.setMove, [this.u32(slot), instead, move], { address: field.events, value: 0 });
+        if (this.monAt(slot)?.moves[instead]?.id !== move) return;
+      }
+      this.taught.splice(this.taught.indexOf(wanted), 1); // ya lo sabe, o ya no está en el equipo
+    } catch (err) {
+      if (!(err instanceof GaveUp)) throw err;
+    }
   }
 
   /** Se puede ganar sin nadie en pie, si los tuyos han caído y tu pareja ha seguido: el juego no sabe volver al mapa así. */
@@ -648,7 +805,9 @@ export class Duel implements DuoBattle {
   /** Lo que cuesta perder: por el nivel del más fuerte y las medallas. */
   private loss(): number {
     const data = this.u32((started(this.game) as number) + program.gameData);
-    const badges = this.u8(data + program.story.blocks.misc.memory + program.story.badges).toString(2).replaceAll('0', '').length;
+    const badges = this.u8(data + program.story.blocks.misc.memory + program.story.badges)
+      .toString(2)
+      .replaceAll('0', '').length;
     return this.strongest() * LOSS[Math.min(badges, LOSS.length - 1)];
   }
 
@@ -681,12 +840,14 @@ export class Duel implements DuoBattle {
 
   /** Quiénes retan, sin repetir. */
   private trainersOf(setup: number): { id: number; name: string }[] {
-    const all = FOES.map((seat) => this.u32(setup + SETUP.trainers + seat * 4)).filter((at) => at !== 0).map((at) => {
-      const text = follow(this.game, this.u32(at + TRAINER_AT.name) + program.battle.string);
-      const units = text ? this.read(text, NAME_MAX * 2) : null;
-      const name = units ? String.fromCharCode(...new Uint16Array(units.slice().buffer)).replace(/\0.*$/s, '') : '';
-      return { id: this.u32(at + TRAINER_AT.id), name };
-    });
+    const all = FOES.map((seat) => this.u32(setup + SETUP.trainers + seat * 4))
+      .filter((at) => at !== 0)
+      .map((at) => {
+        const text = follow(this.game, this.u32(at + TRAINER_AT.name) + program.battle.string);
+        const units = text ? this.read(text, NAME_MAX * 2) : null;
+        const name = units ? String.fromCharCode(...new Uint16Array(units.slice().buffer)).replace(/\0.*$/s, '') : '';
+        return { id: this.u32(at + TRAINER_AT.id), name };
+      });
     return all.filter(({ id }, i) => id !== 0 && all.findIndex((t) => t.id === id) === i);
   }
 
@@ -709,14 +870,17 @@ export class Duel implements DuoBattle {
     });
 
   private partyAt = (setup: number, seat: number): number => this.u32(setup + SETUP.parties + seat * 4);
-  private slots = (party: number): number[] => Array.from({ length: Math.min(this.u8(party + program.partyCount), program.partySize) }, (_, i) => party + i * 4);
+  private slots = (party: number): number[] =>
+    Array.from({ length: Math.min(this.u8(party + program.partyCount), program.partySize) }, (_, i) => party + i * 4);
   private allSlots = (party: number): number[] => Array.from({ length: program.partySize }, (_, i) => party + i * 4);
   private monAt(slot: number): PartyMon | null {
     const raw = pokemon(this.game, slot);
     return raw && decodePartyPk6(raw);
   }
-  private membersOf(party: number): Member[] {
-    return this.slots(party).flatMap((slot) => {
+  private memberAt = (slot: number): Member | null => this.membersIn([slot])[0] ?? null;
+  private membersOf = (party: number): Member[] => this.membersIn(this.slots(party));
+  private membersIn(slots: readonly number[]): Member[] {
+    return slots.flatMap((slot) => {
       const raw = pokemon(this.game, slot);
       const mon = raw && decodePartyPk6(raw);
       let exp = 0;

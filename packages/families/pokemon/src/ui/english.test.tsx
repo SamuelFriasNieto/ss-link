@@ -65,6 +65,17 @@ test('una persona, las casillas y la marca de la Pokédex, en inglés', () => {
   );
   expect(screen.getByTitle('Brasa, Lv. 22')).toBeTruthy();
   expect(screen.getByTitle('Egg')).toBeTruthy();
-  expect(screen.getAllByRole('checkbox').map((b) => b.parentElement!.textContent)).toEqual(['Level', 'Item', 'HP', 'Types', 'Nature', 'Ability', 'Stats', 'IVs', 'EVs', 'Moves']);
+  expect(screen.getAllByRole('checkbox').map((b) => b.parentElement!.textContent)).toEqual([
+    'Level',
+    'Item',
+    'HP',
+    'Types',
+    'Nature',
+    'Ability',
+    'Stats',
+    'IVs',
+    'EVs',
+    'Moves',
+  ]);
   expect(screen.getByRole('img', { name: 'Caught' })).toBeTruthy();
 });

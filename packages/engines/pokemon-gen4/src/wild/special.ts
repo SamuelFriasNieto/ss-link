@@ -72,7 +72,11 @@ export function readSpecial(data: WildSpecial, { block, map, read, lists }: Spec
  */
 export function dailyOptions(data: WildSpecial, map: number, lists: DailyLists): (number | null)[][] {
   if (data.marshMaps.includes(map)) return [...new Set([...lists.marsh.local, ...lists.marsh.national])].map((species) => [species, species]);
-  if (map === data.gardenMap) return [...new Set(lists.garden)].flatMap((species) => [[species, null], [null, species]]);
+  if (map === data.gardenMap)
+    return [...new Set(lists.garden)].flatMap((species) => [
+      [species, null],
+      [null, species],
+    ]);
   return [];
 }
 
@@ -87,6 +91,10 @@ export async function loadDailyLists(rom: RomReader, { archive, lists }: Pick<Wi
     const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     return Array.from({ length }, (_, i) => dv.getUint32(i * 4, true));
   };
-  const [garden, national, local] = [await list(lists.garden, GARDEN_SPECIES), await list(lists.marshNational, MARSH_SPECIES), await list(lists.marshLocal, MARSH_SPECIES)];
+  const [garden, national, local] = [
+    await list(lists.garden, GARDEN_SPECIES),
+    await list(lists.marshNational, MARSH_SPECIES),
+    await list(lists.marshLocal, MARSH_SPECIES),
+  ];
   return garden && national && local ? { garden, marsh: { national, local } } : null;
 }

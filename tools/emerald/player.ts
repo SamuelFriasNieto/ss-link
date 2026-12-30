@@ -5,7 +5,10 @@ import { inputState } from '../headless/input';
 
 type Machine = Emulator & Memory;
 type Direction = 'UP' | 'DOWN' | 'LEFT' | 'RIGHT';
-export interface Tile { x: number; y: number }
+export interface Tile {
+  x: number;
+  y: number;
+}
 
 /** Alrededor del mapa el juego guarda siete casillas de los de al lado; los personajes las cuentan. */
 const BORDER = 7;
@@ -13,6 +16,8 @@ const BORDER = 7;
 const SAVE_FROM_END = 3;
 /** Lo que hace cada bloque del mapa: su comportamiento 2 es la hierba alta, y del 0x10 al 0x15, agua. Los de la segunda lista empiezan en el 512. */
 const TILES = { primary: 0x10, attributes: 0x10, second: 512, id: 0x03ff, grass: 0x02, water: [0x10, 0x15] };
+/** Lo que ocupa cada sitio que se puede mirar, y hasta qué clase son carteles: los demás son objetos escondidos y bases secretas. */
+const SIGN = { size: 12, last: 4 };
 const OBJECTS = { count: 16, size: 0x24 };
 const STEPS: Record<Direction, readonly [number, number]> = { UP: [0, -1], DOWN: [0, 1], LEFT: [-1, 0], RIGHT: [1, 0] };
 const DIRECTIONS = Object.keys(STEPS) as Direction[];
@@ -24,7 +29,10 @@ export class Player {
   private field = 0;
 
   /** `onFrame`: tras cada fotograma, para quien quiera mirar algo en todos. */
-  constructor(private readonly emu: Machine, private readonly onFrame: () => void = () => {}) {
+  constructor(
+    private readonly emu: Machine,
+    private readonly onFrame: () => void = () => {},
+  ) {
     this.run(10); // antes del primer fotograma no hay memoria
   }
 
@@ -91,6 +99,17 @@ export class Player {
       .map((at) => ({ x: v.getInt16(at + 0x10, true) - BORDER, y: v.getInt16(at + 0x12, true) - BORDER }));
   }
 
+  /** Los carteles del mapa. */
+  signs(): Tile[] {
+    const events = this.u32(AT.header + 4);
+    const count = this.view(events, 4).getUint8(3);
+    if (!count) return [];
+    const v = this.view(this.u32(events + 16), count * SIGN.size);
+    return Array.from({ length: count }, (_, i) => i * SIGN.size)
+      .filter((at) => v.getUint8(at + 5) <= SIGN.last)
+      .map((at) => ({ x: v.getUint16(at, true), y: v.getUint16(at + 2, true) }));
+  }
+
   /** Que ningún entrenador de los que hay alrededor lo vea. */
   unseen(): void {
     for (let i = 1; i < OBJECTS.count; i++) this.emu.write('main', AT.objects + i * OBJECTS.size + 7, Uint8Array.of(0));
@@ -102,7 +121,11 @@ export class Player {
     const count = this.view(events, 2).getUint8(1);
     if (!count) return [];
     const v = this.view(this.u32(events + 8), count * 8);
-    return Array.from({ length: count }, (_, i) => i * 8).map((at) => ({ x: v.getInt16(at, true), y: v.getInt16(at + 2, true), to: (v.getUint8(at + 7) << 8) | v.getUint8(at + 6) }));
+    return Array.from({ length: count }, (_, i) => i * 8).map((at) => ({
+      x: v.getInt16(at, true),
+      y: v.getInt16(at + 2, true),
+      to: (v.getUint8(at + 7) << 8) | v.getUint8(at + 6),
+    }));
   }
 
   /** Las casillas del mapa, con las siete de alrededor, que son de los de al lado: su tamaño y si en una se puede pisar. */
@@ -129,7 +152,11 @@ export class Player {
     const people = this.people();
     const doors = this.doors();
     const open = (t: Tile) =>
-      t.x >= 0 && t.y >= 0 && t.x < w && t.y < h && !people.some((p) => same(p, t)) &&
+      t.x >= 0 &&
+      t.y >= 0 &&
+      t.x < w &&
+      t.y < h &&
+      !people.some((p) => same(p, t)) &&
       (through.some((d) => same(d, t)) || (!doors.some((d) => same(d, t)) && walkable(t)));
     const start = this.place;
     const seen = new Set([start.y * w + start.x]);
@@ -144,7 +171,8 @@ export class Player {
           if (seen.has(key) || !open(next)) return [];
           seen.add(key);
           return [{ at: next, way: [...way, d] }];
-        }));
+        }),
+      );
     }
     return null;
   }
@@ -176,7 +204,11 @@ export class Player {
   }
 
   to(x: number, y: number): void {
-    this.go(`${x},${y}`, (t) => t.x === x && t.y === y, () => same(this.place, { x, y }));
+    this.go(
+      `${x},${y}`,
+      (t) => t.x === x && t.y === y,
+      () => same(this.place, { x, y }),
+    );
   }
 
   /** A la hierba alta más cercana. */
@@ -189,16 +221,21 @@ export class Player {
   stroll(what: string, done: () => boolean, max = 30_000): void {
     const end = this.frames + max;
     this.toGrass();
-    const { isGrass, walkable } = this.ground();
     for (let turn = 0; !done(); turn++) {
       if (this.frames > end) throw new Error(`No ha llegado: ${what}. Está en ${JSON.stringify(this.place)}`);
-      const near = DIRECTIONS.filter((d) => {
-        const next = { x: this.place.x + STEPS[d][0], y: this.place.y + STEPS[d][1] };
-        return isGrass(next) && walkable(next);
-      });
-      if (this.onField && near.length) this.step(near[turn % near.length]);
-      else this.run(10);
+      this.wander(turn);
     }
+  }
+
+  /** Un paso por la hierba alta, sin salir de ella. */
+  wander(turn: number): void {
+    const { isGrass, walkable } = this.ground();
+    const near = DIRECTIONS.filter((d) => {
+      const next = { x: this.place.x + STEPS[d][0], y: this.place.y + STEPS[d][1] };
+      return isGrass(next) && walkable(next);
+    });
+    if (this.onField && near.length) this.step(near[turn % near.length]);
+    else this.run(10);
   }
 
   /** En qué opción está el cursor del menú de Start. */
@@ -230,7 +267,13 @@ export class Player {
   enter(map: number, push: Direction): void {
     const doors = this.doors().filter((d) => d.to === map);
     if (!doors.length) throw new Error(`Desde ${JSON.stringify(this.place)} no hay puerta al mapa ${map}`);
-    this.go(`la puerta al mapa ${map}`, (t) => doors.some((d) => same(d, t)), () => this.place.map === map, doors, push);
+    this.go(
+      `la puerta al mapa ${map}`,
+      (t) => doors.some((d) => same(d, t)),
+      () => this.place.map === map,
+      doors,
+      push,
+    );
     this.run(90);
   }
 

@@ -17,5 +17,10 @@ export function loadPrevious(rom: RomReader): Promise<Previous | null> {
 }
 
 /** Los Pokémon de más de ese entrenador, en orden. */
-export const extrasFor = (teams: readonly (TrainerTeam | null)[], previous: Previous, trainer: number, difficulty: DuoSettings['difficulty'], capacity: 3 | 6) =>
-  extras(BOSSES, teams, previous, trainer, difficulty, capacity, (species) => isSpecies(species) && !bw.LEGENDS.has(species));
+export const extrasFor = (
+  teams: readonly (TrainerTeam | null)[],
+  previous: Previous,
+  trainer: number,
+  difficulty: DuoSettings['difficulty'],
+  capacity: 3 | 6,
+) => extras(BOSSES, teams, previous, trainer, difficulty, capacity, (species) => isSpecies(species) && !bw.LEGENDS.has(species));

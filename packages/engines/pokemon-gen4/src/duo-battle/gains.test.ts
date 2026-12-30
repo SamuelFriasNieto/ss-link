@@ -18,13 +18,24 @@ const faint = (battler: number) => order(battler, 26);
 const FOE: Yield = { exp: 100, evs: { ...none, atk: 2 } };
 
 const fight = (team: Fighter[], orders: GamePacket[], side = 0, gives = FOE) => {
-  const gains = new Gains(side, team, () => ({ species: 69, level: 7 }), () => gives);
+  const gains = new Gains(
+    side,
+    team,
+    () => ({ species: 69, level: 7 }),
+    () => gives,
+  );
   orders.forEach((o) => gains.see(o));
   return gains;
 };
-const exp = (...a: Parameters<typeof fight>) => fight(...a).list().map((g) => g.exp);
+const exp = (...a: Parameters<typeof fight>) =>
+  fight(...a)
+    .list()
+    .map((g) => g.exp);
 
-test.each([[0, 0], [1, 2]])('siendo el jugador %i, cuenta quien tiene él en el campo', (side, battler) => {
+test.each([
+  [0, 0],
+  [1, 2],
+])('siendo el jugador %i, cuenta quien tiene él en el campo', (side, battler) => {
   expect(exp([fighter()], [show(1), show(3), show(0), show(2), faint(1)], side)).toEqual([150]);
   expect(exp([fighter(), fighter()], [show(1), show(battler, 1), faint(1)], side)).toEqual([0, 150]);
 });
@@ -63,7 +74,14 @@ describe('el reparto', () => {
 describe('con una parte para el resto del equipo (ADR 0044)', () => {
   /** El segundo no sale a luchar; `rest` son los que ni siquiera han entrado en el combate. */
   const shared = (percent: number, team: Fighter[], rest: Fighter[], orders = [show(1), show(0), faint(1)]) => {
-    const gains = new Gains(0, team, () => ({ species: 69, level: 7 }), () => FOE, rest, () => percent);
+    const gains = new Gains(
+      0,
+      team,
+      () => ({ species: 69, level: 7 }),
+      () => FOE,
+      rest,
+      () => percent,
+    );
     orders.forEach((o) => gains.see(o));
     return gains.list();
   };
@@ -135,8 +153,14 @@ test('lo que da una especie sale de su ficha en la ROM', () => {
 test.each([54, 61])('Totodile de nivel 2 con reparto completo y base %i se para en el nivel 3', (base) => {
   // Curva parabólica, de 9 a 57 puntos. El entrenador da 81 o 91 tras el multiplicador.
   const run = (expRoom?: number) => {
-    const gains = new Gains(0, [fighter()], () => ({ species: 69, level: 7 }), () => ({ ...FOE, exp: base }),
-      [fighter({ level: 2, expRoom: () => expRoom })], () => 100);
+    const gains = new Gains(
+      0,
+      [fighter()],
+      () => ({ species: 69, level: 7 }),
+      () => ({ ...FOE, exp: base }),
+      [fighter({ level: 2, expRoom: () => expRoom })],
+      () => 100,
+    );
     [show(0), show(1), show(3), faint(1), faint(3)].forEach((packet) => gains.see(packet));
     return gains.list()[1];
   };
@@ -145,12 +169,19 @@ test.each([54, 61])('Totodile de nivel 2 con reparto completo y base %i se para 
   expect(run()).toEqual({ exp: 2 * Math.floor(base * 1.5), evs: [0, 4, 0, 0, 0, 0] });
 });
 
-test.each([0, 1])('en un reto doble reparte entre los dos del lado %i y conserva los cambios', side => {
-  const gains = new Gains(side, [fighter(), fighter(), fighter()], () => ({ species: 69, level: 7 }), () => FOE, [], undefined, true);
+test.each([0, 1])('en un reto doble reparte entre los dos del lado %i y conserva los cambios', (side) => {
+  const gains = new Gains(
+    side,
+    [fighter(), fighter(), fighter()],
+    () => ({ species: 69, level: 7 }),
+    () => FOE,
+    [],
+    undefined,
+    true,
+  );
   const rival = 1 - side;
-  [show(side), show(rival), show(side + 2, 1), show(rival + 2, 1), faint(rival + 2), show(side, 2), faint(side + 2), faint(rival)]
-    .forEach(o => gains.see(o));
-  expect(gains.list().map(g => g.exp)).toEqual([150, 75, 75]);
+  [show(side), show(rival), show(side + 2, 1), show(rival + 2, 1), faint(rival + 2), show(side, 2), faint(side + 2), faint(rival)].forEach((o) => gains.see(o));
+  expect(gains.list().map((g) => g.exp)).toEqual([150, 75, 75]);
 });
 
 describe('contra salvajes', () => {
@@ -160,7 +191,12 @@ describe('contra salvajes', () => {
 
   test('es el primero y único del equipo de su sitio', () => {
     const asked: number[][] = [];
-    const gains = new Gains(0, [fighter()], (...at) => (asked.push(at), { species: 19, level: 7 }), () => FOE);
+    const gains = new Gains(
+      0,
+      [fighter()],
+      (...at) => (asked.push(at), { species: 19, level: 7 }),
+      () => FOE,
+    );
     [appear(1), appear(3), show(0), faint(3)].forEach((o) => gains.see(o));
     expect(asked).toEqual([[3, 0]]);
   });

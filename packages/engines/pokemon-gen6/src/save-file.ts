@@ -18,10 +18,13 @@ const sum = (file: Uint8Array, { at, size: length }: SaveBlock) => crc16(file.su
 export function hasBlocks(file: Uint8Array, blocks: readonly SaveBlock[]): boolean {
   if (file.length !== size) return false;
   const v = viewOf(file);
-  return v.getUint32(table, true) === magic && blocks.every((block) => {
-    const entry = entryOf(block);
-    return v.getUint32(entry, true) === block.size && v.getUint16(entry + 4, true) === block.id && v.getUint16(entry + 6, true) === sum(file, block);
-  });
+  return (
+    v.getUint32(table, true) === magic &&
+    blocks.every((block) => {
+      const entry = entryOf(block);
+      return v.getUint32(entry, true) === block.size && v.getUint16(entry + 4, true) === block.id && v.getUint16(entry + 6, true) === sum(file, block);
+    })
+  );
 }
 
 /** Apunta la suma de un bloque que se ha cambiado. */

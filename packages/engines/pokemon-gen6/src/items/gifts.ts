@@ -53,7 +53,12 @@ export function giftsIn(file: Uint8Array, hides: ReadonlySet<number>, game: numb
       if (target === undefined || !givers.has(target) || typeof item !== 'number' || item < 1 || item >= archives.texts.item.count) return [];
       const own = givers.get(target);
       const given = own === undefined ? undefined : args[own];
-      const flag = own === undefined ? flagAround(at, f, useless) : typeof given === 'number' && given >= flags.temporary && given < flags.count && !daily(given) ? given : null;
+      const flag =
+        own === undefined
+          ? flagAround(at, f, useless)
+          : typeof given === 'number' && given >= flags.temporary && given < flags.count && !daily(given)
+            ? given
+            : null;
       if (flag === null) return [];
       // Algunas funciones reciben ahí el número de una frase.
       const many = typeof count === 'number' && count > 0 && count < 100 ? count : 1;

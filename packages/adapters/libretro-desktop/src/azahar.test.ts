@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import koffi from 'koffi';
@@ -49,46 +49,75 @@ test.skipIf(!ready || !NO_VULKAN)('sin Vulkan rechaza la carga, sin cerrar el pr
   expect(() => core!.loadGame(PROGRAM)).toThrow(/Vulkan 1\.1.*controlador/);
 });
 
-test.skipIf(!ready || NO_VULKAN)('abre Vulkan sin ayuda, entrega la imagen, deja leer y escribir la memoria y poner la hora', () => {
-  expect(setClock(HALF_PAST_TEN)).toBe(false); // sin juego no hay reloj, pero no se cae
-  expect(core!.loadGame(PROGRAM)).toMatchObject({ width: 400, height: 480 });
-  for (let i = 0; i < 300; i++) core!.runFrame();
+/** Un cartucho sin juego: lo justo para que el núcleo lea sus cabeceras. Dice que está cifrado; `readable`, si es mentira. */
+function markedCartridge(name: string, readable: boolean): string {
+  const [NCCH, TITLE] = [0x4000, 0x0004_0000_0005_5e00n];
+  const rom = Buffer.alloc(0x6000);
+  rom.write('NCSD', 0x100);
+  rom.writeUInt32LE(NCCH / 0x200, 0x120); // dónde empieza el juego y cuánto ocupa, en bloques
+  rom.writeUInt32LE((rom.length - NCCH) / 0x200, 0x124);
+  rom.write('NCCH', NCCH + 0x100);
+  rom.writeUInt32LE((rom.length - NCCH) / 0x200, NCCH + 0x104);
+  rom.writeBigUInt64LE(TITLE, NCCH + 0x118);
+  rom.writeUInt32LE(0x400, NCCH + 0x180); // tiene cabecera extendida
+  rom.writeUInt32LE(8, NCCH + 0x1b0); // y archivos
+  rom.writeUInt32LE(1, NCCH + 0x1b4);
+  rom.writeBigUInt64LE(readable ? TITLE : 0xa5a5_a5a5_a5a5_a5a5n, NCCH + 0x400);
+  const path = join(dir, name);
+  writeFileSync(path, rom);
+  return path;
+}
 
-  expect(image).toMatchObject({ width: 400, height: 480 });
-  const colors = new Set(new Uint32Array(image!.rgba.buffer, image!.rgba.byteOffset, 400 * 480));
-  expect(colors.size).toBeGreaterThan(8); // ni negra ni de un solo color
+// Sin Vulkan, el núcleo mira la ROM antes que la tarjeta: si se queja de Vulkan es que la ROM le vale.
+test.skipIf(!existsSync(DLL) || !NO_VULKAN)('una copia descifrada que se dice cifrada le vale; una cifrada, no', () => {
+  expect(() => core!.loadGame(markedCartridge('cifrada.3ds', false))).toThrow(/cargar la ROM|cifrada/);
+  expect(() => core!.loadGame(markedCartridge('marcada.3ds', true))).toThrow(/Vulkan 1\.1/);
+});
 
-  const { read, write, regions } = memory();
-  const code = regions().find(([base]) => base === 0x0010_0000)!;
-  expect(code[1]).toBeGreaterThanOrEqual(0x1000);
-  const end = code[0] + code[1];
-  const last = read(end - 16, 16)!;
-  expect(last).toHaveLength(16);
-  expect(read(0, 16)).toBeNull();
-  const changed = last.map((b) => b ^ 0xff);
-  expect(write(end - 16, changed)).toBe(true);
-  expect(read(end - 16, 16)).toEqual(changed);
-  expect(write(end - 16, last)).toBe(true);
+test.skipIf(!ready || NO_VULKAN)(
+  'abre Vulkan sin ayuda, entrega la imagen, deja leer y escribir la memoria y poner la hora',
+  () => {
+    expect(setClock(HALF_PAST_TEN)).toBe(false); // sin juego no hay reloj, pero no se cae
+    expect(core!.loadGame(PROGRAM)).toMatchObject({ width: 400, height: 480 });
+    for (let i = 0; i < 300; i++) core!.runFrame();
 
-  // La hora: la consola la tiene al momento, y desde ahí corre con el juego, también tras cargar un estado.
-  expect(setClock(HALF_PAST_TEN)).toBe(true);
-  expect(consoleClock(read)).toBe(HALF_PAST_TEN);
-  const state = core!.serialize()!;
-  expect(setClock(HALF_PAST_TEN + 3_600_000)).toBe(true);
-  expect(consoleClock(read)).toBe(HALF_PAST_TEN + 3_600_000);
-  expect(core!.unserialize(state)).toBe(true);
-  expect(setClock(HALF_PAST_TEN + 7_200_000)).toBe(true);
-  expect(consoleClock(read)).toBe(HALF_PAST_TEN + 7_200_000);
+    expect(image).toMatchObject({ width: 400, height: 480 });
+    const colors = new Set(new Uint32Array(image!.rgba.buffer, image!.rgba.byteOffset, 400 * 480));
+    expect(colors.size).toBeGreaterThan(8); // ni negra ni de un solo color
 
-  // Una imagen que no se va a ver no se trae de la tarjeta gráfica: llega un fotograma repetido, sin datos.
-  const video = vi.spyOn(core as unknown as { video(data: unknown): void }, 'video');
-  for (let i = 0; i < 5; i++) core!.runFrame(false);
-  expect(video.mock.calls.map(([data]) => !!data)).toEqual([false, false, false, false, false]);
-  image = null;
-  core!.runFrame();
-  expect(image).toMatchObject({ width: 400, height: 480 });
-  expect(new Set(new Uint32Array(image!.rgba.buffer, image!.rgba.byteOffset, 400 * 480)).size).toBeGreaterThan(8);
-}, 120_000);
+    const { read, write, regions } = memory();
+    const code = regions().find(([base]) => base === 0x0010_0000)!;
+    expect(code[1]).toBeGreaterThanOrEqual(0x1000);
+    const end = code[0] + code[1];
+    const last = read(end - 16, 16)!;
+    expect(last).toHaveLength(16);
+    expect(read(0, 16)).toBeNull();
+    const changed = last.map((b) => b ^ 0xff);
+    expect(write(end - 16, changed)).toBe(true);
+    expect(read(end - 16, 16)).toEqual(changed);
+    expect(write(end - 16, last)).toBe(true);
+
+    // La hora: la consola la tiene al momento, y desde ahí corre con el juego, también tras cargar un estado.
+    expect(setClock(HALF_PAST_TEN)).toBe(true);
+    expect(consoleClock(read)).toBe(HALF_PAST_TEN);
+    const state = core!.serialize()!;
+    expect(setClock(HALF_PAST_TEN + 3_600_000)).toBe(true);
+    expect(consoleClock(read)).toBe(HALF_PAST_TEN + 3_600_000);
+    expect(core!.unserialize(state)).toBe(true);
+    expect(setClock(HALF_PAST_TEN + 7_200_000)).toBe(true);
+    expect(consoleClock(read)).toBe(HALF_PAST_TEN + 7_200_000);
+
+    // Una imagen que no se va a ver no se trae de la tarjeta gráfica: llega un fotograma repetido, sin datos.
+    const video = vi.spyOn(core as unknown as { video(data: unknown): void }, 'video');
+    for (let i = 0; i < 5; i++) core!.runFrame(false);
+    expect(video.mock.calls.map(([data]) => !!data)).toEqual([false, false, false, false, false]);
+    image = null;
+    core!.runFrame();
+    expect(image).toMatchObject({ width: 400, height: 480 });
+    expect(new Set(new Uint32Array(image!.rgba.buffer, image!.rgba.byteOffset, 400 * 480)).size).toBeGreaterThan(8);
+  },
+  120_000,
+);
 
 /** En milisegundos desde el año 2000. */
 const HALF_PAST_TEN = Date.UTC(2026, 11, 26, 22, 30) - Date.UTC(2000, 0, 1);

@@ -6,7 +6,15 @@ import type { Leaders } from '@ss-link/family-pokemon';
 import type { Texts } from '../texts';
 
 const LEADERS: readonly (readonly [key: keyof Texts['leaders'], level: number])[] = [
-  ['striaton', 14], ['lenora', 20], ['burgh', 23], ['elesa', 27], ['clay', 31], ['skyla', 35], ['brycen', 39], ['opelucid', 43], ['ghetsis', 54],
+  ['striaton', 14],
+  ['lenora', 20],
+  ['burgh', 23],
+  ['elesa', 27],
+  ['clay', 31],
+  ['skyla', 35],
+  ['brycen', 39],
+  ['opelucid', 43],
+  ['ghetsis', 54],
 ];
 
 /** Con sus nombres en ese idioma. */

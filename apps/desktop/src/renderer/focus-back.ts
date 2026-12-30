@@ -62,7 +62,7 @@ export function useFocusBack<E extends HTMLElement>(focusGame: () => void) {
     ref: bar,
     /** Para los desplegables: al elegir, el foco vuelve. */
     after:
-      <E,>(run: (e: E) => void) =>
+      <E>(run: (e: E) => void) =>
       (e: E) => {
         run(e);
         if (byMouse.current && !keepsFocus(document.activeElement)) focus.current();

@@ -34,7 +34,8 @@ export function commandProgram(match: EngineMatch): CommandProgram {
 }
 
 /** Las órdenes de `tools/duo-battle` para este juego. */
-export const gameCommands = (emu: Emulator & Memory, capabilities: CapabilityRegistry, match: EngineMatch) => testCommands(emu, capabilities, commandProgram(match));
+export const gameCommands = (emu: Emulator & Memory, capabilities: CapabilityRegistry, match: EngineMatch) =>
+  testCommands(emu, capabilities, commandProgram(match));
 
 export function travel(emu: Emulator & Memory, program: MapProgram, destination: { map: number; x: number; y: number; facing?: number }) {
   const field = watchField(emu, 'main', program).read();
@@ -62,7 +63,14 @@ export function mapChecks(emu: Memory) {
       if (n >= from && n <= to && view.u32(a)! & 1 && view.contains(task, 28) && view.u32(task + 16) === a) {
         // `lifted`: algo lo levanta (`+0x88`), como el Pokémon de Surf, que lo pone a cero al irse.
         const lifted = [0x88, 0x8c, 0x90].some((o) => view.u32(a + o) !== 0);
-        found.push({ id: n, x: view.u32(a + 100)!, z: view.u32(a + 108)!, sprite: view.u32(a + 16)!, param: [0, 4, 8].map((o) => view.u32(a + 0x38 + o)!), lifted });
+        found.push({
+          id: n,
+          x: view.u32(a + 100)!,
+          z: view.u32(a + 108)!,
+          sprite: view.u32(a + 16)!,
+          param: [0, 4, 8].map((o) => view.u32(a + 0x38 + o)!),
+          lifted,
+        });
       }
     }
     return found;

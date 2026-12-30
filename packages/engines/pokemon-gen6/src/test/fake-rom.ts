@@ -12,7 +12,12 @@ export const list = (count: number, names: Record<number, string>) => encodeMess
 
 /** Los textos de un idioma. */
 export const messages = (move: string, place: string) =>
-  archive(151, { 13: list(618, { 1: move }), 34: list(189, { 1: `${move} (habilidad)` }), 72: list(170, { 0: '', 12: place }), 96: list(718, { 1: `${move} (objeto)` }) });
+  archive(151, {
+    13: list(618, { 1: move }),
+    34: list(189, { 1: `${move} (habilidad)` }),
+    72: list(170, { 0: '', 12: place }),
+    96: list(718, { 1: `${move} (objeto)` }),
+  });
 
 /** Los datos de todos los mapas: su sitio va en 9 bits, con otra cosa en los demás. */
 export function maps(places: Record<number, number>, count = 360, files: Record<number, Uint8Array> = {}): Uint8Array {
@@ -25,14 +30,40 @@ export function maps(places: Record<number, number>, count = 360, files: Record<
 /** Un hueco de la tabla de salvajes: la especie, con su forma, y sus niveles. */
 type Slot = readonly [species: number, min: number, max?: number, form?: number];
 /** Dónde empieza cada grupo de la tabla, en huecos, y el byte de la cabecera que dice si lo hay. */
-const GROUPS = { grass: [0, 0], yellow: [12, 1], purple: [24, 2], red: [36, 3], rough: [48, 4], surf: [60, 5], rock: [65, 6], oldRod: [70, 7], goodRod: [73, 8], superRod: [76, 9], horde: [79, 10] } as const;
+const GROUPS = {
+  grass: [0, 0],
+  yellow: [12, 1],
+  purple: [24, 2],
+  red: [36, 3],
+  rough: [48, 4],
+  surf: [60, 5],
+  rock: [65, 6],
+  oldRod: [70, 7],
+  goodRod: [73, 8],
+  superRod: [76, 9],
+  horde: [79, 10],
+} as const;
 
 /** Un personaje del mapa: su modelo, cómo se mueve, su dato (de una emboscada, el número de su lista), la marca que lo esconde y su guion. */
-export type Character = { id?: number; range?: number; model: number; movement?: number; param?: number; flag?: number; script?: number; x?: number; y?: number };
+export type Character = {
+  id?: number;
+  range?: number;
+  model: number;
+  movement?: number;
+  param?: number;
+  flag?: number;
+  script?: number;
+  x?: number;
+  y?: number;
+};
 export type Sign = { script: number; x: number; y: number };
 
 /** El archivo de un mapa, comprimido: lleva algo en el apartado de los salvajes y en el de los personajes. Sin grupos, no tiene tabla. */
-export function mapFile(groups: Partial<Record<keyof typeof GROUPS, { kind: number; slots: readonly Slot[] }>> = {}, characters: readonly Character[] = [], { signs = [], script = EMPTY }: { signs?: readonly Sign[]; script?: Uint8Array } = {}): Uint8Array {
+export function mapFile(
+  groups: Partial<Record<keyof typeof GROUPS, { kind: number; slots: readonly Slot[] }>> = {},
+  characters: readonly Character[] = [],
+  { signs = [], script = EMPTY }: { signs?: readonly Sign[]; script?: Uint8Array } = {},
+): Uint8Array {
   const has = Object.keys(groups).length > 0;
   /** Delante de los personajes van los carteles, que miden otra cosa: siempre hay uno, sin nada. */
   const board = [{ script: 0, x: 0, y: 0 }, ...signs];
@@ -50,7 +81,15 @@ export function mapFile(groups: Partial<Record<keyof typeof GROUPS, { kind: numb
   board.forEach((sign, i) => [sign.script, 0, 0, 0, sign.x, sign.y].forEach((v, j) => view.setUint16(events + 12 + i * 0x14 + j * 2, v, true)));
   characters.forEach(({ id = 0, range = 0, model, movement = 0, param = 0, flag = 0, script = 0, x = 0, y = 0 }, i) => {
     const character = events + people + i * 0x30;
-    for (const [field, value] of [[0x00, id], [0x10, range], [0x08, flag], [0x0a, script], [0x28, x], [0x2a, y]]) view.setUint16(character + field, value, true);
+    for (const [field, value] of [
+      [0x00, id],
+      [0x10, range],
+      [0x08, flag],
+      [0x0a, script],
+      [0x28, x],
+      [0x2a, y],
+    ])
+      view.setUint16(character + field, value, true);
     view.setUint16(character + 0x02, model, true);
     view.setUint16(character + 0x06, movement, true);
     view.setUint16(character + 0x12, param, true);

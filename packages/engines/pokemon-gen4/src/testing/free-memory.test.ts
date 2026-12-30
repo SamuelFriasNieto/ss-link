@@ -34,5 +34,8 @@ test('llena toda la memoria libre, menos el sitio de GameCaller, y dice qué se 
   expect(marks.changed()).toEqual([]);
   game.w(0x023d0000, 0); // también se nota lo que se pone a cero
   game.w(0x023d8000, 0xffffffff);
-  expect(marks.changed()).toEqual([[0x023d0000, 0x023d0004], [0x023d8000, 0x023d8004]]);
+  expect(marks.changed()).toEqual([
+    [0x023d0000, 0x023d0004],
+    [0x023d8000, 0x023d8004],
+  ]);
 });

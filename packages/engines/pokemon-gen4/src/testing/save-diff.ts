@@ -23,7 +23,10 @@ export function compareSaves(without: Uint8Array, given: Uint8Array, data: Story
   const add = (what: string, expected: boolean) => changes.push({ what, expected });
 
   const parts = bosses.flatMap((x) => [x, ...(x.steps ?? []), ...Object.values(x.editions ?? {})]);
-  const set = new Set([...parts.flatMap((c) => c.set ?? []), ...bosses.flatMap((x) => [...(x.tm ? [x.tm.flag] : []), ...[...(x.gym ?? []), ...(x.exit ? [x.exit.leader] : [])].map((t) => data.trainerFlagBase + t)])]);
+  const set = new Set([
+    ...parts.flatMap((c) => c.set ?? []),
+    ...bosses.flatMap((x) => [...(x.tm ? [x.tm.flag] : []), ...[...(x.gym ?? []), ...(x.exit ? [x.exit.leader] : [])].map((t) => data.trainerFlagBase + t)]),
+  ]);
   const clear = new Set(parts.flatMap((c) => c.clear ?? []));
   const vars = new Set(parts.flatMap((c) => [...(c.vars ?? []).map(([id]) => id), ...(c.add ?? []), ...(c.then ? [c.then.set[0]] : [])]));
   const badges = new Set(bosses.flatMap((x) => (x.badge ? [x.badge.bit] : [])));
@@ -46,7 +49,8 @@ export function compareSaves(without: Uint8Array, given: Uint8Array, data: Story
   };
 
   data.badges.forEach((offset, i) =>
-    bits(at(profile.at + offset), 8, (bit, was, is) => add(`medalla ${8 * i + bit}: ${was} → ${is}`, is === 1 && badges.has(8 * i + bit))));
+    bits(at(profile.at + offset), 8, (bit, was, is) => add(`medalla ${8 * i + bit}: ${was} → ${is}`, is === 1 && badges.has(8 * i + bit))),
+  );
   bits(at(varsFlags.at + varsFlags.vars * 2), varsFlags.flags, (id, was, is) => add(`marca ${id}: ${was} → ${is}`, (is ? set : clear).has(id)));
   for (let i = 0; i < varsFlags.vars; i++) {
     const [was, is] = [a, b].map((dv) => dv.getUint16(at(varsFlags.at) + 2 * i, true));
@@ -54,8 +58,12 @@ export function compareSaves(without: Uint8Array, given: Uint8Array, data: Story
   }
   claim(at(varsFlags.at), varsFlags.vars * 2);
 
-  for (const [name, pocket, gives] of [['objetos', data.itemPocket, new Set<number>()], ['objetos clave', data.keyPocket, new Set(items)], ['MT y MO', data.tmPocket, tms],
-    ...(data.ballPocket ? [['Balls', data.ballPocket, balls] as const] : [])] as const) {
+  for (const [name, pocket, gives] of [
+    ['objetos', data.itemPocket, new Set<number>()],
+    ['objetos clave', data.keyPocket, new Set(items)],
+    ['MT y MO', data.tmPocket, tms],
+    ...(data.ballPocket ? [['Balls', data.ballPocket, balls] as const] : []),
+  ] as const) {
     const [was, is] = [a, b].map((dv) => {
       const held = new Map<number, number>();
       for (let i = 0; i < pocket.slots; i++) {

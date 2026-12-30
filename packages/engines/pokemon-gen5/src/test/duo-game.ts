@@ -28,9 +28,20 @@ const MONEY = SAVE + program.save.money;
 
 export const mon = (pid: number, level: number, more: Partial<PartyMon> = {}): PartyMon =>
   partyMon({ generation: 5, pid, species: 498, level, nickname: `M${pid}`, hp: 20, maxHp: 50, ...more });
-export const team = (trainerClass: number, ...levels: number[]): TrainerTeam => ({ trainerClass, moves: false, mons: levels.map((level, i) => ({ species: 504 + i, level, form: 0 })) });
+export const team = (trainerClass: number, ...levels: number[]): TrainerTeam => ({
+  trainerClass,
+  moves: false,
+  mons: levels.map((level, i) => ({ species: 504 + i, level, form: 0 })),
+});
 /** Los entrenadores que hay: el 1, con uno; el 2, con tres; el 3 y el 4, con dos; el 5, de la clase del 1, para prestar; y dos combates de N, que es un jefe. */
-export const TEAMS: (TrainerTeam | null)[] = [null, team(1, 10), team(2, 11, 12, 13), team(3, 9, 9), team(3, 8, 8), { trainerClass: 1, moves: false, mons: [{ species: 519, level: 10, form: 0 }] }];
+export const TEAMS: (TrainerTeam | null)[] = [
+  null,
+  team(1, 10),
+  team(2, 11, 12, 13),
+  team(3, 9, 9),
+  team(3, 8, 8),
+  { trainerClass: 1, moves: false, mons: [{ species: 519, level: 10, form: 0 }] },
+];
 TEAMS[64] = { trainerClass: 6, moves: true, mons: [{ species: 509, level: 7, form: 0 }] };
 /** Anís, la de siempre y la de la revancha. */
 TEAMS[228] = team(5, 48, 48);
@@ -64,7 +75,11 @@ export class DuoGame {
   learns: Record<number, number> = {};
   private shown = new Set<string>();
 
-  constructor(party: PartyMon[], readonly mine = { share: 0, cap: 0 }, teams: readonly (TrainerTeam | null)[] = TEAMS) {
+  constructor(
+    party: PartyMon[],
+    readonly mine = { share: 0, cap: 0 },
+    teams: readonly (TrainerTeam | null)[] = TEAMS,
+  ) {
     const { fake } = this;
     fake.w32(program.map.freeFrom, 0x023c0100);
     fake.w32(program.map.freeTo, 0x023e0000);
@@ -72,7 +87,12 @@ export class DuoGame {
     fake.w32(GAME + program.data, DATA);
     fake.w32(C.event.at, C.event.func);
     fake.w32(C.wild.at, C.wild.func);
-    const table = wildTable({ grass: [[504, 5, 7], [506, 5, 8]] });
+    const table = wildTable({
+      grass: [
+        [504, 5, 7],
+        [506, 5, 8],
+      ],
+    });
     table[7] |= 0x80;
     fake.put(DATA + program.wildTable, table);
     this.party(SAVE + program.save.party, party);
@@ -84,10 +104,20 @@ export class DuoGame {
     };
     const field = { game: GAME, at: 0x02270000 } as MapField;
     this.duel = new Duel({
-      texts: texts.es, memory: fake.memory, region: 'main', gamePointer: GAME_POINTER, save: () => SAVE, badges: () => 1, now: () => this.now, noWild: () => this.noWild, random: () => 0.3,
+      texts: texts.es,
+      memory: fake.memory,
+      region: 'main',
+      gamePointer: GAME_POINTER,
+      save: () => SAVE,
+      badges: () => 1,
+      now: () => this.now,
+      noWild: () => this.noWild,
+      random: () => 0.3,
       field: () => ({ ...field, busy: this.busy }),
       code: async () => ({ code: C, original: (p: MemoryPiece) => ({ address: p.address, bytes: new Uint8Array(p.bytes.length) }) }),
-      previous: async () => PREVIOUS, teams: async () => teams, names: async () => Array.from(teams, (_, i) => `T${i}`),
+      previous: async () => PREVIOUS,
+      teams: async () => teams,
+      names: async () => Array.from(teams, (_, i) => `T${i}`),
       exp: { inPair: (hook) => void this.pairs.push(hook !== null), mine: () => this.mine, dataAt: () => EXP_DATA, missing: () => false },
     });
   }
@@ -95,7 +125,12 @@ export class DuoGame {
   party(at: number, mons: PartyMon[]): void {
     this.fake.w32(at, 6);
     this.fake.w32(at + 4, mons.length);
-    mons.forEach((m, i) => this.fake.put(at + 8 + i * PK5_PARTY_SIZE, editPartyPk5(encodePartyPk5(m), (d) => d.setUint32(MON_AT.exp, m.level ** 3, true))!));
+    mons.forEach((m, i) =>
+      this.fake.put(
+        at + 8 + i * PK5_PARTY_SIZE,
+        editPartyPk5(encodePartyPk5(m), (d) => d.setUint32(MON_AT.exp, m.level ** 3, true))!,
+      ),
+    );
   }
   mons = (at: number) => Array.from({ length: this.fake.u32(at + 4) }, (_, i) => decodePartyPk5(this.fake.bytes(at + 8 + i * PK5_PARTY_SIZE, PK5_PARTY_SIZE))!);
   /** El equipo de un lado del combate: 0, el jugador; 1 y 3, los rivales. */
@@ -116,7 +151,10 @@ export class DuoGame {
     fake.w32(SETUP + 0x48 + i * 4, trainer ? TRAINERS[i] : 0);
     fake.w32(TRAINERS[i], trainer);
     fake.w32(TRAINERS[i] + 8, 7); // cómo juega, según su ficha
-    this.party(PARTIES[i], (TEAMS[trainer]?.mons ?? []).map((m, slot) => mon(100 * trainer + slot, m.level, { species: m.species })));
+    this.party(
+      PARTIES[i],
+      (TEAMS[trainer]?.mons ?? []).map((m, slot) => mon(100 * trainer + slot, m.level, { species: m.species })),
+    );
   }
   private prepare(first: number, second: number): void {
     this.fake.w32(EVENT + 0x0c, EVENT_DATA);
@@ -139,7 +177,10 @@ export class DuoGame {
   challenge(first: number, second = 0, rule = 0): void {
     this.prepare(first, second);
     this.fake.w32(SETUP + 4, rule);
-    this.fake.put(SETUP + 8, Array.from({ length: 20 }, (_, i) => i + 1));
+    this.fake.put(
+      SETUP + 8,
+      Array.from({ length: 20 }, (_, i) => i + 1),
+    );
     this.fake.w32(EVENT_DATA + 0x14, 1);
     this.set('event', EVENT);
     this.set('data', EVENT_DATA);
@@ -153,7 +194,10 @@ export class DuoGame {
     fake.w32(EVENT + 0x0c, EVENT_DATA);
     [GAME, SETUP, scripted, 3].forEach((v, i) => fake.w32(EVENT_DATA + i * 4, v));
     fake.w32(SETUP + 4, rule);
-    fake.put(SETUP + 8, Array.from({ length: 20 }, (_, i) => i + 1));
+    fake.put(
+      SETUP + 8,
+      Array.from({ length: 20 }, (_, i) => i + 1),
+    );
     this.wilds(1, mon(900, level, { species }));
     this.set('event', EVENT);
     this.set('data', EVENT_DATA);

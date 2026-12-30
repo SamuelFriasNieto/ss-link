@@ -16,7 +16,8 @@ const card: MonCard = {
   ivs: { hp: 31, atk: 0, def: 10, spa: 20, spd: 5, spe: 31 },
   evs: { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 8 },
 };
-const draw = (mon: MonCard, hidden?: MonField[], more: { evYield?: boolean } = {}) => render(<MonSummary locale="es" mon={mon} name="Ulu" level={9} sprite={null} id="c" hidden={hidden} {...more} />);
+const draw = (mon: MonCard, hidden?: MonField[], more: { evYield?: boolean } = {}) =>
+  render(<MonSummary locale="es" mon={mon} name="Ulu" level={9} sprite={null} id="c" hidden={hidden} {...more} />);
 /** Un dato de la lista: su valor, o null si no sale. */
 const fact = (name: string) => screen.queryByText(name, { selector: 'dt' })?.nextElementSibling?.textContent ?? null;
 const headers = () => screen.queryAllByRole('columnheader').map((h) => h.textContent);
@@ -144,8 +145,18 @@ describe('movimientos', () => {
   const moves = () => screen.queryByRole('list', { name: 'Movimientos' });
 
   test('con su nombre y sus PP, en su orden; uno desconocido, como número', () => {
-    draw({ ...card, moves: [{ id: 33, pp: 35 }, { id: 999, pp: 5 }] });
-    expect(within(moves()!).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Placaje35 PP', '#9995 PP']);
+    draw({
+      ...card,
+      moves: [
+        { id: 33, pp: 35 },
+        { id: 999, pp: 5 },
+      ],
+    });
+    expect(
+      within(moves()!)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual(['Placaje35 PP', '#9995 PP']);
   });
 
   test('sin movimientos (lo que llega de un amigo), no hay sección', () => {

@@ -37,8 +37,19 @@ function table({
     out[4 + i * 8] = levels[i];
     dv.setUint32(8 + i * 8, s, true);
   });
-  for (const [at, list] of [[0x64, swarm], [0x6c, day], [0x74, night], [0x7c, radar]] as const) list.forEach((s, i) => dv.setUint32(at + i * 4, s, true));
-  for (const [at, slots, r] of [[0xcc, surf, surfRate], [0x124, oldRod, 25], [0x150, goodRod, 50], [0x17c, superRod, 75]] as const) {
+  for (const [at, list] of [
+    [0x64, swarm],
+    [0x6c, day],
+    [0x74, night],
+    [0x7c, radar],
+  ] as const)
+    list.forEach((s, i) => dv.setUint32(at + i * 4, s, true));
+  for (const [at, slots, r] of [
+    [0xcc, surf, surfRate],
+    [0x124, oldRod, 25],
+    [0x150, goodRod, 50],
+    [0x17c, superRod, 75],
+  ] as const) {
     if (!slots) continue;
     dv.setUint32(at, r, true);
     slots.forEach(([max, min, species], i) => {
@@ -75,7 +86,12 @@ describe('readSinnohEncounters', () => {
 
   test('el enjambre: solo sus huecos; si es hoy, también está en lo que sale ahora', () => {
     const t = table();
-    expect(variant(t, 'swarm')).toEqual({ method: 'grass', variant: 'swarm', active: false, mons: [{ species: CUBONE, min: 4, max: 4, chance: 40, items: [] }] });
+    expect(variant(t, 'swarm')).toEqual({
+      method: 'grass',
+      variant: 'swarm',
+      active: false,
+      mons: [{ species: CUBONE, min: 4, max: 4, chance: 40, items: [] }],
+    });
     expect(grass(t)[CUBONE]).toBeUndefined();
     const today = { swarm: true, daily: null };
     expect(variant(t, 'swarm', today)?.active).toBe(true);
@@ -115,14 +131,50 @@ describe('readSinnohEncounters', () => {
   });
 
   test('agua: el nivel máximo va antes que el mínimo, y cada caña con sus probabilidades', () => {
-    const water: Water[] = [[30, 20, PSYDUCK], [30, 20, PSYDUCK], [40, 20, GOLDUCK], [40, 20, GOLDUCK], [40, 20, GOLDUCK]];
-    const rod: Water[] = [[20, 15, MAGIKARP], [20, 15, GOLDEEN], [25, 10, MAGIKARP], [25, 10, GOLDEEN], [25, 10, GOLDEEN]];
+    const water: Water[] = [
+      [30, 20, PSYDUCK],
+      [30, 20, PSYDUCK],
+      [40, 20, GOLDUCK],
+      [40, 20, GOLDUCK],
+      [40, 20, GOLDUCK],
+    ];
+    const rod: Water[] = [
+      [20, 15, MAGIKARP],
+      [20, 15, GOLDEEN],
+      [25, 10, MAGIKARP],
+      [25, 10, GOLDEEN],
+      [25, 10, GOLDEEN],
+    ];
     const groups = read(table({ rate: 0, surf: water, oldRod: rod, goodRod: rod, superRod: rod }))!.groups;
     expect(groups.map((g) => [g.method, g.mons.map((m) => [m.species, m.min, m.max, m.chance])])).toEqual([
-      ['surf', [[PSYDUCK, 20, 30, 90], [GOLDUCK, 20, 40, 10]]],
-      ['old-rod', [[MAGIKARP, 10, 25, 65], [GOLDEEN, 10, 25, 35]]],
-      ['good-rod', [[MAGIKARP, 10, 25, 55], [GOLDEEN, 10, 25, 45]]],
-      ['super-rod', [[MAGIKARP, 10, 25, 55], [GOLDEEN, 10, 25, 45]]],
+      [
+        'surf',
+        [
+          [PSYDUCK, 20, 30, 90],
+          [GOLDUCK, 20, 40, 10],
+        ],
+      ],
+      [
+        'old-rod',
+        [
+          [MAGIKARP, 10, 25, 65],
+          [GOLDEEN, 10, 25, 35],
+        ],
+      ],
+      [
+        'good-rod',
+        [
+          [MAGIKARP, 10, 25, 55],
+          [GOLDEEN, 10, 25, 45],
+        ],
+      ],
+      [
+        'super-rod',
+        [
+          [MAGIKARP, 10, 25, 55],
+          [GOLDEEN, 10, 25, 45],
+        ],
+      ],
     ]);
   });
 
@@ -161,7 +213,15 @@ describe('los huecos para el segundo salvaje en pareja (#226)', () => {
   });
 
   test('haciendo Surf, de su lista, con un nivel de su intervalo', () => {
-    const t = table({ surf: [[30, 20, PSYDUCK], [40, 20, GOLDUCK], [40, 20, GOLDUCK], [40, 20, GOLDUCK], [40, 20, GOLDUCK]] });
+    const t = table({
+      surf: [
+        [30, 20, PSYDUCK],
+        [40, 20, GOLDUCK],
+        [40, 20, GOLDUCK],
+        [40, 20, GOLDUCK],
+        [40, 20, GOLDUCK],
+      ],
+    });
     expect(secondWild(sinnohSlots(t, NOON)!, { species: GOLDUCK, level: 25 }, () => 0)).toEqual({ species: PSYDUCK, level: 20 });
   });
 

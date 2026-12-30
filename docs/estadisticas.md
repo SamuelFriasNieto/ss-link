@@ -37,6 +37,16 @@ Salen en *Error tracking*, agrupados: cada uno es un *issue* con su mensaje, dó
 - **Al arreglar uno**, márcalo como resuelto. Mira `app_version` antes de buscarlo: puede ser de una versión vieja.
 - `EngineCrash`, `WindowCrash` y `GpuCrash` son procesos que se han caído, con el código de Windows. `0xC0000005` es un acceso a memoria inválido: suele ser del núcleo del emulador o de los controladores gráficos.
 
+Cuando un juego no carga, el tipo del error dice por qué, y el mensaje, lo que ha dicho el emulador (`packages/adapters/libretro-desktop/src/cannot-load.ts`):
+
+| Tipo | Qué es |
+| --- | --- |
+| `NO_VULKAN` | El equipo no tiene Vulkan 1.1, o su controlador es viejo (solo 3DS) |
+| `ROM_ENCRYPTED` | El emulador ve la ROM como cifrada, aunque la app no: suele ser una copia descifrada que conserva la marca (solo 3DS) |
+| `OLD_CPU` | El procesador no tiene SSE4.2 (solo 3DS) |
+| `ROM_REJECTED` | Cualquier otro motivo; casi siempre, un archivo cortado o dañado |
+| `CORE_BLOCKED` | Windows no deja abrir el emulador: el Control inteligente de aplicaciones o un antivirus |
+
 `game_problem` dice en `problem` qué ha pasado, una vez por juego en cada apertura:
 
 | `problem` | Qué es |

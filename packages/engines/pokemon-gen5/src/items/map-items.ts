@@ -61,7 +61,13 @@ async function openItems(rom: RomReader): Promise<((map: number) => Promise<RomI
         const given = within(s.script, HIDDEN) ? hiddenItem(hidden, s.script - HIDDEN.from) : null;
         return given && { kind: 'hidden', item: given.item, count: given.count, ...place(s), flags: [given.flag] };
       }),
-      ...(own ? giftsIn(own, hides) : []).map(({ script, flag, ...given }): RomItem => ({ kind: 'gift', ...given, ...place([...people, ...signs].find((e) => e.script === script)), flags: [flag], script })),
+      ...(own ? giftsIn(own, hides) : []).map(({ script, flag, ...given }): RomItem => ({
+        kind: 'gift',
+        ...given,
+        ...place([...people, ...signs].find((e) => e.script === script)),
+        flags: [flag],
+        script,
+      })),
     ].filter((i) => i !== null);
     return merge(items);
   };

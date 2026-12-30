@@ -25,7 +25,12 @@ export function Repel({ channel, locale, shows }: { channel: UiChannel<RepelMsg 
   return (
     <label className={mode === 'off' ? 'repel' : 'repel on'} title={msg?.reason ?? t.help}>
       <span>{t.label}</span>
-      <select aria-label={t.label} value={mode} disabled={!msg || msg.reason !== null} onChange={(e) => channel.post({ t: 'set', mode: e.target.value as RepelMode })}>
+      <select
+        aria-label={t.label}
+        value={mode}
+        disabled={!msg || msg.reason !== null}
+        onChange={(e) => channel.post({ t: 'set', mode: e.target.value as RepelMode })}
+      >
         {MODES.map((id) => (
           <option key={id} value={id}>
             {t.modes[id]}

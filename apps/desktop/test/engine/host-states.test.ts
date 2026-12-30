@@ -71,19 +71,34 @@ describe('EngineHost: estados de guardado', () => {
     expect(slots[1]).toBeGreaterThanOrEqual(before);
   });
 
-  test.each(['challenged', 'joining', 'fighting'] as DuoPhase[])('en mitad de un combate en pareja (%s) no se guarda: el otro juego no estaría al cargarlo', async (phase) => {
-    const duel = { phase: () => phase } as DuoBattle;
-    const inBattle: FeaturePlugin = { kind: 'feature', id: 'combate', name: 'Combate', requires: [], activate: (ctx) => ctx.capabilities.provide(DUO_BATTLE, duel, 'engine') };
-    const s = await started(setup({ features: [inBattle] }));
-    await s.host.handle({ t: 'state', action: 'save', slot: 1 });
-    expect(s.storage.data.has(slotKey(1))).toBe(false);
-    expect(done(s.posted)).toEqual([{ t: 'state-done', ok: false, text: 'No se puede guardar un estado en mitad de un combate en pareja' }]);
-  });
+  test.each(['challenged', 'joining', 'fighting'] as DuoPhase[])(
+    'en mitad de un combate en pareja (%s) no se guarda: el otro juego no estaría al cargarlo',
+    async (phase) => {
+      const duel = { phase: () => phase } as DuoBattle;
+      const inBattle: FeaturePlugin = {
+        kind: 'feature',
+        id: 'combate',
+        name: 'Combate',
+        requires: [],
+        activate: (ctx) => ctx.capabilities.provide(DUO_BATTLE, duel, 'engine'),
+      };
+      const s = await started(setup({ features: [inBattle] }));
+      await s.host.handle({ t: 'state', action: 'save', slot: 1 });
+      expect(s.storage.data.has(slotKey(1))).toBe(false);
+      expect(done(s.posted)).toEqual([{ t: 'state-done', ok: false, text: 'No se puede guardar un estado en mitad de un combate en pareja' }]);
+    },
+  );
 
   test('cargar en mitad de un combate en pareja es irse de él: esa carga no se puede deshacer', async () => {
     let phase: DuoPhase = 'idle';
     const duel = { phase: () => phase } as DuoBattle;
-    const inBattle: FeaturePlugin = { kind: 'feature', id: 'combate', name: 'Combate', requires: [], activate: (ctx) => ctx.capabilities.provide(DUO_BATTLE, duel, 'engine') };
+    const inBattle: FeaturePlugin = {
+      kind: 'feature',
+      id: 'combate',
+      name: 'Combate',
+      requires: [],
+      activate: (ctx) => ctx.capabilities.provide(DUO_BATTLE, duel, 'engine'),
+    };
     const s = await started(setup({ features: [inBattle] }));
     await s.host.handle({ t: 'state', action: 'save', slot: 1 });
     phase = 'fighting';
@@ -497,25 +512,33 @@ describe('EngineHost: cargar un estado no escribe el .sav hasta que el juego gua
   });
 });
 
-test.each(['challenged','joining','fighting'] as DuoPhase[])('no se puede cambiar de juego durante %s',async phase=>{
- const duel={phase:()=>phase} as DuoBattle;
- const feature: FeaturePlugin={kind:'feature',id:'combate',name:'Combate',requires:[],activate:ctx=>ctx.capabilities.provide(DUO_BATTLE,duel,'engine')};
- const s=await started(setup({features:[feature]}));
- await expect(s.host.stop(true)).rejects.toThrow(/combate en pareja/);
- expect(s.emulator.unloaded).toBe(false);
- await framesFor(s,2);
+test.each(['challenged', 'joining', 'fighting'] as DuoPhase[])('no se puede cambiar de juego durante %s', async (phase) => {
+  const duel = { phase: () => phase } as DuoBattle;
+  const feature: FeaturePlugin = {
+    kind: 'feature',
+    id: 'combate',
+    name: 'Combate',
+    requires: [],
+    activate: (ctx) => ctx.capabilities.provide(DUO_BATTLE, duel, 'engine'),
+  };
+  const s = await started(setup({ features: [feature] }));
+  await expect(s.host.stop(true)).rejects.toThrow(/combate en pareja/);
+  expect(s.emulator.unloaded).toBe(false);
+  await framesFor(s, 2);
 });
-test('el fallo de escritura al cambiar deja el juego abierto y permite reintentar',async()=>{
- const s=await started(setup());
- s.emulator.save[0]=42;
- const put=s.storage.put.bind(s.storage);
- s.storage.put=async()=>{throw Error('disco lleno')};
- await expect(s.host.stop(true)).rejects.toThrow(/disco lleno/);
- expect(s.emulator.unloaded).toBe(false);
- s.advance(20);
- expect(s.emulator.frames).toBeGreaterThan(0);
- s.storage.put=put;
- await s.host.stop(true);
- expect(s.storage.data.get(SAV)?.[0]).toBe(42);
- expect(s.emulator.unloaded).toBe(true);
+test('el fallo de escritura al cambiar deja el juego abierto y permite reintentar', async () => {
+  const s = await started(setup());
+  s.emulator.save[0] = 42;
+  const put = s.storage.put.bind(s.storage);
+  s.storage.put = async () => {
+    throw Error('disco lleno');
+  };
+  await expect(s.host.stop(true)).rejects.toThrow(/disco lleno/);
+  expect(s.emulator.unloaded).toBe(false);
+  s.advance(20);
+  expect(s.emulator.frames).toBeGreaterThan(0);
+  s.storage.put = put;
+  await s.host.stop(true);
+  expect(s.storage.data.get(SAV)?.[0]).toBe(42);
+  expect(s.emulator.unloaded).toBe(true);
 });

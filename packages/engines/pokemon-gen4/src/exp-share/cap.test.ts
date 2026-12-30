@@ -65,13 +65,25 @@ test('exige las dos huellas únicas del combate', () => {
   expect(findCap({ base, code })).toBeNull();
 });
 
-const [LIKE_HGSS, LIKE_DIAMOND] = [{ amount: 0x38, total: 0x4c }, { amount: 0x34, total: 0x48 }];
+const [LIKE_HGSS, LIKE_DIAMOND] = [
+  { amount: 0x38, total: 0x4c },
+  { amount: 0x34, total: 0x48 },
+];
 test('dice dónde guarda cada juego lo que suma', () => {
   expect(findCap(battle())!.stack).toEqual(LIKE_HGSS);
   expect(findCap(battle(true))).toMatchObject({ gate: battle().base + 10, sum: battle().base + 202, stack: LIKE_DIAMOND });
 });
 
-test.each([LIKE_HGSS, LIKE_DIAMOND].flatMap((stack) => [[9, 81, 48], [9, 91, 48], [9, 20, 20], [60, 81, 0]].map(([exp, award, expected]) => ({ stack, exp, award, expected }))))('suma a $exp solo lo que cabe de $award (en $stack.amount)', ({ stack, exp, award, expected }) => {
+test.each(
+  [LIKE_HGSS, LIKE_DIAMOND].flatMap((stack) =>
+    [
+      [9, 81, 48],
+      [9, 91, 48],
+      [9, 20, 20],
+      [60, 81, 0],
+    ].map(([exp, award, expected]) => ({ stack, exp, award, expected })),
+  ),
+)('suma a $exp solo lo que cabe de $award (en $stack.amount)', ({ stack, exp, award, expected }) => {
   const ram = new Uint8Array(4096);
   const view = new DataView(ram.buffer);
   const store32 = (at: number, x: number) => view.setUint32(at, x, true);
@@ -106,7 +118,8 @@ test.each([
   const follower = 0x023e0000 - start - CALLER_SIZE - DUO_SIZE - SHARE_SIZE - LOOK_SIZE;
   view.setUint32(follower, MARK, true);
   const memory = {
-    read: (_: string, { address, length }: MemoryPart) => new MemoryView({ name: 'main', base: address, size: length }, ram.slice(address - start, address - start + length)),
+    read: (_: string, { address, length }: MemoryPart) =>
+      new MemoryView({ name: 'main', base: address, size: length }, ram.slice(address - start, address - start + length)),
     writeCode: (_, pieces) => {
       for (const { address, bytes } of pieces) ram.set(bytes, address - start);
       return true;
@@ -118,7 +131,15 @@ test.each([
   const narcs = { mons: narcFile(mons), curves: narcFile(curves) };
   const bytes = ndsRom(Object.fromEntries(Object.entries(paths).map(([path, what]) => [path, narcs[what as keyof typeof narcs]])));
   let badges = 0;
-  const rule = new GameLevelCap(program, memory, 'main', () => badges, { read: async (a, n) => bytes.slice(a, a + n) }, Promise.resolve({ base, code }), texts.es);
+  const rule = new GameLevelCap(
+    program,
+    memory,
+    'main',
+    () => badges,
+    { read: async (a, n) => bytes.slice(a, a + n) },
+    Promise.resolve({ base, code }),
+    texts.es,
+  );
   await new Promise((resolve) => setTimeout(resolve, 0));
   const gate = base - start + 10;
   rule.apply(-10);
