@@ -88,7 +88,7 @@ Vuestros juegos pueden estar en idiomas distintos. Quienes juegan a HeartGold, S
 
 Cuando un amigo está en tu mapa, anda por tu juego como un personaje más. En la calle lo ves hasta a 20 casillas. Puedes atravesarlo.
 
-- **Habla con él** con la A para abrir un menú en el que puedes retarlo. En Esmeralda todavía no se puede.
+- **Habla con él** con la A para abrir un menú en el que puedes retarlo. En Esmeralda el menú se abre, pero todavía no se puede retar.
 - **Manda un emote** con las teclas `1` a `8` o el stick derecho del mando: sale un bocadillo sobre tu personaje durante 2 segundos.
 - **Síguelo** para saber siempre dónde está. Una etiqueta te dice a qué distancia, con una flecha de su color. Puedes seguir a varios a la vez.
 
@@ -303,11 +303,10 @@ Es el primer juego de Game Boy Advance y acaba de llegar. Lo que funciona:
 - El texto instantáneo, en el mapa y en los combates.
 - Los objetos del mapa: los del suelo, los ocultos, los que te dan y las bayas de los árboles.
 - Tu rival, durante un combate. En el Frente de Batalla sale su equipo, pero no el nombre del entrenador.
-- Las salas: el chat y, con los amigos que juegan a Esmeralda, su equipo, y os veis por el mapa, con los emotes y la flecha para seguir a alguien. En bici, los amigos llevan siempre la de carreras.
+- Las salas: el chat y, con los amigos que juegan a Esmeralda, su equipo, y os veis por el mapa, con los emotes y la flecha para seguir a alguien, y podéis hablaros con la A. En bici, los amigos llevan siempre la de carreras.
 
 Lo que aún falta:
 
-- Hablar con un amigo en el mapa.
 - Hacer la historia juntos, y combatir en pareja o uno contra otro.
 - Curar, el repelente, la revancha, la dificultad, y lo de la experiencia y el tope de nivel.
 

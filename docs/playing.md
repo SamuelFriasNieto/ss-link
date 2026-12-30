@@ -88,7 +88,7 @@ Your games can be in different languages. HeartGold, SoulSilver, Platinum, Diamo
 
 When a friend is on your map, they walk around in your game like any other character. Outdoors, you see them up to 20 tiles away. You can walk through them.
 
-- **Talk to them** with A to open a menu where you can challenge them. Not available in Emerald yet.
+- **Talk to them** with A to open a menu where you can challenge them. In Emerald the menu opens, but you can't challenge them yet.
 - **Send an emote** with keys `1` to `8` or the right stick of the controller: a bubble appears over your character for 2 seconds.
 - **Follow** them to always know where they are. A label tells you how far away they are, with an arrow in their color. You can follow several people at once.
 
@@ -303,11 +303,10 @@ It's the first Game Boy Advance game, and it has just arrived. What works:
 - Instant text, on the map and in battles.
 - Items on the map: on the ground, hidden, the ones people give you, and the berries on the trees.
 - Your opponent, during a battle. In the Battle Frontier it shows the team but not the Trainer's name.
-- Rooms: the chat, and with your friends who play Emerald, their team, and you see each other on the map, with emotes and the arrow to follow someone. On a bike, friends always ride the Mach Bike.
+- Rooms: the chat, and with your friends who play Emerald, their team, and you see each other on the map, with emotes and the arrow to follow someone, and you can talk to them with A. On a bike, friends always ride the Mach Bike.
 
 What's still missing:
 
-- Talking to a friend on the map.
 - Playing the story together, and battling with your partner or against each other.
 - Healing, Repel, rematches, difficulty, and the experience and level options.
 
