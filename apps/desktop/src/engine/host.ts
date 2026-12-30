@@ -141,10 +141,14 @@ export class EngineHost {
   /** Lo que cuesta emular un fotograma, más o menos: para saber cuándo una tanda se va a quedar sin tiempo. */
   private frameMs = 0;
   private sound: SoundSpeed | null = null;
-  /** Cómo frenar el sonido de este juego, si se sabe; si el jugador lo quiere; y si el último fotograma ha salido así. */
+  /**
+   * Cómo frenar el sonido cambiando este juego, si se sabe; si el jugador lo quiere; y si el último fotograma ha salido así:
+   * frenado en el juego (`slowed`) o por el emulador (`ownPace`), que ya lo da a su ritmo.
+   */
   private pacing: SoundPacing | null = null;
   private wantsNormalSound = true;
   private slowed = false;
+  private ownPace = false;
   /** Avisos de fotograma a los plugins: van a ritmo normal aunque el juego vaya acelerado. */
   private ticks = 0;
   private tickAcc = 0;
@@ -203,7 +207,7 @@ export class EngineHost {
     this.now = deps.now ?? (() => performance.now());
     deps.emulator.onVideo((f) => this.mailbox.put(f));
     deps.emulator.onAudio((s) => {
-      const out = this.sound?.process(s, this.governor.target, this.slowed);
+      const out = this.sound?.process(s, this.ownPace ? 1 : this.governor.target, this.slowed);
       if (!out?.length) return;
       const copy = out === s ? s.slice() : out; // el núcleo reutiliza su búfer
       deps.post({ t: 'audio', samples: copy.buffer as ArrayBuffer }, [copy.buffer as ArrayBuffer]);
@@ -320,7 +324,7 @@ export class EngineHost {
         gameCode: id.rom.header.gameCode,
         features: this.session.features,
         hello: peerHello(id, plugins, this.session.features),
-        keepsSound: this.pacing !== null,
+        keepsSound: this.pacing !== null || !!emulator.setSoundSlowdown,
         screens: system?.screens ?? [],
         stick: system?.stick ?? false,
         withoutXY: system?.withoutXY ?? false,
@@ -541,10 +545,13 @@ export class EngineHost {
     }
   }
 
-  /** Dice a la consola a qué ritmo va el sonido en el fotograma siguiente; a 1× si no hay que frenarlo. */
+  /** Dice a la consola, o al emulador si sabe hacerlo él, a qué ritmo va el sonido en el fotograma siguiente; a 1× si no hay que frenarlo. */
   private paceSound(speed: number): void {
-    if (!this.pacing) return;
     const slow = this.wantsNormalSound ? speed : 1;
+    if (!this.pacing) {
+      this.ownPace = !!this.deps.emulator.setSoundSlowdown?.(slow) && this.wantsNormalSound;
+      return;
+    }
     const { region, address, bytes } = this.pacing.pace(slow);
     this.slowed = this.deps.emulator.write(region, address, bytes) && this.wantsNormalSound;
   }

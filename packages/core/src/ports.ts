@@ -75,6 +75,13 @@ export interface Emulator {
    * quien no la sepa no la ofrece, y quien la use cae en la del PC.
    */
   clockHour?(): number;
+  /**
+   * Lleva el sonido `slowdown` veces más despacio que el juego, sin cambiar su tono, desde el fotograma siguiente (ADR 0021):
+   * con el juego a esa misma velocidad, sale a su ritmo y no hay que tocarlo. 1 es el de la consola. False si no puede ir
+   * a ese. Un estado no lo lleva. Opcional: solo lo ofrece quien sabe hacerlo sin cambiar el juego; donde no, está
+   * `SystemPlugin.soundPacing`.
+   */
+  setSoundSlowdown?(slowdown: number): boolean;
   unload(): void;
 }
 

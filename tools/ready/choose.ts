@@ -24,6 +24,9 @@ const GBA_APP = EMERALD.flatMap((code) => on(code, 'partida-gba', 'estados-gba',
 /** El sonido con el juego acelerado: la música del título. */
 const GBA_SOUND = EMERALD.flatMap((code) => on(code, 'sonido-gba'));
 
+/** Lo mismo en la 3DS, donde frena el sonido el núcleo. */
+const XY_SOUND = [Y, X].flatMap((code) => on(code, 'sonido-xy'));
+
 /** Lo que lee el motor de Esmeralda, jugando desde cero. */
 const EMERALD_ENGINE = EMERALD.flatMap((code) => on(code, 'equipo-gba'));
 
@@ -66,7 +69,8 @@ const RULES: Rule[] = [
   { files: /\.md$|\.test\.[a-z]+$|(^|\/)(test|fixtures)\/|^docs\/|^\.|^apps\/site\/|^apps\/rooms-server\/wrangler/ },
   { files: /^tools\/core\/.*\.test\./ },
   { files: /^tools\/core\/mgba\//, tests: [...GBA, ...GBA_SOUND], look: LOOK.core },
-  { files: /^(tools\/core\/|scripts\/fetch-core)/, tests: [...WIDE, ...on(HG, 'states'), ...GBA], look: LOOK.core },
+  { files: /^tools\/core\/azahar\//, tests: [...on(Y, 'n3ds'), ...on(X, 'n3ds'), ...XY_SOUND], look: LOOK.core },
+  { files: /^(tools\/core\/|scripts\/fetch-core)/, tests: [...WIDE, ...on(HG, 'states'), ...GBA, ...XY_SOUND], look: LOOK.core },
   { files: /^tools\/((adr|app|chains|coop|harness|layers|ready|release|scaffold|scan)\b|[^/]+\.json$|vitest)/ },
 
   { files: /^(tools\/battle\/xy|packages\/engines\/pokemon-gen6\/src\/battle)\./, tests: [...on(Y, 'battle-xy'), ...on(X, 'battle-xy')] },
@@ -97,7 +101,8 @@ const RULES: Rule[] = [
   { files: /^tools\/story\/cli\./, tests: [...on(HG, 'story'), ...on(Y, 'story-xy'), ...on(X, 'story-xy')] },
   { files: /^tools\/story\//, tests: on(HG, 'story', 'saves') },
   { files: /^tools\/wild\//, tests: on(HG, 'wild') },
-  { files: /^(tools\/sound|packages\/systems\/gba\/src\/sound-pacing\.)/, tests: GBA_SOUND, look: LOOK.sound },
+  { files: /^packages\/systems\/gba\/src\/sound-pacing\./, tests: GBA_SOUND, look: LOOK.sound },
+  { files: /^tools\/sound/, tests: [...GBA_SOUND, ...XY_SOUND], look: LOOK.sound },
   { files: /^(tools\/gba-save\/|tools\/headless\/plan-esmeralda|packages\/systems\/gba\/|packages\/adapters\/libretro-desktop\/src\/mgba)/, tests: GBA },
   { files: /^tools\/headless\//, tests: GBA, look: 'Prueba la propia herramienta (docs/herramientas.md).' },
   { files: /^tools\/free-memory\//, look: 'Prueba la propia herramienta (docs/herramientas.md).' },
@@ -168,12 +173,13 @@ const RULES: Rule[] = [
   { files: /^packages\/adapters\/storage-fs\//, tests: on(HG, 'states') },
   { files: /^(packages\/adapters\/network-websocket|apps\/rooms-server)\//, tests: on(HG, 'sala', 'sala-corte') },
   { files: /^packages\/adapters\/ui-bridge-electron\//, look: LOOK.app },
+  { files: /^packages\/adapters\/libretro-desktop\/src\/(core-profiles|emulator)\./, tests: [...WIDE, ...on(HG, 'states'), ...GBA, ...XY_SOUND] },
   { files: /^packages\/adapters\/libretro-desktop\//, tests: [...WIDE, ...on(HG, 'states'), ...GBA] },
   // Lo que usa el mapa y además lo demás.
   { files: /^packages\/(engines\/pokemon-gen6\/(versions\/|src\/(game|readers|rom-files)\.)|systems\/3ds\/src\/(game-call|code-hooks|own-memory|arm-asm|arm-finder|program)\.)/, tests: [...on(Y, 'n3ds', 'overworld-xy', 'aids-xy', 'story-xy', 'tope-xy', 'pareja-xy'), ...on(X, 'n3ds', 'overworld-xy', 'aids-xy', 'story-xy', 'tope-xy', 'pareja-xy')] },
   { files: /^packages\/engines\/pokemon-gen6\/src\/(map-file|wild\/(special|table))\./, tests: [...on(Y, 'n3ds', 'aids-xy'), ...on(X, 'n3ds', 'aids-xy')] },
   { files: /^packages\/(systems\/3ds|engines\/pokemon-gen6|families\/pokemon\/src\/gen6)\//, tests: [...on(Y, 'n3ds'), ...on(X, 'n3ds')] },
-  { files: /^apps\/desktop\/src\/engine\/sound/, tests: GBA_SOUND, look: LOOK.sound },
+  { files: /^apps\/desktop\/src\/engine\/sound/, tests: [...GBA_SOUND, ...XY_SOUND], look: LOOK.sound },
   { files: /^apps\/desktop\/src\/engine\//, tests: [...on(HG, 'states'), ...GBA_APP], look: LOOK.app },
   { files: /^apps\/desktop\/src\/plugins\.ts$/, tests: WIDE },
   { files: /^apps\/desktop\//, look: LOOK.app },

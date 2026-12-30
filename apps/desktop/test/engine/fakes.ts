@@ -24,6 +24,9 @@ export class FakeEmulator implements Emulator, Memory {
   /** El archivo que le han dicho que cargue. */
   path: string | null = null;
   sampleRate = 32768;
+  samplesPerFrame = 547;
+  /** Solo si el emulador sabe frenar el sonido. */
+  setSoundSlowdown?: (slowdown: number) => boolean;
   load(rom: Uint8Array | null, path: string): AvInfo {
     this.rom = rom && rom.slice();
     this.path = path;
@@ -34,7 +37,7 @@ export class FakeEmulator implements Emulator, Memory {
   runFrame(draw = true) {
     this.frames++;
     this.onRun();
-    this.audio(new Int16Array(547 * 2).fill(1000)); // lo que suena en un fotograma
+    this.audio(new Int16Array(this.samplesPerFrame * 2).fill(1000)); // lo que suena en un fotograma
     if (!draw) return;
     this.drawn.push(this.frames);
     this.video({ rgba: new Uint8ClampedArray([this.frames, 0, 0, 255]), width: 1, height: 1 });

@@ -106,6 +106,13 @@ describe('las pruebas que tocan', () => {
     expect(tests('tools/core/mgba/source.env')).toEqual(expect.arrayContaining(['BPES:gba', 'BPEE:estados-gba']));
   });
 
+  test('el sonido de la 3DS, que lo frena el núcleo, en X y en Y', () => {
+    const both = ['EK2A:sonido-xy', 'EKJA:sonido-xy'];
+    for (const file of ['tools/core/azahar/patches/07-sound-slowdown.patch', 'tools/core/pinned-core.mjs', 'tools/sound/cli.ts', 'packages/adapters/libretro-desktop/src/core-profiles.ts', 'apps/desktop/src/engine/sound-speed.ts']) expect(tests(file), file).toEqual(expect.arrayContaining(both));
+    expect(tests('packages/systems/gba/src/sound-pacing.ts')).not.toContain(both[0]);
+    for (const id of both) expect([systemOf(id), fromScratch(id), exists(id)]).toEqual(['3ds', false, true]);
+  });
+
   test('la GBA, en las dos versiones de Esmeralda y sin partida: empieza de cero', () => {
     const both = ['BPES', 'BPEE'].flatMap((code) => ['gba', 'partida-gba', 'estados-gba', 'hora-gba'].map((name) => `${code}:${name}`));
     for (const file of ['packages/systems/gba/src/index.ts', 'packages/adapters/libretro-desktop/src/mgba-memory.ts', 'tools/headless/plan-esmeralda.json']) expect(tests(file), file).toEqual(both);

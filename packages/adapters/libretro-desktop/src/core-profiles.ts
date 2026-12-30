@@ -19,6 +19,8 @@ export interface CoreProfile {
   /** Cómo se le pone la hora (ADR 0026). */
   clock(core: LibretroCore): ConsoleClock;
   memory(core: LibretroCore, region: MemoryRegion): GameMemory;
+  /** Si el núcleo sabe llevar el sonido más despacio que el juego (ADR 0021), cómo se le dice cuánto. */
+  soundSlowdown?(core: LibretroCore): (slowdown: number) => boolean;
   /** Dónde está la partida guardada. `saveDir`: la carpeta de partidas que se le da al núcleo. */
   save(core: LibretroCore, saveDir: string): GameSave;
 }
@@ -39,6 +41,7 @@ export const AZAHAR: CoreProfile = {
   upscaling: 'own',
   clock: (core) => new AzaharClock(core.func('bool sslink_set_clock(uint64_t milliseconds)')),
   memory: (core, region) => new MappedMemory(core, azaharMemory(core), region),
+  soundSlowdown: (core) => core.func('bool sslink_set_sound_slowdown(double slowdown)'),
   save: (_core, saveDir) => new AzaharSave(saveDir),
 };
 

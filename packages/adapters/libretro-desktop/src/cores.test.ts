@@ -21,6 +21,7 @@ test('las opciones de cada núcleo: a la resolución de la consola, el de DS no 
   expect(AZAHAR.options(1)).toEqual({ citra_graphics_api: 'Vulkan', citra_resolution_factor: '1' });
   expect(AZAHAR.options(3)).toEqual({ citra_graphics_api: 'Vulkan', citra_resolution_factor: '3' });
   expect(MGBA.options(1)).toEqual({});
+  expect([MELONDS.soundSlowdown, MGBA.soundSlowdown]).toEqual([undefined, undefined]); // ahí el sonido lo hace el juego
   expect([MELONDS.upscaling, AZAHAR.upscaling, MGBA.upscaling]).toEqual(['our-gl', 'own', 'none']);
 });
 
@@ -41,6 +42,7 @@ test.skipIf(!existsSync(join(CORES, 'azahar_libretro.dll')))('el emulador de 3DS
     expect(emu.writeSaveRam(new Uint8Array(4))).toBe(false);
     emu.setClockHour(3);
     expect(emu.clockHour()).toBe(3);
+    expect([3, 0.5, 1, 0].map((slowdown) => emu.setSoundSlowdown!(slowdown))).toEqual([true, true, true, false]);
   } finally {
     emu.unload();
     rmSync(dir, { recursive: true, force: true, maxRetries: 5 });

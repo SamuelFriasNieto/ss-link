@@ -305,7 +305,7 @@ El sonido se queda a 1× aunque el juego vaya acelerado (ADR 0021). Para comprob
 pnpm --filter @ss-link/tools sound -- "ruta/a/la.rom.nds" copia.sav salida plan.json 0.5,2,4
 ```
 
-Vale para la DS y la GBA. Con `-` en lugar de la partida, el juego empieza sin ella; también admite un estado del emulador (`.state`), para grabar un combate. Con `--minimo=0.75` falla si alguna velocidad se parece menos que eso: así lo usa `pnpm ready` con la música del título de Esmeralda (`tools/sound/plan-titulo-esmeralda.json`). En la GBA no se llega a 1,00 ni a 1× (ADR 0021).
+Vale para la DS, la GBA y la 3DS. Con `-` en lugar de la partida, el juego empieza sin ella; también admite un estado del emulador (`.state`), para grabar un combate. Con `--minimo=0.75` falla si alguna velocidad se parece menos que eso: así lo usa `pnpm ready` con la música del título de Esmeralda (`tools/sound/plan-titulo-esmeralda.json`) y de X e Y (`plan-titulo-xy.json`). En la GBA no se llega a 1,00 ni a 1× (ADR 0021).
 
 ## Comprobar los estados de guardado
 
