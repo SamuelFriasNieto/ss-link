@@ -19,7 +19,14 @@ const OWN = { at: 0x0f000000, size: 0x400000 };
 const BETWEEN = { from: 0x0e001000, to: 0x0ffc0000 };
 const MARK = Buffer.from('ss-link!');
 /** Las seis opciones del menú, en la pantalla de abajo. */
-const MENU = [[60, 60], [240, 60], [60, 120], [240, 120], [60, 180], [240, 180]] as const;
+const MENU = [
+  [60, 60],
+  [240, 60],
+  [60, 120],
+  [240, 120],
+  [60, 180],
+  [240, 180],
+] as const;
 const SAVE_OPTION = 4;
 /** «Huir», en el combate. */
 const FLEE = [160, 215] as const;
@@ -42,11 +49,9 @@ export async function freeMemory3ds(romPath: string, savPath: string, shots: str
     check(own.ready(), `la consola da ${OWN.size / 0x100000} MB`);
     if (!own.ready()) return;
 
-    const areas = [
-      { from: tails.code.from + CALLER_SIZE, to: tails.code.to },
-      tails.data,
-      { from: OWN.at + MARK.length, to: OWN.at + OWN.size },
-    ].map(({ from, to }) => ({ address: Math.ceil(from / MARK.length) * MARK.length, end: Math.floor(to / MARK.length) * MARK.length }));
+    const areas = [{ from: tails.code.from + CALLER_SIZE, to: tails.code.to }, tails.data, { from: OWN.at + MARK.length, to: OWN.at + OWN.size }].map(
+      ({ from, to }) => ({ address: Math.ceil(from / MARK.length) * MARK.length, end: Math.floor(to / MARK.length) * MARK.length }),
+    );
     const marks = areas.map(({ address, end }) => ({ address, bytes: new Uint8Array(Buffer.alloc(end - address, MARK)) }));
     for (const { address, bytes } of marks) {
       check(!!emu.read('main', { address, length: bytes.length })?.raw.every((b) => b === 0), `a cero antes de usarla: ${hex(address)}, ${bytes.length} bytes`);
@@ -63,7 +68,9 @@ export async function freeMemory3ds(romPath: string, savPath: string, shots: str
       }
     });
     const intact = (when: string) => {
-      const broken = marks.filter(({ address, bytes }) => Buffer.compare(emu.read('main', { address, length: bytes.length })?.raw ?? Buffer.alloc(0), bytes) !== 0);
+      const broken = marks.filter(
+        ({ address, bytes }) => Buffer.compare(emu.read('main', { address, length: bytes.length })?.raw ?? Buffer.alloc(0), bytes) !== 0,
+      );
       check(!broken.length, `intacta ${when}${broken.map((m) => ` · cambia ${hex(m.address)}`).join('')}`);
       shot(when.replaceAll(' ', '-'));
     };
@@ -93,7 +100,10 @@ export async function freeMemory3ds(romPath: string, savPath: string, shots: str
     for (let i = 0; i < 10 && !hasSaved(); i++) await press('A', 100);
     const after = emu.saveRam();
     check(hasSaved(), 'el juego ha guardado');
-    check(!!after && [MARK, Buffer.from('SSCL'), Buffer.from('SSOM')].every((mark) => Buffer.from(after).indexOf(mark) < 0), 'nada nuestro en la partida guardada');
+    check(
+      !!after && [MARK, Buffer.from('SSCL'), Buffer.from('SSOM')].every((mark) => Buffer.from(after).indexOf(mark) < 0),
+      'nada nuestro en la partida guardada',
+    );
     intact('tras guardar');
     await back();
 
@@ -137,7 +147,10 @@ export async function freeMemory3ds(romPath: string, savPath: string, shots: str
     await run(200);
     check(position()?.mapId !== map, `cambia de mapa: de ${map} a ${position()?.mapId}`);
     intact('en otro mapa');
-    check(!strangers.size, `el juego no pone nada suyo entre ${hex(BETWEEN.from)} y ${hex(BETWEEN.to)}${strangers.size ? `: ${[...strangers].slice(0, 5).join(', ')}` : ''}`);
+    check(
+      !strangers.size,
+      `el juego no pone nada suyo entre ${hex(BETWEEN.from)} y ${hex(BETWEEN.to)}${strangers.size ? `: ${[...strangers].slice(0, 5).join(', ')}` : ''}`,
+    );
   } finally {
     closeGame();
     rmSync(work, { recursive: true, force: true, maxRetries: 5 });

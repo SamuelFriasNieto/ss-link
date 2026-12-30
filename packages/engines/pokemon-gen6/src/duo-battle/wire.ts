@@ -32,7 +32,14 @@ export const SCENE_SIZE = 24;
 const TEAM_SIZE = WIRE_PARTY_MAX * PK6_PARTY_SIZE;
 /** Delante del equipo de un rival, su puesto. */
 const FOE_HEAD = 4;
-const SIZES: Readonly<Record<number, number>> = { [ORDER.version]: 4, [ORDER.rules]: 24, [ORDER.party]: TEAM_SIZE, [ORDER.foesParty]: FOE_HEAD + TEAM_SIZE, [ORDER.profile]: 368, [ORDER.foe]: 192 };
+const SIZES: Readonly<Record<number, number>> = {
+  [ORDER.version]: 4,
+  [ORDER.rules]: 24,
+  [ORDER.party]: TEAM_SIZE,
+  [ORDER.foesParty]: FOE_HEAD + TEAM_SIZE,
+  [ORDER.profile]: 368,
+  [ORDER.foe]: 192,
+};
 /** Lo más que se ha visto en uno de un turno son 148. */
 const MAX_TURN = 1024;
 /** Solo las manda quien decide el combate. */
@@ -84,7 +91,7 @@ export const readSync = (data: Uint8Array): number => view(data).getUint32(0, tr
 export function readOut(bytes: Uint8Array, from: number): DuoPacket[] | null {
   const v = view(bytes);
   const out: DuoPacket[] = [];
-  for (let at = 0; at < bytes.length; ) {
+  for (let at = 0; at < bytes.length;) {
     if (at + HEADER > bytes.length) return null;
     const [to, order, size] = [v.getUint32(at, true), v.getUint32(at + 4, true), v.getUint32(at + 8, true)];
     if (order < ORDER.version || order > ORDER.reply || (to !== TO_ALL && to !== 1 && to !== 2) || at + HEADER + size > bytes.length) return null;
@@ -98,7 +105,7 @@ export function readOut(bytes: Uint8Array, from: number): DuoPacket[] | null {
 export function fillIn(before: Uint8Array, packets: DuoPacket[], room: number): Uint8Array {
   const parts: Uint8Array[] = [];
   const v = view(before);
-  for (let at = 0; at + HEADER <= before.length; ) {
+  for (let at = 0; at + HEADER <= before.length;) {
     const size = HEADER + padded(v.getUint32(at + 8, true));
     if (v.getUint32(at + 12, true) === 0) parts.push(before.slice(at, at + size));
     at += size;

@@ -52,7 +52,25 @@ function fakeEngine() {
   return { engine, got, emit: (m: FromEngine) => cbs.get(m.t)?.forEach((cb) => cb(m)) };
 }
 
-const session: FromEngine = { t: 'session', label: 'SoulSilver', gameId: 'soul-silver', locale: 'es', level: 'exact', gameCode: 'IPGS', features: [], hello, keepsSound: true, canWiden: false, resolution: { wanted: 1, shown: 1 }, screens: [], stick: false, withoutXY: false, clockSetInGame: false, savedAt: null, states: { slots: [null, null, null, null], canUndo: false } };
+const session: FromEngine = {
+  t: 'session',
+  label: 'SoulSilver',
+  gameId: 'soul-silver',
+  locale: 'es',
+  level: 'exact',
+  gameCode: 'IPGS',
+  features: [],
+  hello,
+  keepsSound: true,
+  canWiden: false,
+  resolution: { wanted: 1, shown: 1 },
+  screens: [],
+  stick: false,
+  withoutXY: false,
+  clockSetInGame: false,
+  savedAt: null,
+  states: { slots: [null, null, null, null], canUndo: false },
+};
 
 describe('linkRoomToEngine', () => {
   test('al arrancar la sesión, anuncia el juego a la sala y pasa al motor quién hay', () => {

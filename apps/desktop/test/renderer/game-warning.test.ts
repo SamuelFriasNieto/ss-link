@@ -26,21 +26,29 @@ describe('gameWarnings', () => {
   });
 
   test('una funcionalidad que está pero ahora dice que no puede, con su motivo (ADR 0048)', () => {
-    expect(gameWarnings({ locale: 'es', level: 'exact', features: [team, friendsOnMap], now: { 'friends-on-map': 'Esta versión del juego no se reconoce' } })).toEqual([
-      'Amigos en el mapa: Esta versión del juego no se reconoce.',
-    ]);
+    expect(
+      gameWarnings({ locale: 'es', level: 'exact', features: [team, friendsOnMap], now: { 'friends-on-map': 'Esta versión del juego no se reconoce' } }),
+    ).toEqual(['Amigos en el mapa: Esta versión del juego no se reconoce.']);
     expect(gameWarnings({ locale: 'es', level: 'exact', features: [team, friendsOnMap], now: { 'friends-on-map': null } })).toEqual([]);
   });
 
   test('sin motivo, dice que no está', () => {
-    expect(gameWarnings({ locale: 'es', level: 'exact', features: [{ ...friendsOnMap, available: false }] })).toEqual(['Amigos en el mapa: no está disponible.']);
+    expect(gameWarnings({ locale: 'es', level: 'exact', features: [{ ...friendsOnMap, available: false }] })).toEqual([
+      'Amigos en el mapa: no está disponible.',
+    ]);
   });
 
   test('las que comparten motivo, en una sola línea', () => {
     const reason = 'Todavía no se puede en Pokémon X e Y';
-    const [items, wild] = [{ id: 'item-panel', name: 'Objetos' }, { id: 'wild-panel', name: 'Salvajes' }].map((f) => ({ ...f, available: false, reason }));
+    const [items, wild] = [
+      { id: 'item-panel', name: 'Objetos' },
+      { id: 'wild-panel', name: 'Salvajes' },
+    ].map((f) => ({ ...f, available: false, reason }));
     const features = [{ ...friendsOnMap, available: false, reason: 'Otro motivo' }, items, team, wild];
-    expect(gameWarnings({ locale: 'es', level: 'exact', features })).toEqual(['Amigos en el mapa: Otro motivo.', 'Objetos y Salvajes: Todavía no se puede en Pokémon X e Y.']);
+    expect(gameWarnings({ locale: 'es', level: 'exact', features })).toEqual([
+      'Amigos en el mapa: Otro motivo.',
+      'Objetos y Salvajes: Todavía no se puede en Pokémon X e Y.',
+    ]);
     expect(gameWarnings({ locale: 'en', level: 'exact', features })[1]).toContain(' and ');
   });
 

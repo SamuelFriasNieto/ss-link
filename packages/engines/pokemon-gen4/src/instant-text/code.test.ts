@@ -7,7 +7,10 @@ const BLOCK = 0x023d8400;
 const [PRINTER, WINDOW, STACK] = [0x022c0000, 0x022d0000, 0x023ff000];
 const [PRINT, FINISH, UPDATE] = [0, 1, 3];
 
-describe.each([['HG/SS y Platino', 0, 0x28, 0x2a], ['Diamante y Perla', 1, 0x24, 0x26]] as const)('en %s', (_name, shape, STATE, DELAY) => {
+describe.each([
+  ['HG/SS y Platino', 0, 0x28, 0x2a],
+  ['Diamante y Perla', 1, 0x24, 0x26],
+] as const)('en %s', (_name, shape, STATE, DELAY) => {
   const rom = fakeText(shape);
   const site = findText(rom)!;
 
@@ -39,15 +42,22 @@ describe.each([['HG/SS y Platino', 0, 0x28, 0x2a], ['Diamante y Perla', 1, 0x24,
     r[0] = PRINTER;
     r[13] = STACK;
     const calls = new Map<number, (r: Uint32Array) => number>([
-      [TEXT.render, (regs) => {
-        expect(regs[0]).toBe(PRINTER);
-        delays.push(ram[at(PRINTER + DELAY)]);
-        ram[at(PRINTER + DELAY)] = 7; // el juego la vuelve a poner con cada letra
-        return answers[delays.length - 1] ?? PRINT;
-      }],
+      [
+        TEXT.render,
+        (regs) => {
+          expect(regs[0]).toBe(PRINTER);
+          delays.push(ram[at(PRINTER + DELAY)]);
+          ram[at(PRINTER + DELAY)] = 7; // el juego la vuelve a poner con cada letra
+          return answers[delays.length - 1] ?? PRINT;
+        },
+      ],
       [TEXT.copy, (regs) => (copied.push(regs[0]), 0x55)],
     ]);
-    runThumb({ r, load16: (a) => dv.getUint16(at(a), true), load32: (a) => dv.getUint32(at(a), true), store32: (a, v) => dv.setUint32(at(a), v >>> 0, true), calls }, BLOCK + 8, 20_000);
+    runThumb(
+      { r, load16: (a) => dv.getUint16(at(a), true), load32: (a) => dv.getUint32(at(a), true), store32: (a, v) => dv.setUint32(at(a), v >>> 0, true), calls },
+      BLOCK + 8,
+      20_000,
+    );
     return { answer: r[0], delays, copied };
   }
 

@@ -29,8 +29,19 @@ const CONTEXT = { NONE: 0, OPENGL_CORE: 3 };
 const VERSION = { major: 4, minor: 3 };
 
 const GL = {
-  TEXTURE_2D: 0x0de1, RGBA8: 0x8058, RGBA: 0x1908, UNSIGNED_BYTE: 0x1401, FRAMEBUFFER: 0x8d40, READ: 0x8ca8, DRAW: 0x8ca9,
-  COLOR0: 0x8ce0, COLOR_BIT: 0x4000, NEAREST: 0x2600, COMPLETE: 0x8cd5, SCISSOR_TEST: 0x0c11, PACK_BUFFER: 0x88eb,
+  TEXTURE_2D: 0x0de1,
+  RGBA8: 0x8058,
+  RGBA: 0x1908,
+  UNSIGNED_BYTE: 0x1401,
+  FRAMEBUFFER: 0x8d40,
+  READ: 0x8ca8,
+  DRAW: 0x8ca9,
+  COLOR0: 0x8ce0,
+  COLOR_BIT: 0x4000,
+  NEAREST: 0x2600,
+  COMPLETE: 0x8cd5,
+  SCISSOR_TEST: 0x0c11,
+  PACK_BUFFER: 0x88eb,
 } as const;
 
 /** Una ventana que solo recibe mensajes: ni se ve, ni cuenta para Windows entre las que tienen que contestar. */
@@ -46,14 +57,19 @@ const PROBE = 2048;
 /** koffi no deja repetir el nombre de un tipo. */
 let types = 0;
 
-interface Target { fbo: number; texture: number }
+interface Target {
+  fbo: number;
+  texture: number;
+}
 
 /** Lanza un error si este equipo no puede dar un contexto de OpenGL 4.3. */
 export class HiddenGl implements HardwareRender {
   private readonly win = (() => {
     const [user32, gdi32, kernel32, opengl32] = ['user32.dll', 'gdi32.dll', 'kernel32.dll', 'opengl32.dll'].map((dll) => koffi.load(dll));
     return {
-      createWindow: user32.func('void *CreateWindowExA(uint32_t ex, const char *cls, const char *name, uint32_t style, int x, int y, int w, int h, intptr_t parent, void *menu, void *inst, void *param)'),
+      createWindow: user32.func(
+        'void *CreateWindowExA(uint32_t ex, const char *cls, const char *name, uint32_t style, int x, int y, int w, int h, intptr_t parent, void *menu, void *inst, void *param)',
+      ),
       destroyWindow: user32.func('bool DestroyWindow(void *hwnd)'),
       getDC: user32.func('void *GetDC(void *hwnd)'),
       releaseDC: user32.func('int ReleaseDC(void *hwnd, void *dc)'),

@@ -24,7 +24,12 @@ export interface Scene {
 
 export const SCENES = {
   /** La portada y el cierre: Ciudad Olivo, Ciudad Corazón, Ciudad Iris, el puerto de Ciudad Puntaneva, Ciudad Trigal y Pueblo Aromaflor. */
-  towns: { screens: 1, still: 0, games: ['SoulSilver', 'Platinum', 'SoulSilver', 'Platinum', 'SoulSilver', 'Platinum'], cuts: [0, 4.6, 9.2, 13.7, 17, 20.8, 25.4] },
+  towns: {
+    screens: 1,
+    still: 0,
+    games: ['SoulSilver', 'Platinum', 'SoulSilver', 'Platinum', 'SoulSilver', 'Platinum'],
+    cuts: [0, 4.6, 9.2, 13.7, 17, 20.8, 25.4],
+  },
   map: { screens: 1, still: 4, games: ['SoulSilver'] },
   challenge: { screens: 1, still: 6, games: ['Platinum'] },
   battle: { screens: 2, still: 0.8, games: ['Platinum'] },
@@ -36,7 +41,13 @@ export const SCENE_IDS = Object.keys(SCENES) as SceneId[];
 
 /** De qué juego es lo que se ve en ese segundo del clip. */
 export function gameAt({ games, cuts = [0] }: Scene, time: number): Game {
-  return games[clamp(cuts.findLastIndex((cut) => cut <= time), 0, games.length - 1)];
+  return games[
+    clamp(
+      cuts.findLastIndex((cut) => cut <= time),
+      0,
+      games.length - 1,
+    )
+  ];
 }
 
 /** Los capítulos de la historia, en orden: cada uno es una escena. */

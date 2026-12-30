@@ -36,7 +36,10 @@ describe('GameCaller', () => {
     expect([caller.running(), caller.result(), got]).toEqual([false, 42, [[1, 2, 3, 4, 5, 6, 7, 0xffffffff]]]);
     game.turn();
     expect(got).toHaveLength(1);
-    expect(game.steps).toEqual([[7, 2, 3, 4], [7, 2, 3, 4]]); // con sus propios datos, haya llamada o no
+    expect(game.steps).toEqual([
+      [7, 2, 3, 4],
+      [7, 2, 3, 4],
+    ]); // con sus propios datos, haya llamada o no
   });
 
   test('una detrás de otra; con una a medias no se pide otra, ni desde otro sitio de la app', () => {

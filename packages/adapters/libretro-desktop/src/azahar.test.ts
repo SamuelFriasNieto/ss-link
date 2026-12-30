@@ -49,46 +49,50 @@ test.skipIf(!ready || !NO_VULKAN)('sin Vulkan rechaza la carga, sin cerrar el pr
   expect(() => core!.loadGame(PROGRAM)).toThrow(/Vulkan 1\.1.*controlador/);
 });
 
-test.skipIf(!ready || NO_VULKAN)('abre Vulkan sin ayuda, entrega la imagen, deja leer y escribir la memoria y poner la hora', () => {
-  expect(setClock(HALF_PAST_TEN)).toBe(false); // sin juego no hay reloj, pero no se cae
-  expect(core!.loadGame(PROGRAM)).toMatchObject({ width: 400, height: 480 });
-  for (let i = 0; i < 300; i++) core!.runFrame();
+test.skipIf(!ready || NO_VULKAN)(
+  'abre Vulkan sin ayuda, entrega la imagen, deja leer y escribir la memoria y poner la hora',
+  () => {
+    expect(setClock(HALF_PAST_TEN)).toBe(false); // sin juego no hay reloj, pero no se cae
+    expect(core!.loadGame(PROGRAM)).toMatchObject({ width: 400, height: 480 });
+    for (let i = 0; i < 300; i++) core!.runFrame();
 
-  expect(image).toMatchObject({ width: 400, height: 480 });
-  const colors = new Set(new Uint32Array(image!.rgba.buffer, image!.rgba.byteOffset, 400 * 480));
-  expect(colors.size).toBeGreaterThan(8); // ni negra ni de un solo color
+    expect(image).toMatchObject({ width: 400, height: 480 });
+    const colors = new Set(new Uint32Array(image!.rgba.buffer, image!.rgba.byteOffset, 400 * 480));
+    expect(colors.size).toBeGreaterThan(8); // ni negra ni de un solo color
 
-  const { read, write, regions } = memory();
-  const code = regions().find(([base]) => base === 0x0010_0000)!;
-  expect(code[1]).toBeGreaterThanOrEqual(0x1000);
-  const end = code[0] + code[1];
-  const last = read(end - 16, 16)!;
-  expect(last).toHaveLength(16);
-  expect(read(0, 16)).toBeNull();
-  const changed = last.map((b) => b ^ 0xff);
-  expect(write(end - 16, changed)).toBe(true);
-  expect(read(end - 16, 16)).toEqual(changed);
-  expect(write(end - 16, last)).toBe(true);
+    const { read, write, regions } = memory();
+    const code = regions().find(([base]) => base === 0x0010_0000)!;
+    expect(code[1]).toBeGreaterThanOrEqual(0x1000);
+    const end = code[0] + code[1];
+    const last = read(end - 16, 16)!;
+    expect(last).toHaveLength(16);
+    expect(read(0, 16)).toBeNull();
+    const changed = last.map((b) => b ^ 0xff);
+    expect(write(end - 16, changed)).toBe(true);
+    expect(read(end - 16, 16)).toEqual(changed);
+    expect(write(end - 16, last)).toBe(true);
 
-  // La hora: la consola la tiene al momento, y desde ahí corre con el juego, también tras cargar un estado.
-  expect(setClock(HALF_PAST_TEN)).toBe(true);
-  expect(consoleClock(read)).toBe(HALF_PAST_TEN);
-  const state = core!.serialize()!;
-  expect(setClock(HALF_PAST_TEN + 3_600_000)).toBe(true);
-  expect(consoleClock(read)).toBe(HALF_PAST_TEN + 3_600_000);
-  expect(core!.unserialize(state)).toBe(true);
-  expect(setClock(HALF_PAST_TEN + 7_200_000)).toBe(true);
-  expect(consoleClock(read)).toBe(HALF_PAST_TEN + 7_200_000);
+    // La hora: la consola la tiene al momento, y desde ahí corre con el juego, también tras cargar un estado.
+    expect(setClock(HALF_PAST_TEN)).toBe(true);
+    expect(consoleClock(read)).toBe(HALF_PAST_TEN);
+    const state = core!.serialize()!;
+    expect(setClock(HALF_PAST_TEN + 3_600_000)).toBe(true);
+    expect(consoleClock(read)).toBe(HALF_PAST_TEN + 3_600_000);
+    expect(core!.unserialize(state)).toBe(true);
+    expect(setClock(HALF_PAST_TEN + 7_200_000)).toBe(true);
+    expect(consoleClock(read)).toBe(HALF_PAST_TEN + 7_200_000);
 
-  // Una imagen que no se va a ver no se trae de la tarjeta gráfica: llega un fotograma repetido, sin datos.
-  const video = vi.spyOn(core as unknown as { video(data: unknown): void }, 'video');
-  for (let i = 0; i < 5; i++) core!.runFrame(false);
-  expect(video.mock.calls.map(([data]) => !!data)).toEqual([false, false, false, false, false]);
-  image = null;
-  core!.runFrame();
-  expect(image).toMatchObject({ width: 400, height: 480 });
-  expect(new Set(new Uint32Array(image!.rgba.buffer, image!.rgba.byteOffset, 400 * 480)).size).toBeGreaterThan(8);
-}, 120_000);
+    // Una imagen que no se va a ver no se trae de la tarjeta gráfica: llega un fotograma repetido, sin datos.
+    const video = vi.spyOn(core as unknown as { video(data: unknown): void }, 'video');
+    for (let i = 0; i < 5; i++) core!.runFrame(false);
+    expect(video.mock.calls.map(([data]) => !!data)).toEqual([false, false, false, false, false]);
+    image = null;
+    core!.runFrame();
+    expect(image).toMatchObject({ width: 400, height: 480 });
+    expect(new Set(new Uint32Array(image!.rgba.buffer, image!.rgba.byteOffset, 400 * 480)).size).toBeGreaterThan(8);
+  },
+  120_000,
+);
 
 /** En milisegundos desde el año 2000. */
 const HALF_PAST_TEN = Date.UTC(2026, 11, 26, 22, 30) - Date.UTC(2000, 0, 1);

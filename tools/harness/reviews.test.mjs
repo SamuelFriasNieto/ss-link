@@ -17,7 +17,10 @@ function reviews(list) {
   mkdirSync(dir);
   list.forEach((r, i) => {
     const file = join(dir, `${r.tree}.md`);
-    writeFileSync(file, `---\ntree: ${r.tree}\nbase: ${r.base}\nround: ${r.round}\nblocking: ${r.blocking}\n${r.level ? `level: ${r.level}\n` : ''}---\n\n## Críticos\n\nNinguno.\n`);
+    writeFileSync(
+      file,
+      `---\ntree: ${r.tree}\nbase: ${r.base}\nround: ${r.round}\nblocking: ${r.blocking}\n${r.level ? `level: ${r.level}\n` : ''}---\n\n## Críticos\n\nNinguno.\n`,
+    );
     const t = new Date(2026, 11, 7, 10, i);
     utimesSync(file, t, t);
   });
@@ -26,13 +29,19 @@ function reviews(list) {
 
 describe('informes de revisión', () => {
   test('reportFor encuentra el informe de una huella', () => {
-    const dir = reviews([{ tree: 'T1', base: 'B', round: 1, blocking: false }, { tree: 'T2', base: 'T1', round: 1, blocking: true }]);
+    const dir = reviews([
+      { tree: 'T1', base: 'B', round: 1, blocking: false },
+      { tree: 'T2', base: 'T1', round: 1, blocking: true },
+    ]);
     expect(reportFor(dir, 'T2')).toMatchObject({ tree: 'T2', base: 'T1', blocking: true, round: 1 });
     expect(reportFor(dir, 'T9')).toBeNull();
   });
 
   test('el informe dice qué revisor lo escribió; los anteriores al ADR 0034 son de la revisión completa', () => {
-    const dir = reviews([{ tree: 'T1', base: 'B', round: 1, blocking: false }, { tree: 'T2', base: 'T1', round: 1, blocking: false, level: 'ligero' }]);
+    const dir = reviews([
+      { tree: 'T1', base: 'B', round: 1, blocking: false },
+      { tree: 'T2', base: 'T1', round: 1, blocking: false, level: 'ligero' },
+    ]);
     expect(reportFor(dir, 'T1')?.level).toBe('full');
     expect(reportFor(dir, 'T2')?.level).toBe('light');
   });
@@ -43,7 +52,10 @@ describe('informes de revisión', () => {
   });
 
   test('latestReport es el más reciente', () => {
-    const dir = reviews([{ tree: 'T1', base: 'B', round: 1, blocking: false }, { tree: 'T2', base: 'T1', round: 1, blocking: false }]);
+    const dir = reviews([
+      { tree: 'T1', base: 'B', round: 1, blocking: false },
+      { tree: 'T2', base: 'T1', round: 1, blocking: false },
+    ]);
     expect(latestReport(dir)?.tree).toBe('T2');
   });
 

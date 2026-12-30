@@ -1,7 +1,26 @@
 import { EMULATOR, type EnginePlugin, isUnavailable, MEMORY, ROM, SAVE_REPAIR, unavailable, WIDE_VIEW } from '@ss-link/core';
 import {
-  BATTLE, DUO_BATTLE, EXP_SHARE, FRIEND_INTERACTION, GAME_TEXT, INSTANT_TEXT, LEARNSETS, LEVEL_CAP, MAP_ITEMS, ON_SCREEN, OVERWORLD, PARTY, PARTY_CARE,
-  PLAYER_BATTLE, POKEDEX, POSITION, REMATCH, REPEL, SPRITES, STORY, WILD_ENCOUNTERS,
+  BATTLE,
+  DUO_BATTLE,
+  EXP_SHARE,
+  FRIEND_INTERACTION,
+  GAME_TEXT,
+  INSTANT_TEXT,
+  LEARNSETS,
+  LEVEL_CAP,
+  MAP_ITEMS,
+  ON_SCREEN,
+  OVERWORLD,
+  PARTY,
+  PARTY_CARE,
+  PLAYER_BATTLE,
+  POKEDEX,
+  POSITION,
+  REMATCH,
+  REPEL,
+  SPRITES,
+  STORY,
+  WILD_ENCOUNTERS,
 } from '@ss-link/family-pokemon';
 import { battleReader } from './battle';
 import { Duel } from './duo-battle/duel';
@@ -33,9 +52,7 @@ export { type GameVersion, loadVersions } from './versions';
 const versions = loadVersions();
 
 /** Lo que aún no hace este motor. */
-const NOT_YET = [
-  PLAYER_BATTLE,
-];
+const NOT_YET = [PLAYER_BATTLE];
 
 /** Motor Pokémon (6.ª generación): X e Y. Cambian el juego los amigos en el mapa y, si se piden, los combates y la historia en pareja, la cura, el repelente, el texto instantáneo, la revancha, el reparto de la experiencia y el tope de nivel. */
 export const gen6Engine: EnginePlugin = {
@@ -94,11 +111,13 @@ export const gen6Engine: EnginePlugin = {
       language,
       ...NOT_YET.map((key) => ctx.capabilities.provide<unknown>(key, unavailable(t.notYet), 'engine')),
     ];
-    return { dispose: () => {
-      // Que el jugador no se quede parado.
-      if ('talk' in overworld) overworld.talk.cancel();
-      if ('update' in rematch) rematch.update(false);
-      provided.forEach((p) => p.dispose());
-    } };
+    return {
+      dispose: () => {
+        // Que el jugador no se quede parado.
+        if ('talk' in overworld) overworld.talk.cancel();
+        if ('update' in rematch) rematch.update(false);
+        provided.forEach((p) => p.dispose());
+      },
+    };
   },
 };

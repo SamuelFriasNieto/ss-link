@@ -56,7 +56,10 @@ export function playOn(memory: Memory, rom: RomReader | null, code = 'IRAS'): Ca
   const ports = new PortRegistry();
   ports.set(MEMORY, memory);
   if (rom) ports.set(ROM, rom);
-  gen5Engine.activate({ rom: identity, match, locale: 'es', capabilities, ports, events: new EventBus<CoreEvents>(), memory: () => memory.read('main') }, match);
+  gen5Engine.activate(
+    { rom: identity, match, locale: 'es', capabilities, ports, events: new EventBus<CoreEvents>(), memory: () => memory.read('main') },
+    match,
+  );
   return capabilities;
 }
 

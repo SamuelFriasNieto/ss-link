@@ -11,8 +11,7 @@ export function squirrelEvent(argv: readonly string[]): SquirrelEvent | null {
 }
 
 /** El valor de `--nombre=valor`. */
-export const option = (argv: readonly string[], name: string): string | undefined =>
-  argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
+export const option = (argv: readonly string[], name: string): string | undefined => argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
 
 export interface StartupDeps {
   argv: readonly string[];

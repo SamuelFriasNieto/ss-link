@@ -142,10 +142,11 @@ export class FakeCartridge {
     });
     if (onEnter !== undefined || onFrame) {
       const table = onFrame && this.room(onFrame.length * 8 + 2);
-      if (table !== undefined) onFrame!.forEach((script, i) => {
-        this.halves(table + i * 8, [0x4050, 1]);
-        this.pointer(table + i * 8 + 4, script);
-      });
+      if (table !== undefined)
+        onFrame!.forEach((script, i) => {
+          this.halves(table + i * 8, [0x4050, 1]);
+          this.pointer(table + i * 8 + 4, script);
+        });
       const own = this.script(...(onEnter === undefined ? [] : [3, { to: onEnter }]), ...(table === undefined ? [] : [2, { to: table }]), 0);
       this.pointer(header + 8, own);
     }
@@ -222,7 +223,9 @@ export class FakeCartridge {
     rows.forEach(({ map, land, water, rocks, rods }, i) => {
       const row = at + i * 20;
       this.bytes.set([map >> 8, map & 0xff], row);
-      [land && this.slots(12, land), water && this.slots(5, water), rocks && this.slots(5, rocks), rods && this.slots(10, rods)].forEach((info, n) => info && this.pointer(row + 4 + n * 4, info));
+      [land && this.slots(12, land), water && this.slots(5, water), rocks && this.slots(5, rocks), rods && this.slots(10, rods)].forEach(
+        (info, n) => info && this.pointer(row + 4 + n * 4, info),
+      );
     });
     this.bytes.set([0xff, 0xff], at + rows.length * 20);
     return this;

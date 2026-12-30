@@ -7,7 +7,20 @@ const MANAGER = { size: 0x1c, max: 0x04, actors: 0x18 };
 const MAX_ACTORS = 64;
 /** Un personaje. `position`: `fx32`, con una casilla en los 16 bits altos (son 16 unidades del mapa 3D). */
 const ACTOR = {
-  size: 0x100, marks: 0x00, more: 0x04, uid: 0x08, sprite: 0x0c, script: 0x14, facing: 0x18, order: 0x26, step: 0x2a, x: 0x3c, height: 0x3e, z: 0x40, position: 0x44, task: 0x84,
+  size: 0x100,
+  marks: 0x00,
+  more: 0x04,
+  uid: 0x08,
+  sprite: 0x0c,
+  script: 0x14,
+  facing: 0x18,
+  order: 0x26,
+  step: 0x2a,
+  x: 0x3c,
+  height: 0x3e,
+  z: 0x40,
+  position: 0x44,
+  task: 0x84,
 };
 const TASK_DATA = 0x10;
 const CAMERA = { size: 0x44, fovySin: 0x04, fovyCos: 0x08, aspect: 0x0c, near: 0x14, position: 0x20, up: 0x2c, target: 0x38 };
@@ -18,7 +31,12 @@ export const PLAYER_ID = 0xff;
 
 /** Las marcas de un personaje: están en dos palabras. */
 export const MARK = { exists: 0x01, hidden: 0x04, /** El juego no lo borra al cruzar a la zona de al lado. */ stays: 0x20, noCollision: 0x80 };
-export const MORE = { ordered: 0x200, orderDone: 0x400, /** No se para cuando hablas con alguien. */ unpaused: 0x80000, /** El juego no lo escribe en la partida. */ unsaved: 0x100000 };
+export const MORE = {
+  ordered: 0x200,
+  orderDone: 0x400,
+  /** No se para cuando hablas con alguien. */ unpaused: 0x80000,
+  /** El juego no lo escribe en la partida. */ unsaved: 0x100000,
+};
 
 /** Cómo mueve el juego las piernas de un personaje, cuando no sigue una orden. */
 const STEP = { still: 0, walking: 3 };

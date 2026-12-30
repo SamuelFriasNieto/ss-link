@@ -15,9 +15,11 @@ export function copyIsValid(sram: Uint8Array, at: number): boolean {
   const dv = new DataView(sram.buffer, sram.byteOffset, sram.byteLength);
   const end = at + footer.at;
   const sum = (from: number, size: number) => crc16(sram.subarray(at + from, at + from + size));
-  return dv.getUint32(end + footer.length, true) === copySize
-    && sum(footer.at, footer.sums) === dv.getUint16(end + footer.crc, true)
-    && blocks.every((b) => sum(b.at, b.size) === dv.getUint16(end + b.index * 2, true));
+  return (
+    dv.getUint32(end + footer.length, true) === copySize &&
+    sum(footer.at, footer.sums) === dv.getUint16(end + footer.crc, true) &&
+    blocks.every((b) => sum(b.at, b.size) === dv.getUint16(end + b.index * 2, true))
+  );
 }
 
 /** Dónde empieza la copia entera que se ha guardado más veces, o null si no hay ninguna. */

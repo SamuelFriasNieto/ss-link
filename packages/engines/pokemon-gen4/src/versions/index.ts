@@ -56,7 +56,7 @@ function num(v: string, where: string, { nonZero = false } = {}): number {
 /** Convierte los JSON de versión (direcciones como texto) en datos validados. Lanza si alguno está mal o sin rellenar. */
 export function parseVersions(raw: VersionJson[]): GameVersion[] {
   for (const v of raw) {
-    if (!games.find(g => g.id === v.gameId)?.prefixes.some(p => v.gameCode.startsWith(p))) throw Error(v.id + ".gameId");
+    if (!games.find((g) => g.id === v.gameId)?.prefixes.some((p) => v.gameCode.startsWith(p))) throw Error(v.id + '.gameId');
   }
   return raw.map((v) => ({
     id: v.id,

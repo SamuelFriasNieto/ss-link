@@ -3,5 +3,13 @@
 import type { LeaderTable } from '../../exp-share/leaders';
 
 export const LEADERS: LeaderTable = [
-  ['roark', 14], ['gardenia', 22], ['maylene', 30], ['wake', 30], ['fantina', 36], ['byron', 39], ['candice', 42], ['volkner', 49], ['cynthia', 66],
+  ['roark', 14],
+  ['gardenia', 22],
+  ['maylene', 30],
+  ['wake', 30],
+  ['fantina', 36],
+  ['byron', 39],
+  ['candice', 42],
+  ['volkner', 49],
+  ['cynthia', 66],
 ];

@@ -72,7 +72,13 @@ describe('resumen de un Pokémon del equipo (WirePartyMon)', () => {
 
   test('acepta el detalle en sus extremos', () => {
     const max = { hp: 999, atk: 999, def: 999, spa: 999, spd: 999, spe: 999 };
-    const details = { nature: 24, form: 31, stats: max, ivs: { ...max, hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 }, evs: { ...max, hp: 255, atk: 255, def: 0, spa: 0, spd: 0, spe: 0 } };
+    const details = {
+      nature: 24,
+      form: 31,
+      stats: max,
+      ivs: { ...max, hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 },
+      evs: { ...max, hp: 255, atk: 255, def: 0, spa: 0, spd: 0, spe: 0 },
+    };
     const w = { ...toWirePartyMon(chikorita), hp: 999, maxHp: 999, details };
     expect(parseWirePartyMon(w)).toEqual(w);
   });
@@ -145,7 +151,19 @@ describe('resumen de un Pokémon del equipo (WirePartyMon)', () => {
 });
 
 describe('un Pokémon de la 5.ª generación en el resumen', () => {
-  const snivy = partyMon({ generation: 5, pid: 9, species: 495, nickname: 'Snivy', level: 5, hp: 18, maxHp: 20, item: 571, ability: 65, nature: 3, hiddenAbility: true });
+  const snivy = partyMon({
+    generation: 5,
+    pid: 9,
+    species: 495,
+    nickname: 'Snivy',
+    level: 5,
+    hp: 18,
+    maxHp: 20,
+    item: 571,
+    ability: 65,
+    nature: 3,
+    hiddenAbility: true,
+  });
 
   test('va y vuelve igual, y dice de qué generación es', () => {
     const w = toWirePartyMon(snivy);

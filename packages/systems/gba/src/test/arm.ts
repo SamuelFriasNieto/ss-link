@@ -83,7 +83,16 @@ export function runArm(cpu: Cpu, start: number): void {
         const [a, b] = [reg(rn), operand(w)];
         const op = (w >> 21) & 15;
         const sub = (x: number, y: number) => ({ v: (x - y) >>> 0, carry: x >= y });
-        const out = { 0: undefined, 2: sub(a, b), 3: sub(b, a), 4: { v: (a + b) >>> 0, carry: a + b > 0xffffffff }, 8: { v: (a & b) >>> 0, carry: c }, 10: sub(a, b), 13: { v: b, carry: c }, 14: { v: (a & ~b) >>> 0, carry: c } }[op];
+        const out = {
+          0: undefined,
+          2: sub(a, b),
+          3: sub(b, a),
+          4: { v: (a + b) >>> 0, carry: a + b > 0xffffffff },
+          8: { v: (a & b) >>> 0, carry: c },
+          10: sub(a, b),
+          13: { v: b, carry: c },
+          14: { v: (a & ~b) >>> 0, carry: c },
+        }[op];
         if (!out) throw new Error(`operación ${op} no soportada en ${pc.toString(16)}`);
         if (op !== 8 && op !== 10) r[rd] = out.v;
         if (w & (1 << 20)) [n, z, c] = [out.v >>> 31 === 1, out.v === 0, out.carry];

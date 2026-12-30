@@ -22,7 +22,10 @@ interface Place {
 }
 /** Uno de la Ruta 2, donde empiezan las partidas fijas, y los dos de una pareja de la Ruta 6. */
 const ORDINARY: Place = { map: 259, script: 3037, trainer: 37 };
-const TWINS: Place[] = [{ map: 263, script: 3069, trainer: 69 }, { map: 263, script: 5069, trainer: 69 }];
+const TWINS: Place[] = [
+  { map: 263, script: 3069, trainer: 69 },
+  { map: 263, script: 5069, trainer: 69 },
+];
 /** El gimnasio de Ástrid va por raíles, y no se la puede traer: habla con su guion el guía de la entrada, y se anda hasta él. */
 const OLYMPIA = { trainer: 25, guide: 2 };
 /** Una variable que el juego pone a cero siempre que se pierde, también con un salvaje. Va detrás de las medallas (`progressXY`). */
@@ -51,7 +54,11 @@ export async function whereXY(rom: string, sav: string): Promise<void> {
 /** Abre esa partida en otro proceso: en este ya no se puede cargar otra vez el juego (ADR 0005). */
 function reopened(rom: string, sav: string): Promise<string> {
   const args = [...process.execArgv, join(__dirname, 'cli.ts'), WHERE_ONLY, rom, sav];
-  return new Promise((done) => execFile(process.execPath, args, { encoding: 'utf8' }, (_, stdout, stderr) => done(/sigue en .*/.exec(stdout)?.[0] ?? `no se ha podido abrir: ${stderr.trim()}`)));
+  return new Promise((done) =>
+    execFile(process.execPath, args, { encoding: 'utf8' }, (_, stdout, stderr) =>
+      done(/sigue en .*/.exec(stdout)?.[0] ?? `no se ha podido abrir: ${stderr.trim()}`),
+    ),
+  );
 }
 
 /** True si todo está bien. `leaders`: los números de los que se prueban. */
@@ -117,7 +124,9 @@ export async function rematchInXY(rom: string, sav: string, cases: readonly stri
     const untouched = (before: Uint8Array) => {
       const after = progress.all();
       const lost = 1 + (ON_LOSING - 16384) * 2;
-      const changed = [...before.keys()].filter((i) => before[i] !== after[i] && !(now === 'perder' && (i === lost || i === lost + 1))).map((i) => `${i}: ${before[i]} → ${after[i]}`);
+      const changed = [...before.keys()]
+        .filter((i) => before[i] !== after[i] && !(now === 'perder' && (i === lost || i === lost + 1)))
+        .map((i) => `${i}: ${before[i]} → ${after[i]}`);
       check(!changed.length, `ni medallas, ni marcas, ni variables cambian${changed.length ? `: ${changed.join(', ')}` : ''}`);
     };
 
@@ -231,7 +240,10 @@ export async function rematchInXY(rom: string, sav: string, cases: readonly stri
             await answer(true);
             await fight();
             check(at().mapId !== map, `al perder, al Centro Pokémon (${where(position())})`);
-            check(party().every((m) => m.hp === m.maxHp), 'con el equipo curado');
+            check(
+              party().every((m) => m.hp === m.maxHp),
+              'con el equipo curado',
+            );
             untouched(before);
             break;
           case 'guardar': {

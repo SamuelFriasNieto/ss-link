@@ -4,7 +4,8 @@ import { readZones } from './zones';
 
 const [COUNT, SIZE] = [360, 56];
 const table = new Uint8Array(COUNT * SIZE);
-const zone = (map: number, matrix: number, flags: number) => new DataView(table.buffer, map * SIZE).setUint16(2, matrix, true) ?? new DataView(table.buffer, map * SIZE).setUint16(0x20, flags, true);
+const zone = (map: number, matrix: number, flags: number) =>
+  new DataView(table.buffer, map * SIZE).setUint16(2, matrix, true) ?? new DataView(table.buffer, map * SIZE).setUint16(0x20, flags, true);
 zone(259, 2, 0x6c01);
 zone(54, 61, 0x4803);
 const rom = (files?: Record<string, Uint8Array>) => {

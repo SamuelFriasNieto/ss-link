@@ -19,7 +19,7 @@ export class Fight {
     private readonly send: (action: Action) => void,
     private readonly now: () => number,
   ) {
-    this.pipe = new Pipe(data => send({ t: 'data', data }), now);
+    this.pipe = new Pipe((data) => send({ t: 'data', data }), now);
   }
 
   receive(msg: Action): void {
@@ -29,7 +29,7 @@ export class Fight {
     if (msg.t !== 'data') return;
     const arrived = this.pipe.receive(msg.data);
     if (this.local) return;
-    const fresh = this.lead ? arrived.filter(p => p.from === 1) : arrived;
+    const fresh = this.lead ? arrived.filter((p) => p.from === 1) : arrived;
     if (this.lead) this.pipe.push(fresh);
     this.inbox.push(...fresh);
   }

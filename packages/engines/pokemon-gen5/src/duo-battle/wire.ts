@@ -48,7 +48,15 @@ const PARTY = { count: 4, mons: 8, max: TEAM };
 export const PARTY_SIZE = PARTY.mons + PARTY.max * PK5_PARTY_SIZE;
 /** El mayor mensaje de una orden de turno que se ha visto son 212 bytes. */
 const MAX_TURN = 1024;
-const SIZES: Readonly<Record<number, number>> = { [ORDER.version]: 4, [ORDER.rules]: 32, [ORDER.party]: PARTY_SIZE + 4, [ORDER.voice]: 4, [ORDER.foesParty]: PARTY_SIZE + 8, [ORDER.profile]: 32, [ORDER.foe]: 108 };
+const SIZES: Readonly<Record<number, number>> = {
+  [ORDER.version]: 4,
+  [ORDER.rules]: 32,
+  [ORDER.party]: PARTY_SIZE + 4,
+  [ORDER.voice]: 4,
+  [ORDER.foesParty]: PARTY_SIZE + 8,
+  [ORDER.profile]: 32,
+  [ORDER.foe]: 108,
+};
 /** Solo las manda quien decide el combate. */
 const FROM_LEAD: readonly number[] = [ORDER.rules, ORDER.foesParty, ORDER.foe, ORDER.ask];
 
@@ -172,7 +180,11 @@ export const readPrize = (data: Uint8Array): number => view(data).getUint32(0, t
 export const caughtPacket = (mon: Uint8Array): DuoPacket => ({ from: 0, type: OURS.caught, data: mon.slice() });
 
 /** Las Poké Balls del juego: las de siempre, las de Bonguri y la Ball Ensueño. */
-const BALLS = [[1, 16], [492, 500], [576, 576]] as const;
+const BALLS = [
+  [1, 16],
+  [492, 500],
+  [576, 576],
+] as const;
 const isBall = (item: number): boolean => BALLS.some(([from, to]) => item >= from && item <= to);
 export const spentPacket = (item: number): DuoPacket => ({ from: 0, type: OURS.spent, data: Uint8Array.of(item & 0xff, item >> 8) });
 export const readSpent = (data: Uint8Array): number => data[0] | (data[1] << 8);
@@ -184,7 +196,7 @@ export const readSync = (data: Uint8Array): number => data[0] | (data[1] << 8);
 export function readOut(bytes: Uint8Array, from: number): DuoPacket[] | null {
   const v = view(bytes);
   const out: DuoPacket[] = [];
-  for (let at = 0; at < bytes.length; ) {
+  for (let at = 0; at < bytes.length;) {
     if (at + HEADER > bytes.length) return null;
     const [to, order, size] = [v.getUint16(at, true), v.getUint16(at + 2, true) - FIRST_ORDER, v.getUint16(at + 4, true)];
     if (order < 0 || order > ORDER.reply || (to !== TO_ALL && to > 1) || at + HEADER + size > bytes.length) return null;

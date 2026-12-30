@@ -28,12 +28,17 @@ function parseAction(text: string, touchScreen?: readonly [number, number]): Act
   const [first, second, third, ...rest] = value.split('/');
   if (rest.length) throw new Error('sobran partes');
   const step =
-    name === 'until' ? given({ until: first, press: second || undefined, max: number(third) })
-    : name === 'press' ? { press: first, frames: number(second) ?? 6, after: number(third) ?? AFTER }
-    : name === 'touch' ? { touch: first.split(',').map(Number), frames: number(second) ?? 6, after: number(third) ?? AFTER }
-    : name === 'wait' ? { wait: Number(value) }
-    : name === 'shot' ? { shot: value }
-    : null;
+    name === 'until'
+      ? given({ until: first, press: second || undefined, max: number(third) })
+      : name === 'press'
+        ? { press: first, frames: number(second) ?? 6, after: number(third) ?? AFTER }
+        : name === 'touch'
+          ? { touch: first.split(',').map(Number), frames: number(second) ?? 6, after: number(third) ?? AFTER }
+          : name === 'wait'
+            ? { wait: Number(value) }
+            : name === 'shot'
+              ? { shot: value }
+              : null;
   if (!step) throw new Error('no la entiendo');
   return parsePlan([step], { until: true, touchScreen })[0] as Playing;
 }

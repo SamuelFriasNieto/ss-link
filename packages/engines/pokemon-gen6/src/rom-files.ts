@@ -46,7 +46,10 @@ export function perMap<T>(load: (map: number) => Promise<T | null>): (map: numbe
   return (map) => {
     if (!known.has(map)) {
       known.set(map, undefined);
-      load(map).then((value) => known.set(map, value), () => known.delete(map));
+      load(map).then(
+        (value) => known.set(map, value),
+        () => known.delete(map),
+      );
     }
     return known.get(map);
   };

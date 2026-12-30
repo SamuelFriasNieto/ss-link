@@ -12,7 +12,12 @@ import { openSave } from './travel';
 
 const [ROUTE_102, ROUTE_104] = [0x0011, 0x0013];
 const KINDS: readonly MapItemKind[] = ['ball', 'hidden', 'gift', 'berry'];
-const SIDES = [['UP', 0, 1], ['DOWN', 0, -1], ['LEFT', 1, 0], ['RIGHT', -1, 0]] as const;
+const SIDES = [
+  ['UP', 0, 1],
+  ['DOWN', 0, -1],
+  ['LEFT', 1, 0],
+  ['RIGHT', -1, 0],
+] as const;
 const keyOf = ({ kind, item, x, y }: MapItem) => `${kind} ${item} ${x},${y}`;
 
 async function take(romPath: string, outDir: string): Promise<void> {
@@ -39,10 +44,12 @@ async function take(romPath: string, outDir: string): Promise<void> {
       const { walkable } = player.ground();
       const busy = player.people();
       const free = (t: Tile) => walkable(t) && !busy.some((p) => p.x === t.x && p.y === t.y);
-      const spot = all.filter((i) => i.kind === kind && i.x !== null).flatMap((item) => {
-        const side = SIDES.find(([, x, y]) => free({ x: item.x! + x, y: item.y! + y }));
-        return side ? [{ item, look: side[0], from: { x: item.x! + side[1], y: item.y! + side[2] } }] : [];
-      })[0];
+      const spot = all
+        .filter((i) => i.kind === kind && i.x !== null)
+        .flatMap((item) => {
+          const side = SIDES.find(([, x, y]) => free({ x: item.x! + x, y: item.y! + y }));
+          return side ? [{ item, look: side[0], from: { x: item.x! + side[1], y: item.y! + side[2] } }] : [];
+        })[0];
       if (!spot) throw new Error('No hay ninguno al que llegar');
       go(ROUTE_104, spot.from);
       // Al aparecer mira hacia abajo: pulsar hacia donde ya se mira es andar.
@@ -78,8 +85,11 @@ export async function checkItems(romPath: string, outDir: string): Promise<void>
 
 if (require.main === module) {
   const [romPath, outDir] = process.argv.slice(2);
-  take(romPath, outDir).then(() => process.exit(0), (err: Error) => {
-    console.error(err.message);
-    process.exit(1);
-  });
+  take(romPath, outDir).then(
+    () => process.exit(0),
+    (err: Error) => {
+      console.error(err.message);
+      process.exit(1);
+    },
+  );
 }

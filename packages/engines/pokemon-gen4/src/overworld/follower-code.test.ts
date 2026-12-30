@@ -8,7 +8,11 @@ const MAIN = { name: 'main', base: 0x02000000, size: 0x400000 };
 function game(options: Parameters<typeof writeFakeFollowerCode>[2] = {}): MemoryView {
   const raw = new Uint8Array(MAIN.size);
   const dv = new DataView(raw.buffer);
-  writeFakeFollowerCode((at, v) => dv.setUint16(at - MAIN.base, v, true), (at, v) => dv.setUint32(at - MAIN.base, v, true), options);
+  writeFakeFollowerCode(
+    (at, v) => dv.setUint16(at - MAIN.base, v, true),
+    (at, v) => dv.setUint32(at - MAIN.base, v, true),
+    options,
+  );
   return new MemoryView(MAIN, raw);
 }
 

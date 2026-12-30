@@ -7,17 +7,27 @@ import pt from './games/pt/game.json';
 
 const covers = 'https://images.wikidexcdn.net/mwuploads/wikidex/';
 export const games = [
-  { id: 'soul-silver', name: 'Pokémon SoulSilver', prefixes: ['IPG'],
-    coverUrl: covers + 'd/d0/latest/20241023140611/Pokémon_Edición_Plata_SoulSilver_carátula_ES.png' },
-  { id: 'heart-gold', name: 'Pokémon HeartGold', prefixes: ['IPK'],
-    coverUrl: covers + '1/17/latest/20241023140413/Pokémon_Edición_Oro_HeartGold_carátula_ES.png' },
+  {
+    id: 'soul-silver',
+    name: 'Pokémon SoulSilver',
+    prefixes: ['IPG'],
+    coverUrl: covers + 'd/d0/latest/20241023140611/Pokémon_Edición_Plata_SoulSilver_carátula_ES.png',
+  },
+  {
+    id: 'heart-gold',
+    name: 'Pokémon HeartGold',
+    prefixes: ['IPK'],
+    coverUrl: covers + '1/17/latest/20241023140413/Pokémon_Edición_Oro_HeartGold_carátula_ES.png',
+  },
   // Reducida: la original pasa del tamaño que admite la app.
-  { id: 'platinum', name: 'Pokémon Platino', prefixes: ['CPU'],
-    coverUrl: covers + 'thumb/f/f4/latest/20211108120853/Carátula_Pokémon_Platino_(ESP).png/800px-Carátula_Pokémon_Platino_(ESP).png' },
-  { id: 'diamond', name: 'Pokémon Diamante', prefixes: ['ADA'],
-    coverUrl: covers + '9/94/latest/20211108123315/Pokémon_Diamante.png' },
-  { id: 'pearl', name: 'Pokémon Perla', prefixes: ['APA'],
-    coverUrl: covers + '6/64/latest/20211108123252/Pokémon_Perla.png' },
+  {
+    id: 'platinum',
+    name: 'Pokémon Platino',
+    prefixes: ['CPU'],
+    coverUrl: covers + 'thumb/f/f4/latest/20211108120853/Carátula_Pokémon_Platino_(ESP).png/800px-Carátula_Pokémon_Platino_(ESP).png',
+  },
+  { id: 'diamond', name: 'Pokémon Diamante', prefixes: ['ADA'], coverUrl: covers + '9/94/latest/20211108123315/Pokémon_Diamante.png' },
+  { id: 'pearl', name: 'Pokémon Perla', prefixes: ['APA'], coverUrl: covers + '6/64/latest/20211108123252/Pokémon_Perla.png' },
 ];
 
 // El esquema es independiente de los valores del fichero.
@@ -54,7 +64,10 @@ const structures = {
   textFiles: 'move moveInfo ability item place',
 };
 
-const numbers = 'maps outdoorsMatrix maxObjects playerId followMonId trainerFlagBase ballSlots battleOverlay bagOverlay fieldOverlay trainerMon setupSize setupBag setupStorage battleResult battleServer eventsEncounters freeFrom freeTo scriptContexts blockHeader cartridgeSize'.split(' ');
+const numbers =
+  'maps outdoorsMatrix maxObjects playerId followMonId trainerFlagBase ballSlots battleOverlay bagOverlay fieldOverlay trainerMon setupSize setupBag setupStorage battleResult battleServer eventsEncounters freeFrom freeTo scriptContexts blockHeader cartridgeSize'.split(
+    ' ',
+  );
 /** Los paquetes de la ROM que cambian de sitio de un programa a otro, por su ruta. */
 const archives = ['messages', 'icons', 'personal', 'growth', 'evolutions', 'trainers', 'teams', 'encounters', 'moves', 'learnsets'] as const;
 const lists = ['halves', 'saving', 'saves', 'badges', 'commands'];
@@ -143,34 +156,78 @@ export type Program = Base & Partial<Omit<Game, keyof Base>>;
 /** Dónde está la memoria que el juego deja libre: lo que hace falta para meterle código propio. */
 const freeKeys = ['freeFrom', 'freeTo', 'ram'] as const;
 export type FreeProgram = Program & Pick<Game, (typeof freeKeys)[number]>;
-export const hasFree = (program: Program): program is FreeProgram => freeKeys.every(key => program[key] !== undefined);
+export const hasFree = (program: Program): program is FreeProgram => freeKeys.every((key) => program[key] !== undefined);
 
 /** Lo que hace falta para leer el mapa en marcha, sin tocarlo: con eso se sabe qué salvajes salen (ADR 0060). */
 const fieldKeys = ['field', 'object'] as const;
 export type FieldProgram = Program & Pick<Game, (typeof fieldKeys)[number]>;
-export const hasField = (program: Program): program is FieldProgram => fieldKeys.every(key => program[key] !== undefined);
+export const hasField = (program: Program): program is FieldProgram => fieldKeys.every((key) => program[key] !== undefined);
 
 /** Lo que hace falta para poner personajes en el mapa (ADR 0028). `followMon` solo lo tienen los juegos en los que te sigue un Pokémon. */
-const mapKeys = ['field', 'camera', 'location', 'manager', 'object', 'task', 'outdoorsMatrix', 'maxObjects', 'playerId', 'flag', 'fieldOverlay',
-  'commands', 'common', 'saving', 'saves', 'scriptContexts', 'freeFrom', 'freeTo', 'ram'] as const;
+const mapKeys = [
+  'field',
+  'camera',
+  'location',
+  'manager',
+  'object',
+  'task',
+  'outdoorsMatrix',
+  'maxObjects',
+  'playerId',
+  'flag',
+  'fieldOverlay',
+  'commands',
+  'common',
+  'saving',
+  'saves',
+  'scriptContexts',
+  'freeFrom',
+  'freeTo',
+  'ram',
+] as const;
 export type MapProgram = Program & Pick<Game, (typeof mapKeys)[number]>;
-export const hasMap = (program: Program): program is MapProgram => mapKeys.every(key => program[key] !== undefined);
+export const hasMap = (program: Program): program is MapProgram => mapKeys.every((key) => program[key] !== undefined);
 
 /** Lo que hace falta para leer y escribir la historia en la partida (ADR 0030), también la que hay guardada en el cartucho. */
-const storyKeys = ['profile', 'badges', 'varsFlags', 'itemPocket', 'keyPocket', 'keyItems', 'tmPocket', 'version', 'trainerFlagBase', 'halves', 'cartridgeSize',
-  'footer', 'blockHeader'] as const;
+const storyKeys = [
+  'profile',
+  'badges',
+  'varsFlags',
+  'itemPocket',
+  'keyPocket',
+  'keyItems',
+  'tmPocket',
+  'version',
+  'trainerFlagBase',
+  'halves',
+  'cartridgeSize',
+  'footer',
+  'blockHeader',
+] as const;
 export type StoryProgram = Program & Pick<Game, (typeof storyKeys)[number]>;
-export const hasStory = (program: Program): program is StoryProgram => storyKeys.every(key => program[key] !== undefined);
+export const hasStory = (program: Program): program is StoryProgram => storyKeys.every((key) => program[key] !== undefined);
 
 /** Lo que hace falta para repartir la experiencia (ADR 0044) y ponerle un tope (ADR 0056) en los combates a solas. */
 const expKeys = ['battleOverlay', 'archives', 'badges', 'profile', 'freeFrom', 'freeTo', 'ram'] as const;
 export type ExpProgram = Program & Pick<Game, (typeof expKeys)[number]>;
-export const hasExp = (program: Program): program is ExpProgram => expKeys.every(key => program[key] !== undefined);
+export const hasExp = (program: Program): program is ExpProgram => expKeys.every((key) => program[key] !== undefined);
 
 /** Lo que hace falta para los combates en pareja contra entrenadores (ADR 0038). */
-const duoKeys = ['setup', 'setupSize', 'monData', 'trainerMon', 'battleCtx', 'getter', 'battleLayout', 'battleResult', 'battleServer', 'varsFlags', 'eventsEncounters'] as const;
+const duoKeys = [
+  'setup',
+  'setupSize',
+  'monData',
+  'trainerMon',
+  'battleCtx',
+  'getter',
+  'battleLayout',
+  'battleResult',
+  'battleServer',
+  'varsFlags',
+  'eventsEncounters',
+] as const;
 export type DuoProgram = MapProgram & ExpProgram & Pick<Game, (typeof duoKeys)[number]>;
-export const hasDuo = (program: Program): program is DuoProgram => hasMap(program) && hasExp(program) && duoKeys.every(key => program[key] !== undefined);
+export const hasDuo = (program: Program): program is DuoProgram => hasMap(program) && hasExp(program) && duoKeys.every((key) => program[key] !== undefined);
 
 /** Lo que hace falta para el repelente constante (ADR 0065). */
 export type RepelProgram = FieldProgram & Pick<Game, 'eventsEncounters' | 'repel'>;
@@ -180,14 +237,24 @@ export const hasRepel = (program: Program): program is RepelProgram =>
 /** Lo que hacen falta además los salvajes en pareja (ADR 0050). */
 const wildDuoKeys = ['bagOverlay', 'setupBag', 'setupStorage', 'repel', 'bag', 'ballSlots'] as const;
 export type WildDuoProgram = DuoProgram & Pick<Game, (typeof wildDuoKeys)[number]>;
-export const hasWildDuo = (program: DuoProgram): program is WildDuoProgram => wildDuoKeys.every(key => program[key] !== undefined);
+export const hasWildDuo = (program: DuoProgram): program is WildDuoProgram => wildDuoKeys.every((key) => program[key] !== undefined);
 
 /** Los datos que trae se comprueban siempre, y los básicos no pueden faltar. */
 export function parseGame(value: unknown): Program {
   const data = value as Program;
-  if (!data || !['johto', 'sinnoh'].includes(data.wildTable) || typeof data.rules !== 'string' || !data.rules || !data.world || !data.storyId ||
-      typeof data.world !== 'string' || typeof data.storyId !== 'string' || !Array.isArray(data.hiddenMaps)) throw Error('Datos de juego inválidos');
-  data.hiddenMaps.forEach(map => natural(map, 'hiddenMaps'));
+  if (
+    !data ||
+    !['johto', 'sinnoh'].includes(data.wildTable) ||
+    typeof data.rules !== 'string' ||
+    !data.rules ||
+    !data.world ||
+    !data.storyId ||
+    typeof data.world !== 'string' ||
+    typeof data.storyId !== 'string' ||
+    !Array.isArray(data.hiddenMaps)
+  )
+    throw Error('Datos de juego inválidos');
+  data.hiddenMaps.forEach((map) => natural(map, 'hiddenMaps'));
   const fields = data as unknown as Record<string, Record<string, unknown> | undefined>;
   for (const [section, keys] of Object.entries(structures)) {
     if (fields[section] === undefined && section !== 'saveLayout') continue;
@@ -201,7 +268,7 @@ export function parseGame(value: unknown): Program {
   if (data.version !== undefined) {
     const editions = Object.values(data.version);
     if (!editions.length || new Set(editions).size !== editions.length) throw Error('Versiones de perfil inválidas');
-    editions.forEach(n => natural(n, 'version'));
+    editions.forEach((n) => natural(n, 'version'));
   }
   if (data.footer?.partCount !== undefined) natural(data.footer.partCount, 'footer.partCount');
   if (data.partnerFlag !== undefined) natural(data.partnerFlag, 'partnerFlag');
@@ -217,32 +284,33 @@ export function parseGame(value: unknown): Program {
     for (const path of [events, scripts]) if (typeof path !== 'string' || !path) throw Error('Ruta de la ROM inválida: mapItems');
     for (const key of ['scriptsColumn', 'groundScripts', 'hiddenFlags', 'setVar', 'hasSpace'] as const) natural(data.mapItems[key], 'mapItems.' + key);
     if (!Array.isArray(give) || !give.length) throw Error('Lista de juego inválida: mapItems.give');
-    give.forEach(n => natural(n, 'mapItems.give'));
+    give.forEach((n) => natural(n, 'mapItems.give'));
   }
   if (data.radar !== undefined) for (const key of ['chain', 'active'] as const) natural(data.radar[key], 'radar.' + key);
   if (data.ballPocket !== undefined) for (const key of ['at', 'slots'] as const) natural(data.ballPocket[key], 'ballPocket.' + key);
   if (data.wildSpecial !== undefined) {
     const special = data.wildSpecial as unknown as Record<string, Record<string, unknown> | undefined>;
-    for (const [section, keys] of Object.entries(wildSpecial)) for (const key of keys.split(' ')) natural(special[section]?.[key], 'wildSpecial.' + section + '.' + key);
+    for (const [section, keys] of Object.entries(wildSpecial))
+      for (const key of keys.split(' ')) natural(special[section]?.[key], 'wildSpecial.' + section + '.' + key);
     natural(data.wildSpecial.gardenMap, 'wildSpecial.gardenMap');
     if (typeof data.wildSpecial.archive !== 'string' || !data.wildSpecial.archive) throw Error('Ruta de la ROM inválida: wildSpecial');
     for (const maps of [data.wildSpecial.swarmMaps, data.wildSpecial.marshMaps]) {
       if (!Array.isArray(maps) || !maps.length) throw Error('Lista de mapas inválida');
-      maps.forEach(map => natural(map, 'wildSpecial'));
+      maps.forEach((map) => natural(map, 'wildSpecial'));
     }
   }
   if (data.undergroundMaps !== undefined) {
     if (!Array.isArray(data.undergroundMaps)) throw Error('Mapas del Subsuelo inválidos');
-    data.undergroundMaps.forEach(map => natural(map, 'undergroundMaps'));
+    data.undergroundMaps.forEach((map) => natural(map, 'undergroundMaps'));
   }
   if (data.fillerMaps !== undefined) {
     if (!Array.isArray(data.fillerMaps)) throw Error('Mapas de relleno inválidos');
-    data.fillerMaps.forEach(map => natural(map, 'fillerMaps'));
+    data.fillerMaps.forEach((map) => natural(map, 'fillerMaps'));
   }
   if (data.playerSprites !== undefined) {
     for (const look of ['boy', 'girl'] as const) {
       if (!Array.isArray(data.playerSprites[look])) throw Error('Dibujos del protagonista inválidos');
-      data.playerSprites[look].forEach(sprite => natural(sprite, 'playerSprites'));
+      data.playerSprites[look].forEach((sprite) => natural(sprite, 'playerSprites'));
     }
   }
   if (data.setup?.outOfBall !== undefined) {
@@ -254,10 +322,10 @@ export function parseGame(value: unknown): Program {
   for (const list of [data.halves, data.saving, data.saves, data.badges, data.commands]) {
     if (list !== undefined && (!Array.isArray(list) || !list.length)) throw Error('Lista de juego inválida');
   }
-  data.halves?.forEach(n => natural(n, 'halves'));
-  data.saving?.forEach(n => natural(n, 'saving'));
-  data.badges?.forEach(n => natural(n, 'badges'));
-  data.commands?.forEach(n => natural(n, 'commands'));
+  data.halves?.forEach((n) => natural(n, 'halves'));
+  data.saving?.forEach((n) => natural(n, 'saving'));
+  data.badges?.forEach((n) => natural(n, 'badges'));
+  data.commands?.forEach((n) => natural(n, 'commands'));
   for (const bytes of data.saves ?? []) {
     if (!Array.isArray(bytes) || !bytes.length) throw Error('Orden de guardado inválida');
     for (const byte of bytes) {
@@ -274,7 +342,7 @@ export function parseGame(value: unknown): Program {
  */
 export function isComplete(program: Program): program is Game {
   const fields = program as unknown as Record<string, unknown>;
-  return [...Object.keys(structures), ...numbers, ...lists, 'archives', 'version', 'mapItems'].every(key => fields[key] !== undefined);
+  return [...Object.keys(structures), ...numbers, ...lists, 'archives', 'version', 'mapItems'].every((key) => fields[key] !== undefined);
 }
 
 function complete(program: Program): Game {
@@ -286,8 +354,13 @@ function complete(program: Program): Game {
 export const game = complete(parseGame(raw));
 const platinum = parseGame(pt);
 /** Diamante y Perla, también un solo programa: en `pearl.json`, las rutas que en la ROM de Perla son otras. */
-const programs = new Map<string, Program>([['heart-gold', game], ['soul-silver', parseGame({ ...raw, archives: { ...raw.archives, ...soulSilver.archives } })], ['platinum', platinum], ['diamond', parseGame(dp)],
-  ['pearl', parseGame({ ...dp, archives: { ...dp.archives, ...pearl.archives } })]]);
+const programs = new Map<string, Program>([
+  ['heart-gold', game],
+  ['soul-silver', parseGame({ ...raw, archives: { ...raw.archives, ...soulSilver.archives } })],
+  ['platinum', platinum],
+  ['diamond', parseGame(dp)],
+  ['pearl', parseGame({ ...dp, archives: { ...dp.archives, ...pearl.archives } })],
+]);
 
 export function dataFor(id: string): Program {
   const program = programs.get(id);

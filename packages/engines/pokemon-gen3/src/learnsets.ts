@@ -9,8 +9,24 @@ const [END, MOVE_BITS] = [0xffff, 9];
 const LIST_MAX = 64;
 /** En el orden de los números del juego. */
 const TYPES: readonly MoveType[] = [
-  'normal', 'fighting', 'flying', 'poison', 'ground', 'rock', 'bug', 'ghost', 'steel', 'unknown',
-  'fire', 'water', 'grass', 'electric', 'psychic', 'ice', 'dragon', 'dark',
+  'normal',
+  'fighting',
+  'flying',
+  'poison',
+  'ground',
+  'rock',
+  'bug',
+  'ghost',
+  'steel',
+  'unknown',
+  'fire',
+  'water',
+  'grass',
+  'electric',
+  'psychic',
+  'ice',
+  'dragon',
+  'dark',
 ];
 /** Los de antes hacen daño físico, y los de después, especial. */
 const MYSTERY = TYPES.indexOf('unknown');
@@ -34,7 +50,11 @@ export function learnsetReader(rom: Cartridge): Learnsets {
       const { row } = header.move;
       const data = parseMove(await rom.bytes((await rom.table('moveData')) + id * row, row));
       // La lista de las descripciones empieza por el movimiento 1. Sin la suya, lo demás vale igual.
-      const description = await rom.table('moveInfo').then((at) => rom.pointer(at + (id - 1) * 4)).then((at) => rom.text(at)).catch(() => null);
+      const description = await rom
+        .table('moveInfo')
+        .then((at) => rom.pointer(at + (id - 1) * 4))
+        .then((at) => rom.text(at))
+        .catch(() => null);
       return { ...data, description };
     });
 

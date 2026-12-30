@@ -19,11 +19,24 @@ describe('una versión sin datos los saca del código de su ROM', () => {
   });
 
   test('hasta que se lee la ROM no señala a nada, y no dice que falte', () => {
-    expect(searchData(codeRom(romParts()), 'black')).toMatchObject({ savePointer: 0, gamePointer: 0, battlePointer: 0, buttonsPointer: 0, outbreaks: [], missing: false });
+    expect(searchData(codeRom(romParts()), 'black')).toMatchObject({
+      savePointer: 0,
+      gamePointer: 0,
+      battlePointer: 0,
+      buttonsPointer: 0,
+      outbreaks: [],
+      missing: false,
+    });
   });
 
   test.each(['save', 'game', 'battle', 'buttons'] as const)('si falta una dirección (%s), ninguna', async (name) => {
-    expect(await search(romParts(FOUND, { without: name }))).toMatchObject({ savePointer: 0, gamePointer: 0, battlePointer: 0, buttonsPointer: 0, missing: true });
+    expect(await search(romParts(FOUND, { without: name }))).toMatchObject({
+      savePointer: 0,
+      gamePointer: 0,
+      battlePointer: 0,
+      buttonsPointer: 0,
+      missing: true,
+    });
   });
 
   test.each(['save', 'game', 'battle', 'buttons'] as const)('si hay dos que podrían ser (%s), tampoco', async (name) => {
@@ -36,7 +49,8 @@ describe('una versión sin datos los saca del código de su ROM', () => {
   });
 
   test('sin la tabla de los enjambres, o con dos, solo faltan ellos', async () => {
-    for (const change of [{ without: 'outbreaks' }, { twice: 'outbreaks' }] as const) expect(await search(romParts(FOUND, change))).toMatchObject({ savePointer: FOUND.savePointer, outbreaks: [], missing: false });
+    for (const change of [{ without: 'outbreaks' }, { twice: 'outbreaks' }] as const)
+      expect(await search(romParts(FOUND, change))).toMatchObject({ savePointer: FOUND.savePointer, outbreaks: [], missing: false });
   });
 
   test('si no se puede leer la ROM, falta todo y no rechaza', async () => {

@@ -66,10 +66,18 @@ describe('el tope', () => {
     loadBattle(game);
     expect(frame(open(), 0, -2)[1]).toEqual({ leader: 'Violeta', level: 12, limit: 10 });
     const { gains, asked } = deliver(game, [
-      { gains: 500, level: 9, exp: 950 }, { gains: 20, level: 9, exp: 950, form: 3 }, { gains: 500, level: 10 }, { gains: 500, level: 30, exp: 27000 }, { level: 5, exp: 125 }, { missing: true, gains: 9 },
+      { gains: 500, level: 9, exp: 950 },
+      { gains: 20, level: 9, exp: 950, form: 3 },
+      { gains: 500, level: 10 },
+      { gains: 500, level: 30, exp: 27000 },
+      { level: 5, exp: 125 },
+      { missing: true, gains: 9 },
     ]);
     expect(gains).toEqual([50, 20, 0, 0, 0, 9]);
-    expect(asked).toEqual([[650, 0, 10], [651, 3, 10]]);
+    expect(asked).toEqual([
+      [650, 0, 10],
+      [651, 3, 10],
+    ]);
   });
 
   test('sin tope no cambia nada, también con el reparto puesto', () => {

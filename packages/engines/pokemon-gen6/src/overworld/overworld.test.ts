@@ -27,7 +27,17 @@ const run = (frames: number) => {
 const HEIGHT = 131; // 147 unidades, en dieciseisavos de casilla
 const exact = (x: number, y: number) => ({ x: x * 16 + 8, y: y * 16 + 8, height: HEIGHT });
 const actor = (x: number, y: number, change: Partial<Actor> = {}): Actor => ({
-  world: 'kalos', mapId: ROUTE2, x, y, outdoors: true, area: 2, facing: 'down', look: 'girl', pace: 'walk', exact: exact(x, y), ...change,
+  world: 'kalos',
+  mapId: ROUTE2,
+  x,
+  y,
+  outdoors: true,
+  area: 2,
+  facing: 'down',
+  look: 'girl',
+  pace: 'walk',
+  exact: exact(x, y),
+  ...change,
 });
 const put = (change: Partial<Actor> = {}, frames = 8) => {
   const { x = 457, y = 467 } = change;
@@ -44,7 +54,18 @@ beforeEach(() => {
 
 describe('self: cómo se te ve', () => {
   test('mapa, casilla, exteriores, hacia dónde miras, aspecto y altura', () => {
-    expect(overworld.self()).toEqual({ world: 'kalos', mapId: ROUTE2, x: 459, y: 467, outdoors: true, area: 2, facing: 'down', look: 'boy', pace: 'walk', exact: exact(459, 467) });
+    expect(overworld.self()).toEqual({
+      world: 'kalos',
+      mapId: ROUTE2,
+      x: 459,
+      y: 467,
+      outdoors: true,
+      area: 2,
+      facing: 'down',
+      look: 'boy',
+      pace: 'walk',
+      exact: exact(459, 467),
+    });
     game.look(1);
     game.facing(2);
     expect(overworld.self()).toMatchObject({ look: 'girl', facing: 'left' });
@@ -80,7 +101,13 @@ describe('self: cómo se te ve', () => {
   });
 
   test('en bici, en patines, con Surf y montado; en lo que no se conoce, no se te dibuja', () => {
-    for (const [form, pace] of [[1, 'bike'], [2, 'skate'], [3, 'surf'], [5, 'ride'], [6, 'ride']] as const) {
+    for (const [form, pace] of [
+      [1, 'bike'],
+      [2, 'skate'],
+      [3, 'surf'],
+      [5, 'ride'],
+      [6, 'ride'],
+    ] as const) {
       game.form(form);
       expect(overworld.self()).toMatchObject({ pace });
     }
@@ -90,7 +117,12 @@ describe('self: cómo se te ve', () => {
     }
   });
 
-  test.each([[4, 'up'], [5, 'up'], [6, 'down'], [7, 'down']] as const)('en diagonal (%i), el lado más cercano y el sitio exacto', (facing, side) => {
+  test.each([
+    [4, 'up'],
+    [5, 'up'],
+    [6, 'down'],
+    [7, 'down'],
+  ] as const)('en diagonal (%i), el lado más cercano y el sitio exacto', (facing, side) => {
     game.facing(facing);
     game.at(459 * 18 + 12.5, 147, 467 * 18 + 9);
     expect(overworld.self()).toMatchObject({ facing: side, exact: { x: 459 * 16 + 11, y: 467 * 16 + 8 } });
@@ -99,7 +131,12 @@ describe('self: cómo se te ve', () => {
   test('en las calles de Luminalia, hacia dónde mira en el mapa y no en su raíl, y el sitio exacto', () => {
     game.at(459 * 18 + 12.5, 147, 467 * 18 + 9);
     game.rails(1, 0); // su «abajo» es la derecha del mapa
-    for (const [facing, side] of [[1, 'right'], [0, 'left'], [3, 'up'], [2, 'down']] as const) {
+    for (const [facing, side] of [
+      [1, 'right'],
+      [0, 'left'],
+      [3, 'up'],
+      [2, 'down'],
+    ] as const) {
       game.facing(facing);
       expect(overworld.self()).toMatchObject({ facing: side, pace: 'walk', exact: { x: 459 * 16 + 11, y: 467 * 16 + 8 } });
     }
@@ -169,7 +206,13 @@ describe('show: los amigos', () => {
     put();
     friends = new Map([['ana', actor(458, 467, { facing: 'right' })]]);
     run(7);
-    const [{ position: [x] , facing, action }] = game.friends;
+    const [
+      {
+        position: [x],
+        facing,
+        action,
+      },
+    ] = game.friends;
     expect(x).toBeGreaterThan(457 * 18 + 9 + 6);
     expect(x).toBeLessThan(458 * 18 + 9 - 6);
     expect({ facing, action }).toEqual({ facing: 3, action: 26 });
@@ -200,7 +243,12 @@ describe('show: los amigos', () => {
     expect(game.shaded).toBe(2); // una por casilla, no por fotograma
   });
 
-  test.each([['run', 27], ['skate', 27], ['bike', 27], ['ride', 27]] as const)('con paso `%s`, corre', (pace, action) => {
+  test.each([
+    ['run', 27],
+    ['skate', 27],
+    ['bike', 27],
+    ['ride', 27],
+  ] as const)('con paso `%s`, corre', (pace, action) => {
     put();
     friends = new Map([['ana', actor(459, 467, { pace })]]);
     run(3);
@@ -217,7 +265,12 @@ describe('show: los amigos', () => {
     expect(game.friends).toMatchObject([{ position: [x + 54, y - 12, z], action: 1 }]);
   });
 
-  test.each([[-1, -1, 4], [1, -1, 5], [-1, 1, 6], [1, 1, 7]] as const)('en diagonal (%i, %i) mira en diagonal, y así se queda al parar', (dx, dz, facing) => {
+  test.each([
+    [-1, -1, 4],
+    [1, -1, 5],
+    [-1, 1, 6],
+    [1, 1, 7],
+  ] as const)('en diagonal (%i, %i) mira en diagonal, y así se queda al parar', (dx, dz, facing) => {
     put({ pace: 'skate' });
     put({ pace: 'skate', x: 457 + dx, y: 467 + dz, facing: dz < 0 ? 'up' : 'down' }, 4);
     expect(game.friends[0].facing).toBe(facing);

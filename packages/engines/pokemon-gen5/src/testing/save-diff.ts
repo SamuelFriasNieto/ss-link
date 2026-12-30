@@ -15,7 +15,11 @@ export interface SaveChange {
  */
 const COPY = 0x24000;
 const BLOCKS = [
-  { index: 25, end: 0x18dc0 }, { index: 27, end: 0x19468 }, { index: 33, end: 0x1c758 }, { index: 45, end: 0x204ec }, { index: 52, end: 0x212ec },
+  { index: 25, end: 0x18dc0 },
+  { index: 27, end: 0x19468 },
+  { index: 33, end: 0x1c758 },
+  { index: 45, end: 0x204ec },
+  { index: 52, end: 0x212ec },
 ];
 const [SUMS, TABLE_SUM] = [0x23f00, 0x23f9a];
 export const LAYOUT = { VARS: 0x20100, FIRST_VAR: 0x4000, FLAGS: 0x2037c, FLAG_COUNT: 2912, TRAINER_FLAG: 1420, BADGES: 0x21204 };
@@ -39,7 +43,10 @@ export function compareSaves(without: Uint8Array, given: Uint8Array, bosses: rea
   const add = (what: string, expected: boolean) => changes.push({ what, expected });
 
   const parts = bosses.flatMap((x) => [x, ...(x.steps ?? []), ...Object.values(x.editions ?? {})]);
-  const set = new Set([...parts.flatMap((c) => c.set ?? []), ...bosses.flatMap((x) => [...(x.gym ?? []), ...(x.exit ? [x.exit.leader] : [])].map((t) => LAYOUT.TRAINER_FLAG + t))]);
+  const set = new Set([
+    ...parts.flatMap((c) => c.set ?? []),
+    ...bosses.flatMap((x) => [...(x.gym ?? []), ...(x.exit ? [x.exit.leader] : [])].map((t) => LAYOUT.TRAINER_FLAG + t)),
+  ]);
   const clear = new Set(parts.flatMap((c) => c.clear ?? []));
   const vars = new Set(parts.flatMap((c) => (c.vars ?? []).map(([id]) => id)));
   const badges = new Set(bosses.flatMap((x) => (x.badge ? [x.badge.bit] : [])));
@@ -102,7 +109,10 @@ export function compareSaves(without: Uint8Array, given: Uint8Array, bosses: rea
 
   let sums = false;
   for (const { index, end } of BLOCKS) {
-    for (const [at, size] of [[end, 4], [SUMS + 2 * index, 2]]) {
+    for (const [at, size] of [
+      [end, 4],
+      [SUMS + 2 * index, 2],
+    ]) {
       sums ||= !same(without, given, at, size);
       claim(at, size);
     }
@@ -120,7 +130,7 @@ export function compareSaves(without: Uint8Array, given: Uint8Array, bosses: rea
     }
   };
   tell(0, COPY, 'de la partida', (i) => without[i] !== given[i] && !known.has(i));
-  tell(COPY, 2 * COPY, 'de la segunda copia', (i) => without[i] === without[i - COPY] ? given[i] !== given[i - COPY] : given[i] !== without[i]);
+  tell(COPY, 2 * COPY, 'de la segunda copia', (i) => (without[i] === without[i - COPY] ? given[i] !== given[i - COPY] : given[i] !== without[i]));
   tell(2 * COPY, given.length, 'del cartucho', (i) => without[i] !== given[i]);
   return changes;
 }

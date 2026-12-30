@@ -18,14 +18,16 @@ function show({ padName = null as string | null, stick = false, useless = [] as 
     const [controls, setControls] = useState(DEFAULT_CONTROLS);
     latest = controls;
     return (
-      <SettingsWindow locale="es"
+      <SettingsWindow
+        locale="es"
         onClose={onClose}
         tabs={[
           {
             id: 'controls',
             label: 'Controles',
             content: (
-              <ControlsTab locale="es"
+              <ControlsTab
+                locale="es"
                 controls={controls}
                 onChange={setControls}
                 padName={padName}
@@ -52,19 +54,20 @@ function show({ padName = null as string | null, stick = false, useless = [] as 
   };
 }
 const cell = (name: string) => screen.getByRole('button', { name });
-const key = (code: string, type = 'keydown') => act(() => void window.dispatchEvent(new KeyboardEvent(type, { code, key: code === 'Escape' ? 'Escape' : code, bubbles: true, cancelable: true })));
+const key = (code: string, type = 'keydown') =>
+  act(() => void window.dispatchEvent(new KeyboardEvent(type, { code, key: code === 'Escape' ? 'Escape' : code, bubbles: true, cancelable: true })));
 
 describe('nombres', () => {
   test('teclas legibles; si no se conoce, el código', () => {
-    expect([keyLabel('ArrowUp', 'es'), keyLabel('KeyX', 'es'), keyLabel('Digit5', 'es'), keyLabel('ShiftRight', 'es'), keyLabel('Comma', 'es'), keyLabel('IntlRo', 'es'), keyLabel(null, 'es')]).toEqual([
-      'Flecha arriba',
-      'X',
-      '5',
-      'Mayús dcha.',
-      ',',
-      'IntlRo',
-      '—',
-    ]);
+    expect([
+      keyLabel('ArrowUp', 'es'),
+      keyLabel('KeyX', 'es'),
+      keyLabel('Digit5', 'es'),
+      keyLabel('ShiftRight', 'es'),
+      keyLabel('Comma', 'es'),
+      keyLabel('IntlRo', 'es'),
+      keyLabel(null, 'es'),
+    ]).toEqual(['Flecha arriba', 'X', '5', 'Mayús dcha.', ',', 'IntlRo', '—']);
   });
 
   test('botones del mando por su posición, con las letras de Xbox y PlayStation', () => {

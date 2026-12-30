@@ -46,12 +46,18 @@ export type Tile = { map: number; x: number; y: number; height?: number };
 /** `walk`: hacia dónde hay que andar para que te vea; hacia arriba si no se dice. */
 type Trainer = Tile & { trainer: number; size: number; walk?: Direction };
 type Companion = Tile & {
-  walk: string; facing: number;
+  walk: string;
+  facing: number;
   /** Lo que cambia el guion al ganar, de `value` a `won`: una variable o, si no la hay, una marca. */
-  variable?: number; flag?: number; value: number; won: number;
+  variable?: number;
+  flag?: number;
+  value: number;
+  won: number;
   /** Cómo la deja al perder, si la cambia. */
   lost?: number;
-  before: readonly (readonly number[])[]; flags: readonly number[]; trainers: readonly number[];
+  before: readonly (readonly number[])[];
+  flags: readonly number[];
+  trainers: readonly number[];
   /** Las marcas que hay que quitar para que la escena salte. */
   clear?: readonly number[];
   /** En qué mapa acaba el guion al ganar, si no es el mismo. */
@@ -62,7 +68,14 @@ type Companion = Tile & {
 /** Un miembro de la Liga. `early`: su marca se pone antes del combate. */
 type Seat = Tile & { height?: number; who: string; seat: string };
 /** `next`: los que retan después sin volver a mandar al jugador. `variables` y `flags`: las que hay que poner para que rete, y para que no haya personajes de otro momento. `hall`: el Salón de la Fama, si se pasa por él. `stops`: por qué la prueba acaba con el combate. */
-type Champion = Seat & { hall?: number; next?: { seat: string; who: string }[]; variables?: [id: number, value: number][]; flags?: number[]; cleared?: boolean; stops?: string };
+type Champion = Seat & {
+  hall?: number;
+  next?: { seat: string; who: string }[];
+  variables?: [id: number, value: number][];
+  flags?: number[];
+  cleared?: boolean;
+  stops?: string;
+};
 export interface TestData {
   program: string;
   /**

@@ -3,10 +3,21 @@ import { partyMon } from '../testing';
 import { decodePartyPk3, encodePartyPk3, monCare3, PK3_PARTY_SIZE } from './pk3';
 
 const swampert = partyMon({
-  pid: 0x12345678, species: 260, nickname: 'Ñandú', level: 50, hp: 120, maxHp: 160, item: 200, ability: 67,
+  pid: 0x12345678,
+  species: 260,
+  nickname: 'Ñandú',
+  level: 50,
+  hp: 120,
+  maxHp: 160,
+  item: 200,
+  ability: 67,
   stats: { hp: 160, atk: 110, def: 90, spa: 85, spd: 91, spe: 60 },
-  ivs: { hp: 31, atk: 1, def: 2, spa: 3, spd: 4, spe: 5 }, evs: { hp: 1, atk: 2, def: 3, spa: 4, spd: 5, spe: 255 },
-  moves: [{ id: 57, pp: 15 }, { id: 354, pp: 1 }],
+  ivs: { hp: 31, atk: 1, def: 2, spa: 3, spd: 4, spe: 5 },
+  evs: { hp: 1, atk: 2, def: 3, spa: 4, spd: 5, spe: 255 },
+  moves: [
+    { id: 57, pp: 15 },
+    { id: 354, pp: 1 },
+  ],
 });
 const mon3 = { ...swampert, generation: 3 as const };
 const decode = (m: Partial<typeof mon3>) => decodePartyPk3(encodePartyPk3({ ...mon3, ...m }));
@@ -41,7 +52,18 @@ function swampertByHand({ bit = 0, otId = 0xabcd1234, pid = 24 * 7 + 1, ppUps = 
 describe('decodePartyPk3', () => {
   test('lee uno montado a mano: número nacional, bloques, mote y stats en su orden', () => {
     expect(decodePartyPk3(swampertByHand())).toEqual({
-      generation: 3, pid: 169, species: 260, nickname: 'SA', level: 36, hp: 100, maxHp: 110, form: 0, egg: false, nature: 169 % 25, ability: 67, item: 139,
+      generation: 3,
+      pid: 169,
+      species: 260,
+      nickname: 'SA',
+      level: 36,
+      hp: 100,
+      maxHp: 110,
+      form: 0,
+      egg: false,
+      nature: 169 % 25,
+      ability: 67,
+      item: 139,
       stats: { hp: 110, atk: 1, def: 2, spe: 3, spa: 4, spd: 5 },
       ivs: { hp: 31, atk: 0, def: 0, spe: 0, spa: 0, spd: 0 },
       evs: { hp: 9, atk: 0, def: 0, spe: 0, spa: 0, spd: 0 },
@@ -61,7 +83,15 @@ describe('decodePartyPk3', () => {
     for (let species = 1; species <= 386; species++) expect(decode({ species })?.species).toBe(species);
   });
 
-  test.each([[251, 251], [252, 277], [276, 304], [277, 305], [290, 301], [358, 411], [386, 410]])('la especie nacional %i es la %i del juego', (national, internal) => {
+  test.each([
+    [251, 251],
+    [252, 277],
+    [276, 304],
+    [277, 305],
+    [290, 301],
+    [358, 411],
+    [386, 410],
+  ])('la especie nacional %i es la %i del juego', (national, internal) => {
     const raw = encodePartyPk3({ ...mon3, pid: 0, species: national }); // PID y entrenador a 0: sin cifrar y en orden
     expect(new DataView(raw.buffer).getUint16(0x20, true)).toBe(internal);
   });
@@ -133,7 +163,16 @@ test('lo que cura un Centro Pokémon, con los Más PP de cada movimiento en dos 
   raw[0x50] = 8; // envenenado
   expect(monCare3(raw)).toEqual({ egg: false, hp: 100, maxHp: 110, status: 8, moves: [{ id: 57, pp: 15, ppUps: 2 }] });
   const two = encodePartyPk3({ ...mon3, egg: true });
-  expect(monCare3(two)).toEqual({ egg: true, hp: 120, maxHp: 160, status: 0, moves: [{ id: 57, pp: 15, ppUps: 0 }, { id: 354, pp: 1, ppUps: 0 }] });
+  expect(monCare3(two)).toEqual({
+    egg: true,
+    hp: 120,
+    maxHp: 160,
+    status: 0,
+    moves: [
+      { id: 57, pp: 15, ppUps: 0 },
+      { id: 354, pp: 1, ppUps: 0 },
+    ],
+  });
   two[0x24] ^= 0xff;
   expect(monCare3(two)).toBeNull();
 });

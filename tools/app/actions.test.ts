@@ -33,7 +33,8 @@ describe('parseDo', () => {
   });
 
   test('lo mal escrito se dice antes de tocar el juego', () => {
-    for (const bad of ['pres:A', 'press:TURBO', 'press:A/x', 'touch:300,0', 'until:mapa', 'click:', 'js:', 'shot:../x', 'A']) expect(() => parseDo(['wait:1', bad]), bad).toThrow(bad);
+    for (const bad of ['pres:A', 'press:TURBO', 'press:A/x', 'touch:300,0', 'until:mapa', 'click:', 'js:', 'shot:../x', 'A'])
+      expect(() => parseDo(['wait:1', bad]), bad).toThrow(bad);
   });
 });
 

@@ -29,9 +29,11 @@ export function identifyGen3(rom: RomInfo, versions: readonly GameVersion[]): En
 export async function sameProgram(match: EngineMatch, rom: RomReader, versions: readonly GameVersion[]): Promise<boolean> {
   const version = versions.find((v) => v.id === match.versionId);
   if (!version) return true;
-  const named = await Promise.all(ADDRESSES.map(async (a) => {
-    const word = await rom.read(version.usedAt[a], 4);
-    return word.length === 4 && new DataView(word.buffer, word.byteOffset, 4).getUint32(0, true) === version[a];
-  }));
+  const named = await Promise.all(
+    ADDRESSES.map(async (a) => {
+      const word = await rom.read(version.usedAt[a], 4);
+      return word.length === 4 && new DataView(word.buffer, word.byteOffset, 4).getUint32(0, true) === version[a];
+    }),
+  );
   return named.every(Boolean);
 }

@@ -24,7 +24,10 @@ export function locate({ address, plus, length }: Watch, read: (part: MemoryPart
 export const hex = (address: number) => `0x${address.toString(16).toUpperCase().padStart(8, '0')}`;
 
 /** «0a 09» */
-export const hexBytes = (bytes: Uint8Array) => Buffer.from(bytes).toString('hex').replace(/..(?!$)/g, '$& ');
+export const hexBytes = (bytes: Uint8Array) =>
+  Buffer.from(bytes)
+    .toString('hex')
+    .replace(/..(?!$)/g, '$& ');
 
 export const whereIs = ({ address, plus }: Watch) => (plus === undefined ? hex(address) : `[${hex(address)}]${plus ? `+${plus}` : ''}`);
 

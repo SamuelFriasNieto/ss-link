@@ -11,7 +11,10 @@ const BLOCKS = {
 const TABLE = 0x65410;
 
 export class FakeStory {
-  private readonly blocks = Object.fromEntries(Object.entries(BLOCKS).map(([name, b]) => [name, new Uint8Array(b.size)])) as Record<keyof typeof BLOCKS, Uint8Array>;
+  private readonly blocks = Object.fromEntries(Object.entries(BLOCKS).map(([name, b]) => [name, new Uint8Array(b.size)])) as Record<
+    keyof typeof BLOCKS,
+    Uint8Array
+  >;
 
   constructor(name = 'Lía', id = 0x1234_abcd) {
     const v = new DataView(this.blocks.trainer.buffer);
@@ -70,7 +73,10 @@ export class FakeStory {
   file(): Uint8Array {
     const save = new Uint8Array(0x65600);
     const v = new DataView(save.buffer);
-    save.set([...'FEEB'].map((c) => c.charCodeAt(0)), TABLE);
+    save.set(
+      [...'FEEB'].map((c) => c.charCodeAt(0)),
+      TABLE,
+    );
     for (const [name, b] of Object.entries(BLOCKS)) {
       save.set(this.blocks[name as keyof typeof BLOCKS], b.file);
       const entry = TABLE + 4 + b.id * 8;

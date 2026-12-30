@@ -30,7 +30,11 @@ export class Grid {
   private readonly corners = new Map<number, Tile & { area: number }>();
 
   /** `tableAt`: el sitio del código que nombra la tabla de mapas. */
-  constructor(private readonly memory: Memory, private readonly region: string, private readonly tableAt: number) {}
+  constructor(
+    private readonly memory: Memory,
+    private readonly region: string,
+    private readonly tableAt: number,
+  ) {}
 
   /** Dónde empieza ese mapa en la cuenta de su zona, o null si no toca a ninguno (un interior). Solo con un mapa del juego. */
   corner(map: number): (Tile & { area: number }) | null {

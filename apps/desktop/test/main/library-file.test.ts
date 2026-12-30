@@ -11,7 +11,12 @@ function setup() {
   const path = join(root, 'Juego.nds');
   writeFileSync(path, romWithCode('IPGS'));
   const file = join(root, 'rom-library.json');
-  const lib = desktopLibrary(root, async () => -1, () => 'es', plugins);
+  const lib = desktopLibrary(
+    root,
+    async () => -1,
+    () => 'es',
+    plugins,
+  );
   return { root, path, file, lib, cleanup: () => rmSync(root, { recursive: true, force: true }) };
 }
 
@@ -25,7 +30,12 @@ test('la lista sobrevive al reinicio y --rom respeta una partida reservada', asy
   expect(await s.lib.add(s.path)).toBeNull();
   const entry = await s.lib.add(s.path, true);
   expect(entry).toMatchObject({ save: 'Juego', game: 'soul-silver', version: expect.any(String) });
-  const again = desktopLibrary(s.root, async () => -1, () => 'es', plugins);
+  const again = desktopLibrary(
+    s.root,
+    async () => -1,
+    () => 'es',
+    plugins,
+  );
   expect((await again.add(s.path))?.id).toBe(entry?.id);
   expect(readFileSync(save, 'utf8')).toBe('partida');
 });
@@ -99,7 +109,12 @@ test.each([
   onTestFinished(s.cleanup);
   const path = join(s.root, 'juego.gba');
   writeFileSync(path, gbaRom(code));
-  const lib = desktopLibrary(s.root, async () => -1, () => locale, plugins);
+  const lib = desktopLibrary(
+    s.root,
+    async () => -1,
+    () => locale,
+    plugins,
+  );
   await lib.migrate();
   await expect(lib.preview(path)).rejects.toThrow(why);
 });

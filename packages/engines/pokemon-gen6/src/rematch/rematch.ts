@@ -45,7 +45,10 @@ export class GameRematch implements Rematch {
   private own: OwnMemory | null = null;
   private code: ReturnType<typeof buildRematch> | null | undefined;
 
-  constructor(private readonly game: Game, private readonly deps: RematchDeps) {}
+  constructor(
+    private readonly game: Game,
+    private readonly deps: RematchDeps,
+  ) {}
 
   update(on: boolean): RematchAsk | null | Unavailable {
     const was = this.waiting;
@@ -150,14 +153,22 @@ export class GameRematch implements Rematch {
     const ours = new Uint8Array(program.event.size);
     ours.set(words(PLACES.functions));
     const box = words(ANSWER.none, PATIENCE, trainer, leader ? 1 : 0, map);
-    return this.write(PLACES.box, box) && this.write(PLACES.battle, battle) && this.write(PLACES.event, ours) && this.write(event + program.event.parent, words(PLACES.event));
+    return (
+      this.write(PLACES.box, box) &&
+      this.write(PLACES.battle, battle) &&
+      this.write(PLACES.event, ours) &&
+      this.write(event + program.event.parent, words(PLACES.event))
+    );
   }
 
   /** Lo nuestro está en el juego. La memoria se le pide a la consola la primera vez, y tarda unos fotogramas. */
   private ready(): boolean {
     if (this.code === undefined) this.find();
     if (!this.code || !this.own?.ready()) return false;
-    const pieces = [{ address: PLACES.code, bytes: this.code.code }, { address: PLACES.functions, bytes: this.code.functions }];
+    const pieces = [
+      { address: PLACES.code, bytes: this.code.code },
+      { address: PLACES.functions, bytes: this.code.functions },
+    ];
     const { memory, region } = this.game;
     return pieces.every((p) => same(bytes(this.game, p.address, p.bytes.length), p.bytes)) || memory.writeCode(region, pieces);
   }

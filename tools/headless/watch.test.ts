@@ -13,7 +13,12 @@ test('sigue un puntero: lo que se quiere leer cambia de sitio durante el juego',
   expect(parseWatch('[0x03005d8c]:2')).toEqual({ address: 0x03005d8c, plus: 0, length: 2 });
   for (const bad of ['[0x03005D8C]+4:0', '[0x03005D8C+4:2', '[0x03005D8C]4:2', '0x03005D8C+4:2']) expect(() => parseWatch(bad), bad).toThrow(/--leer/);
 
-  const memory = (pointer: number | null) => ({ read: ({ address }: { address: number }) => (pointer !== null && address === 0x03005d8c ? new MemoryView({ name: 'main', base: address, size: 4 }, new Uint8Array(Uint32Array.of(pointer).buffer)) : null) });
+  const memory = (pointer: number | null) => ({
+    read: ({ address }: { address: number }) =>
+      pointer !== null && address === 0x03005d8c
+        ? new MemoryView({ name: 'main', base: address, size: 4 }, new Uint8Array(Uint32Array.of(pointer).buffer))
+        : null,
+  });
   expect(locate(watch, memory(0x03001a48).read)).toEqual({ address: 0x03001a4c, length: 2 });
   expect(locate(watch, memory(0).read)).toBeNull(); // el juego aún no lo ha puesto
   expect(locate(watch, memory(null).read)).toBeNull();

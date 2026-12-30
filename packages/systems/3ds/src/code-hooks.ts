@@ -50,7 +50,7 @@ export class CodeHooks {
    * True si los saltos están puestos.
    */
   keep(code: MemoryPart | null, find: (code: MemoryView) => Hooks | null, data: Uint8Array): boolean {
-    if (!code) return (this.known = null), false;
+    if (!code) return ((this.known = null), false);
     if (this.known?.code.address !== code.address || this.known.code.length !== code.length) {
       const view = this.memory.read(this.region, code);
       this.known = view && { code, hooks: find(view) };

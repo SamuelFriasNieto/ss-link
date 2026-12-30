@@ -7,7 +7,11 @@ import { BATTLE, FIXED, findDuoCode, originalIn, TRAINER_EVENT, VERSUS_EVENT, WI
 function part(base: number, size: number, prints: (readonly [number, string])[]) {
   const code = new Uint8Array(size);
   const dv = new DataView(code.buffer);
-  for (const [at, print] of prints) print.trim().split(' ').forEach((half, i) => half !== '....' && dv.setUint16(at - base + i * 2, parseInt(half, 16), true));
+  for (const [at, print] of prints)
+    print
+      .trim()
+      .split(' ')
+      .forEach((half, i) => half !== '....' && dv.setUint16(at - base + i * 2, parseInt(half, 16), true));
   const word = (at: number, value: number) => dv.setUint32(at - base, value, true);
   const call = (at: number, to: number) => code.set(callTo(at, to), at - base);
   return { base, code, word, call };
@@ -20,12 +24,24 @@ function rom() {
   const fixed = part(0x02004000, 0x40000, [...Object.entries(prints).map(([name, print]) => [C[name as keyof typeof prints], print] as const), [LOOP, loop]]);
   fixed.call(C.netCall.at, C.netCall.to);
   fixed.call(C.fillDuo + 0x1c, C.fillVersus);
-  const events = part(0x0216e000, 0x1000, [[C.trainerEvent, TRAINER_EVENT], [C.wildEvent, WILD_EVENT], [C.versusEvent, VERSUS_EVENT]]);
+  const events = part(0x0216e000, 0x1000, [
+    [C.trainerEvent, TRAINER_EVENT],
+    [C.wildEvent, WILD_EVENT],
+    [C.versusEvent, VERSUS_EVENT],
+  ]);
   events.word(C.event.at, C.event.func);
   events.word(C.wild.at, C.wild.func);
-  const battle = part(0x021b60c0, 0x40000, [[C.giveExp.to, BATTLE.giveExp], [C.giveExp.at - 4, BATTLE.giveExpCall], [FIRST, BATTLE.firstOrder],
-    [C.expChecks.allowed - 0x0c, BATTLE.expAllowed], [C.expChecks.trainer - 0x02, BATTLE.trainerBonus],
-    [C.catches.thrown.at - 0x0a, BATTLE.thrown], [C.catches.caught.at - 0x0a, BATTLE.caught], [C.catches.foe.at - 0x0c, BATTLE.foe], [C.foeMaker.at - 0x2c, BATTLE.foeMaker]]);
+  const battle = part(0x021b60c0, 0x40000, [
+    [C.giveExp.to, BATTLE.giveExp],
+    [C.giveExp.at - 4, BATTLE.giveExpCall],
+    [FIRST, BATTLE.firstOrder],
+    [C.expChecks.allowed - 0x0c, BATTLE.expAllowed],
+    [C.expChecks.trainer - 0x02, BATTLE.trainerBonus],
+    [C.catches.thrown.at - 0x0a, BATTLE.thrown],
+    [C.catches.caught.at - 0x0a, BATTLE.caught],
+    [C.catches.foe.at - 0x0c, BATTLE.foe],
+    [C.foeMaker.at - 0x2c, BATTLE.foeMaker],
+  ]);
   for (const { at, to } of Object.values(C.catches)) battle.call(at, to);
   battle.call(C.foeMaker.at, C.foeMaker.to);
   battle.call(C.catches.thrown.to + 0x22, C.removeItem);
@@ -52,7 +68,8 @@ describe('las funciones de los combates en pareja', () => {
     const at = (address: number) => originalIn(C, parts.fixed, parts.events, parts.battle)({ address, bytes: new Uint8Array(4) }).bytes;
     const inBattle = [C.giveExp.at, ...Object.values(C.catches).map((c) => c.at), ...Object.values(C.expChecks), C.foeMaker.at, C.foeMaker.seats];
     inBattle.forEach((address, i) => parts.battle.word(address & ~3, 0x11111111 + i));
-    for (const address of inBattle) expect(at(address), address.toString(16)).toEqual(parts.battle.code.slice(address - parts.battle.base, address - parts.battle.base + 4));
+    for (const address of inBattle)
+      expect(at(address), address.toString(16)).toEqual(parts.battle.code.slice(address - parts.battle.base, address - parts.battle.base + 4));
     expect(new DataView(at(C.event.at).buffer).getUint32(0, true)).toBe(C.event.func);
     expect(at(C.netCall.at)).toEqual(callTo(C.netCall.at, C.netCall.to));
   });

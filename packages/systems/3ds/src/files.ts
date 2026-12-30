@@ -55,7 +55,12 @@ export async function romFiles(rom: RomReader): Promise<RomFiles | null> {
     for (let entry = first, left = entries.length / kind.size; left >= 1 && entry + kind.size <= entries.length; left--) {
       const length = v.getUint32(entry + kind.nameSize, true);
       const nameAt = entry + kind.size;
-      if (length === name.length * 2 && nameAt + length <= entries.length && [...name].every((_, i) => v.getUint16(nameAt + i * 2, true) === name.charCodeAt(i))) return entry;
+      if (
+        length === name.length * 2 &&
+        nameAt + length <= entries.length &&
+        [...name].every((_, i) => v.getUint16(nameAt + i * 2, true) === name.charCodeAt(i))
+      )
+        return entry;
       entry = v.getUint32(entry + kind.next, true);
     }
     return null;

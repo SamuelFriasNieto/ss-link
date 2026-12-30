@@ -35,7 +35,13 @@ const GENERAL = {
   [BW]: on(BW, 'ganar', 'salvaje', 'sala', 'story', 'saves', 'names'),
 };
 const GEN4 = [...GENERAL[HG], ...on(PT, 'ganar', 'saves')];
-export const WIDE: readonly string[] = [...on(HG, 'ganar', 'sala', 'salvaje', 'overworld', 'saves'), ...on(PT, 'ganar'), ...on(BW, 'ganar', 'sala', 'saves'), ...on(Y, 'n3ds'), ...on('BPES', 'equipo-gba')];
+export const WIDE: readonly string[] = [
+  ...on(HG, 'ganar', 'sala', 'salvaje', 'overworld', 'saves'),
+  ...on(PT, 'ganar'),
+  ...on(BW, 'ganar', 'sala', 'saves'),
+  ...on(Y, 'n3ds'),
+  ...on('BPES', 'equipo-gba'),
+];
 
 const LOOK = {
   app: 'Cambia algo que se ve en la app: míralo con `pnpm --filter @ss-link/tools app` (docs/probar-la-app.md).',
@@ -77,10 +83,24 @@ const RULES: Rule[] = [
   { files: /^(tools\/n3ds\/exp\.|packages\/engines\/pokemon-gen6\/src\/exp\/)/, tests: [...on(Y, 'reparto-xy', 'tope-xy'), ...on(X, 'reparto-xy', 'tope-xy')] },
   { files: /^(tools\/n3ds\/aids|packages\/engines\/pokemon-gen6\/src\/(party-care|repel|instant-text))\./, tests: [...on(Y, 'aids-xy'), ...on(X, 'aids-xy')] },
 
-  { files: /^(tools\/duo-battle\/xy|packages\/engines\/pokemon-gen6\/src\/duo-battle\/)/, tests: [...on(Y, 'pareja-xy', 'pareja-mas-xy', 'pareja-historia-xy', 'dificultad-xy', 'liga-xy', 'sala-liga-xy'), ...on(X, 'pareja-xy', 'pareja-mas-xy', 'pareja-historia-xy', 'dificultad-xy', 'liga-xy', 'sala-liga-xy')] },
+  {
+    files: /^(tools\/duo-battle\/xy|packages\/engines\/pokemon-gen6\/src\/duo-battle\/)/,
+    tests: [
+      ...on(Y, 'pareja-xy', 'pareja-mas-xy', 'pareja-historia-xy', 'dificultad-xy', 'liga-xy', 'sala-liga-xy'),
+      ...on(X, 'pareja-xy', 'pareja-mas-xy', 'pareja-historia-xy', 'dificultad-xy', 'liga-xy', 'sala-liga-xy'),
+    ],
+  },
 
-  { files: /^(tools\/rematch\/xy|packages\/engines\/pokemon-gen6\/src\/rematch\/.*)\./, tests: [...on(Y, 'revancha-xy', 'revancha-mas-xy'), ...on(X, 'revancha-xy', 'revancha-mas-xy')], look: LOOK.leaders },
-  { files: /^tools\/n3ds\/travel\./, tests: [...on(Y, 'pareja-historia-xy', 'revancha-mas-xy'), ...on(X, 'pareja-historia-xy', 'revancha-mas-xy')], look: LOOK.scenes },
+  {
+    files: /^(tools\/rematch\/xy|packages\/engines\/pokemon-gen6\/src\/rematch\/.*)\./,
+    tests: [...on(Y, 'revancha-xy', 'revancha-mas-xy'), ...on(X, 'revancha-xy', 'revancha-mas-xy')],
+    look: LOOK.leaders,
+  },
+  {
+    files: /^tools\/n3ds\/travel\./,
+    tests: [...on(Y, 'pareja-historia-xy', 'revancha-mas-xy'), ...on(X, 'pareja-historia-xy', 'revancha-mas-xy')],
+    look: LOOK.scenes,
+  },
   { files: /^tools\/story\/xy-scenes\./, look: LOOK.scenes },
   { files: /^(tools\/story\/xy|packages\/engines\/pokemon-gen6\/src\/story\/.*)\./, tests: [...on(Y, 'story-xy'), ...on(X, 'story-xy')], look: LOOK.scenes },
   { files: /^packages\/engines\/pokemon-gen6\/src\/save-file\./, tests: [...on(Y, 'n3ds', 'story-xy'), ...on(X, 'n3ds', 'story-xy')] },
@@ -108,7 +128,11 @@ const RULES: Rule[] = [
   { files: /^(tools\/emerald|packages\/engines\/pokemon-gen3|packages\/families\/pokemon\/src\/gen3)\//, tests: EMERALD_ENGINE },
 
   // 4.ª generación.
-  { files: at(GEN4_SRC, '(rematch/|games/[^/]+/rematch|testing/rematch)'), tests: [...on(HG, 'revancha', 'revancha-mas'), ...on(PT, 'revancha', 'revancha-mas'), ...on(DP, 'revancha', 'revancha-mas')], look: LOOK.leaders },
+  {
+    files: at(GEN4_SRC, '(rematch/|games/[^/]+/rematch|testing/rematch)'),
+    tests: [...on(HG, 'revancha', 'revancha-mas'), ...on(PT, 'revancha', 'revancha-mas'), ...on(DP, 'revancha', 'revancha-mas')],
+    look: LOOK.leaders,
+  },
   { files: at(GEN4_SRC, 'games/hgss/'), tests: [...GENERAL[HG], ...on(HG, 'liga', 'Hard')], look: LOOK.addresses },
   { files: at(GEN4_SRC, 'games/pt/'), tests: [...GENERAL[PT], ...on(PT, 'liga')], look: LOOK.addresses },
   { files: at(GEN4_SRC, 'games/dp/'), tests: GENERAL[DP], look: LOOK.addresses },
@@ -120,10 +144,17 @@ const RULES: Rule[] = [
   { files: at(GEN4_SRC, 'duo-battle/wild'), tests: [...on(HG, 'salvaje', 'salvaje-huir', 'sala-salvaje'), ...on(PT, 'salvaje')] },
   { files: at(GEN4_SRC, 'duo-battle/trainers'), tests: [...on(HG, 'uno', 'Hard', 'solo-harder'), ...on(PT, 'solo-harder')], look: LOOK.relief },
   { files: at(GEN4_SRC, 'duo-battle/relief'), tests: on(HG, 'ganar', 'Hard'), look: LOOK.relief },
-  { files: at(GEN4_SRC, 'duo-battle/(gains|yields|prize|evolutions)'), tests: [...on(HG, 'ganar', 'subir', 'uno-subido', 'reparto-pareja'), ...on(PT, 'ganar')] },
+  {
+    files: at(GEN4_SRC, 'duo-battle/(gains|yields|prize|evolutions)'),
+    tests: [...on(HG, 'ganar', 'subir', 'uno-subido', 'reparto-pareja'), ...on(PT, 'ganar')],
+  },
   { files: at(GEN4_SRC, 'duo-battle/stand-in'), tests: on(HG, 'se-va-b', 'sala-corte') },
   { files: at(GEN4_SRC, 'duo-battle/player-'), tests: on(HG, 'ganar'), look: LOOK.challenge },
-  { files: at(GEN4_SRC, 'duo-battle/'), tests: [...on(HG, 'ganar', 'perder', 'subir', 'solo', 'solo-harder', 'salvaje', 'liga', 'sala', 'sala-corte'), ...on(PT, 'ganar', 'sala')], look: LOOK.challenge },
+  {
+    files: at(GEN4_SRC, 'duo-battle/'),
+    tests: [...on(HG, 'ganar', 'perder', 'subir', 'solo', 'solo-harder', 'salvaje', 'liga', 'sala', 'sala-corte'), ...on(PT, 'ganar', 'sala')],
+    look: LOOK.challenge,
+  },
   { files: at(GEN4_SRC, 'exp-share/'), tests: [...on(HG, 'reparto', 'tope', 'reparto-pareja', 'tope-pareja'), ...on(PT, 'tope')] },
   { files: at(GEN4_SRC, 'instant-text/'), tests: on(HG, 'texto', 'ganar') },
   { files: at(GEN4_SRC, 'overworld/wide-view'), tests: on(HG, 'overworld'), look: LOOK.app },
@@ -160,11 +191,23 @@ const RULES: Rule[] = [
   { files: /^packages\/families\/pokemon\/src\/gen5\/(msg|text5)\./, tests: [...GENERAL[BW], ...on(Y, 'n3ds')] },
   { files: /^packages\/families\/pokemon\/src\/gen5\//, tests: GENERAL[BW] },
   { files: /^packages\/families\/pokemon\/src\/(party-care|repel)\./, tests: [...WIDE, ...on(Y, 'aids-xy'), ...on(X, 'aids-xy')], look: LOOK.app },
-  { files: /^packages\/families\/pokemon\/src\/story\//, tests: [...on(HG, 'story', 'saves', 'sala'), ...on(PT, 'story', 'saves'), ...on(BW, 'story', 'saves', 'sala'), ...on(Y, 'story-xy'), ...on(X, 'story-xy')], look: LOOK.scenes },
+  {
+    files: /^packages\/families\/pokemon\/src\/story\//,
+    tests: [...on(HG, 'story', 'saves', 'sala'), ...on(PT, 'story', 'saves'), ...on(BW, 'story', 'saves', 'sala'), ...on(Y, 'story-xy'), ...on(X, 'story-xy')],
+    look: LOOK.scenes,
+  },
   { files: /^packages\/families\/pokemon\/src\/exp\./, tests: [...on(HG, 'reparto', 'ganar'), ...on(BW, 'reparto'), ...on(Y, 'reparto-xy', 'tope-xy')] },
   { files: /^packages\/features\/[^/]+\/src\/(ui|desktop)\//, look: LOOK.app },
-  { files: /^packages\/features\/friend-panel\//, tests: [...on(HG, 'sala', 'sala-corte', 'sala-salvaje', 'sala-liga', 'solo-app'), ...on(BW, 'sala')], look: LOOK.app },
-  { files: /^packages\/features\/friends-on-map\//, tests: [...on(HG, 'overworld', 'sala'), ...on(Y, 'overworld-xy'), ...on('BPES', 'equipo-gba')], look: LOOK.app },
+  {
+    files: /^packages\/features\/friend-panel\//,
+    tests: [...on(HG, 'sala', 'sala-corte', 'sala-salvaje', 'sala-liga', 'solo-app'), ...on(BW, 'sala')],
+    look: LOOK.app,
+  },
+  {
+    files: /^packages\/features\/friends-on-map\//,
+    tests: [...on(HG, 'overworld', 'sala'), ...on(Y, 'overworld-xy'), ...on('BPES', 'equipo-gba')],
+    look: LOOK.app,
+  },
   { files: /^packages\/features\/encounter-panel\//, tests: on(HG, 'battle'), look: LOOK.app },
   { files: /^packages\/features\//, look: LOOK.app },
   { files: /^packages\/adapters\/storage-fs\//, tests: on(HG, 'states') },
@@ -172,7 +215,14 @@ const RULES: Rule[] = [
   { files: /^packages\/adapters\/ui-bridge-electron\//, look: LOOK.app },
   { files: /^packages\/adapters\/libretro-desktop\//, tests: [...WIDE, ...on(HG, 'states'), ...GBA] },
   // Lo que usa el mapa y además lo demás.
-  { files: /^packages\/(engines\/pokemon-gen6\/(versions\/|src\/(game|readers|rom-files)\.)|systems\/3ds\/src\/(game-call|code-hooks|own-memory|arm-asm|arm-finder|program)\.)/, tests: [...on(Y, 'n3ds', 'overworld-xy', 'aids-xy', 'story-xy', 'tope-xy', 'pareja-xy'), ...on(X, 'n3ds', 'overworld-xy', 'aids-xy', 'story-xy', 'tope-xy', 'pareja-xy')] },
+  {
+    files:
+      /^packages\/(engines\/pokemon-gen6\/(versions\/|src\/(game|readers|rom-files)\.)|systems\/3ds\/src\/(game-call|code-hooks|own-memory|arm-asm|arm-finder|program)\.)/,
+    tests: [
+      ...on(Y, 'n3ds', 'overworld-xy', 'aids-xy', 'story-xy', 'tope-xy', 'pareja-xy'),
+      ...on(X, 'n3ds', 'overworld-xy', 'aids-xy', 'story-xy', 'tope-xy', 'pareja-xy'),
+    ],
+  },
   { files: /^packages\/engines\/pokemon-gen6\/src\/(map-file|wild\/(special|table))\./, tests: [...on(Y, 'n3ds', 'aids-xy'), ...on(X, 'n3ds', 'aids-xy')] },
   { files: /^packages\/(systems\/3ds|engines\/pokemon-gen6|families\/pokemon\/src\/gen6)\//, tests: [...on(Y, 'n3ds'), ...on(X, 'n3ds')] },
   { files: /^apps\/desktop\/src\/engine\/sound/, tests: GBA_SOUND, look: LOOK.sound },

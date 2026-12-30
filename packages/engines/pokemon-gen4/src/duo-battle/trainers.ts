@@ -22,10 +22,12 @@ export function parseTeam(data: Uint8Array, team: Uint8Array, base: number): Tra
 /** Los de todos, por su número, o null si la ROM no los tiene donde debe. */
 export async function loadTeams(rom: RomReader, archives: { trainers: string; teams: string }, trainerMon: number): Promise<(TrainerTeam | null)[] | null> {
   const files = await romFiles(rom);
-  const [data, teams] = await Promise.all([archives.trainers, archives.teams].map(async (path) => {
-    const file = files.open(path);
-    return file && openNarc(file);
-  }));
+  const [data, teams] = await Promise.all(
+    [archives.trainers, archives.teams].map(async (path) => {
+      const file = files.open(path);
+      return file && openNarc(file);
+    }),
+  );
   if (!data || !teams || data.count !== teams.count) return null;
   return Promise.all(
     Array.from({ length: data.count }, async (_, i) => {

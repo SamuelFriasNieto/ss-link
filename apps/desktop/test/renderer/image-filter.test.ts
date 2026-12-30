@@ -32,17 +32,35 @@ test('cada lienzo recibe solo su pantalla, y mide los píxeles reales que ocupa'
     [768, 576, false],
   ]);
   expect(cards.map((c) => c.of('pixelStorei').filter(([k]) => k !== 'UNPACK_ROW_LENGTH'))).toEqual([
-    [['UNPACK_SKIP_PIXELS', 0], ['UNPACK_SKIP_ROWS', 0]],
-    [['UNPACK_SKIP_PIXELS', 0], ['UNPACK_SKIP_ROWS', 192]],
+    [
+      ['UNPACK_SKIP_PIXELS', 0],
+      ['UNPACK_SKIP_ROWS', 0],
+    ],
+    [
+      ['UNPACK_SKIP_PIXELS', 0],
+      ['UNPACK_SKIP_ROWS', 192],
+    ],
   ]);
   expect(cards.map((c) => c.of('drawArrays').length)).toEqual([1, 1]);
 });
 
 test('con una imagen al doble de resolución, cada lienzo recibe su pantalla entera', () => {
   const cards = [fakeGl(), fakeGl()];
-  paintFiltered({ data: new Uint8ClampedArray(512 * 768 * 4), width: 512, height: 768 } as ImageData, DS, cards.map((c) => canvas(c.gl)), 'lcd');
-  expect(cards.map((c) => c.of('texImage2D')[0].slice(3, 5))).toEqual([[512, 384], [512, 384]]);
-  expect(cards[1].of('pixelStorei')).toEqual([['UNPACK_ROW_LENGTH', 512], ['UNPACK_SKIP_PIXELS', 0], ['UNPACK_SKIP_ROWS', 384]]);
+  paintFiltered(
+    { data: new Uint8ClampedArray(512 * 768 * 4), width: 512, height: 768 } as ImageData,
+    DS,
+    cards.map((c) => canvas(c.gl)),
+    'lcd',
+  );
+  expect(cards.map((c) => c.of('texImage2D')[0].slice(3, 5))).toEqual([
+    [512, 384],
+    [512, 384],
+  ]);
+  expect(cards[1].of('pixelStorei')).toEqual([
+    ['UNPACK_ROW_LENGTH', 512],
+    ['UNPACK_SKIP_PIXELS', 0],
+    ['UNPACK_SKIP_ROWS', 384],
+  ]);
   expect(cards[0].of('uniform1f')[0][1]).toBe(2); // la rejilla sigue siendo la de la consola
 });
 

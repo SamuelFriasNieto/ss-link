@@ -33,7 +33,12 @@ test('los motivos salen en el idioma de la sesión', () => {
 
 test('los jefes, en inglés; lo demás de ellos no cambia', () => {
   const [es, en] = [nameBosses(BOSSES, texts.es.story), nameBosses(BOSSES, texts.en.story)];
-  expect(en.find((b) => b.key === 'gym-lenora')).toMatchObject({ name: 'Lenora', badge: { name: 'Basic Badge' }, tm: { name: 'TM67' }, exit: { place: 'the Nacrene City Gym' } });
+  expect(en.find((b) => b.key === 'gym-lenora')).toMatchObject({
+    name: 'Lenora',
+    badge: { name: 'Basic Badge' },
+    tm: { name: 'TM67' },
+    exit: { place: 'the Nacrene City Gym' },
+  });
   const withoutNames = (x: unknown) => JSON.stringify(x, (k, v) => (k === 'name' || k === 'place' ? undefined : v));
   expect(withoutNames(en)).toBe(withoutNames(es));
 });

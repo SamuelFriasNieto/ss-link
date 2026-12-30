@@ -16,7 +16,12 @@ const mon = (change: Parameters<typeof rawPk6>[0] = {}) => rawPk6({ egg: false, 
 let game: FakeMap;
 let fighting: boolean;
 const open = (support: MapSupport | null | undefined = { block: BLOCK, area: () => null }) =>
-  partyCare({ memory: game.memory, region: 'main', version: loadVersions()[0], texts: texts.es }, () => support, rom, () => fighting);
+  partyCare(
+    { memory: game.memory, region: 'main', version: loadVersions()[0], texts: texts.es },
+    () => support,
+    rom,
+    () => fighting,
+  );
 
 beforeEach(() => {
   game = new FakeMap();
@@ -72,7 +77,12 @@ test('en un combate, no', () => {
 });
 
 test('si la función no aparece o la ROM no cuadra, en esta versión no se sabe; mientras se lee, aún no', () => {
-  const care = partyCare({ memory: game.memory, region: 'main', version: loadVersions()[0], texts: texts.es }, () => undefined, rom, () => false);
+  const care = partyCare(
+    { memory: game.memory, region: 'main', version: loadVersions()[0], texts: texts.es },
+    () => undefined,
+    rom,
+    () => false,
+  );
   expect(care.heal()).toBe('not-on-field');
   expect(open(null).heal()).toBe('unsupported');
   game.noHeal();

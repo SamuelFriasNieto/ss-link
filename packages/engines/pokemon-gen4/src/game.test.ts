@@ -101,12 +101,13 @@ test('valida los datos antes de usarlos', () => {
 });
 
 const files = readdirSync(__dirname, { recursive: true, encoding: 'utf8' })
-  .map(f => f.replaceAll('\\', '/')).filter(f => f.endsWith('.ts') && !f.endsWith('.test.ts'));
+  .map((f) => f.replaceAll('\\', '/'))
+  .filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts'));
 const compiler = new API();
 afterAll(() => compiler.close());
 const source = (f: string) => compiler.createSourceFile(f, readFileSync(join(__dirname, f), 'utf8')).sourceFile;
 
-test.each(files.filter(f => f.startsWith('games/')))('%s solo declara datos', f => {
+test.each(files.filter((f) => f.startsWith('games/')))('%s solo declara datos', (f) => {
   function check(n: ts.Node) {
     if (ts.isImportDeclaration(n)) expect(n.importClause?.phaseModifier).toBe(ts.SyntaxKind.TypeKeyword);
     expect(ts.isFunctionLike(n) || ts.isCallExpression(n) || ts.isNewExpression(n) || ts.isClassDeclaration(n)).toBe(false);
@@ -115,11 +116,12 @@ test.each(files.filter(f => f.startsWith('games/')))('%s solo declara datos', f 
   check(source(f));
 });
 
-const identities = new Set(games.flatMap(g => [g.id, g.name, ...g.prefixes]));
+const identities = new Set(games.flatMap((g) => [g.id, g.name, ...g.prefixes]));
 const programNames = readdirSync(join(__dirname, 'games'), { withFileTypes: true })
-  .filter(entry => entry.isDirectory()).map(entry => entry.name);
+  .filter((entry) => entry.isDirectory())
+  .map((entry) => entry.name);
 
-test.each(files.filter(f => !/^(games\/|test\/|testing\/|versions\/|identify\.ts|game\.ts)/.test(f)))('%s no distingue juegos', f => {
+test.each(files.filter((f) => !/^(games\/|test\/|testing\/|versions\/|identify\.ts|game\.ts)/.test(f)))('%s no distingue juegos', (f) => {
   function check(n: ts.Node) {
     if (ts.isIdentifier(n) && ['gameId', 'programId', 'prefixes', 'gameCode'].includes(n.text)) throw Error(n.text);
     if (ts.isStringLiteral(n)) expect(n.text).not.toMatch(/^a\/\d\//);
@@ -156,7 +158,8 @@ test('el combate de Platino es más corto que el de HG/SS, y su fondo va cuatro 
 test('para la historia hacen falta los datos de la partida, pero no todos los del motor', () => {
   expect(hasStory(dataFor('heart-gold'))).toBe(true);
   expect(hasStory(dataFor('platinum'))).toBe(true);
-  for (const key of ['profile', 'badges', 'varsFlags', 'keyItems', 'tmPocket', 'version', 'footer']) expect(hasStory(parseGame({ ...pt, [key]: undefined })), key).toBe(false);
+  for (const key of ['profile', 'badges', 'varsFlags', 'keyItems', 'tmPocket', 'version', 'footer'])
+    expect(hasStory(parseGame({ ...pt, [key]: undefined })), key).toBe(false);
   expect(() => parseGame({ ...pt, badges: [] })).toThrow();
   expect(() => parseGame({ ...pt, badges: [-1] })).toThrow();
   expect(() => parseGame({ ...pt, keyItems: { from: 428 } })).toThrow();
@@ -165,7 +168,8 @@ test('para la historia hacen falta los datos de la partida, pero no todos los de
 test('para poner personajes en el mapa hacen falta sus datos, pero no todos los del motor', () => {
   expect(hasMap(dataFor('heart-gold'))).toBe(true);
   expect(hasMap(dataFor('platinum'))).toBe(true);
-  for (const key of ['field', 'object', 'commands', 'common', 'scriptContexts', 'saves', 'ram', 'fieldOverlay']) expect(hasMap(parseGame({ ...pt, [key]: undefined })), key).toBe(false);
+  for (const key of ['field', 'object', 'commands', 'common', 'scriptContexts', 'saves', 'ram', 'fieldOverlay'])
+    expect(hasMap(parseGame({ ...pt, [key]: undefined })), key).toBe(false);
   expect(() => parseGame({ ...pt, playerSprites: { boy: [-1], girl: [211] } })).toThrow();
   expect(() => parseGame({ ...pt, playerSprites: { boy: [210] } })).toThrow();
   expect(() => parseGame({ ...pt, undergroundMaps: [-1] })).toThrow();
@@ -177,9 +181,29 @@ test('para leer el mapa en marcha basta con su forma y la de sus personajes', ()
 });
 
 test('lo que el mapa da por común a la generación es igual en los dos programas', () => {
-  for (const key of ['camera', 'location', 'manager', 'task', 'outdoorsMatrix', 'maxObjects', 'playerId', 'flag'] as const) expect(pt[key], key).toEqual(raw[key]);
+  for (const key of ['camera', 'location', 'manager', 'task', 'outdoorsMatrix', 'maxObjects', 'playerId', 'flag'] as const)
+    expect(pt[key], key).toEqual(raw[key]);
   expect({ ...pt.object, size: 0 }).toEqual({ ...raw.object, size: 0 });
-  for (const key of ['object', 'camera', 'location', 'manager', 'task', 'outdoorsMatrix', 'maxObjects', 'playerId', 'flag', 'freeFrom', 'freeTo', 'ram', 'saving', 'saves', 'common', 'scriptContexts', 'undergroundMaps'] as const) expect(dataFor('diamond')[key], key).toEqual(pt[key]);
+  for (const key of [
+    'object',
+    'camera',
+    'location',
+    'manager',
+    'task',
+    'outdoorsMatrix',
+    'maxObjects',
+    'playerId',
+    'flag',
+    'freeFrom',
+    'freeTo',
+    'ram',
+    'saving',
+    'saves',
+    'common',
+    'scriptContexts',
+    'undergroundMaps',
+  ] as const)
+    expect(dataFor('diamond')[key], key).toEqual(pt[key]);
 });
 
 test('de dónde salen los objetos de cada mapa, en los cinco juegos (ADR 0067); a medias, no vale', () => {

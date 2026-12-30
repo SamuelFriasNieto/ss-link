@@ -93,12 +93,15 @@ describe('runAll', () => {
 });
 
 test('las comprobaciones no heredan el «silencioso» de `pnpm -s`: un fallo saldría sin decir cuál', () => {
-  expect(ownEnv({ PATH: 'x', npm_config_loglevel: 'silent', NPM_CONFIG_REPORTER: 'silent', pnpm_config_reporter: 'silent', npm_lifecycle_event: 'ready' })).toEqual({ PATH: 'x', npm_lifecycle_event: 'ready' });
+  expect(
+    ownEnv({ PATH: 'x', npm_config_loglevel: 'silent', NPM_CONFIG_REPORTER: 'silent', pnpm_config_reporter: 'silent', npm_lifecycle_event: 'ready' }),
+  ).toEqual({ PATH: 'x', npm_lifecycle_event: 'ready' });
 });
 
 describe('complaints: de la salida, solo lo que dice qué ha fallado', () => {
   test('el emulador escribe en medio de las líneas de la prueba', () => {
-    const output = 'OK    todo\nretro_get_memory_data(RETRO_MEMFALLO otro entrenador no está\n[melonDS] PU region 5\nMAL   el primero del rival cae\nError: se paró\n    at main (cli.ts:3)\n';
+    const output =
+      'OK    todo\nretro_get_memory_data(RETRO_MEMFALLO otro entrenador no está\n[melonDS] PU region 5\nMAL   el primero del rival cae\nError: se paró\n    at main (cli.ts:3)\n';
     expect(complaints(output)).toBe('FALLO otro entrenador no está\nMAL   el primero del rival cae\nError: se paró\n    at main (cli.ts:3)');
   });
 

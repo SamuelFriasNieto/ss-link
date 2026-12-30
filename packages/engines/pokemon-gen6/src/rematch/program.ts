@@ -60,7 +60,14 @@ done:
 /** El código y la tabla de funciones del evento: borrarlo (dos), si puede empezar, al empezar, en cada fotograma y al acabar. */
 export function buildRematch(trainerEvent: number): { code: Uint8Array; functions: Uint8Array } {
   const { bytes, labels } = assemble(CODE, PLACES.code, {
-    box: PLACES.box, battle: PLACES.battle, trainerEvent, answer: BOX.answer, left: BOX.left, yes: ANSWER.yes, over: ANSWER.over, goesHome: EVENT.goesHome,
+    box: PLACES.box,
+    battle: PLACES.battle,
+    trainerEvent,
+    answer: BOX.answer,
+    left: BOX.left,
+    yes: ANSWER.yes,
+    over: ANSWER.over,
+    goesHome: EVENT.goesHome,
   });
   const { start, nothing, step } = labels;
   return { code: bytes, functions: new Uint8Array(Uint32Array.of(nothing, nothing, start, nothing, step, nothing).buffer) };

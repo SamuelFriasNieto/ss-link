@@ -40,7 +40,7 @@ export function runThumb(cpu: Cpu, start: number, maxSteps = 500, free: readonly
   };
   const compare = (a: number, b: number): number => {
     const result = (a - b) >>> 0;
-    [n, z, c, v] = [result >>> 31 === 1, result === 0, a >>> 0 >= b >>> 0, (((a ^ b) & (a ^ result)) >>> 31) === 1];
+    [n, z, c, v] = [result >>> 31 === 1, result === 0, a >>> 0 >= b >>> 0, ((a ^ b) & (a ^ result)) >>> 31 === 1];
     return result;
   };
   const holds = (condition: number): boolean => {
@@ -75,7 +75,8 @@ export function runThumb(cpu: Cpu, start: number, maxSteps = 500, free: readonly
       return after;
     };
     switch (w >> 12) {
-      case 0x0: { // lsls, lsrs rd, rs, #imm
+      case 0x0: {
+        // lsls, lsrs rd, rs, #imm
         if (w >> 11 === 0) {
           if (imm5) c = ((r[s] >>> (32 - imm5)) & 1) === 1;
           set(d, r[s] << imm5);
@@ -86,7 +87,8 @@ export function runThumb(cpu: Cpu, start: number, maxSteps = 500, free: readonly
         }
         break;
       }
-      case 0x1: { // adds, subs de tres
+      case 0x1: {
+        // adds, subs de tres
         if (w >> 11 !== 0b00011) throw unknown();
         const b = w & 0x400 ? m : r[m];
         if (w & 0x200) set(d, compare(r[s], b));
@@ -110,7 +112,7 @@ export function runThumb(cpu: Cpu, start: number, maxSteps = 500, free: readonly
       case 0x4:
         if (w & 0x800) r[hi] = cpu.load32(((pc + 4) & ~3) + imm8 * 4);
         else if (w >> 6 === 0b0100001010) compare(r[d], r[s]);
-        else if (w >> 6 === 0b0100001000) [n, z] = [((r[d] & r[s]) >>> 31) === 1, (r[d] & r[s]) === 0];
+        else if (w >> 6 === 0b0100001000) [n, z] = [(r[d] & r[s]) >>> 31 === 1, (r[d] & r[s]) === 0];
         else if (w >> 6 === 0b0100001100) set(d, r[d] | r[s]);
         else if (w >> 6 === 0b0100001101) set(d, Math.imul(r[d], r[s]));
         else if ((w & 0xff87) === 0x4780) next = call(r[(w >> 3) & 15], pc + 2);
@@ -119,7 +121,8 @@ export function runThumb(cpu: Cpu, start: number, maxSteps = 500, free: readonly
         else if ((w & 0xff00) === 0x4600 && w !== 0x46c0) r[(w & 7) | ((w >> 4) & 8)] = r[(w >> 3) & 15]; // mov, también con los registros altos
         else if (w !== 0x46c0) throw unknown();
         break;
-      case 0x5: { // con el desplazamiento en un registro
+      case 0x5: {
+        // con el desplazamiento en un registro
         const a = (r[s] + r[m]) >>> 0;
         const op = (w >> 9) & 7;
         if (op === 0) store(a, 4, r[d]);
@@ -172,7 +175,8 @@ export function runThumb(cpu: Cpu, start: number, maxSteps = 500, free: readonly
         if (w & 0x800) throw unknown();
         next = pc + 4 + ((w << 21) >> 21) * 2;
         break;
-      case 0xf: { // bl, en dos mitades
+      case 0xf: {
+        // bl, en dos mitades
         const low = cpu.load16(pc + 2);
         if (w & 0x800 || low >> 11 !== 0b11111) throw unknown();
         next = call((pc + 4 + (((w << 21) >> 21) << 12) + ((low & 0x7ff) << 1) + 1) >>> 0, pc + 4);
@@ -183,5 +187,6 @@ export function runThumb(cpu: Cpu, start: number, maxSteps = 500, free: readonly
     }
     pc = next;
   }
-  if (r[SP] !== entry.sp || entry.saved.some((value, i) => !free.includes(4 + i) && r[4 + i] !== value)) throw new Error('no ha dejado la pila o los registros como estaban');
+  if (r[SP] !== entry.sp || entry.saved.some((value, i) => !free.includes(4 + i) && r[4 + i] !== value))
+    throw new Error('no ha dejado la pila o los registros como estaban');
 }

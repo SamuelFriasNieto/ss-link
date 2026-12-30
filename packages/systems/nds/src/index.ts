@@ -4,7 +4,10 @@ import { soundPacing } from './sound-pacing';
 const HEADER_SIZE = 0x200;
 const GAME_CODE = /^[A-Z0-9]{4}$/;
 
-const ascii = (bytes: Uint8Array) => String.fromCharCode(...bytes).replace(/\0+$/, '').trim();
+const ascii = (bytes: Uint8Array) =>
+  String.fromCharCode(...bytes)
+    .replace(/\0+$/, '')
+    .trim();
 
 /** Cabecera de una ROM de DS: título en 0x00–0x0B y código del juego en 0x0C–0x0F. */
 async function readHeader(rom: RomReader): Promise<RomHeader | null> {

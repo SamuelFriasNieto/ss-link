@@ -8,6 +8,6 @@ const BY_LEVEL = new Set([4, 8, 9, 10, 11, 12, 13, 14, 22, 23]);
 
 export async function loadPrevious(rom: RomReader, path: string) {
   const file = (await romFiles(rom)).open(path);
-  const archive = file && await openNarc(file);
+  const archive = file && (await openNarc(file));
   return archive ? previousOf((species) => archive.file(species), MAX_SPECIES, BY_LEVEL) : null;
 }

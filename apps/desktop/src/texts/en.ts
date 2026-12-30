@@ -87,7 +87,8 @@ export const en: Texts = {
   },
   repair: {
     title: 'The game is stuck',
-    detail: "Your save is backed up before it's changed, and then the game opens again. If you'd rather not touch it, you can load a save state or open the game again.",
+    detail:
+      "Your save is backed up before it's changed, and then the game opens again. If you'd rather not touch it, you can load a save state or open the game again.",
     later: 'Not now',
     confirm: 'Recover save',
     working: 'Recovering…',

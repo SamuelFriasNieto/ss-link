@@ -26,10 +26,12 @@ export async function loadTrainers(rom: RomReader): Promise<Trainers | null> {
   const store = romStore(rom);
   const { data, teams: mons, count } = archives.trainers;
   const [teams, previous] = await Promise.all([
-    Promise.all(Array.from({ length: count }, async (_, i) => {
-      const [one, team] = await Promise.all([store.file(data, i), store.file(mons, i)]);
-      return one && team && parseTeam(one, team);
-    })),
+    Promise.all(
+      Array.from({ length: count }, async (_, i) => {
+        const [one, team] = await Promise.all([store.file(data, i), store.file(mons, i)]);
+        return one && team && parseTeam(one, team);
+      }),
+    ),
     previousOf((species) => store.file(archives.evolutions, species), MAX_SPECIES_GEN6, BY_LEVEL),
   ]);
   return previous && teams.some((team) => team !== null) ? { teams, previous } : null;

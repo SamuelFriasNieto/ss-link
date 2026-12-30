@@ -42,7 +42,10 @@ function channel() {
   const all: (SpriteRequest | NamesRequest)[] = []; // todas
   const listeners = new Set<(m: unknown) => void>();
   return {
-    ch: { post: (m: SpriteRequest | NamesRequest) => void (all.push(m), m.t === 'sprites' && asked.push(m)), on: (cb: (m: unknown) => void) => (listeners.add(cb), { dispose: () => void listeners.delete(cb) }) },
+    ch: {
+      post: (m: SpriteRequest | NamesRequest) => void (all.push(m), m.t === 'sprites' && asked.push(m)),
+      on: (cb: (m: unknown) => void) => (listeners.add(cb), { dispose: () => void listeners.delete(cb) }),
+    },
     asked,
     all,
     answer: (m: SpriteMsg | object) => act(() => listeners.forEach((cb) => cb(m))),
@@ -98,7 +101,16 @@ describe('un equipo', () => {
 
   test('con una ROM de la 5.ª, el objeto de uno de la 4.ª sigue siendo el suyo', () => {
     const { ch, answer } = channel();
-    render(<PartyList locale="es" mons={[{ ...gator, item: 137 }, { ...gator, nickname: 'Otro', generation: 5, item: 137 }]} channel={ch} />);
+    render(
+      <PartyList
+        locale="es"
+        mons={[
+          { ...gator, item: 137 },
+          { ...gator, nickname: 'Otro', generation: 5, item: 137 },
+        ]}
+        channel={ch}
+      />,
+    );
     answer({ t: 'names', moves: null, abilities: null, items: null, generation: 5 } as never);
     expect(within(cell('Gator')).getByText('Carta Hierba')).toBeTruthy();
     expect(within(cell('Otro')).getByText('Carta Inicial')).toBeTruthy();
@@ -171,7 +183,10 @@ describe('los tipos', () => {
   test('van en la fila, uno o dos, con su nombre y su color; también los de un amigo, con los de su forma', () => {
     render(<PartyList locale="es" mons={[gator, toWirePartyMon({ ...gator, species: 413, form: 1, nickname: 'Arena' })]} channel={quiet} />);
     expect(types('Gator')).toEqual([['Agua', 'type-tag type-water']]);
-    expect(types('Arena')).toEqual([['Bicho', 'type-tag type-bug'], ['Tierra', 'type-tag type-ground']]);
+    expect(types('Arena')).toEqual([
+      ['Bicho', 'type-tag type-bug'],
+      ['Tierra', 'type-tag type-ground'],
+    ]);
   });
 
   test('ni un huevo ni uno sin desvelar los dicen, ni salen si se han ocultado', () => {

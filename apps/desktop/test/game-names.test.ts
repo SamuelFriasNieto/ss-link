@@ -9,7 +9,9 @@ import { gameName, sessionName, texts, versionName } from '../src/texts';
 const engines = join(__dirname, '../../../packages/engines');
 const versions = readdirSync(engines).flatMap((engine) => {
   const dir = join(engines, engine, 'versions');
-  return readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => JSON.parse(readFileSync(join(dir, f), 'utf8')) as { id: string; label: string });
+  return readdirSync(dir)
+    .filter((f) => f.endsWith('.json'))
+    .map((f) => JSON.parse(readFileSync(join(dir, f), 'utf8')) as { id: string; label: string });
 });
 const games = plugins.engines.flatMap((e) => e.games);
 

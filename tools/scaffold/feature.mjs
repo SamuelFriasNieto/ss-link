@@ -5,7 +5,11 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ID = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
-const pascal = (id) => id.split('-').map((p) => p[0].toUpperCase() + p.slice(1)).join('');
+const pascal = (id) =>
+  id
+    .split('-')
+    .map((p) => p[0].toUpperCase() + p.slice(1))
+    .join('');
 const camel = (id) => pascal(id)[0].toLowerCase() + pascal(id).slice(1);
 
 function files(id, { desktop }) {
@@ -109,5 +113,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const id = process.argv[2];
   const root = fileURLToPath(new URL('../..', import.meta.url));
   for (const f of scaffoldFeature(root, id, { desktop: process.argv.includes('--desktop') })) console.log(f);
-  console.log('Registrada en apps/desktop/src/plugins.ts y renderer/features.ts (en la columna, justo antes de la sala). Ponle nombre en cada idioma en apps/desktop/src/texts (`features` y `panels`). Ejecuta "pnpm install" y luego "pnpm lint && pnpm typecheck && pnpm test".');
+  console.log(
+    'Registrada en apps/desktop/src/plugins.ts y renderer/features.ts (en la columna, justo antes de la sala). Ponle nombre en cada idioma en apps/desktop/src/texts (`features` y `panels`). Ejecuta "pnpm install" y luego "pnpm lint && pnpm typecheck && pnpm test".',
+  );
 }

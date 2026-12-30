@@ -93,7 +93,8 @@ export const es = {
   /** El juego se ha atascado al cargar la partida (ADR 0077). Entre medias va la explicación de su motor. */
   repair: {
     title: 'El juego se ha quedado atascado',
-    detail: 'Antes de cambiarla se guarda una copia de la partida, y después se vuelve a abrir el juego. Si prefieres no tocarla, puedes cargar un estado guardado o abrir otra vez el juego.',
+    detail:
+      'Antes de cambiarla se guarda una copia de la partida, y después se vuelve a abrir el juego. Si prefieres no tocarla, puedes cargar un estado guardado o abrir otra vez el juego.',
     later: 'Ahora no',
     confirm: 'Recuperar partida',
     working: 'Recuperando…',
@@ -135,7 +136,11 @@ export const es = {
     addAnother: 'Añadir otra ROM',
     removeSelected: 'Quitar la ROM seleccionada',
     remove: { title: '¿Quitar del selector?', detail: (path: string) => `${path} · Se conservarán el archivo y la partida.`, confirm: 'Quitar' },
-    unverified: { title: 'Versión no verificada', detail: (rom: string) => `${rom} · Algunas funciones podrían fallar con esta versión.`, confirm: 'Usar de todos modos' },
+    unverified: {
+      title: 'Versión no verificada',
+      detail: (rom: string) => `${rom} · Algunas funciones podrían fallar con esta versión.`,
+      confirm: 'Usar de todos modos',
+    },
     otherGame: {
       title: (game: string) => `Esta ROM es de ${game}`,
       detail: (rom: string, chosen: string) => `${rom} · Has elegido ${chosen}. ¿Quieres añadirla al juego correcto?`,
@@ -218,7 +223,16 @@ export const es = {
     systemLanguage: 'Como el sistema',
     languageNextTime: 'Los avisos del juego abierto cambiarán la próxima vez que abras un juego.',
     theme: 'Tema',
-    themes: { night: 'Noche', silver: 'Plata', coal: 'Carbón', forest: 'Bosque', grape: 'Uva', paper: 'Papel', sky: 'Cielo', 'high-contrast': 'Alto contraste' },
+    themes: {
+      night: 'Noche',
+      silver: 'Plata',
+      coal: 'Carbón',
+      forest: 'Bosque',
+      grape: 'Uva',
+      paper: 'Papel',
+      sky: 'Cielo',
+      'high-contrast': 'Alto contraste',
+    },
     column: 'Columna',
     showColumn: 'Mostrar la columna',
     hint: 'Cada panel sale cuando tiene algo que enseñar. Las preguntas de pareja salen aunque ocultes la sala.',

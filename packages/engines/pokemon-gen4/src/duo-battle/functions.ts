@@ -19,12 +19,28 @@ export const PRINTS = {
     { print: 'b570 b082 1c05 1c0c 1c16 .... .... .... .... 2800 d106 .... .... 2800 d102 b002 2000 bd70 2001 9000 2000', reads: 0 },
   ],
   sendDataServer: [
-    { print: 'b570 b082 1c05 1c0c 1c16 .... .... 2800 d004 .... .... b002 2000 bd70 2000 .... .... 2800 d102 b002 2000 bd70 .... .... 2801 d106 1c28 1c21 1c32 .... .... b002 bd70 2001 9000 9001', reads: 0 },
-    { print: 'b570 b082 1c05 1c0c 1c16 .... .... 2800 d004 .... .... b002 2000 bd70 2000 .... .... 2800 d106 .... .... 2800 d102 b002 2000 bd70 .... .... 2801 d106 1c28 1c21 1c32 .... .... b002 bd70 2001 9000 9001', reads: 0 },
+    {
+      print:
+        'b570 b082 1c05 1c0c 1c16 .... .... 2800 d004 .... .... b002 2000 bd70 2000 .... .... 2800 d102 b002 2000 bd70 .... .... 2801 d106 1c28 1c21 1c32 .... .... b002 bd70 2001 9000 9001',
+      reads: 0,
+    },
+    {
+      print:
+        'b570 b082 1c05 1c0c 1c16 .... .... 2800 d004 .... .... b002 2000 bd70 2000 .... .... 2800 d106 .... .... 2800 d102 b002 2000 bd70 .... .... 2801 d106 1c28 1c21 1c32 .... .... b002 bd70 2001 9000 9001',
+      reads: 0,
+    },
   ],
   sendHugeServer: [
-    { print: 'b570 b082 1c05 1c0c 1c16 .... .... 2800 d004 .... .... b002 2000 bd70 2000 .... .... 2800 d102 b002 2000 bd70 .... .... 2801 d106 1c28 1c21 1c32 .... .... b002 bd70 2001 9000 2000', reads: 0 },
-    { print: 'b570 b082 1c05 1c0c 1c16 .... .... 2800 d004 .... .... b002 2000 bd70 2000 .... .... 2800 d106 .... .... 2800 d102 b002 2000 bd70 .... .... 2801 d106 1c28 1c21 1c32 .... .... b002 bd70 2001 9000 2000', reads: 0 },
+    {
+      print:
+        'b570 b082 1c05 1c0c 1c16 .... .... 2800 d004 .... .... b002 2000 bd70 2000 .... .... 2800 d102 b002 2000 bd70 .... .... 2801 d106 1c28 1c21 1c32 .... .... b002 bd70 2001 9000 2000',
+      reads: 0,
+    },
+    {
+      print:
+        'b570 b082 1c05 1c0c 1c16 .... .... 2800 d004 .... .... b002 2000 bd70 2000 .... .... 2800 d106 .... .... 2800 d102 b002 2000 bd70 .... .... 2801 d106 1c28 1c21 1c32 .... .... b002 bd70 2001 9000 2000',
+      reads: 0,
+    },
   ],
   /** Qué número de jugador soy (`sub_0203769C`). */
   netId: [
@@ -162,18 +178,23 @@ const jump = (print: string, at: number, distance: number): Patch => ({ print, a
  * Donde no hay una función, son los siete sitios que miran el tipo del combate para dibujar esa pantalla. Se usa la primera
  * alternativa que aparece entera.
  */
-export const FRONTIER_CHECKS: readonly (readonly Patch[])[] = [[{
-  print: 'b508 .... .... 2180 1c02 420a d004 0189 4208 d101 2001 bd08 2000 bd08',
-  bytes: Uint8Array.of(0x00, 0x20, 0x70, 0x47), // movs r0, #0; bx lr
-}], [
-  jump('2180 4208 d005 0060 5a38 2831 d101 21aa e001', 4, 5), // el fondo
-  jump('2480 4220 d001 34d4 e000 24f2 2102 2005 0209', 4, 1), // sus colores
-  jump('2280 4210 d002 1c11 31d5 e009 9805 0081', 4, 2), // los de los movimientos al acelerar
-  jump('2180 4208 6e71 d005 9807 2240 68c0', 6, 5), // cuántos
-  jump('2180 4208 d001 21a9 e000 211c 2000', 4, 1), // sus baldosas
-  jump('2180 4208 6e68 d00b 1c21 2220', 6, 11), // y al pasar de unos colores a otros, y volver
-  jump('2180 4208 6e28 d00b 1c21 2220', 6, 11),
-]];
+export const FRONTIER_CHECKS: readonly (readonly Patch[])[] = [
+  [
+    {
+      print: 'b508 .... .... 2180 1c02 420a d004 0189 4208 d101 2001 bd08 2000 bd08',
+      bytes: Uint8Array.of(0x00, 0x20, 0x70, 0x47), // movs r0, #0; bx lr
+    },
+  ],
+  [
+    jump('2180 4208 d005 0060 5a38 2831 d101 21aa e001', 4, 5), // el fondo
+    jump('2480 4220 d001 34d4 e000 24f2 2102 2005 0209', 4, 1), // sus colores
+    jump('2280 4210 d002 1c11 31d5 e009 9805 0081', 4, 2), // los de los movimientos al acelerar
+    jump('2180 4208 6e71 d005 9807 2240 68c0', 6, 5), // cuántos
+    jump('2180 4208 d001 21a9 e000 211c 2000', 4, 1), // sus baldosas
+    jump('2180 4208 6e68 d00b 1c21 2220', 6, 11), // y al pasar de unos colores a otros, y volver
+    jump('2180 4208 6e28 d00b 1c21 2220', 6, 11),
+  ],
+];
 
 export type BattleFunction = keyof typeof PRINTS;
 export const FUNCTIONS = Object.keys(PRINTS) as BattleFunction[];
@@ -221,7 +242,12 @@ export function findBattleCode(view: MemoryView): BattleCode | { missing: string
 }
 
 /** Esas direcciones en palabras, para dejarlas junto a nuestro código dentro del juego. */
-export const packCode = (code: BattleCode): number[] => [...FUNCTIONS.map((name) => code.fn[name]), code.encounterTaskAt, code.commandsPointer, code.syncPointer];
+export const packCode = (code: BattleCode): number[] => [
+  ...FUNCTIONS.map((name) => code.fn[name]),
+  code.encounterTaskAt,
+  code.commandsPointer,
+  code.syncPointer,
+];
 export const PACKED_WORDS = FUNCTIONS.length + 3;
 
 /**
@@ -232,9 +258,9 @@ export function unpackCode(words: readonly number[], view: MemoryView, replaced:
   if (words.length !== PACKED_WORDS) return null;
   // Los estados del ADR 0038 guardaban los tres punteros justo antes del espacio ahora ocupado
   // por las huellas nuevas. Estas funciones siguen intactas y se pueden localizar en ese mismo estado.
-  if (words.slice(-3).every(word => word === 0)) {
+  if (words.slice(-3).every((word) => word === 0)) {
     const finder = new CodeFinder(view);
-    const extra = [PRINTS.createTrainerMon, PRINTS.initMoves, PRINTS.levelExp].map(print => findAlternative<number>(finder, print)?.at ?? 0);
+    const extra = [PRINTS.createTrainerMon, PRINTS.initMoves, PRINTS.levelExp].map((print) => findAlternative<number>(finder, print)?.at ?? 0);
     if (extra.includes(0)) return null;
     words = [...words.slice(0, -6), ...extra, ...words.slice(-6, -3)];
   }
@@ -284,15 +310,17 @@ export interface WildCode {
 export function findWildCode(view: MemoryView, part: number): WildCode | null {
   const code = new CodeFinder(view);
   const prints = wildPrints(part);
-  const [wildTask, walk, createMon, roamers] = (['wildTask', 'walkEncounter', 'createMon', 'roamers'] as const)
-    .map(name => findAlternative<number>(code, prints[name]));
+  const [wildTask, walk, createMon, roamers] = (['wildTask', 'walkEncounter', 'createMon', 'roamers'] as const).map((name) =>
+    findAlternative<number>(code, prints[name]),
+  );
   if (!wildTask || !walk || !createMon || !roamers || code.pointerAt(walk.at + walk.reads) !== (wildTask.at | 1)) return null;
   const fn = { wildTask: wildTask.at, walkEncounter: walk.at, createMon: createMon.at, roamers: roamers.at };
   return { fn, wildTaskAt: code.literalAt(walk.at + walk.reads)! };
 }
 
 /** Las direcciones de los salvajes en palabras, para dejarlas junto a las otras. Sin ellas, ceros. */
-export const packWild = (wild: WildCode | null): number[] => (wild ? [wild.fn.wildTask, wild.fn.walkEncounter, wild.fn.createMon, wild.fn.roamers, wild.wildTaskAt] : [0, 0, 0, 0, 0]);
+export const packWild = (wild: WildCode | null): number[] =>
+  wild ? [wild.fn.wildTask, wild.fn.walkEncounter, wild.fn.createMon, wild.fn.roamers, wild.wildTaskAt] : [0, 0, 0, 0, 0];
 export const WILD_WORDS = 5;
 
 /**

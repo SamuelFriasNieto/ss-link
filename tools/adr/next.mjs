@@ -14,7 +14,12 @@ const slug = (title) =>
 /** Ruta (relativa a `root`, con `/`) del siguiente ADR para `title`. */
 export function nextAdrPath(root, title) {
   const dir = join(root, 'docs', 'adr');
-  const numbers = existsSync(dir) ? readdirSync(dir).map((f) => /^(\d{4})-/.exec(f)?.[1]).filter(Boolean).map(Number) : [];
+  const numbers = existsSync(dir)
+    ? readdirSync(dir)
+        .map((f) => /^(\d{4})-/.exec(f)?.[1])
+        .filter(Boolean)
+        .map(Number)
+    : [];
   const next = Math.max(0, ...numbers) + 1;
   return `docs/adr/${String(next).padStart(4, '0')}-${slug(title)}.md`;
 }

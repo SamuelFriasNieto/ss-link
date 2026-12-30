@@ -50,7 +50,10 @@ describe('debugInfo', () => {
   });
 
   test('si el equipo no puede con la resolución pedida, lo dice', () => {
-    expect(debugInfo({ ...nothing, session: { ...game, resolution: { wanted: 2, shown: 1 } } })).toContainEqual(['Resolución', '1× (este equipo no puede con 2×)']);
+    expect(debugInfo({ ...nothing, session: { ...game, resolution: { wanted: 2, shown: 1 } } })).toContainEqual([
+      'Resolución',
+      '1× (este equipo no puede con 2×)',
+    ]);
   });
 
   test('con una consola que no la puede subir, la resolución es siempre 1×', () => {

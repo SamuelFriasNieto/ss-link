@@ -104,7 +104,10 @@ export function wildEncounters(ctx: SessionContext, rom: RomReader, version: Ver
       const active = flagIn(view, version, program.outbreaks.flag) === true && today !== undefined && version.outbreaks[today]?.[0] === map;
       return {
         period,
-        groups: [...(active ? groups.map((g) => (g.method === 'grass' ? withSwarm(g, swarm) : g)) : groups), { method: 'grass', variant: 'swarm', active, mons: [swarm] }],
+        groups: [
+          ...(active ? groups.map((g) => (g.method === 'grass' ? withSwarm(g, swarm) : g)) : groups),
+          { method: 'grass', variant: 'swarm', active, mons: [swarm] },
+        ],
       };
     },
     all: () =>

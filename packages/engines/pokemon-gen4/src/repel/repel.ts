@@ -10,8 +10,18 @@ import { SINNOH } from '../wild/sinnoh-table';
  * andar. `same`: dónde están los niveles, que dicen de qué mapa es la tabla (el juego puede cambiarle las especies).
  */
 const SHAPES = {
-  johto: { size: ENCOUNTERS.size, rates: [TABLE.landRate, TABLE.surfRate], width: 1, same: levelsAt(ENCOUNTERS.levels, 12, 1).concat(levelsAt(TABLE.surf, 5, 4), levelsAt(TABLE.surf + 1, 5, 4)) },
-  sinnoh: { size: SINNOH.size, rates: [SINNOH.landRate, SINNOH.surf], width: 4, same: levelsAt(SINNOH.land, 12, 8).concat(levelsAt(SINNOH.surf + 4, 5, 8), levelsAt(SINNOH.surf + 5, 5, 8)) },
+  johto: {
+    size: ENCOUNTERS.size,
+    rates: [TABLE.landRate, TABLE.surfRate],
+    width: 1,
+    same: levelsAt(ENCOUNTERS.levels, 12, 1).concat(levelsAt(TABLE.surf, 5, 4), levelsAt(TABLE.surf + 1, 5, 4)),
+  },
+  sinnoh: {
+    size: SINNOH.size,
+    rates: [SINNOH.landRate, SINNOH.surf],
+    width: 4,
+    same: levelsAt(SINNOH.land, 12, 8).concat(levelsAt(SINNOH.surf + 4, 5, 8), levelsAt(SINNOH.surf + 5, 5, 8)),
+  },
 } as const;
 
 function levelsAt(from: number, count: number, step: number): number[] {

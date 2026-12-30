@@ -13,7 +13,9 @@ export interface WildDex {
  * aún no los hay. `extras` es lo que tiene el juego de lo que hay que pedir, y `at`, la casilla del jugador, solo si hay casillas
  * que decir. Los grupos van todos: callar los que no se han pedido es cosa de la interfaz.
  */
-export type WildMsg = (WildHere & { place: string | null; dex: WildDex | null; search?: true; extras?: readonly WildExtra[]; at?: { x: number; y: number } }) | { reason: string };
+export type WildMsg =
+  | (WildHere & { place: string | null; dex: WildDex | null; search?: true; extras?: readonly WildExtra[]; at?: { x: number; y: number } })
+  | { reason: string };
 
 /** Los salvajes de un mapa, con el nombre de su sitio (null si no se sabe). */
 export type NamedArea = Omit<WildArea, 'mapId'> & { place: string | null };

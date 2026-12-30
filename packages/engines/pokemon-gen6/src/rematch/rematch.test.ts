@@ -32,7 +32,14 @@ class FakeRematch extends FakeMap {
       this.put(BATTLE, new Uint8Array(0x300));
       this.startEvent(BATTLE);
       this.w32(BATTLE + 4, parent);
-      this.fought.push({ rule: this.bytes(data, 1)[0], trainer: this.r16(data + 4), other: this.r16(data + 6), flags: this.r32(data + 8), scene: [...this.bytes(data + 0x0c, 2)], parent });
+      this.fought.push({
+        rule: this.bytes(data, 1)[0],
+        trainer: this.r16(data + 4),
+        other: this.r16(data + 6),
+        flags: this.r32(data + 8),
+        scene: [...this.bytes(data + 0x0c, 2)],
+        parent,
+      });
       return BATTLE;
     });
   }
@@ -48,7 +55,11 @@ let rules: Record<number, number | null | undefined>;
 
 const make = () => {
   const deps = { memory: game.memory, region: 'main', version: loadVersions()[0], texts: texts.es };
-  return new GameRematch(deps, { end: () => BLOCK, field: () => (typeof started(deps) === 'number' ? readField(deps) : null), rule: (trainer) => rules[trainer] });
+  return new GameRematch(deps, {
+    end: () => BLOCK,
+    field: () => (typeof started(deps) === 'number' ? readField(deps) : null),
+    rule: (trainer) => rules[trainer],
+  });
 };
 /** Fotogramas del juego y de la app. `every`: acelerado, la app solo ve uno de cada tantos. */
 const run = (frames: number, { on = true, every = 1 } = {}) => {
@@ -225,7 +236,10 @@ test('la pareja, con su regla, y el líder, con su escena', () => {
   talk(2, false);
   rematch.answer(true);
   run(3);
-  expect(game.fought).toMatchObject([{ rule: 1, trainer: PAIR, scene: [0, 0] }, { rule: 0, trainer: VIOLA, scene: [48, 48] }]);
+  expect(game.fought).toMatchObject([
+    { rule: 1, trainer: PAIR, scene: [0, 0] },
+    { rule: 0, trainer: VIOLA, scene: [48, 48] },
+  ]);
 });
 
 test('acelerado, viendo uno de cada cinco fotogramas, no se escapa ninguna', () => {

@@ -5,7 +5,19 @@
 // un combate con cada uno de esos líderes, por su número de entrenador.
 // En X e Y (`xy.ts`), con una copia del archivo main de la partida fija, los mismos casos y otro: guardar.
 import { JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
-import { CapabilityRegistry, type CoreEvents, EventBus, identifyRom, isUnavailable, MEMORY, PortRegistry, ROM, systemFor, type VideoFrame, romBytes } from '@ss-link/core';
+import {
+  CapabilityRegistry,
+  type CoreEvents,
+  EventBus,
+  identifyRom,
+  isUnavailable,
+  MEMORY,
+  PortRegistry,
+  ROM,
+  systemFor,
+  type VideoFrame,
+  romBytes,
+} from '@ss-link/core';
 import { BATTLE, DUO_BATTLE, PARTY, REMATCH, type RematchAsk } from '@ss-link/family-pokemon';
 import { n3dsSystem } from '@ss-link/system-3ds';
 import { ndsSystem } from '@ss-link/system-nds';
@@ -35,7 +47,9 @@ const cases = option('--casos')?.split(',') ?? (wantedLeaders ? [] : CASES);
 const shotsDir = option('--capturas');
 const [romPath, savPath] = args.filter((a) => a !== WHERE_ONLY).map((a) => resolve(from, a));
 if (!savPath || cases.some((c) => !CASES_XY.includes(c))) {
-  console.error(`Uso: pnpm --filter @ss-link/tools rematch -- <rom> <copia.sav> [--casos ${CASES_XY.join(',')}] [--lideres todos|<n>,…] [--capturas <carpeta>]`);
+  console.error(
+    `Uso: pnpm --filter @ss-link/tools rematch -- <rom> <copia.sav> [--casos ${CASES_XY.join(',')}] [--lideres todos|<n>,…] [--capturas <carpeta>]`,
+  );
   process.exit(1);
 }
 
@@ -283,7 +297,10 @@ async function main() {
     }
   }
 
-  const wanted = wantedLeaders === undefined ? [] : (await test.leaders(reader)).filter((l) => wantedLeaders === 'todos' || wantedLeaders.split(',').includes(String(l.trainer)));
+  const wanted =
+    wantedLeaders === undefined
+      ? []
+      : (await test.leaders(reader)).filter((l) => wantedLeaders === 'todos' || wantedLeaders.split(',').includes(String(l.trainer)));
   if (wantedLeaders !== undefined && !wanted.length) throw new Error('Ese juego no tiene esos líderes');
   for (const leader of wanted) {
     now = `líder ${leader.trainer}`;
@@ -303,4 +320,7 @@ async function main() {
   return failed ? 1 : 0;
 }
 
-main().then((code) => process.exit(code), (err) => process.exit(exitCode(err)));
+main().then(
+  (code) => process.exit(code),
+  (err) => process.exit(exitCode(err)),
+);

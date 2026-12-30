@@ -14,7 +14,11 @@ const here = fileURLToPath(new URL('.', import.meta.url));
 /** De qué versión publicada parte este código, o null (sin git o sin etiquetas). */
 function describe() {
   try {
-    return execFileSync('git', ['describe', '--tags', '--long', '--dirty', '--match', 'v*'], { cwd: here, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    return execFileSync('git', ['describe', '--tags', '--long', '--dirty', '--match', 'v*'], {
+      cwd: here,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    });
   } catch {
     return null;
   }
@@ -38,7 +42,12 @@ export async function buildApp({ outDir = join(here, 'dist'), product = null } =
     minifySyntax: release,
     logLevel: 'warning',
     absWorkingDir: here,
-    define: { __PRODUCT__: JSON.stringify(product), __POSTHOG_KEY__: JSON.stringify(posthogKey), __DEV_VERSION__: JSON.stringify(release ? null : devVersion(describe())), ...(release && { 'process.env.NODE_ENV': '"production"' }) },
+    define: {
+      __PRODUCT__: JSON.stringify(product),
+      __POSTHOG_KEY__: JSON.stringify(posthogKey),
+      __DEV_VERSION__: JSON.stringify(release ? null : devVersion(describe())),
+      ...(release && { 'process.env.NODE_ENV': '"production"' }),
+    },
   };
   const node = { ...common, platform: 'node', format: 'cjs' };
   const out = (name) => join(outDir, name);

@@ -31,9 +31,12 @@ export function lastHalf(sram: Uint8Array, cartridge: Cartridge): number | null 
   const dv = new DataView(sram.buffer, sram.byteOffset, sram.byteLength);
   const count = (at: number, offset: number | undefined) => (offset === undefined ? 0 : dv.getUint32(at + cartridgeSize - footer.size + offset, true));
   // El CRC, solo de las que hagan falta: si la última cuadra, no se mira la otra.
-  return halves.filter((at) => at + cartridgeSize <= sram.length)
-    .sort((a, b) => count(b, footer.count) - count(a, footer.count) || count(b, footer.partCount) - count(a, footer.partCount))
-    .find((at) => halfIsValid(sram, at, cartridge)) ?? null;
+  return (
+    halves
+      .filter((at) => at + cartridgeSize <= sram.length)
+      .sort((a, b) => count(b, footer.count) - count(a, footer.count) || count(b, footer.partCount) - count(a, footer.partCount))
+      .find((at) => halfIsValid(sram, at, cartridge)) ?? null
+  );
 }
 
 /** El último guardado entero, con las mismas posiciones que el bloque de la partida (que aquí está en 0), o null si no hay. */

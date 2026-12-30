@@ -75,7 +75,13 @@ function trainerName({ battleLayout }: BattleData, view: MemoryView, root: numbe
  * resto (el hueco en el campo, el nombre) se deja sin saber, sin tirar el combate. `before`: tu bando en la lectura
  * anterior, para el Pokémon que el juego tenga a medio descifrar. Solo el tuyo: los iguales de un rival comparten PID.
  */
-export function readBattle(data: BattleData, view: MemoryView, root: number, playerPids: ReadonlySet<number>, before: readonly PartyMon[] = []): BattleSides | null {
+export function readBattle(
+  data: BattleData,
+  view: MemoryView,
+  root: number,
+  playerPids: ReadonlySet<number>,
+  before: readonly PartyMon[] = [],
+): BattleSides | null {
   const { battleLayout, battleContext, battlerData } = data;
   const type = view.u32(root + battleLayout.type) ?? 0;
   // Con `MULTI` cada combatiente tiene su equipo: el 0 y el 2 son tu lado (tú y tu pareja o un acompañante), y el 3, otro

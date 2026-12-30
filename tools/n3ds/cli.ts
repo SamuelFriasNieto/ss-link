@@ -8,8 +8,34 @@
 // La partida: en el mapa, y donde no haya nadie ni nada delante (se pulsa A de más).
 // Las capturas llevan dibujos del juego: no las subas al repositorio.
 import { isUnavailable, SAVE_REPAIR, type VideoFrame } from '@ss-link/core';
-import { abilityName, GAME_TEXT, LEARNSETS, MAP_ITEMS, POKEDEX, lookOf, moveName, type NameKind, speciesName, SPRITES, WILD_ENCOUNTERS } from '@ss-link/family-pokemon';
-import { ArmFinder, assemble, callTo, CodeHooks, controlMemory, fingerprint, type GameCall, GameCaller, type Hooks, loadedModules, moduleSegment, OwnMemory, programTails } from '@ss-link/system-3ds';
+import {
+  abilityName,
+  GAME_TEXT,
+  LEARNSETS,
+  MAP_ITEMS,
+  POKEDEX,
+  lookOf,
+  moveName,
+  type NameKind,
+  speciesName,
+  SPRITES,
+  WILD_ENCOUNTERS,
+} from '@ss-link/family-pokemon';
+import {
+  ArmFinder,
+  assemble,
+  callTo,
+  CodeHooks,
+  controlMemory,
+  fingerprint,
+  type GameCall,
+  GameCaller,
+  type Hooks,
+  loadedModules,
+  moduleSegment,
+  OwnMemory,
+  programTails,
+} from '@ss-link/system-3ds';
 import { execFile } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -20,7 +46,10 @@ import { findSprite } from '../sprites/compare';
 import { closeGame, type Game3ds, play } from './play';
 
 const from = process.env.INIT_CWD ?? process.cwd();
-const [romPath, savPath, outDir] = process.argv.slice(2).filter((a) => !a.startsWith('--')).map((a) => resolve(from, a));
+const [romPath, savPath, outDir] = process.argv
+  .slice(2)
+  .filter((a) => !a.startsWith('--'))
+  .map((a) => resolve(from, a));
 if (!outDir) {
   console.error('Uso: pnpm --filter @ss-link/tools n3ds -- <rom> <copia del archivo main> <carpeta-salida>');
   process.exit(1);
@@ -72,7 +101,9 @@ function check(ok: boolean, what: string): void {
 }
 
 function part({ rgba, width }: VideoFrame, area: typeof TEAM) {
-  const rows = Array.from({ length: area.height }, (_, y) => rgba.subarray(((area.y + y) * width + area.x) * 4, ((area.y + y) * width + area.x + area.width) * 4));
+  const rows = Array.from({ length: area.height }, (_, y) =>
+    rgba.subarray(((area.y + y) * width + area.x) * 4, ((area.y + y) * width + area.x + area.width) * 4),
+  );
   const out = new Uint8ClampedArray(area.width * area.height * 4);
   rows.forEach((row, y) => out.set(row, y * area.width * 4));
   return { rgba: out, width: area.width, height: area.height };
@@ -201,7 +232,12 @@ async function calling({ emu, rom, run }: Game3ds): Promise<void> {
   check((await ask({ func: SUM.at, args: [1, 2], onlyIf: { address: SUM.at, value: 1 } })) === 0, 'si no se cumple la condición, no la llama');
   check(await ready(), `la consola da ${OWN.size / 1024} KB solo nuestros`);
   const code = OWN.at + 0x100;
-  emu.writeCode('main', [{ address: code, bytes: assemble('add r0, r0, r1\nadd r0, r0, r2\nadd r0, r0, r3\nldr r1, [sp]\nadd r0, r0, r1\nldr r1, [sp, #12]\nadd r0, r0, r1\nbx lr', code).bytes }]);
+  emu.writeCode('main', [
+    {
+      address: code,
+      bytes: assemble('add r0, r0, r1\nadd r0, r0, r2\nadd r0, r0, r3\nldr r1, [sp]\nadd r0, r0, r1\nldr r1, [sp, #12]\nadd r0, r0, r1\nbx lr', code).bytes,
+    },
+  ]);
   const mine = () => ask({ func: code, args: [1, 10, 100, 1000, 10000, 0, 0, 100000] });
   check((await mine()) === 111111, 'el juego ejecuta código nuestro en ella, con ocho datos');
   const full = emu.saveState();
@@ -234,7 +270,13 @@ async function main(): Promise<void> {
   for (const m of team) {
     const own = m.moves.filter((move) => move.id > 0).map((move) => moves?.[move.id]);
     const ability = abilities?.[m.ability];
-    check(own.length > 0 && own.every(Boolean) && !!ability, `${m.nickname}: ${own.join(', ')} · ${ability} (la app: ${m.moves.map((move) => moveName(move.id)).filter(Boolean).join(', ')} · ${abilityName(m.ability)})`);
+    check(
+      own.length > 0 && own.every(Boolean) && !!ability,
+      `${m.nickname}: ${own.join(', ')} · ${ability} (la app: ${m.moves
+        .map((move) => moveName(move.id))
+        .filter(Boolean)
+        .join(', ')} · ${abilityName(m.ability)})`,
+    );
   }
   const place = start && (await text.place?.(start.mapId));
   check(!!place, `sitio: ${where(start)} → «${place}»`);
@@ -248,7 +290,10 @@ async function main(): Promise<void> {
   await new Promise((r) => setTimeout(r, 500));
   const around = wild.here();
   const groups = isUnavailable(around) ? [] : around.groups;
-  check(groups.length > 0 && isDeepStrictEqual(groups, areas.find((a) => a.mapId === start?.mapId)?.groups), `aquí: ${groups.map((g) => `${g.method}, ${g.mons.map((m) => `${speciesName(m.species)} ${m.chance} %`).join(', ')}`).join(' · ')}`);
+  check(
+    groups.length > 0 && isDeepStrictEqual(groups, areas.find((a) => a.mapId === start?.mapId)?.groups),
+    `aquí: ${groups.map((g) => `${g.method}, ${g.mons.map((m) => `${speciesName(m.species)} ${m.chance} %`).join(', ')}`).join(' · ')}`,
+  );
 
   const trash = game.emu.read('main', trashLists)?.bytes(trashLists.address, trashLists.length);
   const wrong = trash && trashLists.different(trash);
@@ -259,7 +304,10 @@ async function main(): Promise<void> {
   reader.here(); // se empiezan a leer
   await new Promise((r) => setTimeout(r, 2000));
   const [items, itemNames] = [reader.here(), await text.names('item')];
-  check(!isUnavailable(items), describeItems(items, (n) => itemNames?.[n]));
+  check(
+    !isUnavailable(items),
+    describeItems(items, (n) => itemNames?.[n]),
+  );
 
   const dex = game.cap.get(POKEDEX);
   if (isUnavailable(dex)) throw new Error(dex.reason);
@@ -279,13 +327,19 @@ async function main(): Promise<void> {
   if (isUnavailable(sprites)) throw new Error(sprites.reason);
   const looks = Array.from({ length: SPECIES * FORMS }, (_, i) => ({ species: Math.floor(i / FORMS) + 1, form: i % FORMS, egg: false }));
   const missing = (await Promise.all(looks.map((look) => sprites.icon(look)))).flatMap((icon, i) => (icon ? [] : [`${looks[i].species}-${looks[i].form}`]));
-  check(!missing.length && !!(await sprites.icon({ species: 1, form: 0, egg: true })), `iconos de ${SPECIES} especies con sus formas, y el huevo${missing.length ? `: faltan ${missing.slice(0, 20).join(', ')}` : ''}`);
+  check(
+    !missing.length && !!(await sprites.icon({ species: 1, form: 0, egg: true })),
+    `iconos de ${SPECIES} especies con sus formas, y el huevo${missing.length ? `: faltan ${missing.slice(0, 20).join(', ')}` : ''}`,
+  );
 
   const state = game.emu.saveState();
   await game.run(120);
   check(!!state && game.emu.loadState(state), 'volver a un estado');
   await game.run(200);
-  check(where(game.position()) === where(start) && game.party().length === team.length, `tras volver: ${where(game.position())}, ${game.party().length} en el equipo`);
+  check(
+    where(game.position()) === where(start) && game.party().length === team.length,
+    `tras volver: ${where(game.position())}, ${game.party().length} en el equipo`,
+  );
   await writing(game);
   await hooking(game);
   await calling(game);
@@ -323,7 +377,12 @@ async function again(name: string, saved: Uint8Array, mode: string): Promise<voi
   const { failed, stdout, stderr } = await new Promise<{ failed: boolean; stdout: string; stderr: string }>((done) =>
     execFile(process.execPath, args, { encoding: 'utf8' }, (err, stdout, stderr) => done({ failed: !!err, stdout, stderr })),
   );
-  console.log(stdout.split(/\r?\n/).filter((line) => /^(bien|MAL )/.test(line)).join('\n'));
+  console.log(
+    stdout
+      .split(/\r?\n/)
+      .filter((line) => /^(bien|MAL )/.test(line))
+      .join('\n'),
+  );
   if (failed) check(false, `seguir con la partida ${name}: ${stderr.trim()}`);
 }
 
@@ -332,7 +391,13 @@ async function goOut(): Promise<void> {
   const game = await play(romPath, readFileSync(savPath), outDir);
   const inside = game.position();
   game.shot('reparada');
-  check(inside?.mapId === brokenStreet.building && game.party().length > 0, `la reparada sigue dentro de un edificio: ${where(inside)}, con ${game.party().map((m) => speciesName(m.species)).join(', ')}`);
+  check(
+    inside?.mapId === brokenStreet.building && game.party().length > 0,
+    `la reparada sigue dentro de un edificio: ${where(inside)}, con ${game
+      .party()
+      .map((m) => speciesName(m.species))
+      .join(', ')}`,
+  );
   for (let i = 0; i < 8 && game.position()?.mapId !== brokenStreet.map; i++) await game.press('DOWN', 60);
   await game.run(200);
   game.shot('calle');
@@ -344,7 +409,13 @@ async function goOut(): Promise<void> {
 async function goOn(expected: string): Promise<void> {
   const game = await play(romPath, readFileSync(savPath), outDir);
   game.shot('otra-vez');
-  check(where(game.position()) === expected && game.party().length > 0, `con lo guardado sigue en ${where(game.position())}, con ${game.party().map((m) => speciesName(m.species)).join(', ')}`);
+  check(
+    where(game.position()) === expected && game.party().length > 0,
+    `con lo guardado sigue en ${where(game.position())}, con ${game
+      .party()
+      .map((m) => speciesName(m.species))
+      .join(', ')}`,
+  );
   closeGame();
 }
 

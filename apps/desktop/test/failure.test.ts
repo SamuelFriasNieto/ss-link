@@ -12,7 +12,12 @@ test('de un error envuelto en un texto para el jugador cuenta el de dentro, que 
 });
 
 test('sin un Error, el mensaje es lo que se escribió', () => {
-  expect(toFailure(['No se puede poner el filtro:', 'no hay WebGL'])).toEqual({ context: '', type: 'Error', message: 'No se puede poner el filtro: no hay WebGL', stack: '' });
+  expect(toFailure(['No se puede poner el filtro:', 'no hay WebGL'])).toEqual({
+    context: '',
+    type: 'Error',
+    message: 'No se puede poner el filtro: no hay WebGL',
+    stack: '',
+  });
 });
 
 test('un valor que no se puede escribir no rompe nada', () => {

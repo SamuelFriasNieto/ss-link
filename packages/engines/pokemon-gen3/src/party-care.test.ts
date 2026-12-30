@@ -7,7 +7,8 @@ import { sessionOf } from './test/fake-game';
 import { FakeMap } from './test/fake-map';
 
 const SCRATCH = 10;
-const mon = (change: Partial<PartyMon> = {}) => partyMon({ pid: 0x1234, species: 255, nickname: 'TORCHIC', level: 5, hp: 20, maxHp: 20, ability: 66, moves: [{ id: SCRATCH, pp: 35 }], ...change });
+const mon = (change: Partial<PartyMon> = {}) =>
+  partyMon({ pid: 0x1234, species: 255, nickname: 'TORCHIC', level: 5, hp: 20, maxHp: 20, ability: 66, moves: [{ id: SCRATCH, pp: 35 }], ...change });
 const poisoned = () => {
   const raw = encodePartyPk3(mon());
   raw[0x50] = 8;

@@ -192,7 +192,13 @@ export function findSites({ base, code }: Overlay): ExpCode | null {
 
 /** El código para esta versión, colocado en `base` (múltiplo de 4). */
 export function buildHooks({ sites, levelExp, getData }: ExpCode, base: number): Hooks {
-  const { bytes, labels } = assemble(SOURCE, base + CODE_AT, { factor: base + DATA_AT, cap: base + DATA_AT + 4, form: MON.form, levelExp: levelExp | 1, getData: getData | 1 });
+  const { bytes, labels } = assemble(SOURCE, base + CODE_AT, {
+    factor: base + DATA_AT,
+    cap: base + DATA_AT + 4,
+    form: MON.form,
+    levelExp: levelExp | 1,
+    getData: getData | 1,
+  });
   if (CODE_AT + bytes.length > BLOCK_SIZE) throw new Error(`El código de la experiencia no cabe en su sitio: ocupa ${CODE_AT + bytes.length} bytes`);
   const block = new Uint8Array(BLOCK_SIZE);
   new DataView(block.buffer).setUint32(0, MARK, true);

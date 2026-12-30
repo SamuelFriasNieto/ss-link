@@ -10,8 +10,24 @@ const DATA = { category: 2, power: 3, type: 4, accuracy: 5, pp: 6 };
 const CATEGORIES = ['physical', 'special', 'status'] as const;
 /** En el orden de los números del juego. */
 const TYPES: readonly MoveType[] = [
-  'normal', 'fighting', 'flying', 'poison', 'ground', 'rock', 'bug', 'ghost', 'steel', 'unknown',
-  'fire', 'water', 'grass', 'electric', 'psychic', 'ice', 'dragon', 'dark',
+  'normal',
+  'fighting',
+  'flying',
+  'poison',
+  'ground',
+  'rock',
+  'bug',
+  'ghost',
+  'steel',
+  'unknown',
+  'fire',
+  'water',
+  'grass',
+  'electric',
+  'psychic',
+  'ice',
+  'dragon',
+  'dark',
 ];
 
 /** Las formas con lista propia van detrás de todas las especies, seguidas: el archivo de la primera, y cuántas son. */

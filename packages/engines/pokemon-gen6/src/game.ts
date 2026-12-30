@@ -28,13 +28,34 @@ export const program = {
   fieldModule: 'DllField',
   /** DllBattle, equipos en orden de campo y por hueco original (ADR 0024). */
   battle: {
-    module: 'DllBattle', context: 0x472c, owner: 0x70, header: 0x18, setup: 8,
-    field: 0x74, group: 0x1c, count: 0x18, slots: 0xf4, perSide: 0x30,
-    trainer: 0x70, name: 0x28, string: 4, nameLength: 32,
-    active: [1, 2, 3, 3, 5], horde: 4,
+    module: 'DllBattle',
+    context: 0x472c,
+    owner: 0x70,
+    header: 0x18,
+    setup: 8,
+    field: 0x74,
+    group: 0x1c,
+    count: 0x18,
+    slots: 0xf4,
+    perSide: 0x30,
+    trainer: 0x70,
+    name: 0x28,
+    string: 4,
+    nameLength: 32,
+    active: [1, 2, 3, 3, 5],
+    horde: 4,
     mon: {
-      size: 0x154, species: 0x0c, maxHp: 0x0e, hp: 0x10, item: 0x12, level: 0x18,
-      stats: 0xf6, moves: 0x116, stride: 0x0e, ability: 0x14e, form: 0x153,
+      size: 0x154,
+      species: 0x0c,
+      maxHp: 0x0e,
+      hp: 0x10,
+      item: 0x12,
+      level: 0x18,
+      stats: 0xf6,
+      moves: 0x116,
+      stride: 0x0e,
+      ability: 0x14e,
+      form: 0x153,
     },
   },
   /** Las que solo están antes de entrar en la partida. */
@@ -154,7 +175,13 @@ export const program = {
     /** La marca de vencido de cada entrenador es esta más su número. */
     trainerFlag: 1740,
     /** En `bag`: los bolsillos. Cada hueco, el objeto y cuántos, de 16 bits. */
-    pockets: { items: { at: 0, slots: 400 }, key: { at: 0x640, slots: 96 }, machines: { at: 0x7c0, slots: 106 }, medicine: { at: 0x968, slots: 64 }, berries: { at: 0xa68, slots: 72 } },
+    pockets: {
+      items: { at: 0, slots: 400 },
+      key: { at: 0x640, slots: 96 },
+      machines: { at: 0x7c0, slots: 106 },
+      medicine: { at: 0x968, slots: 64 },
+      berries: { at: 0xa68, slots: 72 },
+    },
   },
   /** En los datos de la partida, los pasos que le quedan al Repelente. */
   repel: 0x15fae,
@@ -187,7 +214,17 @@ export const saveFile = {
   table: 0x65410,
   entrySize: 8,
   /** Dónde está el jugador, dos veces: el mapa, hacia qué lado mira y su sitio. */
-  place: { id: 4, at: 0x1400, size: 0x150, copies: [{ map: 0x02, facing: 0x06, spot: 0x0c }, { map: 0xf4, facing: 0xf6, spot: 0x100 }], floor: 3, movement: 0x143 },
+  place: {
+    id: 4,
+    at: 0x1400,
+    size: 0x150,
+    copies: [
+      { map: 0x02, facing: 0x06, spot: 0x0c },
+      { map: 0xf4, facing: 0xf6, spot: 0x100 },
+    ],
+    floor: 3,
+    movement: 0x143,
+  },
   /** Los personajes que había en el mapa. */
   characters: { id: 10, at: 0x2000, size: 0x2100 },
 } as const;
@@ -230,7 +267,13 @@ export const trashCans: {
       { list: 1, weekday: 4, mons: [{ species: 354, min: 46, max: 50, chance: 100 }] },
     ],
     349: [
-      { list: 2, mons: [{ species: 568, min: 35, max: 35, chance: 90 }, { species: 569, min: 36, max: 38, chance: 10 }] },
+      {
+        list: 2,
+        mons: [
+          { species: 568, min: 35, max: 35, chance: 90 },
+          { species: 569, min: 36, max: 38, chance: 10 },
+        ],
+      },
       { list: 3, weekday: 2, mons: [{ species: 479, min: 38, max: 38, chance: 100 }] },
     ],
   },

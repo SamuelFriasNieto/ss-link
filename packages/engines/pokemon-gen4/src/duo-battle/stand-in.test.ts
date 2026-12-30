@@ -24,12 +24,14 @@ describe('se ha ido el compañero', () => {
     expect(after(order(0, 3), order(1, 3), received(0, 3)).answers(slot)).toEqual([received(1, 3)]);
   });
 
-  test.each([['luchar', 14, 1], ['el primer movimiento', 15, 1], ['contra el primer rival', 16, 2], ['y sacar al que siga en pie', 18, 3]])(
-    'por su Pokémon se elige %s, y la respuesta va antes que el «recibido»',
-    (_what, ask, value) => {
-      expect(after(order(2, ask)).answers(slot)).toEqual([answer(2, value), received(2, ask)]);
-    },
-  );
+  test.each([
+    ['luchar', 14, 1],
+    ['el primer movimiento', 15, 1],
+    ['contra el primer rival', 16, 2],
+    ['y sacar al que siga en pie', 18, 3],
+  ])('por su Pokémon se elige %s, y la respuesta va antes que el «recibido»', (_what, ask, value) => {
+    expect(after(order(2, ask)).answers(slot)).toEqual([answer(2, value), received(2, ask)]);
+  });
 
   test('por los del retado no se elige nada: lo hace él', () => {
     expect(after(order(0, 14)).answers(slot)).toEqual([received(0, 14)]);

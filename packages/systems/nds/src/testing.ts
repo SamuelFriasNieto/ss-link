@@ -29,8 +29,7 @@ export function ndsRom(files: Record<string, Uint8Array>, code = 'IPGS'): Uint8A
   }
   // Directorios en anchura: el raíz es el 0xF000. Los archivos se numeran en el orden de sus subtablas.
   const dirs: { dir: Dir; parent: number; path: string }[] = [{ dir: root, parent: 0, path: '' }];
-  for (let i = 0; i < dirs.length; i++)
-    for (const d of dirs[i].dir.dirs) dirs.push({ dir: d, parent: 0xf000 + i, path: `${dirs[i].path}${d.name}/` });
+  for (let i = 0; i < dirs.length; i++) for (const d of dirs[i].dir.dirs) dirs.push({ dir: d, parent: 0xf000 + i, path: `${dirs[i].path}${d.name}/` });
   const order: string[] = [];
   const firstFile: number[] = [];
   const subtables: number[][] = dirs.map(({ dir, path }, i) => {
@@ -90,7 +89,17 @@ export function narcFile(files: Uint8Array[]): Uint8Array {
 
 /** Un NCGR de 4 bits por píxel con esas baldosas de 8×8 (32 bytes cada una). Sin tamaño, como los iconos. */
 export function ncgrFile(tiles: Uint8Array): Uint8Array {
-  const section = [...ascii('RAHC'), ...u32(0x20 + tiles.length), ...u16(0xffff), ...u16(0xffff), ...u32(3), ...u32(0x10), ...u32(0), ...u32(tiles.length), ...u32(0x18)];
+  const section = [
+    ...ascii('RAHC'),
+    ...u32(0x20 + tiles.length),
+    ...u16(0xffff),
+    ...u16(0xffff),
+    ...u32(3),
+    ...u32(0x10),
+    ...u32(0),
+    ...u32(tiles.length),
+    ...u32(0x18),
+  ];
   return new Uint8Array([...ascii('RGCN'), 0xff, 0xfe, 0, 1, ...u32(0x10 + section.length + tiles.length), ...u16(0x10), ...u16(1), ...section, ...tiles]);
 }
 
@@ -105,7 +114,7 @@ export function nclrFile(colors: number[]): Uint8Array {
 export function blz(plain: Uint8Array): Uint8Array {
   const r = [...plain].reverse();
   const stream: number[] = [];
-  for (let at = 0; at < r.length; ) {
+  for (let at = 0; at < r.length;) {
     const flagAt = stream.push(0) - 1;
     for (let bit = 7; bit >= 0 && at < r.length; bit--) {
       let best = { length: 0, distance: 0 };
@@ -159,7 +168,11 @@ const MODULE_PARAMS = 0x40;
  * Esa ROM con un código principal (ARM9): `ARM9_PREFIX` bytes con sus parámetros y detrás `body`, comprimido o no
  * como lo comprime Nintendo. `params: false`, sin la marca de los parámetros.
  */
-export function withArm9(rom: Uint8Array, body: Uint8Array, { load, compressed = false, params = true }: { load: number; compressed?: boolean; params?: boolean }): Uint8Array {
+export function withArm9(
+  rom: Uint8Array,
+  body: Uint8Array,
+  { load, compressed = false, params = true }: { load: number; compressed?: boolean; params?: boolean },
+): Uint8Array {
   const prefix = Uint8Array.from({ length: ARM9_PREFIX }, (_, i) => (i * 3) & 0xff);
   const tail = compressed ? blz(body) : body;
   const end = compressed ? load + ARM9_PREFIX + tail.length : 0;
