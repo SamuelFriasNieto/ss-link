@@ -9,7 +9,7 @@ export interface Alternative<T> {
 /** En orden de preferencia. Una huella ambigua no identifica una función. */
 export function findAlternative<T>(finder: CodeFinder, options: readonly Alternative<T>[], where?: (at: number, reads: T) => boolean) {
   for (const { print, reads } of options) {
-    const at = finder.only(fingerprint(print), where && (address => where(address, reads)));
+    const at = finder.only(fingerprint(print), where && ((address) => where(address, reads)));
     if (at !== null) return { at, reads };
   }
   return null;

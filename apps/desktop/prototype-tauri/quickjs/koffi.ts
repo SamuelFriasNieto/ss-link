@@ -3,9 +3,13 @@
 import { native } from './globals';
 
 const nothing: unknown = new Proxy(function () {}, { get: (_t, k) => (k === Symbol.toPrimitive ? () => 0 : nothing), apply: () => nothing });
-const no = () => { throw new Error('Esto no está en el prototipo del motor en Rust'); };
+const no = () => {
+  throw new Error('Esto no está en el prototipo del motor en Rust');
+};
 /** Una variable de `msvcrt.dll`, por su nombre. */
-class Variable { constructor(readonly name: string) {} }
+class Variable {
+  constructor(readonly name: string) {}
+}
 const msvcrt = { symbol: (name: string) => new Variable(name) };
 let warned = false;
 const own: Record<string, unknown> = {

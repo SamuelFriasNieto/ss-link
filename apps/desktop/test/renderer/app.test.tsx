@@ -23,8 +23,11 @@ beforeEach(() => {
   const api: SslinkApi = {
     library: {
       cover: async () => null,
-    catalog: async () => ({games:[],entries:[]}), preview: async () => null,
-      accept: async () => null, remove: async () => {}, path: async () => '',
+      catalog: async () => ({ games: [], entries: [] }),
+      preview: async () => null,
+      accept: async () => null,
+      remove: async () => {},
+      path: async () => '',
     },
     language: { choice: null, locale: 'es' },
     setLanguage: async () => ({ choice: null, locale: 'es' }),
@@ -161,7 +164,15 @@ test('la sala anuncia el juego del motor que arranca y lo retira si ese motor ca
   });
 
   const { engine } = engineArrives();
-  const hello = { systemId: 'nds', familyId: 'pokemon', engineId: 'pokemon-gen4', versionId: 'soul-silver-es', label: 'SoulSilver', familyWire: 1, features: [] };
+  const hello = {
+    systemId: 'nds',
+    familyId: 'pokemon',
+    engineId: 'pokemon-gen4',
+    versionId: 'soul-silver-es',
+    label: 'SoulSilver',
+    familyWire: 1,
+    features: [],
+  };
   engine(sessionOf({ hello }));
   expect(ws.sent.at(-1)).toEqual({ t: 'game', hello });
 
@@ -250,7 +261,15 @@ async function withAna() {
   const mons = [partyMon({ pid: 7, species: 152, nickname: 'CHIKORITA', level: 5, hp: 20, maxHp: 20 })];
   const plugin = (id: string, msg: unknown) => engine({ t: 'plugin', id, msg } as never);
   plugin('status-panel', { party: { mons, source: 'engine' }, care: null });
-  const friend = { id: 'p1', name: 'Ana', game: 'SoulSilver', place: 'Ciudad Malva', party: [{ ...mons[0], nickname: 'BAYLEEF' }], challenge: { reason: null, max: 0, double: false }, duo: { state: 'none' } };
+  const friend = {
+    id: 'p1',
+    name: 'Ana',
+    game: 'SoulSilver',
+    place: 'Ciudad Malva',
+    party: [{ ...mons[0], nickname: 'BAYLEEF' }],
+    challenge: { reason: null, max: 0, double: false },
+    duo: { state: 'none' },
+  };
   const friends = (more: object = {}) => plugin('friend-panel', { friends: [friend], ...more });
   friends();
   return { friends, sent, onMap: () => engine(friendsOnMap()) };
@@ -351,7 +370,14 @@ test('Ajustes → Partida lleva los ajustes de las funcionalidades, si hay un ju
   fireEvent.click(screen.getByRole('tab', { name: 'Partida' }));
   expect(screen.getByText('Carga un juego para ver sus ajustes.')).toBeTruthy();
   const { engine } = engineArrives();
-  engine(sessionOf({ features: [{ id: 'exp-share', name: 'Experiencia para el resto del equipo', available: true }, { id: 'instant-text', name: 'Texto instantáneo', available: true }] }));
+  engine(
+    sessionOf({
+      features: [
+        { id: 'exp-share', name: 'Experiencia para el resto del equipo', available: true },
+        { id: 'instant-text', name: 'Texto instantáneo', available: true },
+      ],
+    }),
+  );
   expect(screen.queryByText('Carga un juego para ver sus ajustes.')).toBeNull();
   engine({ t: 'plugin', id: 'exp-share', msg: { percent: 80, reason: null } });
   expect((screen.getByLabelText('Experiencia para el resto del equipo') as HTMLSelectElement).value).toBe('80');
@@ -362,7 +388,10 @@ test('Ajustes → Partida lleva los ajustes de las funcionalidades, si hay un ju
 describe('dónde estás, lo primero de la columna', () => {
   const here = () => document.querySelector('#side > .here') as HTMLElement;
   /** Lo que se ve, sin lo que la app aparta. */
-  const seen = () => Array.from(here().querySelectorAll<HTMLElement>('[data-feature]')).filter((p) => !p.hidden && p.textContent).map((p) => p.dataset.feature);
+  const seen = () =>
+    Array.from(here().querySelectorAll<HTMLElement>('[data-feature]'))
+      .filter((p) => !p.hidden && p.textContent)
+      .map((p) => p.dataset.feature);
   const start = async () => {
     render(<App />);
     await screen.findByText(/Servidor de salas sin configurar/);
@@ -370,11 +399,21 @@ describe('dónde estás, lo primero de la columna', () => {
     engine(sessionOf({ features: ALL }));
     const plugin = (id: string, msg: unknown) => engine({ t: 'plugin', id, msg } as never);
     const route = () => {
-      plugin('wild-panel', { place: 'Ruta 29', dex: null, period: 'day', search: true, groups: [{ method: 'grass', mons: [{ species: 16, min: 2, max: 3, chance: 55, items: [] }] }] });
+      plugin('wild-panel', {
+        place: 'Ruta 29',
+        dex: null,
+        period: 'day',
+        search: true,
+        groups: [{ method: 'grass', mons: [{ species: 16, min: 2, max: 3, chance: 55, items: [] }] }],
+      });
       plugin('item-panel', { place: 'Ruta 29', at: { x: 1, y: 1 }, items: [{ kind: 'ball', item: 17, count: 1, taken: false, x: 1, y: 3 }] });
       plugin('repel', { mode: 'weak', reason: null });
     };
-    const fight = () => plugin('encounter-panel', { kind: 'wild', foes: [{ trainer: null, mons: [partyMon({ pid: 7, species: 152, nickname: 'CHIKORITA', level: 5, hp: 20, maxHp: 20 })], active: [0], seen: [0] }] });
+    const fight = () =>
+      plugin('encounter-panel', {
+        kind: 'wild',
+        foes: [{ trainer: null, mons: [partyMon({ pid: 7, species: 152, nickname: 'CHIKORITA', level: 5, hp: 20, maxHp: 20 })], active: [0], seen: [0] }],
+      });
     return { plugin, route, fight };
   };
 
@@ -575,7 +614,8 @@ test('en una tableta sin los botones en pantalla, la columna sigue junto al jueg
 });
 
 describe('lo que escriben los demás, sobre el juego', () => {
-  const says = (text: string) => act(() => FakeWebSocket.last!.onmessage?.({ data: JSON.stringify({ t: 'msg', from: 'p1', ch: 'app.chat', msg: { v: 1, text } }) }));
+  const says = (text: string) =>
+    act(() => FakeWebSocket.last!.onmessage?.({ data: JSON.stringify({ t: 'msg', from: 'p1', ch: 'app.chat', msg: { v: 1, text } }) }));
   const notices = () => Array.from(document.querySelectorAll('#game .notice'), (e) => e.textContent);
   const stored = (settings: object) => window.localStorage.setItem('sslink.player', JSON.stringify(settings));
 
@@ -632,10 +672,12 @@ test('la dificultad solo aparece en Ajustes → Partida y sigue los cambios de l
   await screen.findByText(/Servidor de salas sin configurar/);
   const { engine, sent } = engineArrives();
   engine(sessionOf({ features: ALL }));
-  const publish = (difficulty: string) => engine({
-    t: 'plugin', id: 'friend-panel',
-    msg: { friends: [], duo: { asked: null, partner: { name: 'Ana', here: false, settings: { difficulty, trainers: null, bosses: -2 } } } },
-  });
+  const publish = (difficulty: string) =>
+    engine({
+      t: 'plugin',
+      id: 'friend-panel',
+      msg: { friends: [], duo: { asked: null, partner: { name: 'Ana', here: false, settings: { difficulty, trainers: null, bosses: -2 } } } },
+    });
   publish('Hard');
   expect(screen.queryByLabelText('Dificultad')).toBeNull();
   openSettings();
@@ -647,7 +689,11 @@ test('la dificultad solo aparece en Ajustes → Partida y sigue los cambios de l
   publish('Harder');
   expect(difficulty.value).toBe('Harder');
   fireEvent.change(panel.getByLabelText('Jefes'), { target: { value: '1' } });
-  expect(sent('plugin').at(-1)).toEqual({ t: 'plugin', id: 'friend-panel', msg: { t: 'duo-settings', settings: { difficulty: 'Harder', trainers: null, bosses: 1 } } });
+  expect(sent('plugin').at(-1)).toEqual({
+    t: 'plugin',
+    id: 'friend-panel',
+    msg: { t: 'duo-settings', settings: { difficulty: 'Harder', trainers: null, bosses: 1 } },
+  });
   fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
   expect(screen.queryByLabelText('Dificultad')).toBeNull();
 });

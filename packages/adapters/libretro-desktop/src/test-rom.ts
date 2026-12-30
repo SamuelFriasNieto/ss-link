@@ -4,8 +4,14 @@
 export function idleRom(): Uint8Array {
   const rom = new Uint8Array(0x20000);
   const view = new DataView(rom.buffer);
-  rom.set([...'QUIETA'].map((c) => c.charCodeAt(0)), 0x00);
-  rom.set([...'AAAA00'].map((c) => c.charCodeAt(0)), 0x0c);
+  rom.set(
+    [...'QUIETA'].map((c) => c.charCodeAt(0)),
+    0x00,
+  );
+  rom.set(
+    [...'AAAA00'].map((c) => c.charCodeAt(0)),
+    0x0c,
+  );
   const program = (header: number, at: number, loadedAt: number) => {
     [at, loadedAt, loadedAt, 0x200].forEach((v, i) => view.setUint32(header + i * 4, v, true));
     view.setUint32(at, 0xeafffffe, true); // b .
@@ -25,7 +31,15 @@ export const CAPTURED_AT = 0x02100000;
 const [STR, LDR, STRH, LDRH, STRB] = [0xe5800000, 0xe5900000, 0xe1c000b0, 0xe1d000b0, 0xe5c00000];
 
 /** Un ensamblador mínimo de ARM para el programa del ARM9 de `idleRom`: `ldr` de constantes, cargas y guardados, saltos. */
-function arm9Rom(write: (a: { ldr: (rd: number, value: number) => void; op: (base: number, rd: number, rn: number) => void; here: () => number; raw: (word: number) => void; branch: (to: number, cond?: number) => void }) => void): Uint8Array {
+function arm9Rom(
+  write: (a: {
+    ldr: (rd: number, value: number) => void;
+    op: (base: number, rd: number, rn: number) => void;
+    here: () => number;
+    raw: (word: number) => void;
+    branch: (to: number, cond?: number) => void;
+  }) => void,
+): Uint8Array {
   const rom = idleRom();
   const view = new DataView(rom.buffer);
   const code: number[] = [];
@@ -67,14 +81,28 @@ export function captureRom(): Uint8Array {
  */
 export function backdropRom({ capture }: { capture: boolean }): Uint8Array {
   return arm9Rom(({ ldr, op, here, branch }) => {
-    ldr(0, 0x04000304); ldr(1, 0x820f); op(STRH, 1, 0); //  POWCNT1: pantallas, 2D A y B, 3D; la A arriba
-    ldr(0, 0x04000240); ldr(1, 0x80); op(STRB, 1, 0); //   VRAMCNT_A: banco A activo, para la CPU (LCDC)
-    ldr(0, 0x04000000); ldr(1, 0x10000); op(STR, 1, 0); // DISPCNT A: modo gráfico, sin fondos: solo el color de fondo
+    ldr(0, 0x04000304);
+    ldr(1, 0x820f);
+    op(STRH, 1, 0); //  POWCNT1: pantallas, 2D A y B, 3D; la A arriba
+    ldr(0, 0x04000240);
+    ldr(1, 0x80);
+    op(STRB, 1, 0); //   VRAMCNT_A: banco A activo, para la CPU (LCDC)
+    ldr(0, 0x04000000);
+    ldr(1, 0x10000);
+    op(STR, 1, 0); // DISPCNT A: modo gráfico, sin fondos: solo el color de fondo
     const loop = here();
-    ldr(0, 0x05000000); ldr(2, CAPTURE_COLOR_AT); op(LDRH, 1, 2); op(STRH, 1, 0); // color de fondo = el del test
+    ldr(0, 0x05000000);
+    ldr(2, CAPTURE_COLOR_AT);
+    op(LDRH, 1, 2);
+    op(STRH, 1, 0); // color de fondo = el del test
     if (capture) {
-      ldr(0, 0x04000064); ldr(1, 0x80000000); op(STR, 1, 0); //                     DISPCAPCNT: capturar al banco A
-      ldr(0, 0x06800000); op(LDR, 1, 0); ldr(2, CAPTURED_AT); op(STR, 1, 2); //    copiar lo capturado a la RAM
+      ldr(0, 0x04000064);
+      ldr(1, 0x80000000);
+      op(STR, 1, 0); //                     DISPCAPCNT: capturar al banco A
+      ldr(0, 0x06800000);
+      op(LDR, 1, 0);
+      ldr(2, CAPTURED_AT);
+      op(STR, 1, 2); //    copiar lo capturado a la RAM
     }
     branch(loop);
   });
@@ -90,20 +118,31 @@ export const POLYGONS = 200;
  */
 export function polygonsRom(polygons = POLYGONS): Uint8Array {
   return arm9Rom(({ ldr, op, here, raw, branch }) => {
-    const store = (address: number, value: number) => { ldr(0, address); ldr(1, value); op(STR, 1, 0); };
-    ldr(0, 0x04000304); ldr(1, 0x820f); op(STRH, 1, 0); // POWCNT1: pantallas, 2D A y B, 3D; la A arriba
+    const store = (address: number, value: number) => {
+      ldr(0, address);
+      ldr(1, value);
+      op(STR, 1, 0);
+    };
+    ldr(0, 0x04000304);
+    ldr(1, 0x820f);
+    op(STRH, 1, 0); // POWCNT1: pantallas, 2D A y B, 3D; la A arriba
     store(0x04000000, 0x10108); //                         DISPCNT A: modo gráfico, BG0 visible y hecho con el 3D
     store(0x04000350, 0x001f0000); //                       color de borrado: negro, opaco
     store(0x04000354, 0x7fff); //                           profundidad de borrado: la más lejana
     store(0x04000580, 0xbfff0000); //                       viewport: la pantalla entera
-    store(0x04000440, 0); store(0x04000454, 0); //          proyección: identidad
-    store(0x04000440, 2); store(0x04000454, 0); //          posición y vector: identidad
+    store(0x04000440, 0);
+    store(0x04000454, 0); //          proyección: identidad
+    store(0x04000440, 2);
+    store(0x04000454, 0); //          posición y vector: identidad
     const frame = here();
     ldr(3, polygons);
     const polygon = here();
     store(0x040004a4, 0x001f00c0); //                       POLYGON_ATTR: opaco, las dos caras
     store(0x04000500, 1); //                                BEGIN_VTXS: cuadrados
-    ldr(0, 0x04000480); ldr(2, CAPTURE_COLOR_AT); op(LDRH, 1, 2); op(STR, 1, 0); // COLOR: el del test
+    ldr(0, 0x04000480);
+    ldr(2, CAPTURE_COLOR_AT);
+    op(LDRH, 1, 2);
+    op(STR, 1, 0); // COLOR: el del test
     for (const xy of [0xf000f000, 0xf0001000, 0x10001000, 0x1000f000]) {
       store(0x0400048c, xy); //                             VTX_16: x e y…
       store(0x0400048c, 0); //                              …y z
@@ -152,34 +191,63 @@ export function loopRom(): Uint8Array {
   rom.set(armWords(0xea00003e)); // b 0x08000100, tras la cabecera y los registros del reloj
   rom.set(Buffer.from('BPEE'), 0xac);
   rom[0xb2] = 0x96;
-  rom.set(armWords(
-    0xe3a00402, // mov r0, #0x02000000
-    0xe3a01403, // mov r1, #0x03000000
-    0xe59f2024, 0xe5812000, // la función, palabra a palabra: ldr r2, […]; str r2, [r1, …]
-    0xe59f2020, 0xe5812004,
-    0xe59f201c, 0xe5812008,
-    0xe3a03001, // 120: mov r3, #1
-    0xe5803000, //      str r3, [r0]
-    0xe1a0e00f, //      mov lr, pc
-    0xe1a0f001, //      mov pc, r1
-    0xea000002, //      b 140
-    0xe3a03001, 0xe5803004, 0xe1a0f00e, // la función: mov r3, #1; str r3, [r0, #4]; mov pc, lr
-    0xe3a04408, 0xe28440c4, // 140: r4 = 0x080000C4, las patillas del cartucho: 1, el pulso; 2, el dato; 4, la selección
-    0xe3a05001, 0xe1c450b4, // se pueden leer
-    0xe3a05007, 0xe1c450b2, // las tres, de salida
-    0xe3a05001, 0xe1c450b0, // sin seleccionar
-    0xe3a05005, 0xe1c450b0, // seleccionado
-    0xe3a060a6, 0xe3a07008, // la orden de leer fecha y hora, 0xA6: ocho bits, el menor primero
-    0xe2065001, 0xe1a05085, 0xe3855004, 0xe1c450b0, // 170: el bit, con el pulso bajo
-    0xe3855001, 0xe1c450b0, //                           y con el pulso alto
-    0xe1a060a6, 0xe2577001, 0x1afffff6, //               el siguiente; bne 170
-    0xe3a05005, 0xe1c450b2, // el dato pasa a ser de entrada
-    0xe2808010, 0xe3a07038, // r8 = LOOP_CLOCK_AT; 56 bits
-    0xe3a05004, 0xe1c450b0, 0xe3a05005, 0xe1c450b0, // 1A4: un pulso
-    0xe1d450b0, 0xe1a050a5, 0xe2055001, 0xe4c85001, //      strb del bit, [r8], #1
-    0xe2577001, 0x1afffff5, //                              bne 1A4
-    0xeaffffd3, // b 120
-  ), 0x100);
+  rom.set(
+    armWords(
+      0xe3a00402, // mov r0, #0x02000000
+      0xe3a01403, // mov r1, #0x03000000
+      0xe59f2024,
+      0xe5812000, // la función, palabra a palabra: ldr r2, […]; str r2, [r1, …]
+      0xe59f2020,
+      0xe5812004,
+      0xe59f201c,
+      0xe5812008,
+      0xe3a03001, // 120: mov r3, #1
+      0xe5803000, //      str r3, [r0]
+      0xe1a0e00f, //      mov lr, pc
+      0xe1a0f001, //      mov pc, r1
+      0xea000002, //      b 140
+      0xe3a03001,
+      0xe5803004,
+      0xe1a0f00e, // la función: mov r3, #1; str r3, [r0, #4]; mov pc, lr
+      0xe3a04408,
+      0xe28440c4, // 140: r4 = 0x080000C4, las patillas del cartucho: 1, el pulso; 2, el dato; 4, la selección
+      0xe3a05001,
+      0xe1c450b4, // se pueden leer
+      0xe3a05007,
+      0xe1c450b2, // las tres, de salida
+      0xe3a05001,
+      0xe1c450b0, // sin seleccionar
+      0xe3a05005,
+      0xe1c450b0, // seleccionado
+      0xe3a060a6,
+      0xe3a07008, // la orden de leer fecha y hora, 0xA6: ocho bits, el menor primero
+      0xe2065001,
+      0xe1a05085,
+      0xe3855004,
+      0xe1c450b0, // 170: el bit, con el pulso bajo
+      0xe3855001,
+      0xe1c450b0, //                           y con el pulso alto
+      0xe1a060a6,
+      0xe2577001,
+      0x1afffff6, //               el siguiente; bne 170
+      0xe3a05005,
+      0xe1c450b2, // el dato pasa a ser de entrada
+      0xe2808010,
+      0xe3a07038, // r8 = LOOP_CLOCK_AT; 56 bits
+      0xe3a05004,
+      0xe1c450b0,
+      0xe3a05005,
+      0xe1c450b0, // 1A4: un pulso
+      0xe1d450b0,
+      0xe1a050a5,
+      0xe2055001,
+      0xe4c85001, //      strb del bit, [r8], #1
+      0xe2577001,
+      0x1afffff5, //                              bne 1A4
+      0xeaffffd3, // b 120
+    ),
+    0x100,
+  );
   return rom;
 }
 
@@ -189,11 +257,14 @@ export function savingRom(): Uint8Array {
   rom.set(armWords(0xea00003e)); // b 0x08000100
   rom.set(Buffer.from('AAAA'), 0xac);
   rom[0xb2] = 0x96;
-  rom.set(armWords(
-    0xe3a0040e, // mov r0, #0x0e000000
-    0xe3a0105a, // mov r1, #0x5a
-    0xe5c01000, // strb r1, [r0]
-    0xeafffffe, // b .
-  ), 0x100);
+  rom.set(
+    armWords(
+      0xe3a0040e, // mov r0, #0x0e000000
+      0xe3a0105a, // mov r1, #0x5a
+      0xe5c01000, // strb r1, [r0]
+      0xeafffffe, // b .
+    ),
+    0x100,
+  );
   return rom;
 }

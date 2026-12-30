@@ -14,7 +14,12 @@ test('la ventana puede dar la orden', () => {
   expect(WINDOW_ORDERS.has('clock')).toBe(true);
 });
 
-test.each([['morning', 8], ['day', 13], ['evening', 18], ['night', 22]] as const)('«%s» deja la consola en las %i', async (time, hour) => {
+test.each([
+  ['morning', 8],
+  ['day', 13],
+  ['evening', 18],
+  ['night', 22],
+] as const)('«%s» deja la consola en las %i', async (time, hour) => {
   const { host, emulator } = await loaded();
   await host.handle(clock(time));
   expect(emulator.fixedHour).toBe(hour);

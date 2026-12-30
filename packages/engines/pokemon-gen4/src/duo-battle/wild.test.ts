@@ -3,11 +3,22 @@ import { ENCOUNTERS, johtoSlots } from '../wild/encounters';
 import { secondWild as second, type Wild } from './wild';
 
 /** Una tabla de encuentros del mapa como la carga el juego (`EncounterData`): andar (mañana, día, noche) y Surf. */
-function table({ levels = [3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8], morning = [] as number[], day = [] as number[], night = [] as number[], surf = [] as [number, number, number][] } = {}): Uint8Array {
+function table({
+  levels = [3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8],
+  morning = [] as number[],
+  day = [] as number[],
+  night = [] as number[],
+  surf = [] as [number, number, number][],
+} = {}): Uint8Array {
   const out = new Uint8Array(ENCOUNTERS.size);
   const dv = new DataView(out.buffer);
   levels.forEach((l, i) => (out[ENCOUNTERS.levels + i] = l));
-  for (const [at, list] of [[ENCOUNTERS.morning, morning], [ENCOUNTERS.day, day], [ENCOUNTERS.night, night]] as const) list.forEach((s, i) => dv.setUint16(at + i * 2, s, true));
+  for (const [at, list] of [
+    [ENCOUNTERS.morning, morning],
+    [ENCOUNTERS.day, day],
+    [ENCOUNTERS.night, night],
+  ] as const)
+    list.forEach((s, i) => dv.setUint16(at + i * 2, s, true));
   surf.forEach(([min, max, species], i) => {
     out[ENCOUNTERS.surf + i * 4] = min;
     out[ENCOUNTERS.surf + i * 4 + 1] = max;
@@ -41,7 +52,16 @@ describe('andando', () => {
 });
 
 test('haciendo Surf: de la lista de Surf, con un nivel de su intervalo', () => {
-  const t = table({ day: twelve(RATTATA), surf: [[10, 20, 60], [15, 15, 72], [15, 15, 72], [15, 15, 72], [15, 15, 72]] });
+  const t = table({
+    day: twelve(RATTATA),
+    surf: [
+      [10, 20, 60],
+      [15, 15, 72],
+      [15, 15, 72],
+      [15, 15, 72],
+      [15, 15, 72],
+    ],
+  });
   expect(secondWild(t, { species: 72, level: 15 }, DAY_HOUR, () => 0)).toEqual({ species: 60, level: 10 });
   expect(secondWild(t, { species: 72, level: 15 }, DAY_HOUR, () => 0.59)).toEqual({ species: 60, level: 16 });
 });

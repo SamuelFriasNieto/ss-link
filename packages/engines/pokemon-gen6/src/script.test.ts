@@ -17,9 +17,20 @@ test('cada llamada, con su función y con los datos que se le dan, en su orden',
 });
 
 test('qué funciones alcanza cada guion, también a través de otras', () => {
-  const script = openScript(scriptFile({ functions: { deep: [native(1)], middle: [call('deep')], other: [native(2)] }, scripts: { 1: 'middle', 5: 'other' } }))!;
-  const natives = [...scriptRoutes(script)].map(([id, starts]) => [id, script.functions.filter((f) => starts.has(f.start)).flatMap((f) => f.calls.map((c) => c.native)).filter(Boolean)]);
-  expect(natives).toEqual([[1, [1]], [5, [2]]]);
+  const script = openScript(
+    scriptFile({ functions: { deep: [native(1)], middle: [call('deep')], other: [native(2)] }, scripts: { 1: 'middle', 5: 'other' } }),
+  )!;
+  const natives = [...scriptRoutes(script)].map(([id, starts]) => [
+    id,
+    script.functions
+      .filter((f) => starts.has(f.start))
+      .flatMap((f) => f.calls.map((c) => c.native))
+      .filter(Boolean),
+  ]);
+  expect(natives).toEqual([
+    [1, [1]],
+    [5, [2]],
+  ]);
 });
 
 test('lo que no es un guion, o está cortado, no se abre', () => {

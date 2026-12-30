@@ -45,7 +45,11 @@ export function HomeRoom({ room, locale, open, onOpen }: { room: RoomView; local
           {button('join', t.haveCode)}
         </>
       ) : (
-        button('create', state.s === 'in' && peers.length ? (peers.length === 1 ? t.withOne(peers[0].name) : t.withMany(peers.length)) : t.alone(state.code), open !== null)
+        button(
+          'create',
+          state.s === 'in' && peers.length ? (peers.length === 1 ? t.withOne(peers[0].name) : t.withMany(peers.length)) : t.alone(state.code),
+          open !== null,
+        )
       )}
     </div>
   );

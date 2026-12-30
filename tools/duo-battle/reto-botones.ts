@@ -62,10 +62,21 @@ export async function contest(c: Contest): Promise<void> {
   await prepareTeams(c, winner);
   await all((p) => p.ask({ op: 'status' }));
   await all((p) => p.run(30));
-  const [where, before, details] = [await all((p) => p.ask({ op: 'where' })), await all((p) => p.ask<Save>({ op: 'save' })), await all((p) => p.ask<Details>({ op: 'details' }))];
-  console.log('Saldos', before.map((s) => s.money), await all((p) => p.ask({ op: 'status' })));
+  const [where, before, details] = [
+    await all((p) => p.ask({ op: 'where' })),
+    await all((p) => p.ask<Save>({ op: 'save' })),
+    await all((p) => p.ask<Details>({ op: 'details' })),
+  ];
+  console.log(
+    'Saldos',
+    before.map((s) => s.money),
+    await all((p) => p.ask({ op: 'status' })),
+  );
   const teams = await all((p) => p.ask<WirePokemon[]>({ op: 'reserve' }));
-  assert(teams.every((team) => team?.length === 2), 'No se ha podido reservar');
+  assert(
+    teams.every((team) => team?.length === 2),
+    'No se ha podido reservar',
+  );
   await all((p) => p.run(40));
   await all((p, i) => p.ask({ op: 'challenge', exp, wager: WAGER, side: i as 0 | 1, double: mode === 'doble', team: teams[1 - i] }));
 
@@ -77,7 +88,10 @@ export async function contest(c: Contest): Promise<void> {
   /** Lo que tiene que hacer quien pierde para sacar al segundo. */
   const swap: (string | Point)[] = [];
   for (let n = 0; n < 2400; n++) {
-    for (const [frames, press] of [[4, true], [20, false]] as const) {
+    for (const [frames, press] of [
+      [4, true],
+      [20, false],
+    ] as const) {
       const out = await all((p, i) => {
         const flee = flees(i) && n % 3 === 0;
         const next = i === loser && swap.length > 0 ? (press ? swap.shift()! : '') : undefined;
@@ -104,7 +118,10 @@ export async function contest(c: Contest): Promise<void> {
     if (info.every((x) => x.result)) break;
   }
   console.log('Cierre', info, 'ganado', gained);
-  assert.deepEqual(info.map((x) => x.result), mode === 'empate' ? ['draw', 'draw'] : loser === 0 ? ['lost', 'won'] : ['won', 'lost']);
+  assert.deepEqual(
+    info.map((x) => x.result),
+    mode === 'empate' ? ['draw', 'draw'] : loser === 0 ? ['lost', 'won'] : ['won', 'lost'],
+  );
   await all((p) => p.run(120));
   // Las últimas pulsaciones pueden haber abierto un diálogo del mapa.
   await all(async (p) => {
@@ -129,7 +146,11 @@ export async function contest(c: Contest): Promise<void> {
   same(1 - winner);
   if (!exp) same(winner);
   else {
-    console.log('Quien gana experiencia', old[winner].map((m) => [m.species, m.level, m.exp, m.evs]), mons[winner].map((m) => [m.species, m.level, m.exp, m.evs]));
+    console.log(
+      'Quien gana experiencia',
+      old[winner].map((m) => [m.species, m.level, m.exp, m.evs]),
+      mons[winner].map((m) => [m.species, m.level, m.exp, m.evs]),
+    );
     const mine = gained.filter(([who]) => who === winner);
     assert.equal(mine.length, gained.length, 'Gana puntos quien no ha tirado a nadie');
     mons[winner].forEach((m, slot) => {

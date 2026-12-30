@@ -61,7 +61,8 @@ test('la función que crea personajes en Platino es otra (#217)', () => {
 
 test('la de HeartGold/SoulSilver que empieza como ella recibe otros datos y nunca se usa en su lugar', () => {
   // SoulSilver ES, 0x0205e2b4: detrás de lo que comparten lee tres datos más.
-  const other = 'b5f8 b088 1c05 1c0c a800 2100 1c16 1c1f f001 fb8e 990e a800 f001 fb8e 990f a800 f001 fb8e a800 2100 f001 fb8e a800 2100 f001 fb8e a800 2100 f001 fb8e a800 1c39 f001 fb8e 9911 a800 2200 f001 fb8f';
+  const other =
+    'b5f8 b088 1c05 1c0c a800 2100 1c16 1c1f f001 fb8e 990e a800 f001 fb8e 990f a800 f001 fb8e a800 2100 f001 fb8e a800 2100 f001 fb8e a800 2100 f001 fb8e a800 1c39 f001 fb8e 9911 a800 2200 f001 fb8f';
   const [field, , remove] = parts();
   expect(findGameCode(game([field, [0x0205e2b4, other.split(' ').map((h) => parseInt(h, 16))], remove]))).toBeNull();
 });

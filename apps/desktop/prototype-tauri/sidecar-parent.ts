@@ -26,7 +26,12 @@ Object.defineProperty(process, 'parentPort', {
 
 // Solo este equipo, y solo quien sepa la clave: cualquier página web puede intentar abrir un WebSocket a 127.0.0.1.
 const token = randomBytes(16).toString('hex');
-const server = new WebSocketServer({ host: '127.0.0.1', port: 0, perMessageDeflate: false, verifyClient: ({ req }: { req: { url?: string } }) => req.url === `/${token}` });
+const server = new WebSocketServer({
+  host: '127.0.0.1',
+  port: 0,
+  perMessageDeflate: false,
+  verifyClient: ({ req }: { req: { url?: string } }) => req.url === `/${token}`,
+});
 server.on('listening', () => console.log(JSON.stringify({ port: (server.address() as { port: number }).port, token, worker: process.env.SS_WORKER !== '0' })));
 server.once('connection', (socket) => {
   const port = stamped({

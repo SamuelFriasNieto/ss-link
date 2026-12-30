@@ -26,7 +26,12 @@ function setup(program: Program = dataFor('heart-gold')) {
   const at = (address: number) => address - REGION.base;
   const w32 = (address: number, n: number) => new DataView(raw.buffer).setUint32(at(address), n, true);
   w32(FIELD + program.field!.events, EVENTS);
-  const state = { field: { at: FIELD, map: 7, busy: false } as { at: number; map: number; busy: boolean } | null, unknown: false, writes: 0, rom: new Map<number, Uint8Array>() };
+  const state = {
+    field: { at: FIELD, map: 7, busy: false } as { at: number; map: number; busy: boolean } | null,
+    unknown: false,
+    writes: 0,
+    rom: new Map<number, Uint8Array>(),
+  };
   const repel = () =>
     new GameRepel(program as never, {
       locale: 'es',

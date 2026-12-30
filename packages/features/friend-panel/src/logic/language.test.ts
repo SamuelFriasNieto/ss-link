@@ -11,7 +11,14 @@ describe('un motivo de otro jugador', () => {
   const status = (busy: string | null): PlayerStatus => ({ rules: 'hgss', format: 'pk4', fighters: 2, money: 500, busy });
   const challenges = (locale: Locale, busy: string | null = null) => {
     const sent: ChallengeMsg[] = [];
-    const panel = new Challenges({ locale, game: { status: () => status(busy) } as PlayerBattle, name: () => 'Ana', send: (_to, msg) => void sent.push(msg), duoBusy: () => false, now: () => 0 });
+    const panel = new Challenges({
+      locale,
+      game: { status: () => status(busy) } as PlayerBattle,
+      name: () => 'Ana',
+      send: (_to, msg) => void sent.push(msg),
+      duoBusy: () => false,
+      now: () => 0,
+    });
     panel.peers([{ id: 'ana', game: 'hgss' }]);
     return { panel, sent };
   };
@@ -42,8 +49,26 @@ describe('un motivo de otro jugador', () => {
 
   const battles = (locale: Locale, why?: string) => {
     const sent: BattleMsg[] = [];
-    const duel = { available: () => (why ? unavailable(why) : true), phase: () => 'idle', expect() {}, challenge: () => null, exchange: () => [], outcome: () => null, moves: () => [], alone: () => false } as unknown as DuoBattle;
-    const duo = new DuoBattles({ locale, duel: () => duel, settings: () => ({ difficulty: 'Normal', trainers: null, bosses: null }), partner: () => ({ id: 'a1', name: 'Ana' }), send: (_to, msg) => void sent.push(msg), always: { get: () => false, set() {} }, tell() {}, now: () => 0 });
+    const duel = {
+      available: () => (why ? unavailable(why) : true),
+      phase: () => 'idle',
+      expect() {},
+      challenge: () => null,
+      exchange: () => [],
+      outcome: () => null,
+      moves: () => [],
+      alone: () => false,
+    } as unknown as DuoBattle;
+    const duo = new DuoBattles({
+      locale,
+      duel: () => duel,
+      settings: () => ({ difficulty: 'Normal', trainers: null, bosses: null }),
+      partner: () => ({ id: 'a1', name: 'Ana' }),
+      send: (_to, msg) => void sent.push(msg),
+      always: { get: () => false, set() {} },
+      tell() {},
+      now: () => 0,
+    });
     duo.frame();
     return { duo, sent };
   };

@@ -312,7 +312,11 @@ export function startLive(): void {
         const w = windows[side];
         const from = slots.hero[side].getBoundingClientRect();
         const to = targets[side];
-        const r = flightRect({ x: from.left, y: from.top, w: from.width, h: from.height }, { ...to, x: to.x + origin.left, y: to.y + origin.top }, scroll.flight);
+        const r = flightRect(
+          { x: from.left, y: from.top, w: from.width, h: from.height },
+          { ...to, x: to.x + origin.left, y: to.y + origin.top },
+          scroll.flight,
+        );
         w.motion = rest(to);
         w.place(r, side === 'ana');
         const soft = scroll.flight * scroll.flight * (3 - 2 * scroll.flight);
@@ -348,7 +352,12 @@ export function startLive(): void {
     if (seen.length) {
       const painted = SIDES.map((side) => windows[side].paint(t, curtains[side], bubbles));
       if (painted.every(Boolean)) root.classList.add('painted');
-      light.follow(t, clips.picture(place === 'flight' && scroll.flight > 0.5 ? 'map' : windows.leo.scene), windows.leo.el.getBoundingClientRect(), windows.ana.el.getBoundingClientRect());
+      light.follow(
+        t,
+        clips.picture(place === 'flight' && scroll.flight > 0.5 ? 'map' : windows.leo.scene),
+        windows.leo.el.getBoundingClientRect(),
+        windows.ana.el.getBoundingClientRect(),
+      );
     } else light.hide();
     cards.rise(narrow.matches ? null : innerHeight);
   }

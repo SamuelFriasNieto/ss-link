@@ -44,11 +44,14 @@ export const expShareLogic: FeaturePlugin = {
     let cap: ExpShareMsg['cap'];
     const post = (notice?: { notice: string; failed?: true }) => ui.post({ percent: percent ?? OFF, reason, ...(cap && { cap }), ...notice });
     if (!isUnavailable(rule)) {
-      storage?.get(key).then((bytes) => {
-        if (offset !== undefined || !bytes) return;
-        const saved: unknown = JSON.parse(new TextDecoder().decode(bytes));
-        if (validOffset(saved)) offset = saved;
-      }).catch(() => {});
+      storage
+        ?.get(key)
+        .then((bytes) => {
+          if (offset !== undefined || !bytes) return;
+          const saved: unknown = JSON.parse(new TextDecoder().decode(bytes));
+          if (validOffset(saved)) offset = saved;
+        })
+        .catch(() => {});
     }
 
     // Al abrir la partida o bajar el tope no hay subida. Comparamos el mismo Pokémon.

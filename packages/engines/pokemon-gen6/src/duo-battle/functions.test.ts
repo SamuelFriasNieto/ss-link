@@ -9,7 +9,12 @@ const view = (words: number[]) => new MemoryView({ name: 'main', base: 0x70_0000
 
 test('todas las funciones, por su huella, y la clase del evento', () => {
   const game = new FakeDuo([mon({ pid: 1, level: 5 })]);
-  expect(findDuoCode(program(game))).toMatchObject({ net: ADDRESSES.net, ...ADDRESSES.game, eventClass: ADDRESSES.eventClass, stepSlot: ADDRESSES.eventClass + 0x10 });
+  expect(findDuoCode(program(game))).toMatchObject({
+    net: ADDRESSES.net,
+    ...ADDRESSES.game,
+    eventClass: ADDRESSES.eventClass,
+    stepSlot: ADDRESSES.eventClass + 0x10,
+  });
 });
 
 test('si falta una, ninguna', () => {

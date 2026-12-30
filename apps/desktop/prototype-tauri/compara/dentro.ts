@@ -5,8 +5,16 @@ import { LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
 import { encode } from '../wire';
 
 type Listener = (e: { data: unknown }) => void;
-interface Port { on(event: 'message', cb: Listener): void; postMessage(m: unknown): void }
-interface Order { t: string; frames: number; state: { buttons: number }; memory?: boolean }
+interface Port {
+  on(event: 'message', cb: Listener): void;
+  postMessage(m: unknown): void;
+}
+interface Order {
+  t: string;
+  frames: number;
+  state: { buttons: number };
+  memory?: boolean;
+}
 export const counts = { busyMs: 0, coreMs: 0, readMs: 0, frames: 0, reads: 0, soundMs: 0, maxMs: 0 };
 
 const START = Date.UTC(2026, 11, 30, 12);
@@ -24,13 +32,21 @@ let post: (m: unknown) => void = () => {};
 performance.now = () => pulses * ms;
 const RealDate = Date;
 globalThis.Date = class extends RealDate {
-  constructor(...a: []) { super(...((a.length ? a : [START + pulses * ms]) as [])); }
-  static override now() { return Math.floor(START + pulses * ms); }
+  constructor(...a: []) {
+    super(...((a.length ? a : [START + pulses * ms]) as []));
+  }
+  static override now() {
+    return Math.floor(START + pulses * ms);
+  }
 } as DateConstructor;
 let seed = 1;
 Math.random = () => (seed = (seed * 48271) % 0x7fffffff) / 0x7fffffff;
 
-const sha = (parts: Uint8Array[]) => { const h = createHash('sha1'); for (const p of parts) h.update(p); return h.digest('hex').slice(0, 12); };
+const sha = (parts: Uint8Array[]) => {
+  const h = createHash('sha1');
+  for (const p of parts) h.update(p);
+  return h.digest('hex').slice(0, 12);
+};
 const bytes = (a: ArrayBufferView) => new Uint8Array(a.buffer, a.byteOffset, a.byteLength).slice();
 let sound: Uint8Array[] = [];
 let said: { id: string; msg: string }[] = [];
@@ -38,7 +54,12 @@ let game: unknown;
 
 const real = LibretroEmulator.prototype;
 const { runFrame, onAudio } = real;
-real.onAudio = function (cb) { onAudio.call(this, (s) => { sound.push(bytes(s)); cb(s); }); };
+real.onAudio = function (cb) {
+  onAudio.call(this, (s) => {
+    sound.push(bytes(s));
+    cb(s);
+  });
+};
 real.runFrame = function () {
   if (!left) return; // parado hasta la orden siguiente
   left--;
@@ -86,11 +107,20 @@ export function stamped<P extends Port>(port: P): P {
   post = port.postMessage.bind(port);
   port.postMessage = (m: unknown) => {
     const x = m as { t: string; id: string; msg: unknown; game: unknown; av: { fps: number }; at: number };
-    if (x.t === 'driven') { game = x.game; return; }
+    if (x.t === 'driven') {
+      game = x.game;
+      return;
+    }
     if (x.t === 'audio' || x.t === 'speed') return;
     if (x.t === 'av') ms = 1000 / x.av.fps;
-    if (x.t === 'plugin') { const b = encode(x); said.push({ id: x.id, msg: b.length > 300 ? sha([b]) : new TextDecoder().decode(b.subarray(4)) }); }
-    if (x.t === 'frame') { x.at = played; tell({ data: { t: 'frame-ack' } }); }
+    if (x.t === 'plugin') {
+      const b = encode(x);
+      said.push({ id: x.id, msg: b.length > 300 ? sha([b]) : new TextDecoder().decode(b.subarray(4)) });
+    }
+    if (x.t === 'frame') {
+      x.at = played;
+      tell({ data: { t: 'frame-ack' } });
+    }
     post(m);
   };
   return port;

@@ -135,7 +135,10 @@ describe('RoomClient: jugadores, juego y mensajes', () => {
   test('el juego anunciado antes de entrar se envía tras la bienvenida, y los cambios al momento', () => {
     client.setGame(hello);
     enter();
-    expect(last().sent).toEqual([{ t: 'join', name: 'Samuel', appVersion: '0.2.0' }, { t: 'game', hello }]);
+    expect(last().sent).toEqual([
+      { t: 'join', name: 'Samuel', appVersion: '0.2.0' },
+      { t: 'game', hello },
+    ]);
     client.setGame(null);
     expect(last().sent.at(-1)).toEqual({ t: 'game', hello: null });
   });

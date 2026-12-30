@@ -58,7 +58,18 @@ describe('drawOverlay', () => {
 
   test('las etiquetas, arriba de la pantalla del mapa, una debajo de otra', () => {
     const { p, texts } = pen();
-    drawOverlay(p, { ...empty, labels: [{ text: 'Ana · 3 casillas', color: '#f00' }, { text: 'Leo · en otro mapa', color: '#00f' }] }, [top], 1);
+    drawOverlay(
+      p,
+      {
+        ...empty,
+        labels: [
+          { text: 'Ana · 3 casillas', color: '#f00' },
+          { text: 'Leo · en otro mapa', color: '#00f' },
+        ],
+      },
+      [top],
+      1,
+    );
     expect(texts.map((t) => t.text)).toEqual(['Ana · 3 casillas', 'Leo · en otro mapa']);
     expect(texts[0].y).toBeGreaterThan(20);
     expect(texts[1].y).toBeGreaterThan(texts[0].y);

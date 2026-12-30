@@ -38,7 +38,11 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     process.exit(1);
   }
   const turbo = createRequire(new URL('../../package.json', import.meta.url)).resolve('turbo');
-  const { status, error } = spawnSync(process.execPath, [turbo, 'run', ...process.argv.slice(2)], { cwd, env: turboEnv(process.env, process.stdout.isTTY), stdio: 'inherit' });
+  const { status, error } = spawnSync(process.execPath, [turbo, 'run', ...process.argv.slice(2)], {
+    cwd,
+    env: turboEnv(process.env, process.stdout.isTTY),
+    stdio: 'inherit',
+  });
   if (error) console.error(error.message);
   process.exit(status ?? 1);
 }

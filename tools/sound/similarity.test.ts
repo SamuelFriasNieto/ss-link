@@ -17,7 +17,16 @@ test('una melodía se parece a sí misma, aunque la otra grabación empiece ante
 test('se parece bastante menos a la misma más rápida, o más aguda', () => {
   const reference = tune([...SONG, ...SONG], 0.25);
   expect(similarity(reference, tune([...SONG, ...SONG, ...SONG], 0.1), RATE)).toBeLessThan(0.75);
-  expect(similarity(reference, tune(SONG.map((hz) => hz * 2), 0.25), RATE)).toBeLessThan(0.75);
+  expect(
+    similarity(
+      reference,
+      tune(
+        SONG.map((hz) => hz * 2),
+        0.25,
+      ),
+      RATE,
+    ),
+  ).toBeLessThan(0.75);
 });
 
 test('una grabación muda, o sin nada que cambie, no se parece a nada', () => {

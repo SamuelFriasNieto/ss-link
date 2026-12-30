@@ -14,7 +14,8 @@ export const DOCS = [
     lang: 'en',
     source: 'playing.md',
     out: 'guide/index.html',
-    description: 'How to install ss-link, open your Pokémon game, create a room and play the story with a friend. With the controls, the options and what to do if something goes wrong.',
+    description:
+      'How to install ss-link, open your Pokémon game, create a room and play the story with a friend. With the controls, the options and what to do if something goes wrong.',
   },
   {
     id: 'games',
@@ -28,7 +29,8 @@ export const DOCS = [
     lang: 'es',
     source: 'playing.es.md',
     out: 'es/guia/index.html',
-    description: 'Cómo instalar ss-link, abrir tu juego de Pokémon, crear una sala y jugar la historia con un amigo. Con los controles, las opciones y qué hacer si algo falla.',
+    description:
+      'Cómo instalar ss-link, abrir tu juego de Pokémon, crear una sala y jugar la historia con un amigo. Con los controles, las opciones y qué hacer si algo falla.',
   },
   {
     id: 'games',
@@ -73,7 +75,12 @@ const find = (id, lang) => DOCS.find((d) => d.id === id && d.lang === lang);
 const address = (doc) => SITE + doc.out.replace('index.html', '');
 
 /** El ancla que pone GitHub a un título: así un enlace a un apartado vale allí y aquí. */
-const slug = (title) => title.toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu, '').trim().replace(/\s/g, '-');
+const slug = (title) =>
+  title
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s_-]/gu, '')
+    .trim()
+    .replace(/\s/g, '-');
 
 /** La página entera de un documento, lista para guardar en `doc.out`. */
 export function renderDoc(markdown, doc) {

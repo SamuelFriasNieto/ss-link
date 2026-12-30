@@ -17,8 +17,18 @@ const MAGIC = 0xf1e0;
 const HEADER = { size: 0x00, magic: 0x04, code: 0x0c, data: 0x10, heap: 0x14, cip: 0x1c, natives: 0x24, libraries: 0x28, length: 0x3c } as const;
 /** Las órdenes que se miran. Algunas llevan su dato en los 16 bits altos de la misma celda. */
 const OP = {
-  pushConst: 0x27, proc: 0x2e, retn: 0x30, call: 0x31, jump: 0x33, jumpIfZero: 0x35, switch: 0x81, cases: 0x82, native: 0x87,
-  pushConstPacked: 0xbc, pushLocalPacked: 0xbe, equalsPacked: 0xc9,
+  pushConst: 0x27,
+  proc: 0x2e,
+  retn: 0x30,
+  call: 0x31,
+  jump: 0x33,
+  jumpIfZero: 0x35,
+  switch: 0x81,
+  cases: 0x82,
+  native: 0x87,
+  pushConstPacked: 0xbc,
+  pushLocalPacked: 0xbe,
+  equalsPacked: 0xc9,
 } as const;
 /** Los datos que recibe una función empiezan en esa celda de su marco. */
 const FIRST_PARAM = 3;
@@ -100,8 +110,19 @@ export function openScript(file: Uint8Array, game?: number): Script | null {
   if (file.length < HEADER.length) return null;
   const view = new DataView(file.buffer, file.byteOffset, file.byteLength);
   const u32 = (at: number) => view.getUint32(at, true);
-  const [size, codeAt, dataAt, heapAt, nativesAt, librariesAt] = [HEADER.size, HEADER.code, HEADER.data, HEADER.heap, HEADER.natives, HEADER.libraries].map(u32);
-  if (view.getUint16(HEADER.magic, true) !== MAGIC || size > file.length || codeAt > size || dataAt < codeAt || heapAt < dataAt || librariesAt < nativesAt || librariesAt > size) return null;
+  const [size, codeAt, dataAt, heapAt, nativesAt, librariesAt] = [HEADER.size, HEADER.code, HEADER.data, HEADER.heap, HEADER.natives, HEADER.libraries].map(
+    u32,
+  );
+  if (
+    view.getUint16(HEADER.magic, true) !== MAGIC ||
+    size > file.length ||
+    codeAt > size ||
+    dataAt < codeAt ||
+    heapAt < dataAt ||
+    librariesAt < nativesAt ||
+    librariesAt > size
+  )
+    return null;
   const cells = decompress(file.subarray(codeAt, size), (heapAt - codeAt) >> 2);
   if (!cells) return null;
   const code = cells.subarray(0, (dataAt - codeAt) >> 2);

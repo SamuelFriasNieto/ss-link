@@ -32,7 +32,12 @@ export function monOrigin(raw: Uint8Array): MonOrigin | null {
   const dv = new DataView(buf.buffer);
   crypt(buf, BLOCKS_START, BLOCKS_END, dv.getUint16(OFF.checksum, true));
   shuffle(buf, dv.getUint32(OFF.pid, true), true);
-  return { trainerId: dv.getUint32(OFF.trainerId, true), exp: dv.getUint32(OFF.exp, true), language: dv.getUint8(OFF.language), moves: [0, 1, 2, 3].map((i) => dv.getUint16(OFF.moves + i * 2, true)) };
+  return {
+    trainerId: dv.getUint32(OFF.trainerId, true),
+    exp: dv.getUint32(OFF.exp, true),
+    language: dv.getUint8(OFF.language),
+    moves: [0, 1, 2, 3].map((i) => dv.getUint16(OFF.moves + i * 2, true)),
+  };
 }
 
 /** Lo que necesita curarse de un Pokémon del equipo. Null si no es un Pokémon o el juego lo tiene a medias. */

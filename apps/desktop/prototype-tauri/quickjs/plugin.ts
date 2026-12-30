@@ -14,4 +14,12 @@ export const quickjs: Plugin = {
   },
 };
 
-export const forQuickjs = { bundle: true, platform: 'neutral', format: 'iife', target: 'es2022', mainFields: ['module', 'main'], minify: true, keepNames: true } satisfies BuildOptions;
+export const forQuickjs = {
+  bundle: true,
+  platform: 'neutral',
+  format: 'iife',
+  target: 'es2022',
+  mainFields: ['module', 'main'],
+  minify: true,
+  keepNames: true,
+} satisfies BuildOptions;

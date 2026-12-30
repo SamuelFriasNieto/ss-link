@@ -1,7 +1,26 @@
 import { type EnginePlugin, MEMORY, ROM, unavailable, WIDE_VIEW } from '@ss-link/core';
 import {
-  BATTLE, DUO_BATTLE, EXP_SHARE, FRIEND_INTERACTION, GAME_TEXT, INSTANT_TEXT, LEARNSETS, LEVEL_CAP, MAP_ITEMS, ON_SCREEN, OVERWORLD, PARTY, PARTY_CARE,
-  PLAYER_BATTLE, POKEDEX, POSITION, REMATCH, REPEL, SPRITES, STORY, WILD_ENCOUNTERS,
+  BATTLE,
+  DUO_BATTLE,
+  EXP_SHARE,
+  FRIEND_INTERACTION,
+  GAME_TEXT,
+  INSTANT_TEXT,
+  LEARNSETS,
+  LEVEL_CAP,
+  MAP_ITEMS,
+  ON_SCREEN,
+  OVERWORLD,
+  PARTY,
+  PARTY_CARE,
+  PLAYER_BATTLE,
+  POKEDEX,
+  POSITION,
+  REMATCH,
+  REPEL,
+  SPRITES,
+  STORY,
+  WILD_ENCOUNTERS,
 } from '@ss-link/family-pokemon';
 import { gbaSystem } from '@ss-link/system-gba';
 import { battleReader } from './battle';
@@ -28,10 +47,7 @@ export { type GameVersion, loadVersions } from './versions';
 const versions = loadVersions();
 
 /** Lo que aún no hace este motor (#490 a #492). */
-const NOT_YET = [
-  DUO_BATTLE, EXP_SHARE, LEVEL_CAP, PLAYER_BATTLE,
-  REMATCH, STORY,
-];
+const NOT_YET = [DUO_BATTLE, EXP_SHARE, LEVEL_CAP, PLAYER_BATTLE, REMATCH, STORY];
 
 /** Motor Pokémon (3.ª generación): Esmeralda. */
 export const gen3Engine: EnginePlugin = {

@@ -81,9 +81,12 @@ describe('las partidas, con el disco de Rust', () => {
     expect(await s.savedAt('saves/nada.sav')).toBeNull();
   });
 
-  test.each(['../fuera.sav', 'saves/../../fuera.sav', '..\\fuera.sav', 'C:/fuera.sav', '/fuera.sav'])('una clave no puede salir de la carpeta: %s', async (key) => {
-    await expect(new world.FsStorage(dir).put(key, Uint8Array.of(1))).rejects.toThrow(/fuera de la carpeta/);
-  });
+  test.each(['../fuera.sav', 'saves/../../fuera.sav', '..\\fuera.sav', 'C:/fuera.sav', '/fuera.sav'])(
+    'una clave no puede salir de la carpeta: %s',
+    async (key) => {
+      await expect(new world.FsStorage(dir).put(key, Uint8Array.of(1))).rejects.toThrow(/fuera de la carpeta/);
+    },
+  );
 
   test('una carpeta que empieza igual también es fuera', async () => {
     const key = ['..', `${dir.split('/').at(-1)}2`, 'x.sav'].join('/');

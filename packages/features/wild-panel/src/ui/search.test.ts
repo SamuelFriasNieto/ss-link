@@ -18,7 +18,10 @@ const ROUTE: NamedArea = {
     { method: 'surf', mons: [mon(PIDGEY, 5)] },
   ],
 };
-const cave = (chance: number, min: number): NamedArea => ({ place: 'Mt. Moon', groups: [{ method: 'grass', mons: [mon(CLEFAIRY, chance, { min, max: min, items: [{ item: MOON_STONE, chance: 5 }] })] }] });
+const cave = (chance: number, min: number): NamedArea => ({
+  place: 'Mt. Moon',
+  groups: [{ method: 'grass', mons: [mon(CLEFAIRY, chance, { min, max: min, items: [{ item: MOON_STONE, chance: 5 }] })] }],
+});
 
 describe('searchAreas', () => {
   test('por especie: cada método una vez, con las franjas en que sale y el margen de niveles y probabilidad', () => {
@@ -34,7 +37,10 @@ describe('searchAreas', () => {
   });
 
   test('si sale en todas las franjas del mapa, no se dice ninguna', () => {
-    const always: NamedArea = { place: 'Ruta 1', groups: (['morning', 'day', 'night'] as const).map((period) => ({ method: 'grass', period, mons: [mon(PIDGEY, 20)] })) };
+    const always: NamedArea = {
+      place: 'Ruta 1',
+      groups: (['morning', 'day', 'night'] as const).map((period) => ({ method: 'grass', period, mons: [mon(PIDGEY, 20)] })),
+    };
     expect(search([always], 'pidgey')[0].hits[0].periods).toBeNull();
   });
 
@@ -50,13 +56,25 @@ describe('searchAreas', () => {
     const hordes: NamedArea = { place: 'Ruta 5', groups: [{ method: 'horde', rate: 10, mons: [mon(PIDGEY, 60)] }] };
     const grass: NamedArea = { place: 'Ruta 2', groups: [{ method: 'grass', mons: [mon(PIDGEY, 10)] }] };
     const found = search([hordes, grass], 'pidgey');
-    expect(found.map((p) => [p.place, p.hits[0].rate])).toEqual([['Ruta 2', undefined], ['Ruta 5', 10]]);
+    expect(found.map((p) => [p.place, p.hits[0].rate])).toEqual([
+      ['Ruta 2', undefined],
+      ['Ruta 5', 10],
+    ]);
     expect(bySpecies(found, null)[0].places.map((p) => p.place)).toEqual(['Ruta 2', 'Ruta 5']);
   });
 
   test('lo que solo sale un día va aparte de lo de siempre, y dice cuál', () => {
-    const cans: NamedArea = { place: 'Aldea', groups: [{ method: 'trash-can', rate: 40, mons: [mon(PIDGEY, 100)] }, { method: 'trash-can', rate: 40, weekday: 4, mons: [mon(PIDGEY, 50)] }] };
-    expect(search([cans], 'pidgey')[0].hits.map((h) => [h.weekday, h.chance, h.periods])).toEqual([[undefined, [100, 100], null], [4, [50, 50], null]]);
+    const cans: NamedArea = {
+      place: 'Aldea',
+      groups: [
+        { method: 'trash-can', rate: 40, mons: [mon(PIDGEY, 100)] },
+        { method: 'trash-can', rate: 40, weekday: 4, mons: [mon(PIDGEY, 50)] },
+      ],
+    };
+    expect(search([cans], 'pidgey')[0].hits.map((h) => [h.weekday, h.chance, h.periods])).toEqual([
+      [undefined, [100, 100], null],
+      [4, [50, 50], null],
+    ]);
   });
 
   test('por objeto, los que lo llevan', () => {

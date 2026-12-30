@@ -32,7 +32,9 @@ function cardOf(mon: PartyMon | WirePartyMon): MonCard | null {
  */
 export function Hp({ locale, hp, maxHp }: { locale: Locale; hp: number; maxHp: number }) {
   const text = texts[locale].hpBar(hp, maxHp);
-  return <meter className="hp" aria-label={text} min={0} max={maxHp} low={Math.floor(maxHp / 5) + 1} high={Math.floor(maxHp / 2) + 1} optimum={maxHp} value={hp} />;
+  return (
+    <meter className="hp" aria-label={text} min={0} max={maxHp} low={Math.floor(maxHp / 5) + 1} high={Math.floor(maxHp / 2) + 1} optimum={maxHp} value={hp} />
+  );
 }
 
 /**
@@ -92,7 +94,11 @@ export function PartyList({
 
   const canPin = (i: number) => learnsets !== undefined && !hidesLearnset(hidden) && !unseen?.includes(i) && cardOf(mons[i]) !== null;
   // Lo fijado es su hueco y su PID, para seguirlo si cambia de sitio. Al cerrarla no queda en su lugar la del ratón.
-  const { at: pinnedAt, close, rowProps } = usePin<{ index: number; pid: number }>(
+  const {
+    at: pinnedAt,
+    close,
+    rowProps,
+  } = usePin<{ index: number; pid: number }>(
     list,
     ({ index, pid }) => {
       const at = mons[index]?.pid === pid ? index : mons.findIndex((m) => m.pid === pid);
@@ -177,9 +183,35 @@ export function PartyList({
                 </span>
               </>
             )}
-            {shown && <MonSummary locale={locale} mon={card} name={mon.nickname} level={mon.level} sprite={spriteOf(look)} id={cardId} hidden={hidden} names={names} evYield={evYield} hint={canPin(i) ? t.card.pinHint : undefined} />}
+            {shown && (
+              <MonSummary
+                locale={locale}
+                mon={card}
+                name={mon.nickname}
+                level={mon.level}
+                sprite={spriteOf(look)}
+                id={cardId}
+                hidden={hidden}
+                names={names}
+                evYield={evYield}
+                hint={canPin(i) ? t.card.pinHint : undefined}
+              />
+            )}
             {i === pinnedAt && card && learnsets && (
-              <PinnedCard locale={locale} mon={card} name={mon.nickname} sprite={spriteOf(look)} title={title} level={mon.level} learnsets={learnsets} note={learnsetNote} onClose={close} hidden={hidden} names={names} evYield={evYield} />
+              <PinnedCard
+                locale={locale}
+                mon={card}
+                name={mon.nickname}
+                sprite={spriteOf(look)}
+                title={title}
+                level={mon.level}
+                learnsets={learnsets}
+                note={learnsetNote}
+                onClose={close}
+                hidden={hidden}
+                names={names}
+                evYield={evYield}
+              />
             )}
           </li>
         );

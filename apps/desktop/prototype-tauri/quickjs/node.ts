@@ -5,8 +5,10 @@ export const join = (...p: string[]) => clean(p.join('/'));
 export const dirname = (p: string) => clean(p).replace(/\/[^/]*$/, '');
 export const resolve = (...p: string[]) => {
   const out: string[] = [];
-  const full = ["C:/", ...p].reduce((a, b) => (/^([a-z]:)?[\\/]/i.test(b) ? b : `${a}/${b}`));
-  for (const s of clean(full).split('/')) if (s === '..') out.pop(); else if (s !== '.') out.push(s);
+  const full = ['C:/', ...p].reduce((a, b) => (/^([a-z]:)?[\\/]/i.test(b) ? b : `${a}/${b}`));
+  for (const s of clean(full).split('/'))
+    if (s === '..') out.pop();
+    else if (s !== '.') out.push(s);
   return out.join('/');
 };
 export const relative = (from: string, to: string) => (to === from ? '' : to.startsWith(`${from}/`) ? to.slice(from.length + 1) : ['..', to].join('/'));

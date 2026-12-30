@@ -29,14 +29,29 @@ describe('scaffoldFeature', () => {
   test('crea el paquete con logic, ui, mensajes, test y CLAUDE.md, y lo registra en la app', () => {
     const root = miniRepo();
     const created = scaffoldFeature(root, 'contador', { desktop: false });
-    for (const f of ['package.json', 'tsconfig.json', 'CLAUDE.md', 'src/messages.ts', 'src/logic/index.ts', 'src/logic/index.test.ts', 'src/ui/Contador.tsx', 'src/texts/index.ts', 'src/texts/es.ts', 'src/texts/en.ts']) {
+    for (const f of [
+      'package.json',
+      'tsconfig.json',
+      'CLAUDE.md',
+      'src/messages.ts',
+      'src/logic/index.ts',
+      'src/logic/index.test.ts',
+      'src/ui/Contador.tsx',
+      'src/texts/index.ts',
+      'src/texts/es.ts',
+      'src/texts/en.ts',
+    ]) {
       expect(created).toContain(`packages/features/contador/${f}`);
       expect(existsSync(join(root, 'packages/features/contador', f))).toBe(true);
     }
     expect(existsSync(join(root, 'packages/features/contador/src/desktop'))).toBe(false);
     expect(JSON.parse(readFileSync(join(root, 'packages/features/contador/package.json'), 'utf8')).name).toBe('@ss-link/feature-contador');
-    expect(readFileSync(join(root, 'apps/desktop/src/plugins.ts'), 'utf8')).toMatch(/import \{ contadorLogic \} from '@ss-link\/feature-contador\/logic';[\s\S]*features: \[[^\]]*contadorLogic/);
-    expect(readFileSync(join(root, 'apps/desktop/src/renderer/features.ts'), 'utf8')).toMatch(/import \{ Contador \} from '@ss-link\/feature-contador\/ui';[\s\S]*'contador': Contador as FeatureUi/);
+    expect(readFileSync(join(root, 'apps/desktop/src/plugins.ts'), 'utf8')).toMatch(
+      /import \{ contadorLogic \} from '@ss-link\/feature-contador\/logic';[\s\S]*features: \[[^\]]*contadorLogic/,
+    );
+    expect(readFileSync(join(root, 'apps/desktop/src/renderer/features.ts'), 'utf8')).toMatch(
+      /import \{ Contador \} from '@ss-link\/feature-contador\/ui';[\s\S]*'contador': Contador as FeatureUi/,
+    );
     expect(JSON.parse(readFileSync(join(root, 'apps/desktop/package.json'), 'utf8')).dependencies['@ss-link/feature-contador']).toBe('workspace:*');
   });
 
@@ -57,7 +72,10 @@ describe('scaffoldFeature', () => {
     const root = miniRepo();
     const path = join(root, 'apps/desktop/src/renderer/features.ts');
     const declaration = /(export const features: Record<string, FeatureUi> = )(\{[^}]*\};)/;
-    writeFileSync(path, readFileSync(path, 'utf8').replace(declaration, (_m, start) => start + before));
+    writeFileSync(
+      path,
+      readFileSync(path, 'utf8').replace(declaration, (_m, start) => start + before),
+    );
     scaffoldFeature(root, 'contador', { desktop: false });
     const text = readFileSync(path, 'utf8');
     const entries = text.match(declaration)?.[2] ?? '';
@@ -102,19 +120,41 @@ describe('scaffoldFeature', () => {
 describe('versionFromRom', () => {
   function rom(code) {
     const r = new Uint8Array(0x200);
-    r.set([...'POKEMON SS'].map((c) => c.charCodeAt(0)), 0);
-    r.set([...code].map((c) => c.charCodeAt(0)), 0x0c);
+    r.set(
+      [...'POKEMON SS'].map((c) => c.charCodeAt(0)),
+      0,
+    );
+    r.set(
+      [...code].map((c) => c.charCodeAt(0)),
+      0x0c,
+    );
     return r;
   }
 
   test('saca la huella, el código y el idioma de la ROM, con las direcciones por rellenar', async () => {
     const v = await versionFromRom(rom('IPGS'), 'Pokémon Edición Plata SoulSilver (España)');
-    expect(v).toMatchObject({ id: 'pokemon-edicion-plata-soulsilver-espana', gameCode: 'IPGS', language: 'es', saveBlockPointer: '', saveBlock: { party: '', location: '' } });
+    expect(v).toMatchObject({
+      id: 'pokemon-edicion-plata-soulsilver-espana',
+      gameCode: 'IPGS',
+      language: 'es',
+      saveBlockPointer: '',
+      saveBlock: { party: '', location: '' },
+    });
     expect(v.sha1).toMatch(/^[0-9a-f]{40}$/);
   });
 
   test('idioma por la letra de región', () => {
-    expect(['IPGS', 'IPGE', 'IPGF', 'IPGD', 'IPGI', 'IPGK', 'IPGJ', 'IPGP', 'IPGX'].map(languageOf)).toEqual(['es', 'en', 'fr', 'de', 'it', 'ko', 'ja', 'en', 'desconocido']);
+    expect(['IPGS', 'IPGE', 'IPGF', 'IPGD', 'IPGI', 'IPGK', 'IPGJ', 'IPGP', 'IPGX'].map(languageOf)).toEqual([
+      'es',
+      'en',
+      'fr',
+      'de',
+      'it',
+      'ko',
+      'ja',
+      'en',
+      'desconocido',
+    ]);
   });
 
   test('una ROM sin cabecera válida da un error claro', async () => {

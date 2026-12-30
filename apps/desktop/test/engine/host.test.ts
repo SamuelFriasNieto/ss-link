@@ -54,7 +54,10 @@ describe('EngineHost', () => {
       requires: [],
       requiresPorts: [ROM],
       activate: (ctx) => {
-        void ctx.ports.get(ROM)!.read(0x0c, 4).then((b) => (read = [...b]));
+        void ctx.ports
+          .get(ROM)!
+          .read(0x0c, 4)
+          .then((b) => (read = [...b]));
         return { dispose: () => {} };
       },
     };
@@ -193,7 +196,15 @@ describe('EngineHost', () => {
   test('la sesión lleva las pantallas de la consola', async () => {
     const { host, posted } = setup();
     await host.handle({ t: 'load', romPath: PATH });
-    expect(posted.find((m) => m.t === 'session')).toMatchObject({ screens: [{ y: 0, touch: false }, { y: 192, touch: true }], stick: false, withoutXY: false, clockSetInGame: false });
+    expect(posted.find((m) => m.t === 'session')).toMatchObject({
+      screens: [
+        { y: 0, touch: false },
+        { y: 192, touch: true },
+      ],
+      stick: false,
+      withoutXY: false,
+      clockSetInGame: false,
+    });
   });
 
   test('la sesión dice si los juegos de la consola pueden contar desde su propia hora', async () => {

@@ -17,6 +17,21 @@ p.stdout.once('data', (d) => {
     if (m.t === 'session' || m.t === 'error' || m.t === 'speed') console.log(JSON.stringify(m).slice(0, 160));
     if (m.t === 'frame') send({ t: 'frame-ack' });
   });
-  const send = (m) => { const b = Buffer.from(JSON.stringify(m)); const h = Buffer.alloc(4); h.writeUInt32LE(b.length); s.send(Buffer.concat([h, b])); };
-  s.on('open', () => { const i = setInterval(() => send({ t: 'refresh', at: performance.now() }), 16); setTimeout(() => { clearInterval(i); console.log(n); p.stdin.end(); }, Number(process.env.SS_FOR ?? 4000)); });
+  const send = (m) => {
+    const b = Buffer.from(JSON.stringify(m));
+    const h = Buffer.alloc(4);
+    h.writeUInt32LE(b.length);
+    s.send(Buffer.concat([h, b]));
+  };
+  s.on('open', () => {
+    const i = setInterval(() => send({ t: 'refresh', at: performance.now() }), 16);
+    setTimeout(
+      () => {
+        clearInterval(i);
+        console.log(n);
+        p.stdin.end();
+      },
+      Number(process.env.SS_FOR ?? 4000),
+    );
+  });
 });

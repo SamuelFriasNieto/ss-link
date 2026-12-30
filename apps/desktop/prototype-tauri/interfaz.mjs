@@ -28,7 +28,10 @@ async function start() {
     engine.stdin.end();
     await gone;
   }
-  engine = spawn(at('src-tauri/target/release/motor'), { env: { ...process.env, SS_ROM: rom, SS_DATA: data, SS_CORES: at('../../../cores') }, stdio: ['pipe', 'pipe', 'inherit'] });
+  engine = spawn(at('src-tauri/target/release/motor'), {
+    env: { ...process.env, SS_ROM: rom, SS_DATA: data, SS_CORES: at('../../../cores') },
+    stdio: ['pipe', 'pipe', 'inherit'],
+  });
   const hello = await new Promise((ok, fail) => {
     engine.stdout.once('data', (d) => ok(String(d).split('\n')[0]));
     engine.once('error', fail);

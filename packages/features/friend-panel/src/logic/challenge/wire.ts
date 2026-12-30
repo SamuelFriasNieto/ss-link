@@ -1,5 +1,13 @@
 import { isRoomId, withoutHidden } from '@ss-link/core';
-import { type BattleOptions, type BattleResult, isWireFormat, parseWirePokemon, type PlayerStatus, type WirePokemon, WIRE_PARTY_MAX } from '@ss-link/family-pokemon';
+import {
+  type BattleOptions,
+  type BattleResult,
+  isWireFormat,
+  parseWirePokemon,
+  type PlayerStatus,
+  type WirePokemon,
+  WIRE_PARTY_MAX,
+} from '@ss-link/family-pokemon';
 import { type DataMsg, MAX_DATA_CHARS, parseData } from '../duo/wire';
 import { isLanguage } from '../language';
 
@@ -21,11 +29,9 @@ export type Action =
   | { t: 'data'; data: DataMsg }
   | { t: 'result'; result: BattleResult };
 
-export type ChallengeMsg = { v: 1 } & (
+export type ChallengeMsg = { v: 1 } &
   /** `lang`: en qué idioma está `status.busy`; sin él, en español (ADR 0075). Una app anterior no lo manda, y lo ignora. */
-  | { t: 'ready'; source: string; you: string; revision: number; status: PlayerStatus; lang?: string }
-  | (Route & Action)
-);
+  ({ t: 'ready'; source: string; you: string; revision: number; status: PlayerStatus; lang?: string } | (Route & Action));
 
 const token = (x: unknown): x is string => typeof x === 'string' && /^[a-zA-Z0-9_-]{1,64}$/.test(x);
 const count = (x: unknown): x is number => typeof x === 'number' && Number.isSafeInteger(x) && x >= 0;
@@ -61,7 +67,9 @@ export function parseChallenge(x: unknown): ChallengeMsg | null {
   if (t === 'ready') {
     const status = statusOf(x.status);
     if (x.lang !== undefined && !isLanguage(x.lang)) return null;
-    return status && isRoomId(x.you) && count(x.revision) ? { v: 1, t, source, you: x.you, revision: x.revision, status, ...(x.lang === undefined ? {} : { lang: x.lang }) } : null;
+    return status && isRoomId(x.you) && count(x.revision)
+      ? { v: 1, t, source, you: x.you, revision: x.revision, status, ...(x.lang === undefined ? {} : { lang: x.lang }) }
+      : null;
   }
   if (!token(target) || source === target || (owner !== source && owner !== target) || !count(n) || !n) return null;
   const route = { v: 1, source, target, owner, n } as const;

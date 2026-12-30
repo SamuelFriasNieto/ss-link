@@ -41,7 +41,11 @@ describe.skipIf(!existsSync(join(CORES, 'mgba_libretro.dll')))('la GBA con el nÃ
 
   test('se leen las dos zonas de RAM y la ROM, y lo que hay entre medias no', () => {
     expect(early).toBeNull(); // mGBA no monta la consola hasta el primer fotograma
-    expect(emu.zones()).toEqual([{ address: EWRAM, length: 0x4_0000 }, { address: IWRAM, length: 0x8000 }, { address: ROM, length: 0x400 }]);
+    expect(emu.zones()).toEqual([
+      { address: EWRAM, length: 0x4_0000 },
+      { address: IWRAM, length: 0x8000 },
+      { address: ROM, length: 0x400 },
+    ]);
     expect(marks()).toEqual([1, 1]);
     expect(emu.read('main', { address: LOOP, length: 4 })!.u32(LOOP)).toBe(0xe3a03001);
     expect(emu.read('main', { address: EWRAM + 0x3_fffe, length: 4 })).toBeNull();
@@ -56,7 +60,12 @@ describe.skipIf(!existsSync(join(CORES, 'mgba_libretro.dll')))('la GBA con el nÃ
 
   test('el cÃ³digo cambiado en la ROM y en la RAM se ejecuta, y volver atrÃ¡s deshace los dos', () => {
     const moment = emu.checkpoint()!;
-    expect(emu.writeCode('main', [{ address: LOOP, bytes: mov(2) }, { address: IWRAM, bytes: mov(3) }])).toBe(true);
+    expect(
+      emu.writeCode('main', [
+        { address: LOOP, bytes: mov(2) },
+        { address: IWRAM, bytes: mov(3) },
+      ]),
+    ).toBe(true);
     run();
     expect(marks()).toEqual([2, 3]);
     expect(moment.back()).toBe(true);
@@ -155,7 +164,12 @@ describe.skipIf(!existsSync(join(CORES, 'mgba_libretro.dll')))('la GBA con el nÃ
   });
 
   test('o se escribe todo o nada', () => {
-    expect(emu.writeCode('main', [{ address: LOOP, bytes: mov(4) }, { address: EWRAM + 0x3_fffe, bytes: mov(4) }])).toBe(false);
+    expect(
+      emu.writeCode('main', [
+        { address: LOOP, bytes: mov(4) },
+        { address: EWRAM + 0x3_fffe, bytes: mov(4) },
+      ]),
+    ).toBe(false);
     run();
     expect(marks()).toEqual([1, 1]);
   });

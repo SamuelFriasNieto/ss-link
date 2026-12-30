@@ -26,8 +26,12 @@ function room() {
   function add(id: string) {
     const game = new Game();
     const duo = { busy: false };
-    const panel = new Challenges({ locale: 'es',
-      game, name: id => id.toUpperCase(), now: () => now, duoBusy: () => duo.busy,
+    const panel = new Challenges({
+      locale: 'es',
+      game,
+      name: (id) => id.toUpperCase(),
+      now: () => now,
+      duoBusy: () => duo.busy,
       send: (to, msg) => mail.push({ from: id, to, msg: structuredClone(msg) }),
     });
     players.set(id, panel);
@@ -48,9 +52,19 @@ function room() {
     for (const p of players.values()) p.frame();
     deliver();
   };
-  for (const [id, p] of players) p.peers([...players.keys(), 'old'].filter(x => x !== id).map(id => ({ id, game: 'hgss' })));
+  for (const [id, p] of players) p.peers([...players.keys(), 'old'].filter((x) => x !== id).map((id) => ({ id, game: 'hgss' })));
   frame();
-  return { ana, bob, car, mail, deliver, frame, advance: (ms: number) => { now += ms; } };
+  return {
+    ana,
+    bob,
+    car,
+    mail,
+    deliver,
+    frame,
+    advance: (ms: number) => {
+      now += ms;
+    },
+  };
 }
 
 test('sin pareja, recorta al aceptar con los dos saldos actuales antes de arrancar', () => {
@@ -75,7 +89,7 @@ test('sin pareja, recorta al aceptar con los dos saldos actuales antes de arranc
   }
 });
 
-test.each([true, false])('cruce por mínimos y puesto según id, orden inverso %s', reverse => {
+test.each([true, false])('cruce por mínimos y puesto según id, orden inverso %s', (reverse) => {
   const { ana, bob, deliver, mail } = room();
   bob.panel.offer('ana', options);
   ana.panel.offer('bob', { wager: 200, exp: false, double: true });
@@ -102,7 +116,7 @@ test('la ocupación, las reglas y el equipo limitan las opciones, Todo incluye e
   expect(ana.panel.offer('bob', { ...options, double: false, wager: 750 })).toBe(true);
 });
 
-test.each(['rechazo', 'cancelación', 'ocupado', 'caduca', 'pareja', 'sale', 'equipo', 'preparación'])('sin liquidar si falla antes de iniciar: %s', why => {
+test.each(['rechazo', 'cancelación', 'ocupado', 'caduca', 'pareja', 'sale', 'equipo', 'preparación'])('sin liquidar si falla antes de iniciar: %s', (why) => {
   const { ana, bob, deliver, frame, advance } = room();
   ana.panel.offer('bob', options);
   deliver();
@@ -139,12 +153,12 @@ test.each(['rechazo', 'cancelación', 'ocupado', 'caduca', 'pareja', 'sale', 'eq
 test('un tercero, un destinatario distinto o un mensaje repetido no pueden aceptar ni reabrir el reto', () => {
   const { ana, bob, car, mail, deliver } = room();
   ana.panel.offer('bob', options);
-  const offer = mail.find(m => m.msg.t === 'offer')!.msg;
+  const offer = mail.find((m) => m.msg.t === 'offer')!.msg;
   car.panel.receive('ana', offer);
   expect(car.panel.pending()).toBeNull();
   deliver();
   bob.panel.answer(true);
-  const accept = mail.find(m => m.msg.t === 'accept')!.msg;
+  const accept = mail.find((m) => m.msg.t === 'accept')!.msg;
   ana.panel.receive('car', accept);
   expect(ana.game.reserve).not.toHaveBeenCalled();
   ana.panel.cancel();
@@ -181,7 +195,7 @@ test('quien coordina ordena incluso con repetidos y los dos juegos reciben la mi
   expect(got(bob.game)).toEqual([b, a]);
 });
 
-test.each(['won', 'lost', 'draw'] as const)('el resultado %s del rival no decide el propio ni pierde los paquetes finales', result => {
+test.each(['won', 'lost', 'draw'] as const)('el resultado %s del rival no decide el propio ni pierde los paquetes finales', (result) => {
   const { ana, bob, frame } = fighting();
   const packet = { from: 0, type: 1, data: Uint8Array.of(12) };
   ana.game.exchange.mockReturnValueOnce([packet]);
@@ -201,7 +215,7 @@ test.each(['won', 'lost', 'draw'] as const)('el resultado %s del rival no decide
   expect(bob.panel.result).toBe('draw');
 });
 
-test.each(['desconexión', 'rendición', 'cierre'])('avisa al motor una vez y espera su cierre: %s', reason => {
+test.each(['desconexión', 'rendición', 'cierre'])('avisa al motor una vez y espera su cierre: %s', (reason) => {
   const { ana, bob, deliver, frame } = fighting();
   if (reason === 'desconexión') ana.panel.peers([]);
   else if (reason === 'cierre') bob.panel.dispose();
@@ -237,7 +251,7 @@ test('el anuncio de una sesión anterior no puede cancelar el reto actual', () =
   const { ana, bob, deliver, mail } = room();
   bob.game.info.money = 600;
   bob.panel.frame();
-  const old = mail.find(m => m.to === 'ana')!;
+  const old = mail.find((m) => m.to === 'ana')!;
   deliver();
   bob.panel.peers([]);
   bob.panel.peers([{ id: 'ana', game: 'hgss' }]);
@@ -319,7 +333,7 @@ test('cancelar con prepared en vuelo no arranca ningún motor', () => {
   }
 });
 
-test.each(['start', 'started'])('recupera la pérdida de %s y arranca una sola vez', lost => {
+test.each(['start', 'started'])('recupera la pérdida de %s y arranca una sola vez', (lost) => {
   const { ana, bob, mail, frame } = prepared();
   ana.panel.receive('bob', mail.shift()!.msg);
   if (lost === 'started') bob.panel.receive('ana', mail.shift()!.msg);
@@ -375,7 +389,7 @@ test('tras enviar la salida no se puede eludir el combate cancelando mientras ll
   expect(bob.game.opponentLeft).not.toHaveBeenCalled();
 });
 
-test.each([true, false])('el cierre sigue confirmando el último paquete perdido sin ocupar el motor (coordina quien termina antes: %s)', leadFirst => {
+test.each([true, false])('el cierre sigue confirmando el último paquete perdido sin ocupar el motor (coordina quien termina antes: %s)', (leadFirst) => {
   const { ana, bob, car, mail, frame, deliver, advance } = fighting();
   const [early, late] = leadFirst ? [ana, bob] : [bob, ana];
   early.game.outcome.mockReturnValueOnce('won');
@@ -435,7 +449,10 @@ test('las lecturas transitorias del equipo no saturan la sala ni ocultan un bloq
   expect(mail[0]?.msg).toMatchObject({ status: { busy: 'Menú' } });
 });
 
-test.each([[2, 1], [1, 0]])('al andar, un equipo de %i que un momento parece de %i no manda nada', (all, fewer) => {
+test.each([
+  [2, 1],
+  [1, 0],
+])('al andar, un equipo de %i que un momento parece de %i no manda nada', (all, fewer) => {
   const { ana, bob, mail, frame, advance } = room();
   ana.game.info.fighters = all;
   for (let i = 0; i < 60; i++) frame();

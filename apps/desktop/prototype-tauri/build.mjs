@@ -50,7 +50,13 @@ copyFileSync(at('dist-web/measure.js'), at('dist-electron/measure.js'));
 writeFileSync(at('dist-electron/package.json'), JSON.stringify({ name: 'ss-link-prototipo', version: '0.0.0', main: 'main.js' }));
 const page = (dir, scripts) => {
   const file = at(dir, 'index.html');
-  writeFileSync(file, readFileSync(file, 'utf8').replace('<script src="renderer.js">', `${scripts.map((s) => `<script src="${s}"></script>`).join('')}<script src="renderer.js">`));
+  writeFileSync(
+    file,
+    readFileSync(file, 'utf8').replace(
+      '<script src="renderer.js">',
+      `${scripts.map((s) => `<script src="${s}"></script>`).join('')}<script src="renderer.js">`,
+    ),
+  );
 };
 page('dist-electron', ['measure.js']);
 page('dist-web', ['shim.js', 'measure.js']);
@@ -64,5 +70,9 @@ copyFileSync(at('../assets/icon.ico'), at('src-tauri/icons/icon.ico'));
 const bun = process.argv[2];
 if (bun) {
   mkdirSync(at('src-tauri/binaries'), { recursive: true });
-  execFileSync(bun, ['build', '--compile', '--minify', at('dist-sidecar/engine.cjs'), '--outfile', at('src-tauri/binaries/engine-x86_64-pc-windows-msvc.exe')], { stdio: 'inherit' });
+  execFileSync(
+    bun,
+    ['build', '--compile', '--minify', at('dist-sidecar/engine.cjs'), '--outfile', at('src-tauri/binaries/engine-x86_64-pc-windows-msvc.exe')],
+    { stdio: 'inherit' },
+  );
 }

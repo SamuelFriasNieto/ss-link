@@ -13,7 +13,8 @@ export const es = {
     label: 'Tope de nivel',
     offset: 'Desfase',
     /** El siguiente líder y, con el tope puesto, el del jugador (null: sin tope). */
-    next: (leader: string, level: number, limit: number | null) => `Siguiente líder: ${leader}, Nv. ${level} · ${limit === null ? 'Sin tope' : `Tu tope: Nv. ${limit}`}`,
+    next: (leader: string, level: number, limit: number | null) =>
+      `Siguiente líder: ${leader}, Nv. ${level} · ${limit === null ? 'Sin tope' : `Tu tope: Nv. ${limit}`}`,
     help: 'Al llegar al tope, tus Pokémon dejan de ganar experiencia en combate. El tope se ajusta con tus medallas y solo se aplica a tu juego.',
   },
 };

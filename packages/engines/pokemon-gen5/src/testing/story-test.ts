@@ -78,7 +78,11 @@ function storyChecks(emu: Emulator & Memory, version: ReturnType<typeof versionO
       const at = field.game + program.location;
       const map = view().u32(at)!;
       word(at, NOWHERE);
-      try { give(); } finally { word(at, map); }
+      try {
+        give();
+      } finally {
+        word(at, map);
+      }
     },
     /** Deja la partida justo antes de vencer al jefe: ni medalla ni nada de lo que él cambia, y con lo que pide. */
     reset(key: string) {
@@ -116,6 +120,11 @@ export function storyTest(engineMatch: EngineMatch) {
       travelTo(emu, version.gamePointer, to);
     },
     checks: (emu: Emulator & Memory) => storyChecks(emu, version),
-    compareSaves: (without: Uint8Array, given: Uint8Array, keys: readonly string[]) => compareSaves(without, given, BOSSES.filter((b) => keys.includes(b.key))),
+    compareSaves: (without: Uint8Array, given: Uint8Array, keys: readonly string[]) =>
+      compareSaves(
+        without,
+        given,
+        BOSSES.filter((b) => keys.includes(b.key)),
+      ),
   };
 }

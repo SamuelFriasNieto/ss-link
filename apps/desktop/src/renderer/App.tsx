@@ -56,7 +56,9 @@ type SessionInfo = Extract<FromEngine, { t: 'session' }>;
 /** Lo que dura la notificación de la velocidad: es un número, y se cambia varias veces seguidas. */
 const SPEED_NOTICE_MS = 1400;
 /** Todas las funcionalidades con interfaz: cualquiera puede mandar una notificación, se vea o no su panel. */
-const FEATURES = [...new Set([...[featureUis, IN_SETTINGS, IN_HERE, OVER_GAME].flatMap((uis) => Object.keys(uis)), ...Object.values(IN_ROOM).map((r) => r.id)])];
+const FEATURES = [
+  ...new Set([...[featureUis, IN_SETTINGS, IN_HERE, OVER_GAME].flatMap((uis) => Object.keys(uis)), ...Object.values(IN_ROOM).map((r) => r.id)]),
+];
 /** Los amigos en el mapa: los emotes de las teclas 1 a 8 y el motivo de su aviso son suyos (ADR 0048). */
 const FRIENDS_ON_MAP = 'friends-on-map';
 
@@ -133,7 +135,17 @@ export function App() {
   const modal = settingsOpen || !!changing || !!stuck;
   const [padName, setPadName] = useState<string | null>(null);
   /** Para quien lee fuera de React (el bucle del mando, los atajos): siempre al día. */
-  const now = { t, locale, controls, settingsOpen: modal, shownWide, filter: settings.filter, resolution: settings.resolution, column, hidden: settings.hiddenPanels };
+  const now = {
+    t,
+    locale,
+    controls,
+    settingsOpen: modal,
+    shownWide,
+    filter: settings.filter,
+    resolution: settings.resolution,
+    column,
+    hidden: settings.hiddenPanels,
+  };
   const live = useRef(now);
   live.current = now;
   const inputNow = useRef<Input | null>(null);
@@ -158,14 +170,16 @@ export function App() {
 
     void window.sslink.appInfo().then(({ version, roomsUrl, joinRoom, speed }) => {
       setDevSpeed(speed);
-      const client = roomsUrl ? new RoomClient({
-        serverUrl: roomsUrl,
-        appVersion: version,
-        // La sala sobrevive a un cambio de idioma: lo lee cada vez.
-        get locale() {
-          return live.current.locale;
-        },
-      }) : null;
+      const client = roomsUrl
+        ? new RoomClient({
+            serverUrl: roomsUrl,
+            appVersion: version,
+            // La sala sobrevive a un cambio de idioma: lo lee cada vez.
+            get locale() {
+              return live.current.locale;
+            },
+          })
+        : null;
       try {
         if (client && joinRoom) enterRoom(client, window.localStorage, joinRoom.code, joinRoom.name);
       } catch (err) {
@@ -313,7 +327,8 @@ export function App() {
       change({ stateSlot: shortcut.slot });
       return client?.send(shortcut);
     }
-    if (shortcut === 'swap') return session?.screens.length === 1 ? undefined : change(swap({ direction: settings.direction, split: settings.split, swapped: settings.swapped }));
+    if (shortcut === 'swap')
+      return session?.screens.length === 1 ? undefined : change(swap({ direction: settings.direction, split: settings.split, swapped: settings.swapped }));
     const emote = emoteOf(shortcut);
     if (emote !== null) {
       // Los emotes (ADR 0048) son de los amigos en el mapa: sin ellos, la tecla no hace nada.
@@ -462,8 +477,13 @@ export function App() {
           {error}
         </p>
       )}
-      <main inert={modal} className={home ? 'home' : narrow ? 'narrow' : short ? 'short no-column' : touchPad ? 'fingers no-column' : column ? undefined : 'no-column'}>
-        {home ? <Selector locale={locale} api={window.sslink.library} play={load} /> : (
+      <main
+        inert={modal}
+        className={home ? 'home' : narrow ? 'narrow' : short ? 'short no-column' : touchPad ? 'fingers no-column' : column ? undefined : 'no-column'}
+      >
+        {home ? (
+          <Selector locale={locale} api={window.sslink.library} play={load} />
+        ) : (
           <GameView
             screens={session?.screens ?? []}
             status={status}
@@ -483,7 +503,15 @@ export function App() {
         )}
         <Toolbar
           locale={locale}
-          game={session && { label: gameLabel!, path: lastRom ?? '', savedAt: session.savedAt, keepsSound: session.keepsSound, clockSetInGame: session.clockSetInGame }}
+          game={
+            session && {
+              label: gameLabel!,
+              path: lastRom ?? '',
+              savedAt: session.savedAt,
+              keepsSound: session.keepsSound,
+              clockSetInGame: session.clockSetInGame,
+            }
+          }
           home={home && (room?.client ? <HomeRoom locale={locale} room={room.client} open={roomForm} onOpen={setRoomForm} /> : <></>)}
           onPick={requestGame}
           settings={{ ...settings, column }}
@@ -544,36 +572,66 @@ export function App() {
                   />
                 )
               );
-            return available(item) && <section key={item} className={off}>
+            return (
+              available(item) && (
+                <section key={item} className={off}>
                   {featureUi(item)}
-                </section>;
+                </section>
+              )
+            );
           })}
         </aside>
       </main>
       {changing && (
         <div className="modal-backdrop">
-          <div className="modal" role="dialog" aria-modal="true" aria-label={t.changeGame.label}
-            onKeyDown={e => { if (changing === 'confirm' && e.key === 'Escape') setChanging(null); }}>
+          <div
+            className="modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label={t.changeGame.label}
+            onKeyDown={(e) => {
+              if (changing === 'confirm' && e.key === 'Escape') setChanging(null);
+            }}
+          >
             <strong>{t.changeGame.title}</strong>
             <p>{t.changeGame.detail}</p>
-            <button autoFocus disabled={changing === 'saving'} onClick={() => setChanging(null)}>{t.cancel}</button>
-            <button className="primary" disabled={changing === 'saving'} onClick={changeGame}>{changing === 'saving' ? t.changeGame.saving : t.changeGame.confirm}</button>
+            <button autoFocus disabled={changing === 'saving'} onClick={() => setChanging(null)}>
+              {t.cancel}
+            </button>
+            <button className="primary" disabled={changing === 'saving'} onClick={changeGame}>
+              {changing === 'saving' ? t.changeGame.saving : t.changeGame.confirm}
+            </button>
           </div>
         </div>
       )}
       {stuck && (
         <div className="modal-backdrop">
-          <div className="modal" role="dialog" aria-modal="true" aria-label={t.repair.title}
-            onKeyDown={(e) => { if (e.key === 'Escape' && !stuck.working) setStuck(null); }}>
+          <div
+            className="modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label={t.repair.title}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape' && !stuck.working) setStuck(null);
+            }}
+          >
             <strong>{t.repair.title}</strong>
             <p>{stuck.about}</p>
             <p>{t.repair.detail}</p>
             {stuck.failed && <p className="error">{stuck.failed}</p>}
-            <button autoFocus disabled={stuck.working} onClick={() => setStuck(null)}>{t.repair.later}</button>
-            <button className="primary" disabled={stuck.working} onClick={() => {
-              setStuck({ about: stuck.about, working: true });
-              client?.send({ t: 'repair' });
-            }}>{stuck.working ? t.repair.working : t.repair.confirm}</button>
+            <button autoFocus disabled={stuck.working} onClick={() => setStuck(null)}>
+              {t.repair.later}
+            </button>
+            <button
+              className="primary"
+              disabled={stuck.working}
+              onClick={() => {
+                setStuck({ about: stuck.about, working: true });
+                client?.send({ t: 'repair' });
+              }}
+            >
+              {stuck.working ? t.repair.working : t.repair.confirm}
+            </button>
           </div>
         </div>
       )}
@@ -582,20 +640,50 @@ export function App() {
           locale={locale}
           start={session ? 'game' : 'look'}
           tabs={[
-            { id: 'game', label: t.settings.tabs.game, content: <GameTab locale={locale} loaded={!!session}>{Object.keys(IN_SETTINGS).filter(available).map((id) => featureUi(id, IN_SETTINGS[id]))}</GameTab> },
+            {
+              id: 'game',
+              label: t.settings.tabs.game,
+              content: (
+                <GameTab locale={locale} loaded={!!session}>
+                  {Object.keys(IN_SETTINGS)
+                    .filter(available)
+                    .map((id) => featureUi(id, IN_SETTINGS[id]))}
+                </GameTab>
+              ),
+            },
             {
               id: 'look',
               label: t.settings.tabs.look,
               content: (
                 <>
-                  <LanguageTab language={language} playing={session && session.locale} onPick={(choice) => void window.sslink.setLanguage(choice).then(setLanguage, (err) => setError(romError(err)))} />
+                  <LanguageTab
+                    language={language}
+                    playing={session && session.locale}
+                    onPick={(choice) => void window.sslink.setLanguage(choice).then(setLanguage, (err) => setError(romError(err)))}
+                  />
                   <h3>{t.look.theme}</h3>
                   <ThemeTab locale={locale} theme={settings.theme} onPick={(theme) => change({ theme })} />
                   <LayoutTab locale={locale} settings={settings} columnOver={over} onChange={change} />
                 </>
               ),
             },
-            { id: 'video', label: t.settings.tabs.video, content: <VideoTab locale={locale} resolution={settings.resolution} opened={session && session.resolution} canUpscale={session?.resolution !== null} filter={settings.filter} wide={settings.wide} canWiden={session && session.canWiden} screens={session?.screens ?? []} onChange={change} /> },
+            {
+              id: 'video',
+              label: t.settings.tabs.video,
+              content: (
+                <VideoTab
+                  locale={locale}
+                  resolution={settings.resolution}
+                  opened={session && session.resolution}
+                  canUpscale={session?.resolution !== null}
+                  filter={settings.filter}
+                  wide={settings.wide}
+                  canWiden={session && session.canWiden}
+                  screens={session?.screens ?? []}
+                  onChange={change}
+                />
+              ),
+            },
             {
               id: 'controls',
               label: t.settings.tabs.controls,
@@ -621,7 +709,13 @@ export function App() {
               id: 'debug',
               label: t.settings.tabs.debug,
               apart: true,
-              content: <DebugTab onReport={() => void window.sslink.openDiscord()} locale={locale} info={debugInfo({ version: DEV_VERSION ?? room?.version ?? null, session, speed: settings.speed, realSpeed, padName, locale })} />,
+              content: (
+                <DebugTab
+                  onReport={() => void window.sslink.openDiscord()}
+                  locale={locale}
+                  info={debugInfo({ version: DEV_VERSION ?? room?.version ?? null, session, speed: settings.speed, realSpeed, padName, locale })}
+                />
+              ),
             },
           ]}
           onClose={() => {

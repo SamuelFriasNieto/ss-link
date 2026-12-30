@@ -80,7 +80,10 @@ describe('los líderes', () => {
     for (const b of tables.bosses.filter((x) => x.badge)) {
       const s = start();
       s.readyFor(b.key);
-      expect(s.story.catchUp([b.key]).map((g) => g.got.length), b.key).toEqual([2]);
+      expect(
+        s.story.catchUp([b.key]).map((g) => g.got.length),
+        b.key,
+      ).toEqual([2]);
       expect(s.beaten()).toContain(b.key);
       expect(s.tms()).toEqual([b.tm!.item]);
       expect(s.story.catchUp([b.key]), b.key).toEqual([]);
@@ -93,9 +96,28 @@ describe('los demás jefes', () => {
 
   test('el rival, los comandantes, Helio y los de después de la Liga, en el orden de la historia', () => {
     expect(tables.bosses.map((b) => b.key)).toEqual([
-      'rival-route-203', 'gym-roark', 'mars-windworks', 'gym-gardenia', 'jupiter-eterna', 'gym-fantina', 'rival-hearthome', 'gym-maylene',
-      'rival-pastoria', 'gym-wake', 'cyrus-celestic', 'rival-canalave', 'gym-byron', 'saturn-valor', 'mars-verity', 'gym-candice',
-      'cyrus-hq', 'saturn-hq', 'gym-volkner', 'rival-league', 'volkner-flint', 'mars-jupiter-stark',
+      'rival-route-203',
+      'gym-roark',
+      'mars-windworks',
+      'gym-gardenia',
+      'jupiter-eterna',
+      'gym-fantina',
+      'rival-hearthome',
+      'gym-maylene',
+      'rival-pastoria',
+      'gym-wake',
+      'cyrus-celestic',
+      'rival-canalave',
+      'gym-byron',
+      'saturn-valor',
+      'mars-verity',
+      'gym-candice',
+      'cyrus-hq',
+      'saturn-hq',
+      'gym-volkner',
+      'rival-league',
+      'volkner-flint',
+      'mars-jupiter-stark',
     ]);
   });
 
@@ -104,7 +126,10 @@ describe('los demás jefes', () => {
       const s = start();
       s.readyFor(b.key);
       expect(s.beaten(), b.key).not.toContain(b.key);
-      expect(s.story.catchUp([b.key]).map((g) => g.boss.key), b.key).toEqual([b.key]);
+      expect(
+        s.story.catchUp([b.key]).map((g) => g.boss.key),
+        b.key,
+      ).toEqual([b.key]);
       expect(s.beaten(), b.key).toContain(b.key);
       expect(s.story.catchUp([b.key]), b.key).toEqual([]);
     }
@@ -227,7 +252,10 @@ describe('Helio en Pueblo Caelestis', () => {
 
   test('si no le cabe, espera: sin Surf la historia se atasca', () => {
     const s = ready();
-    s.fill(TMS, Array.from({ length: 100 }, (_, i) => [i < 94 ? 328 + i : Math.min(427, 329 + i), 1]));
+    s.fill(
+      TMS,
+      Array.from({ length: 100 }, (_, i) => [i < 94 ? 328 + i : Math.min(427, 329 + i), 1]),
+    );
     // En el juego caben las cien que hay: para llenarlos sin la MO03, se repite una.
     expect(s.story.catchUp(['cyrus-celestic'])).toEqual([]);
   });
@@ -260,11 +288,22 @@ describe('Helio en la Base Galaxia da la Master Ball', () => {
   test('detrás de las que hay', () => {
     const { s, got } = give([[4, 20]]);
     expect(got).toEqual(['una Master Ball']);
-    expect(s.balls()).toEqual([[4, 20], [1, 1]]);
+    expect(s.balls()).toEqual([
+      [4, 20],
+      [1, 1],
+    ]);
   });
 
   test('si ya tiene una, se suma, como en el juego', () => {
-    expect(give([[1, 1], [4, 20]]).s.balls()).toEqual([[1, 2], [4, 20]]);
+    expect(
+      give([
+        [1, 1],
+        [4, 20],
+      ]).s.balls(),
+    ).toEqual([
+      [1, 2],
+      [4, 20],
+    ]);
   });
 
   test('si no cabe, el jefe se da igual, sin ella', () => {

@@ -175,7 +175,7 @@ describe('EngineHost: el ritmo lo marca la pantalla', () => {
       frameCosts(2.6); // da para 6,4×
       await refresh(60 + Math.round(start / (1000 / 60)));
       frameCosts(10);
-      for (const end = clock() + long; clock() < end; ) await refresh(1);
+      for (const end = clock() + long; clock() < end;) await refresh(1);
       frameCosts(2.6);
       await refresh(30); // se pone al día
       const before = emulator.frames;

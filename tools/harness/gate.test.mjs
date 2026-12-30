@@ -43,7 +43,18 @@ function writeReports(dir, reports) {
  * - staged: archivos añadidos sin commit
  * - onDisk: el árbol del commit que está en el disco (HEAD)
  */
-function deps({ checksFail = false, changes = [], between = {}, reports = [], otherBranchReports = [], gitThrows = false, unstaged = [], untracked = [], staged = [], onDisk = TREE } = {}) {
+function deps({
+  checksFail = false,
+  changes = [],
+  between = {},
+  reports = [],
+  otherBranchReports = [],
+  gitThrows = false,
+  unstaged = [],
+  untracked = [],
+  staged = [],
+  onDisk = TREE,
+} = {}) {
   const tmp = mkdtempSync(join(tmpdir(), 'sslink-gate-'));
   dirs.push(tmp);
   const reviewsRoot = join(tmp, 'reviews');
@@ -199,7 +210,10 @@ describe('push: las comprobaciones, antes que la revisión', () => {
 
   test('un rechazo que ya se sabe no paga las comprobaciones: informe con hallazgos para este árbol, o rondas agotadas', () => {
     const blocked = [{ tree: TREE, base: BASE, round: 1, blocking: true }];
-    const spent = [{ tree: 'T1', base: BASE, round: 1, blocking: true }, { tree: 'T2', base: 'T1', round: 2, blocking: true }];
+    const spent = [
+      { tree: 'T1', base: BASE, round: 1, blocking: true },
+      { tree: 'T2', base: 'T1', round: 2, blocking: true },
+    ];
     for (const reports of [blocked, spent]) {
       const d = deps({ changes: big, reports });
       expect(runGate('push', push(), d).exit).toBe(2);
@@ -219,7 +233,11 @@ describe('push: las comprobaciones, antes que la revisión', () => {
 
   test('borrar una rama o publicar una etiqueta no comprueba nada', () => {
     const d = deps({ changes: big });
-    for (const p of [{ ref: `refs/heads/${BRANCH}`, sha: ZERO }, { ref: 'refs/tags/v1', sha: SHA }]) expect(runGate('push', push({ pushes: [p] }), d).exit).toBe(0);
+    for (const p of [
+      { ref: `refs/heads/${BRANCH}`, sha: ZERO },
+      { ref: 'refs/tags/v1', sha: SHA },
+    ])
+      expect(runGate('push', push({ pushes: [p] }), d).exit).toBe(0);
     expect(d.ran).toEqual([]);
   });
 });
@@ -326,7 +344,12 @@ describe('push hecho por Claude Code: la revisión de la rama (ADR 0034)', () =>
   });
 
   test('si no se puede leer lo que se publica, avisa en vez de callar', () => {
-    const input = { agent: true, get pushes() { throw new Error('sin entrada'); } };
+    const input = {
+      agent: true,
+      get pushes() {
+        throw new Error('sin entrada');
+      },
+    };
     const r = runGate('push', input, deps());
     expect(r.exit).toBe(0);
     expect(r.message).toMatch(/puerta ha fallado.*sin entrada/);

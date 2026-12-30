@@ -35,7 +35,10 @@ export class DialogPad {
     const cross = crossOf(pad.stick);
     const buttons = pad.buttons | cross;
     this.held &= buttons;
-    const dialog = Array.from(this.root.querySelectorAll<HTMLElement>('.modal[data-pad]')).filter((d) => !d.closest('[inert]')).at(-1) ?? null;
+    const dialog =
+      Array.from(this.root.querySelectorAll<HTMLElement>('.modal[data-pad]'))
+        .filter((d) => !d.closest('[inert]'))
+        .at(-1) ?? null;
     if (dialog !== this.open) {
       this.open = dialog;
       this.from = now + SETTLE_MS;

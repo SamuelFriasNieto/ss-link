@@ -22,14 +22,18 @@ const HEALED = 'curada.sav';
 const MON = { size: 100, checksum: 0x1c, ppUps: 0x28, status: 0x50 };
 const [POISON, SLEEP] = [0x08, 0x03];
 /** Arañazo y Ascuas, con sus PP: a uno se le dan tres Más PP. */
-const [SCRATCH, EMBER] = [{ id: 10, pp: 35 }, { id: 52, pp: 25 }];
+const [SCRATCH, EMBER] = [
+  { id: 10, pp: 35 },
+  { id: 52, pp: 25 },
+];
 const WITH_UPS = 56;
 /** Fotogramas andando. Sin repelente sale alguien mucho antes. */
 const WALK = 6_000;
 /** Los de la Ruta 102 van del 3 al 4. */
 const LEVELS = { low: 1, middle: 4, high: 60 };
 
-const one = (level: number, change: Partial<PartyMon> = {}) => partyMon({ pid: 0x222, species: 255, nickname: 'PRUEBA', level, hp: 90, maxHp: 90, ability: 66, moves: [SCRATCH, EMBER], ...change });
+const one = (level: number, change: Partial<PartyMon> = {}) =>
+  partyMon({ pid: 0x222, species: 255, nickname: 'PRUEBA', level, hp: 90, maxHp: 90, ability: 66, moves: [SCRATCH, EMBER], ...change });
 
 async function heal(romPath: string, outDir: string): Promise<void> {
   const { game, player, write, arrive } = await openSave(romPath, outDir, 'hierba.sav');
@@ -47,7 +51,10 @@ async function heal(romPath: string, outDir: string): Promise<void> {
   // Los PP base se leen de la ROM, y aquí el juego avanza sin soltar el hilo.
   care.blocked();
   await new Promise((done) => setTimeout(done, 200));
-  const told = () => ready(party.read()).mons.map((m) => `${m.hp}/${m.maxHp} PS y ${m.moves.map((move) => move.pp).join('+')} PP`).join(', ');
+  const told = () =>
+    ready(party.read())
+      .mons.map((m) => `${m.hp}/${m.maxHp} PS y ${m.moves.map((move) => move.pp).join('+')} PP`)
+      .join(', ');
   const before = told();
   check(`herido no se puede curar: ${care.blocked()}`, care.blocked() === null);
   /** El menú de equipo, que es la segunda opción. */
@@ -68,7 +75,10 @@ async function heal(romPath: string, outDir: string): Promise<void> {
   player.run(2);
   const { mons } = ready(party.read());
   const pp = mons.map((m) => m.moves.map((move) => move.pp).join('+')).join(' ');
-  check(`no ha curado: ${told()}, ${care.blocked()}`, !care.healing() && care.blocked() === 'healthy' && mons.every((m) => m.hp === m.maxHp) && pp === `${WITH_UPS}+25 35+25 35`);
+  check(
+    `no ha curado: ${told()}, ${care.blocked()}`,
+    !care.healing() && care.blocked() === 'healthy' && mons.every((m) => m.hp === m.maxHp) && pp === `${WITH_UPS}+25 35+25 35`,
+  );
   writeFileSync(join(outDir, HEALED), player.save());
   player.tap('START', 30);
   showTeam('curar-2-despues');
@@ -108,7 +118,12 @@ async function repel(name: 'repelente' | 'cueva' | 'agua', romPath: string, outD
     go(to.map, 'at' in to ? to.at : undefined);
     player.unseen();
     const start = emu.saveState()!;
-    const way = [['UP', 'DOWN'], ['DOWN', 'UP'], ['LEFT', 'RIGHT'], ['RIGHT', 'LEFT']].find(([forth]) => {
+    const way = [
+      ['UP', 'DOWN'],
+      ['DOWN', 'UP'],
+      ['LEFT', 'RIGHT'],
+      ['RIGHT', 'LEFT'],
+    ].find(([forth]) => {
       emu.loadState(start);
       const from = player.place;
       player.run(60, forth);
@@ -137,17 +152,26 @@ async function repel(name: 'repelente' | 'cueva' | 'agua', romPath: string, outD
   const turns = [0, 1, 2, 3, 4];
 
   const without = turns.slice(0, 3).map((turn) => walk('off', LEVELS.high, turn));
-  check(`apagado no sale nadie: ${without}`, without.every((level) => level !== null));
+  check(
+    `apagado no sale nadie: ${without}`,
+    without.every((level) => level !== null),
+  );
   check(`en un combate se cura: ${care.blocked()}`, care.blocked() === 'battle');
   game.shot(`repelente-${name}`);
   const all = turns.slice(0, 3).map((turn) => walk('all', LEVELS.low, turn));
-  check(`con todos sale alguien: ${all}`, all.every((level) => level === null));
+  check(
+    `con todos sale alguien: ${all}`,
+    all.every((level) => level === null),
+  );
   const saved = emu.saveState()!;
   check('un estado guardado con él puesto deja el mapa sin salvajes', walk('off', LEVELS.high, 0, saved) !== null);
   if (name === 'repelente') {
     check('con débiles sale uno de menos nivel', walk('weak', LEVELS.high) === null);
     const same = turns.map((turn) => walk('weak', LEVELS.middle, turn));
-    check(`con débiles y el primero al ${LEVELS.middle}: ${same}`, same.some((level) => level !== null) && same.every((level) => level === null || level >= LEVELS.middle));
+    check(
+      `con débiles y el primero al ${LEVELS.middle}: ${same}`,
+      same.some((level) => level !== null) && same.every((level) => level === null || level >= LEVELS.middle),
+    );
     const lower = turns.map((turn) => walk('weak', LEVELS.low, turn));
     check(`con débiles y el primero al ${LEVELS.low}: ${lower}`, lower.every((level) => level !== null) && lower.some((level) => level! < LEVELS.middle));
   }
@@ -174,8 +198,11 @@ export async function checkCare(romPath: string, outDir: string, names: readonly
 
 if (require.main === module) {
   const [romPath, outDir, name] = process.argv.slice(2);
-  (name ? run(name as Case, romPath, outDir) : checkCare(romPath, outDir)).then(() => process.exit(0), (err: Error) => {
-    console.error(`${name ?? ''}: ${err.message}`);
-    process.exit(1);
-  });
+  (name ? run(name as Case, romPath, outDir) : checkCare(romPath, outDir)).then(
+    () => process.exit(0),
+    (err: Error) => {
+      console.error(`${name ?? ''}: ${err.message}`);
+      process.exit(1);
+    },
+  );
 }

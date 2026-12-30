@@ -40,8 +40,12 @@ export const GAME = {
   /** `(montón)`: el que hay que usar. */
   heap: fingerprint('e92d4010 e59f4... e3500000 a59410cc a1510000'),
   /** Reservar para un objeto y para bytes sueltos, `(tamaño, montón)`. */
-  reserve: fingerprint('e92d4070 e1a05000 e5910000 e1a04001 e590101c e1a00004 e12fff31 e1a02000 e1a01005 e1a00004 e8bd4070 e3a03001 ea...... e3500802 e92d4010'),
-  reserveBytes: fingerprint('e92d4070 e1a05000 e5910000 e1a04001 e590101c e1a00004 e12fff31 e1a02000 e1a01005 e1a00004 e8bd4070 e3a03001 ea...... e92d4070 e1a05000'),
+  reserve: fingerprint(
+    'e92d4070 e1a05000 e5910000 e1a04001 e590101c e1a00004 e12fff31 e1a02000 e1a01005 e1a00004 e8bd4070 e3a03001 ea...... e3500802 e92d4010',
+  ),
+  reserveBytes: fingerprint(
+    'e92d4070 e1a05000 e5910000 e1a04001 e590101c e1a00004 e12fff31 e1a02000 e1a01005 e1a00004 e8bd4070 e3a03001 ea...... e92d4070 e1a05000',
+  ),
   /** Un equipo vacío y la ficha de un jugador, en `(memoria, montón)`. */
   newParty: fingerprint('e92d4070 e1a05000 e3a00000 e24dd008 e5c50019'),
   newProfile: fingerprint('e92d4010 e1a04000 e59f0... e3a01000 e5840000 e1a00004 eb...... e1a00004 e8bd8010 ........ ea...... e12fff1e'),
@@ -56,7 +60,9 @@ export const GAME = {
   /** `(Pokémon)`: le quita sus movimientos y le pone los de su nivel. */
   levelMoves: fingerprint('e92d41f0 e1a05000 e3a04000 e3540004 3a...... e3a02000'),
   /** `(memoria, montón, datos)`: crea un Pokémon, con los movimientos de su nivel (`NEW_MON`). */
-  newMon: fingerprint('e92d4070 e1a05001 eb...... e1a04000 e59f0... e5840000 e1a00004 eb...... e1a01000 e1a00005 eb...... e5840008 e1a02000 e594000c e5941004 eb...... e1a00004 eb...... e1a05000'),
+  newMon: fingerprint(
+    'e92d4070 e1a05001 eb...... e1a04000 e59f0... e5840000 e1a00004 eb...... e1a01000 e1a00005 eb...... e5840008 e1a02000 e594000c e5941004 eb...... e1a00004 eb...... e1a05000',
+  ),
   /** `(equipo, Pokémon)`: lo copia detrás del último. */
   addMon: fingerprint('e92d4070 e1a05000 e1a04001 e1a00001 eb...... e3500000 1a...... e5d50018'),
 };

@@ -90,7 +90,7 @@ export class CodeHooks {
     const fresh = this.justLoaded && (ready || block.every((b) => b === 0));
     const { memory, region } = this;
     if (fresh) return [hooks.block, ...hooks.sites].every(({ address, bytes }) => memory.write(region, address, bytes));
-    if (this.retryIn > 0) return this.retryIn--, false;
+    if (this.retryIn > 0) return (this.retryIn--, false);
     const done = memory.writeCode(region, [hooks.block, ...hooks.sites]);
     this.retryIn = done ? 0 : RETRY_AFTER;
     return done;

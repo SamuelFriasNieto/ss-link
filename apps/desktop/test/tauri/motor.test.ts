@@ -6,7 +6,15 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
-import { backdropRom, CAPTURE_COLOR_AT, consoleClock, idleRom, LOOP_CLOCK_AT, loopRom, savingRom } from '../../../../packages/adapters/libretro-desktop/src/test-rom';
+import {
+  backdropRom,
+  CAPTURE_COLOR_AT,
+  consoleClock,
+  idleRom,
+  LOOP_CLOCK_AT,
+  loopRom,
+  savingRom,
+} from '../../../../packages/adapters/libretro-desktop/src/test-rom';
 import { forQuickjs, quickjs } from '../../prototype-tauri/quickjs/plugin';
 import { decode, encode } from '../../prototype-tauri/wire';
 
@@ -53,9 +61,12 @@ const slashes = (p: string) => p.replaceAll('\\', '/');
 async function inside(data: string, code: string): Promise<unknown> {
   const js = join(data, 'prueba.js');
   await build({
-    ...forQuickjs, plugins: [quickjs], outfile: js,
+    ...forQuickjs,
+    plugins: [quickjs],
+    outfile: js,
     stdin: {
-      resolveDir: join(__dirname, '../../prototype-tauri/quickjs'), loader: 'ts',
+      resolveDir: join(__dirname, '../../prototype-tauri/quickjs'),
+      loader: 'ts',
       contents: `import { native } from './globals';
         const [dir, out] = [${JSON.stringify(slashes(data))}, {}];
         ${code}
@@ -105,11 +116,18 @@ async function play(name: string, rom: Uint8Array, data = folder()) {
       waiting.add(look);
       look();
     });
-  await new Promise((ok, fail) => { socket.onopen = ok; socket.onerror = fail; });
+  await new Promise((ok, fail) => {
+    socket.onopen = ok;
+    socket.onerror = fail;
+  });
   const pulse = setInterval(() => socket.readyState === WebSocket.OPEN && send({ t: 'refresh', at: performance.now() }), 16);
   let id = 0;
   return {
-    data, seen, send, until, log: engine.log,
+    data,
+    seen,
+    send,
+    until,
+    log: engine.log,
     drive: async (frames: number) => {
       const mine = ++id;
       send({ t: 'drive', id: mine, frames, state: { buttons: 0, pointer: { x: 0, y: 0, pressed: false } } });
@@ -142,11 +160,12 @@ describe.skipIf(!motor)('el motor en Rust', { timeout: LIMIT }, () => {
     writeFileSync(rom, colorRom(0));
     const engine = launch(rom, data);
     const { port, token } = await engine.hello;
-    const enters = (path: string) => new Promise<boolean>((r) => {
-      const s = new WebSocket(`ws://127.0.0.1:${port}/${path}`);
-      s.onopen = () => r(true);
-      s.onerror = () => r(false);
-    });
+    const enters = (path: string) =>
+      new Promise<boolean>((r) => {
+        const s = new WebSocket(`ws://127.0.0.1:${port}/${path}`);
+        s.onopen = () => r(true);
+        s.onerror = () => r(false);
+      });
     expect(await enters('')).toBe(false);
     expect(await enters('0'.repeat(token.length))).toBe(false);
     expect(await enters(token)).toBe(true);
@@ -199,7 +218,9 @@ describe.skipIf(!motor)('el motor en Rust', { timeout: LIMIT }, () => {
   test('la memoria de la GBA se lee y se escribe por las direcciones del juego, también el código', async () => {
     const data = folder();
     writeFileSync(join(data, 'bucle.gba'), loopRom());
-    const seen = await inside(data, `
+    const seen = await inside(
+      data,
+      `
       import { openEmulator } from '../../../../packages/adapters/libretro-desktop/src/cores';
       import { armMov, LOOP_AT } from '../../../../packages/adapters/libretro-desktop/src/test-rom';
       const [EWRAM, IWRAM] = [0x0200_0000, 0x0300_0000];
@@ -219,10 +240,15 @@ describe.skipIf(!motor)('el motor en Rust', { timeout: LIMIT }, () => {
       out.back = moment.back();
       run();
       out.restored = marks();
-      emu.unload();`);
+      emu.unload();`,
+    );
     expect(seen).toEqual({
       early: null,
-      zones: [{ address: 0x0200_0000, length: 0x4_0000 }, { address: 0x0300_0000, length: 0x8000 }, { address: 0x0800_0000, length: 0x400 }],
+      zones: [
+        { address: 0x0200_0000, length: 0x4_0000 },
+        { address: 0x0300_0000, length: 0x8000 },
+        { address: 0x0800_0000, length: 0x400 },
+      ],
       marks: [1, 1],
       outside: null,
       written: true,
@@ -237,7 +263,10 @@ describe.skipIf(!motor)('el motor en Rust', { timeout: LIMIT }, () => {
     const other = (new Date().getHours() + 12) % 24;
     writeFileSync(join(data, 'quieta.nds'), idleRom());
     writeFileSync(join(data, 'bucle.gba'), loopRom());
-    const hours = (file: string, core: string, look: string) => inside(data, `
+    const hours = (file: string, core: string, look: string) =>
+      inside(
+        data,
+        `
       import { openEmulator } from '../../../../packages/adapters/libretro-desktop/src/cores';
       const emu = openEmulator({ id: '${core}', memoryMap: [{ name: 'main', base: 0x0200_0000, size: 0x40_0000 }] }, ${JSON.stringify(slashes(CORES))}, { system: dir, save: dir }, {});
       emu.load(native.readAt(dir + '/${file}', 0, native.size(dir + '/${file}')), '${file}');
@@ -247,14 +276,19 @@ describe.skipIf(!motor)('el motor en Rust', { timeout: LIMIT }, () => {
       look('elegida');
       emu.setClockHour(null);
       look('despues');
-      emu.unload();`);
+      emu.unload();`,
+      );
 
     const now = () => new Date().getHours();
     const before = now();
     await hours('quieta.nds', 'nds', "native.write(dir + '/' + name, emu.saveState());");
     const ds = ['antes', 'elegida', 'despues'].map((name) => consoleClock(readFileSync(join(data, name))).hour);
     // El quinto byte del reloj del cartucho, en BCD: un byte por cada bit.
-    const gba = await hours('bucle.gba', 'gba', `const bits = [...emu.read('main', { address: ${LOOP_CLOCK_AT + 32}, length: 6 }).raw]; out[name] = bits.reduce((n, bit, at) => n + bit * [1, 2, 4, 8, 10, 20][at], 0);`);
+    const gba = await hours(
+      'bucle.gba',
+      'gba',
+      `const bits = [...emu.read('main', { address: ${LOOP_CLOCK_AT + 32}, length: 6 }).raw]; out[name] = bits.reduce((n, bit, at) => n + bit * [1, 2, 4, 8, 10, 20][at], 0);`,
+    );
     const real = [before, now()]; // por si cambia la hora a mitad
     for (const [first, chosen, last] of [ds, Object.values(gba as Record<string, number>)]) {
       expect(real).toContain(first);
@@ -274,7 +308,9 @@ describe.skipIf(!motor)('el motor en Rust', { timeout: LIMIT }, () => {
     writeFileSync(join(data, 'juego.3ds'), rom);
     const zeros = '0'.repeat(32);
     const folderOfSave = `${slashes(data)}/Azahar/sdmc/Nintendo 3DS/${zeros}/${zeros}/title/00040000/00055e00/data/00000001`;
-    const seen = await inside(data, `
+    const seen = await inside(
+      data,
+      `
       import { AzaharSave } from '../../../../packages/adapters/libretro-desktop/src/azahar-save';
       const main = ${JSON.stringify(`${folderOfSave}/main`)};
       const save = new AzaharSave(dir);
@@ -284,12 +320,16 @@ describe.skipIf(!motor)('el motor en Rust', { timeout: LIMIT }, () => {
       for (let i = 0; i < 20; i++) save.advanced();
       out.halfway = [...save.read()];
       for (let i = 0; i < 60; i++) save.advanced();
-      out.delivered = [...save.read()];`);
+      out.delivered = [...save.read()];`,
+    );
     expect(seen).toEqual({ placed: [1, 2, 3], halfway: [1, 2, 3], delivered: [7, 8, 9, 10] });
     expect(readFileSync(`${folderOfSave}.metadata`)).toHaveLength(16);
-    await inside(data, `
+    await inside(
+      data,
+      `
       import { AzaharSave } from '../../../../packages/adapters/libretro-desktop/src/azahar-save';
-      new AzaharSave(dir).start(dir + '/juego.3ds');`);
+      new AzaharSave(dir).start(dir + '/juego.3ds');`,
+    );
     expect(existsSync(folderOfSave)).toBe(false);
   });
 });

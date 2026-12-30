@@ -6,11 +6,35 @@ const store = (saved: unknown) => ({ getItem: (k: string) => (k === KEY ? (typeo
 
 describe('valores de fábrica', () => {
   test('teclado: los de siempre, y los atajos , . E', () => {
-    expect(DEFAULT_CONTROLS.keyboard).toMatchObject({ a: 'KeyX', b: 'KeyZ', select: 'ShiftRight', up: 'ArrowUp', slower: 'Comma', faster: 'Period', swap: 'KeyE' });
+    expect(DEFAULT_CONTROLS.keyboard).toMatchObject({
+      a: 'KeyX',
+      b: 'KeyZ',
+      select: 'ShiftRight',
+      up: 'ArrowUp',
+      slower: 'Comma',
+      faster: 'Period',
+      swap: 'KeyE',
+    });
   });
 
   test('mando por posición: A de la DS es el botón de la derecha (1), B el de abajo (0)', () => {
-    expect(DEFAULT_CONTROLS.gamepad).toMatchObject({ a: 1, b: 0, x: 3, y: 2, l: 4, r: 5, start: 9, select: 8, up: 12, down: 13, left: 14, right: 15, slower: 6, faster: 7, swap: 11 });
+    expect(DEFAULT_CONTROLS.gamepad).toMatchObject({
+      a: 1,
+      b: 0,
+      x: 3,
+      y: 2,
+      l: 4,
+      r: 5,
+      start: 9,
+      select: 8,
+      up: 12,
+      down: 13,
+      left: 14,
+      right: 15,
+      slower: 6,
+      faster: 7,
+      swap: 11,
+    });
   });
 
   test('los emotes, con las teclas 1 a 8 y sin botón del mando: en el mando van con el stick derecho (ADR 0048)', () => {
@@ -78,7 +102,8 @@ describe('assign', () => {
   });
 
   test('Esc, F1–F4 y la Mayús izquierda no se pueden asignar: no cambia nada', () => {
-    for (const code of ['Escape', 'F1', 'F4', 'ShiftLeft']) expect(assign(DEFAULT_CONTROLS, 'keyboard', 'a', code)).toEqual({ controls: DEFAULT_CONTROLS, lost: null });
+    for (const code of ['Escape', 'F1', 'F4', 'ShiftLeft'])
+      expect(assign(DEFAULT_CONTROLS, 'keyboard', 'a', code)).toEqual({ controls: DEFAULT_CONTROLS, lost: null });
   });
 });
 
@@ -113,7 +138,14 @@ describe('loadControls', () => {
 
   test('si no se puede guardar, lo dice en la consola y sigue', () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
-    saveControls({ setItem: () => { throw new Error('lleno'); } }, DEFAULT_CONTROLS);
+    saveControls(
+      {
+        setItem: () => {
+          throw new Error('lleno');
+        },
+      },
+      DEFAULT_CONTROLS,
+    );
     expect(error).toHaveBeenCalled();
     error.mockRestore();
   });

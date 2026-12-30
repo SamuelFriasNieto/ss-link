@@ -120,7 +120,19 @@ function useMenu() {
 }
 
 /** Los estados de guardado. Elegir un hueco solo lo elige; guardar en uno ocupado no pregunta. */
-function States({ locale, states, slot, onPick, onState }: { locale: Locale; states: StatesInfo; slot: number; onPick(slot: number): void; onState(action: StateAction): void }) {
+function States({
+  locale,
+  states,
+  slot,
+  onPick,
+  onState,
+}: {
+  locale: Locale;
+  states: StatesInfo;
+  slot: number;
+  onPick(slot: number): void;
+  onState(action: StateAction): void;
+}) {
   const t = texts[locale].states;
   const { open, setOpen, box } = useMenu();
   const button = useRef<HTMLButtonElement>(null);
@@ -227,7 +239,10 @@ function Options({ locale, game, home, settings: s, onChange, realSpeed, twoScre
             </label>
             <label title={t.timeHint}>
               <span>{t.time}</span>
-              <select value={s.timeOfDay ?? ''} onChange={after((e: ChangeEvent<HTMLSelectElement>) => onChange({ timeOfDay: (e.target.value || null) as DayTime | null }))}>
+              <select
+                value={s.timeOfDay ?? ''}
+                onChange={after((e: ChangeEvent<HTMLSelectElement>) => onChange({ timeOfDay: (e.target.value || null) as DayTime | null }))}
+              >
                 <option value="">{t.yourClock}</option>
                 {TIMES.map((id) => (
                   <option key={id} value={id}>

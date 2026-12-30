@@ -12,9 +12,23 @@ test('lee cada Pokémon sin modificar sus bytes', () => {
   const team = new Party6().read(raws);
   expect(team.map((mon) => mon.species)).toEqual([653, 656]);
   expect(team[0]).toEqual({
-    generation: 6, species: 653, pid: 123, item: 17, ability: 66, hiddenAbility: true,
-    nickname: 'Fénix', level: 5, nature: 14, form: 2, egg: true, hp: 18, maxHp: 20,
-    moves: [{ id: 10, pp: 33 }, { id: 52, pp: 20 }],
+    generation: 6,
+    species: 653,
+    pid: 123,
+    item: 17,
+    ability: 66,
+    hiddenAbility: true,
+    nickname: 'Fénix',
+    level: 5,
+    nature: 14,
+    form: 2,
+    egg: true,
+    hp: 18,
+    maxHp: 20,
+    moves: [
+      { id: 10, pp: 33 },
+      { id: 52, pp: 20 },
+    ],
     stats: { hp: 20, atk: 10, def: 9, spe: 13, spa: 12, spd: 10 },
     ivs: { hp: 31, atk: 0, def: 0, spe: 7, spa: 0, spd: 0 },
     evs: { hp: 1, atk: 2, def: 3, spe: 4, spa: 5, spd: 6 },
@@ -71,7 +85,14 @@ test('el resumen de Kalos valida por separado el objeto y la habilidad', () => {
 
 test('lo que necesita curarse: los PS, el estado y los PP, con sus Más PP', () => {
   expect(monCare6(rawPk6({ egg: false, hp: 3, status: 8, pp: [33, 0, 20], ppUps: [0, 0, 2] }))).toEqual({
-    egg: false, hp: 3, maxHp: 20, status: 8, moves: [{ id: 10, pp: 33, ppUps: 0 }, { id: 52, pp: 20, ppUps: 2 }],
+    egg: false,
+    hp: 3,
+    maxHp: 20,
+    status: 8,
+    moves: [
+      { id: 10, pp: 33, ppUps: 0 },
+      { id: 52, pp: 20, ppUps: 2 },
+    ],
   });
   expect(monCare6(rawPk6())?.egg).toBe(true);
   expect(monCare6(rawPk6({ plainBattle: true }))).toBeNull();

@@ -75,7 +75,8 @@ export const en: Texts = {
     tooShort: 'Type at least two letters.',
     reading: 'Reading the maps…',
     unreadable: "Can't read the wild Pokémon from the ROM.",
-    nothing: "Not in any encounter table. Trees, the Safari Zone, White Forest, some swarms, the Friend Safari, roaming Pokémon, gifts and evolutions aren't included here.",
+    nothing:
+      "Not in any encounter table. Trees, the Safari Zone, White Forest, some swarms, the Friend Safari, roaming Pokémon, gifts and evolutions aren't included here.",
     onlyHidden: 'It only appears in something you keep hidden: see "Also show".',
     places: (n) => (n === 1 ? 'In 1 place' : `In ${n} places`),
     noPlace: 'Unnamed place',

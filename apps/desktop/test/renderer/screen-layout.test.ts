@@ -96,7 +96,10 @@ describe('las disposiciones del desplegable', () => {
   });
 
   test('intercambiar pone cada pantalla en el hueco de la otra, con su tamaño; y otra vez lo deshace', () => {
-    for (const a of [{ ...stacked, split: 65 }, { ...side, split: 30 }]) {
+    for (const a of [
+      { ...stacked, split: 65 },
+      { ...side, split: 30 },
+    ]) {
       const [top, touch] = place(a);
       const [top2, touch2] = place(swap(a));
       expect(top2).toEqual(touch);
@@ -154,7 +157,11 @@ describe('dos pantallas de distinto tamaño (3DS)', () => {
   });
 
   test.each(PRESETS)('$id: ninguna se deforma, se sale ni pisa a la otra', (p) => {
-    for (const [width, height] of [[1000, 800], [400, 1200], [1800, 300]]) {
+    for (const [width, height] of [
+      [1000, 800],
+      [400, 1200],
+      [1800, 300],
+    ]) {
       for (const split of [25, p.split, 75]) {
         const boxes = on3ds({ ...p, split }, width, height);
         boxes.forEach((box, i) => {

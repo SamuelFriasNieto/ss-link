@@ -80,7 +80,9 @@ describe('formatos de red', () => {
       'git',
       ['grep', '-lE', 'function parse[A-Za-z]+\\((x: unknown|text: string)', '--', 'packages/*.ts', 'apps/*.ts', ':!*.test.ts'],
       { cwd: ROOT, encoding: 'utf8' },
-    ).trim().split('\n');
+    )
+      .trim()
+      .split('\n');
     expect(files).toContain('packages/adapters/network-websocket/src/protocol.ts');
     expect(files).toContain('apps/desktop/src/renderer/room-chat.ts');
     for (const path of files) expect(classifyChange([{ path, added: 1, removed: 0, status: 'M' }]).level, path).toBe('full');

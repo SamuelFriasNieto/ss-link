@@ -48,7 +48,10 @@ writeFileSync(
 const koffi = dirname(require.resolve('koffi'));
 const koffiNative = dirname(createRequire(join(koffi, 'index.cjs')).resolve('@koromix/koffi-win32-x64'));
 const RUNTIME = /\.(cjs|js|json|node)$/; // sin su código C++, su documentación ni sus cabeceras
-for (const [from, name] of [[koffi, 'koffi'], [koffiNative, '@koromix/koffi-win32-x64']]) {
+for (const [from, name] of [
+  [koffi, 'koffi'],
+  [koffiNative, '@koromix/koffi-win32-x64'],
+]) {
   for (const file of readdirSync(from, { recursive: true })) if (RUNTIME.test(file)) cpSync(join(from, file), join(stage, 'node_modules', name, file));
 }
 
@@ -106,7 +109,9 @@ rmSync(join(resources, 'app'), { recursive: true });
 
 // 4. Antes de repartirla: que no lleve nada privado, que diga su versión, que cargue los núcleos y que abra su ventana.
 const files = [
-  ...readdirSync(appDir, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => relative(appDir, join(f.parentPath, f.name))),
+  ...readdirSync(appDir, { recursive: true, withFileTypes: true })
+    .filter((f) => f.isFile())
+    .map((f) => relative(appDir, join(f.parentPath, f.name))),
   ...listPackage(join(resources, 'app.asar'), { isPack: false }),
 ];
 const forbidden = forbiddenFiles(files);

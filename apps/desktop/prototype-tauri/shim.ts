@@ -2,7 +2,11 @@
 import type { RomRow, SslinkApi } from '../src/preload/preload';
 import { pipe } from './pipe';
 
-interface Hello { port: number; token: string; worker: boolean }
+interface Hello {
+  port: number;
+  token: string;
+  worker: boolean;
+}
 declare const window: Window & { __ENGINE__?: Hello; sslink: SslinkApi };
 
 const nothing = async () => {};

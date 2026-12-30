@@ -4,7 +4,12 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { Duo } from './duo';
 import { DUO_VERSION } from './wire';
 
-const NAMES: Record<string, string> = { 'gym-falkner': 'Pegaso', 'gym-bugsy': 'Antón', 'gym-whitney': 'Blanca', 'rival-azalea': 'vuestro rival en Pueblo Azalea' };
+const NAMES: Record<string, string> = {
+  'gym-falkner': 'Pegaso',
+  'gym-bugsy': 'Antón',
+  'gym-whitney': 'Blanca',
+  'rival-azalea': 'vuestro rival en Pueblo Azalea',
+};
 const GOT: Record<string, string[]> = { 'gym-falkner': ['la Medalla Céfiro', 'la MT51'], 'gym-bugsy': ['la Medalla Colmena', 'la MT89'] };
 
 /** Una partida de mentira: los jefes que tiene, y los que se le dan cuando se le pide alcanzar a otra. */
@@ -70,7 +75,8 @@ function room() {
   const add = (id: string, name: string, run: StoryRun | null, storage = new MemoryStorage()): Player => {
     const story = new FakeStory(run);
     const notices: string[] = [];
-    const duo = new Duo({ locale: 'es',
+    const duo = new Duo({
+      locale: 'es',
       story: () => story,
       storage,
       notify: (text) => void notices.push(text),
@@ -139,7 +145,15 @@ describe('quién puede emparejarse', () => {
     r.add('b', 'Bea', eco).duo.receive = (_from, msg) => void sent.push(msg);
     r.meet();
     await r.tick();
-    expect(sent).toContainEqual({ v: DUO_VERSION, t: 'state', run: lira, partner: null, beaten: ['gym-falkner'], trainers: [], saved: { beaten: [], trainers: [] } });
+    expect(sent).toContainEqual({
+      v: DUO_VERSION,
+      t: 'state',
+      run: lira,
+      partner: null,
+      beaten: ['gym-falkner'],
+      trainers: [],
+      saved: { beaten: [], trainers: [] },
+    });
   });
 
   test('sale el botón junto a quien tiene una partida de la misma historia', async () => {
@@ -541,7 +555,10 @@ describe('otro día', () => {
   test('aunque la pareja mande muchísimos números, la pareja guardada sigue valiendo', async () => {
     const { r, a } = await paired();
     // Cada mensaje cabe, pero juntos pasan de mil números distintos.
-    for (const [from, count] of [[1, 600], [500, 524]]) {
+    for (const [from, count] of [
+      [1, 600],
+      [500, 524],
+    ]) {
       const trainers = Array.from({ length: count }, (_, i) => from + i);
       a.duo.receive('b', { v: DUO_VERSION, t: 'state', run: eco, partner: lira, beaten: [], trainers, saved: { beaten: [], trainers } });
       await r.tick();
@@ -580,12 +597,18 @@ describe('salir sin guardar (issue 37)', () => {
     a.story.beatenTrainers = [8];
     b.story.beatenKeys = ['gym-falkner'];
     await r.tick(3);
-    expect([a, b].map((p) => [p.story.beatenKeys, p.story.beatenTrainers])).toEqual([[['gym-falkner'], [8]], [['gym-falkner'], [8]]]);
+    expect([a, b].map((p) => [p.story.beatenKeys, p.story.beatenTrainers])).toEqual([
+      [['gym-falkner'], [8]],
+      [['gym-falkner'], [8]],
+    ]);
     const later = room();
     const again = [reopen(later, 'a2', a), reopen(later, 'b2', b)];
     later.meet();
     await later.tick(5);
-    expect(again.map((p) => [p.story.beatenKeys, p.story.beatenTrainers])).toEqual([[[], []], [[], []]]);
+    expect(again.map((p) => [p.story.beatenKeys, p.story.beatenTrainers])).toEqual([
+      [[], []],
+      [[], []],
+    ]);
     expect(again[0].duo.view('b2')).toEqual({ state: 'partner' });
   });
 
@@ -615,7 +638,10 @@ describe('salir sin guardar (issue 37)', () => {
     await r.tick(3);
     b.story.goBack();
     await r.tick(3);
-    expect([a, b].map((p) => [p.story.beatenKeys, p.story.beatenTrainers])).toEqual([[[], []], [[], []]]);
+    expect([a, b].map((p) => [p.story.beatenKeys, p.story.beatenTrainers])).toEqual([
+      [[], []],
+      [[], []],
+    ]);
   });
 
   test('lo que los dos han deshecho se vuelve a compartir en cuanto uno lo vence otra vez', async () => {
@@ -811,7 +837,12 @@ test('dos cambios simultáneos convergen y una edición posterior gana', async (
 test('una marca en el máximo admitido no invalida el estado siguiente', async () => {
   const { r, a, b } = await paired();
   a.duo.receive('b', {
-    v: DUO_VERSION, t: 'state', run: eco, partner: lira, beaten: [], trainers: [],
+    v: DUO_VERSION,
+    t: 'state',
+    run: eco,
+    partner: lira,
+    beaten: [],
+    trainers: [],
     settings: { ...a.duo.settings, at: 8640000000000000 },
   });
   a.duo.configure({ ...a.duo.settings, trainers: 1 });

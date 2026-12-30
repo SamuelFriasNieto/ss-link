@@ -35,7 +35,19 @@ export function EncounterPanel({ channel, locale, shows }: { channel: UiChannel<
 }
 
 /** Los salvajes, cada uno con su ficha abierta (`MonSheet`), sin lo que se ha ocultado. */
-function Wild({ locale, foes, hidden, names, channel }: { locale: Locale; foes: EncounterSide[]; hidden: EncounterSettings['wild']['hidden']; names: GameNames; channel: UiChannel<EncounterPanelMessage> }) {
+function Wild({
+  locale,
+  foes,
+  hidden,
+  names,
+  channel,
+}: {
+  locale: Locale;
+  foes: EncounterSide[];
+  hidden: EncounterSettings['wild']['hidden'];
+  names: GameNames;
+  channel: UiChannel<EncounterPanelMessage>;
+}) {
   const [evYields] = useEvYields();
   const t = texts[locale];
   const mons = foes.flatMap((side) => side.mons);
@@ -65,7 +77,17 @@ function Wild({ locale, foes, hidden, names, channel }: { locale: Locale; foes: 
  * Un bloque por entrenador: su nombre y su equipo en una lista como «Tu equipo», con los que están en el campo marcados
  * y, si se ha elegido, los que aún no han salido como «?». Al pasar el ratón, la tarjeta, que se fija con un clic.
  */
-function Trainers({ locale, foes, settings, channel }: { locale: Locale; foes: EncounterSide[]; settings: EncounterSettings['trainer']; channel: UiChannel<EncounterPanelMessage> }) {
+function Trainers({
+  locale,
+  foes,
+  settings,
+  channel,
+}: {
+  locale: Locale;
+  foes: EncounterSide[];
+  settings: EncounterSettings['trainer'];
+  channel: UiChannel<EncounterPanelMessage>;
+}) {
   const [evYields] = useEvYields();
   return (
     <>

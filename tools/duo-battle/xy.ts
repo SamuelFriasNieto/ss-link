@@ -79,11 +79,49 @@ const CASES: Record<string, Case> = {
   'se-va-b': { trainers: [36, 50], team: ['lone', 'strong'], leaves: 1, result: 'void' },
   acompanante: { trainers: [36, 50], ally: 264, result: 'won' },
   mega: { trainers: [36, 50], team: ['mega', 'mega'], result: 'won' },
-  'jefe-hard': { trainers: [573], veteran: 60, settings: { difficulty: 'Hard', bosses: -35, trainers: null }, foes: ['341 -35, 661 -35, 406 -35'], prize: 1200, result: 'won' },
-  'lider-harder': { trainers: [21], veteran: 60, settings: { difficulty: 'Harder', bosses: null, trainers: null }, foes: ['619 29, 67 28, 701 32, 68 32, 448 32'], prize: 5120, result: 'won' },
-  niveles: { trainers: [36, 50], settings: { difficulty: 'Harder', bosses: null, trainers: 10 }, foes: ['664 +10, 661 +10', '16 +10, 11 +10'], prize: 232, result: 'won' },
-  'solo-hard': { trainers: [573], veteran: 60, settings: { difficulty: 'Hard', bosses: -35, trainers: null }, team: ['lone', 'strong'], answer: 'alone', foes: ['341 -35, 661 -35, 406 -35'], prize: 2500, result: null },
-  'solo-niveles': { trainers: [36], settings: { difficulty: 'Normal', bosses: null, trainers: -45 }, veteran: 60, team: ['lone', 'strong'], answer: 'alone', foes: ['664 -45, 661 -45'], prize: 360, result: null },
+  'jefe-hard': {
+    trainers: [573],
+    veteran: 60,
+    settings: { difficulty: 'Hard', bosses: -35, trainers: null },
+    foes: ['341 -35, 661 -35, 406 -35'],
+    prize: 1200,
+    result: 'won',
+  },
+  'lider-harder': {
+    trainers: [21],
+    veteran: 60,
+    settings: { difficulty: 'Harder', bosses: null, trainers: null },
+    foes: ['619 29, 67 28, 701 32, 68 32, 448 32'],
+    prize: 5120,
+    result: 'won',
+  },
+  niveles: {
+    trainers: [36, 50],
+    settings: { difficulty: 'Harder', bosses: null, trainers: 10 },
+    foes: ['664 +10, 661 +10', '16 +10, 11 +10'],
+    prize: 232,
+    result: 'won',
+  },
+  'solo-hard': {
+    trainers: [573],
+    veteran: 60,
+    settings: { difficulty: 'Hard', bosses: -35, trainers: null },
+    team: ['lone', 'strong'],
+    answer: 'alone',
+    foes: ['341 -35, 661 -35, 406 -35'],
+    prize: 2500,
+    result: null,
+  },
+  'solo-niveles': {
+    trainers: [36],
+    settings: { difficulty: 'Normal', bosses: null, trainers: -45 },
+    veteran: 60,
+    team: ['lone', 'strong'],
+    answer: 'alone',
+    foes: ['664 -45, 661 -45'],
+    prize: 360,
+    result: null,
+  },
   liga: { ...MALVA, result: 'won' },
   'liga-veterano': { ...MALVA, league: { ...MALVA.league, cleared: true }, result: 'won' },
   'liga-perder': { ...MALVA, team: ['one-weak', 'one-weak'], result: 'lost' },
@@ -93,7 +131,9 @@ const CASES: Record<string, Case> = {
 };
 const wanted = option('casos', [...Object.keys(CASES), ...ROOM_CASES].join()).split(',');
 if (!outDir || wanted.some((c) => !CASES[c] && !ROOM_CASES.includes(c))) {
-  console.error(`Uso: pnpm --filter @ss-link/tools duo-xy -- <rom> <copia del main> [<otra rom> <su copia>] <carpeta-salida> [--casos=${[...Object.keys(CASES), ...ROOM_CASES].join(',')}]`);
+  console.error(
+    `Uso: pnpm --filter @ss-link/tools duo-xy -- <rom> <copia del main> [<otra rom> <su copia>] <carpeta-salida> [--casos=${[...Object.keys(CASES), ...ROOM_CASES].join(',')}]`,
+  );
   process.exit(1);
 }
 mkdirSync(outDir, { recursive: true });
@@ -113,7 +153,10 @@ async function play(title: string): Promise<void> {
     const solo = c.settings && c.answer === 'alone';
     const can = await each((g) => g.ask(solo ? { op: 'solo', settings: c.settings! } : { op: 'expect', partner: true }));
     const levels = await each((g) => g.ask<number>({ op: 'level' }));
-    check(can.every((x) => x === true), `${title}: los dos pueden (${JSON.stringify(can)})`);
+    check(
+      can.every((x) => x === true),
+      `${title}: los dos pueden (${JSON.stringify(can)})`,
+    );
     if (c.league?.cleared) await a.ask({ op: 'mark', flag: CLEARED });
     if (c.scene) await Promise.all((c.league ? games : [a]).map((g) => g.ask({ op: 'scene', ...c.scene! })));
     else check(await a.ask<boolean>({ op: 'challenge', trainers: c.trainers, ally: c.ally }), `${title}: hay combate`);
@@ -124,9 +167,13 @@ async function play(title: string): Promise<void> {
       const turn = Math.floor(f / 24);
       const pressing = f % 24 < 4;
       const steps = await each((g) => {
-        const act = c.team?.[0] === 'mega' && g.phase !== 'idle' && !g.mega ? MEGA[turn % MEGA.length]
-          // A solas, al caer un rival el juego pregunta si cambias de Pokémon: que no.
-          : c.league && g.phase === 'busy' && turn % 14 > 8 ? 'B' : 'A';
+        const act =
+          c.team?.[0] === 'mega' && g.phase !== 'idle' && !g.mega
+            ? MEGA[turn % MEGA.length]
+            : // A solas, al caer un rival el juego pregunta si cambias de Pokémon: que no.
+              c.league && g.phase === 'busy' && turn % 14 > 8
+              ? 'B'
+              : 'A';
         const tap = pressing && typeof act === 'object' ? act : null;
         // En el combate, a luchar; después, solo pasar los textos, sin volver a hablar con nadie.
         const keys = !pressing || tap || act === 'wait' ? [] : [act === 'B' || (answered && g.phase === 'idle') ? 'B' : 'A'];
@@ -134,7 +181,9 @@ async function play(title: string): Promise<void> {
       });
       const packets = steps.flatMap((s) => s.out);
       if (packets.length || steps.some((s, i) => s.phase !== games[i].phase)) moved = f;
-      if (process.env.XY_LOG) for (const [from, type, data] of packets) console.log(`  f${f} ${games[from].name} manda ${type.toString(16)}, ${Buffer.from(data, 'base64').length} bytes`);
+      if (process.env.XY_LOG)
+        for (const [from, type, data] of packets)
+          console.log(`  f${f} ${games[from].name} manda ${type.toString(16)}, ${Buffer.from(data, 'base64').length} bytes`);
       if (!left) for (const g of games) g.inbox.push(...packets);
       for (const [i, g] of games.entries()) {
         const s = steps[i];
@@ -157,7 +206,10 @@ async function play(title: string): Promise<void> {
       if (c.league && challenge && other && !answered) {
         answered = true;
         console.log(`  f${f} retos ${JSON.stringify([challenge, other])}`);
-        check([challenge, other].every(({ seat }) => seat === c.league!.seat) && challenge.cleared === c.league.cleared && !other.cleared, `${title}: los dos retos dicen que es el mismo miembro de la Liga, y si ya se ha ganado`);
+        check(
+          [challenge, other].every(({ seat }) => seat === c.league!.seat) && challenge.cleared === c.league.cleared && !other.cleared,
+          `${title}: los dos retos dicen que es el mismo miembro de la Liga, y si ya se ha ganado`,
+        );
         if (c.answer === 'alone') await each((g) => g.ask({ op: 'alone' }));
         else {
           const [first, second, lead] = c.league.cleared ? [b, a, other] : [a, b, challenge];
@@ -189,18 +241,34 @@ async function play(title: string): Promise<void> {
     check(quiet > QUIET, `${title}: los dos acaban libres en el mapa (f${f})`);
     const after = await each((g) => g.state());
     const results = games.map((g) => g.outcomes.map((o) => o.result).join());
-    check(results.every((r) => r === (c.result ?? '')), `${title}: el resultado es ${results.join(' y ')}`);
-    if (c.answer !== 'alone') games.forEach((g, i) => check(g.first === before[i].team.map((m) => `${m.species} ${m.hp}`).join(', '), `${title}: BATTLE lee los de ${g.name}: ${g.first}`));
+    check(
+      results.every((r) => r === (c.result ?? '')),
+      `${title}: el resultado es ${results.join(' y ')}`,
+    );
+    if (c.answer !== 'alone')
+      games.forEach((g, i) =>
+        check(g.first === before[i].team.map((m) => `${m.species} ${m.hp}`).join(', '), `${title}: BATTLE lee los de ${g.name}: ${g.first}`),
+      );
     console.log(`  rivales: ${games[0].foes.join(' / ')}`);
     if (c.foes) {
       const level = solo ? levels[0] : Math.min(...levels);
       const want = c.foes.map((side) => side.replace(/[+-]\d+/g, (more) => String(level + Number(more))));
-      const seen = games[0].foes.map((side) => side.split(', ').map((mon) => mon.split(' ').slice(0, 2).join(' ')).join(', '));
+      const seen = games[0].foes.map((side) =>
+        side
+          .split(', ')
+          .map((mon) => mon.split(' ').slice(0, 2).join(' '))
+          .join(', '),
+      );
       check(seen.join(' / ') === want.join(' / '), `${title}: los rivales son ${games[0].foes.join(' / ')} (se esperaba ${want.join(' / ')})`);
       if (c.answer !== 'alone') check(games[0].foes.join() === games[1].foes.join(), `${title}: los dos juegos ven los mismos, con los mismos movimientos`);
     }
-    if (c.prize !== undefined) check(solo ? after[0].money - before[0].money === c.prize : games.every((g) => g.outcomes[0]?.prize === c.prize), `${title}: el premio es ${c.prize}`);
-    if (c.team?.[0] === 'mega') check(games.every((g) => g.mega), `${title}: megaevoluciona uno de cada jugador`);
+    if (c.prize !== undefined)
+      check(solo ? after[0].money - before[0].money === c.prize : games.every((g) => g.outcomes[0]?.prize === c.prize), `${title}: el premio es ${c.prize}`);
+    if (c.team?.[0] === 'mega')
+      check(
+        games.every((g) => g.mega),
+        `${title}: megaevoluciona uno de cada jugador`,
+      );
     for (const [i, g] of games.entries()) {
       const [was, now, end] = [before[i], after[i], g.outcomes[0]];
       const gained = now.team.map((m, n) => m.exp - was.team[n].exp);
@@ -211,8 +279,13 @@ async function play(title: string): Promise<void> {
         check(now.team.some((m) => m.hp > 0) && now.map === (c.scene ? now.map : was.map), `${title}: ${g.name} sigue donde estaba, con alguien en pie`);
       }
       if (c.fallen && i === 0) check(now.team[0].hp === 1 && now.team.slice(1).every((m) => m.hp === 0), `${title}: a A le queda uno con 1 PS`);
-      if (c.result === 'lost') check(now.money < was.money && now.map !== was.map && now.team.every((m) => m.hp === m.maxHp), `${title}: ${g.name} pierde dinero y acaba curado en el Centro Pokémon`);
-      if (c.answer !== 'alone' && (c.result === 'void' || c.result === null) && i === 1 && !c.league) check(JSON.stringify(now) === JSON.stringify(was), `${title}: a B no le cambia nada`);
+      if (c.result === 'lost')
+        check(
+          now.money < was.money && now.map !== was.map && now.team.every((m) => m.hp === m.maxHp),
+          `${title}: ${g.name} pierde dinero y acaba curado en el Centro Pokémon`,
+        );
+      if (c.answer !== 'alone' && (c.result === 'void' || c.result === null) && i === 1 && !c.league)
+        check(JSON.stringify(now) === JSON.stringify(was), `${title}: a B no le cambia nada`);
       if ((c.result === 'void' || c.result === null) && (i === 0 || c.league)) check(now.money > was.money, `${title}: ${g.name} gana el suyo a solas`);
       if (c.league) {
         const beaten = await g.ask<boolean>({ op: 'marked', flag: c.league.beaten });
@@ -230,7 +303,9 @@ async function play(title: string): Promise<void> {
 async function main() {
   for (const title of wanted) {
     const began = Date.now();
-    await (ROOM_CASES.includes(title) ? throughTheRoom(title, { a: [romA, savA], b: [romB, savB], outDir }) : play(title)).catch((e: Error) => check(false, `${title}: ${e.message}`));
+    await (ROOM_CASES.includes(title) ? throughTheRoom(title, { a: [romA, savA], b: [romB, savB], outDir }) : play(title)).catch((e: Error) =>
+      check(false, `${title}: ${e.message}`),
+    );
     console.log(`  ${title}: ${Math.round((Date.now() - began) / 1000)} s`);
   }
   console.log(failed() ? `${failed()} no están bien` : 'todo bien');

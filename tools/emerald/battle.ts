@@ -32,7 +32,16 @@ type Case = keyof typeof CASES;
 
 /** Con el primero debilitado, sale el segundo: su hueco no es el 0. Surf da a los dos rivales y no al compañero. Al 100 no ganan experiencia. */
 const strong = (pid: number, species: number, hp = 400): PartyMon =>
-  partyMon({ pid, species, nickname: 'PRUEBA', level: 100, hp, maxHp: 400, stats: { hp: 400, atk: 999, def: 999, spa: 999, spd: 999, spe: 999 }, moves: [{ id: 57, pp: 15 }] });
+  partyMon({
+    pid,
+    species,
+    nickname: 'PRUEBA',
+    level: 100,
+    hp,
+    maxHp: 400,
+    stats: { hp: 400, atk: 999, def: 999, spa: 999, spd: 999, spe: 999 },
+    moves: [{ id: 57, pp: 15 }],
+  });
 const TEAM = [strong(0x111, 258, 0), strong(0x222, 260), strong(0x333, 382)];
 
 async function fight(name: Case, romPath: string, outDir: string): Promise<void> {
@@ -57,11 +66,23 @@ async function fight(name: Case, romPath: string, outDir: string): Promise<void>
 
   /** Los PID y los PS de los de ese lado, según los datos del combate y según el motor. */
   const theirs = (side: number) =>
-    [side, side + 2].filter((i) => i < view(AT.count, 1).getUint8(0)).map((i) => i * AT.battler.size).map((at) => {
-      const data = view(AT.battlers + at, AT.battler.size);
-      return [data.getUint32(AT.battler.pid, true), data.getUint16(AT.battler.hp, true)];
-    }).filter(([pid, hp]) => pid && hp).map(String).sort().join(' ');
-  const ours = (list: readonly BattleSide[]) => list.flatMap((s) => s.active.map((i) => s.mons[i])).map((m) => `${m.pid},${m.hp}`).sort().join(' ');
+    [side, side + 2]
+      .filter((i) => i < view(AT.count, 1).getUint8(0))
+      .map((i) => i * AT.battler.size)
+      .map((at) => {
+        const data = view(AT.battlers + at, AT.battler.size);
+        return [data.getUint32(AT.battler.pid, true), data.getUint16(AT.battler.hp, true)];
+      })
+      .filter(([pid, hp]) => pid && hp)
+      .map(String)
+      .sort()
+      .join(' ');
+  const ours = (list: readonly BattleSide[]) =>
+    list
+      .flatMap((s) => s.active.map((i) => s.mons[i]))
+      .map((m) => `${m.pid},${m.hp}`)
+      .sort()
+      .join(' ');
 
   const player = new Player(emu, () => {
     const next = battle.read();
@@ -105,7 +126,10 @@ async function fight(name: Case, romPath: string, outDir: string): Promise<void>
   /** Hasta el final: A mientras haya alguien enfrente y, si no, B, para no cambiar cuando lo pregunte. */
   const finish = async (what: string, kind: string, count: number, many: number) => {
     check(`${what}: es de ${isUnavailable(now) ? now.reason : now.kind}`, !isUnavailable(now) && now.kind === kind);
-    check(`${what}: alguien en el campo antes de salir (${describeBattle(first)})`, !isUnavailable(first) && ![...first.foes, first.player!].some((s) => s.active.length));
+    check(
+      `${what}: alguien en el campo antes de salir (${describeBattle(first)})`,
+      !isUnavailable(first) && ![...first.foes, first.player!].some((s) => s.active.length),
+    );
     const start = player.frames;
     [worst, agreed] = [0, 0];
     out.clear();
@@ -123,7 +147,10 @@ async function fight(name: Case, romPath: string, outDir: string): Promise<void>
         shown = true;
         game.shot(`combate-${name}-${kind}`);
         console.log(`${what}: ${describeBattle(now)}`);
-        check(`${what}: ${now.foes.length} bandos con ${now.foes.map((s) => s.mons.length)} y ${facing} en el campo`, now.foes.length === (kind === 'wild' ? 1 : sides) && now.foes.flatMap((s) => s.mons).length === count && facing === many);
+        check(
+          `${what}: ${now.foes.length} bandos con ${now.foes.map((s) => s.mons.length)} y ${facing} en el campo`,
+          now.foes.length === (kind === 'wild' ? 1 : sides) && now.foes.flatMap((s) => s.mons).length === count && facing === many,
+        );
         check(`${what}: tu bando no es el equipo`, now.player?.mons.map((m) => m.pid).join() === TEAM.map((m) => m.pid).join());
       }
       if (swaps && shown) {
@@ -135,8 +162,14 @@ async function fight(name: Case, romPath: string, outDir: string): Promise<void>
     }
     check(`${what}: el motor y el juego no dicen lo mismo durante ${worst} fotogramas`, worst <= LAG && shown);
     check(`${what}: han salido ${out.size} y eran ${count}`, out.size === count);
-    for (const trainer of trainers) check(`${what}: el texto no nombra a ${trainer}`, kind === 'wild' ? trainer === null : !!trainer && texts.some((t) => t.includes(encodeText3(trainer).slice(0, -1))));
-    console.log(`${what}: bien${kind === 'wild' ? '' : ` (${trainers.join(' y ')})`}, ${player.frames - start} fotogramas; al salir y entrar, hasta ${worst} de diferencia`);
+    for (const trainer of trainers)
+      check(
+        `${what}: el texto no nombra a ${trainer}`,
+        kind === 'wild' ? trainer === null : !!trainer && texts.some((t) => t.includes(encodeText3(trainer).slice(0, -1))),
+      );
+    console.log(
+      `${what}: bien${kind === 'wild' ? '' : ` (${trainers.join(' y ')})`}, ${player.frames - start} fotogramas; al salir y entrar, hasta ${worst} de diferencia`,
+    );
     player.until('volver al mapa', () => player.onField, ['B'], 3_000);
     player.talk(12);
   };
@@ -178,22 +211,24 @@ async function fight(name: Case, romPath: string, outDir: string): Promise<void>
 export async function checkBattles(romPath: string, outDir: string): Promise<void> {
   const work = mkdtempSync(join(tmpdir(), 'ss-esmeralda-rom-'));
   try {
-    const failed = await Promise.all((Object.keys(CASES) as Case[]).map(async (name) => {
-      const { swap } = CASES[name];
-      const copy = join(work, `${name}.gba`);
-      copyFileSync(romPath, copy);
-      if (swap !== null) {
-        const rom = new Uint8Array(readFileSync(copy));
-        swapEmeraldTrainer(rom, YOUNGSTER, swap);
-        writeFileSync(copy, rom);
-      }
-      const child = spawn(process.execPath, [...process.execArgv, __filename, copy, outDir, name], { stdio: ['ignore', 'pipe', 'pipe'] });
-      const said: Buffer[] = [];
-      for (const stream of [child.stdout, child.stderr]) stream.on('data', (d: Buffer) => said.push(d));
-      const code = await new Promise((done) => child.on('close', done));
-      process.stdout.write(Buffer.concat(said));
-      return code === 0 ? [] : [name];
-    }));
+    const failed = await Promise.all(
+      (Object.keys(CASES) as Case[]).map(async (name) => {
+        const { swap } = CASES[name];
+        const copy = join(work, `${name}.gba`);
+        copyFileSync(romPath, copy);
+        if (swap !== null) {
+          const rom = new Uint8Array(readFileSync(copy));
+          swapEmeraldTrainer(rom, YOUNGSTER, swap);
+          writeFileSync(copy, rom);
+        }
+        const child = spawn(process.execPath, [...process.execArgv, __filename, copy, outDir, name], { stdio: ['ignore', 'pipe', 'pipe'] });
+        const said: Buffer[] = [];
+        for (const stream of [child.stdout, child.stderr]) stream.on('data', (d: Buffer) => said.push(d));
+        const code = await new Promise((done) => child.on('close', done));
+        process.stdout.write(Buffer.concat(said));
+        return code === 0 ? [] : [name];
+      }),
+    );
     check(`los combates: ${failed.flat().join(', ')}`, !failed.flat().length);
   } finally {
     rmSync(work, { recursive: true, force: true, maxRetries: 5 });
@@ -202,8 +237,11 @@ export async function checkBattles(romPath: string, outDir: string): Promise<voi
 
 if (require.main === module) {
   const [romPath, outDir, name] = process.argv.slice(2);
-  fight(name as Case, romPath, outDir).then(() => process.exit(0), (err: Error) => {
-    console.error(err.message);
-    process.exit(1);
-  });
+  fight(name as Case, romPath, outDir).then(
+    () => process.exit(0),
+    (err: Error) => {
+      console.error(err.message);
+      process.exit(1);
+    },
+  );
 }

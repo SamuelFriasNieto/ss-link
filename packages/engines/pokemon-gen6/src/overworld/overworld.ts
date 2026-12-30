@@ -106,7 +106,8 @@ function heading([dx, , dz]: Vec3): number | null {
 /** El lado que se dice por la sala, que solo tiene cuatro. */
 const sideOf = ([x, z]: readonly [number, number]): Facing => (Math.abs(x) > Math.abs(z) + CENTRED ? (x > 0 ? 'right' : 'left') : z > 0 ? 'down' : 'up');
 /** ¿Es una diagonal hacia ese lado? Quien se para mirando en diagonal solo puede decir uno. */
-const leansTo = (facing: number, side: number) => facing >= 4 && WAYS[facing] !== undefined && WAYS[facing][0] * WAYS[side][0] + WAYS[facing][1] * WAYS[side][1] > 0;
+const leansTo = (facing: number, side: number) =>
+  facing >= 4 && WAYS[facing] !== undefined && WAYS[facing][0] * WAYS[side][0] + WAYS[facing][1] * WAYS[side][1] > 0;
 
 /** `support` es undefined mientras se lee la ROM. */
 export function createOverworld(game: Game, support: () => MapSupport | null | undefined): Overworld & OnScreen & { talk: FriendInteraction } {
@@ -155,7 +156,9 @@ export function createOverworld(game: Game, support: () => MapSupport | null | u
   const changeOf = (f: Field, who: MapCharacter, want: Actor): Change | null => {
     const to = targetOf(want, f.player.position[1]);
     // Recién creado está en el centro de su casilla: a su sitio, sin andar.
-    const position = moved.has(who.id) ? glide(who.position, to, SPEED[want.pace] * (f.onRails && (want.pace === 'walk' || want.pace === 'run') ? ON_RAILS : 1)) : to;
+    const position = moved.has(who.id)
+      ? glide(who.position, to, SPEED[want.pace] * (f.onRails && (want.pace === 'walk' || want.pace === 'run') ? ON_RAILS : 1))
+      : to;
     const toward = heading(between(who.position, position));
     if (!moved.has(who.id)) moved.set(who.id, -STILL_FRAMES);
     else if (toward !== null) moved.set(who.id, frame);
@@ -199,7 +202,15 @@ export function createOverworld(game: Game, support: () => MapSupport | null | u
       const onGrid = onFoot && !free ? centred[0] || centred[1] : centred[0] && centred[1];
       const exact = onGrid ? { x: x * 16 + MIDDLE, y: y * 16 + MIDDLE } : { x: Math.floor(position[0] / SIXTEENTH), y: Math.floor(position[2] / SIXTEENTH) };
       return {
-        world: program.world, mapId: f.map, x, y, outdoors: area !== null, ...(area !== null ? { area } : {}), facing: sideOf(heading), look, pace,
+        world: program.world,
+        mapId: f.map,
+        x,
+        y,
+        outdoors: area !== null,
+        ...(area !== null ? { area } : {}),
+        facing: sideOf(heading),
+        look,
+        pace,
         exact: { ...exact, height: Math.round(position[1] / SIXTEENTH) },
       };
     },
@@ -225,7 +236,7 @@ export function createOverworld(game: Game, support: () => MapSupport | null | u
         moved.clear();
         dressed.clear();
         talk.forget();
-        return (shown = new Set()), [];
+        return ((shown = new Set()), []);
       }
       settled ||= !f.busy;
       const wanted = new Map([...numbered(friends)].filter(([, a]) => inSight(f, a, given.area(f.map))));
@@ -253,26 +264,40 @@ export function createOverworld(game: Game, support: () => MapSupport | null | u
       shown = new Set([...present.values()].filter((c) => c.ready && !c.bare).map((c) => c.id));
       const visible = [...ids].filter(([, id]) => shown.has(id));
       const pace = FORMS[f.player.form];
-      talk.look(f, commands ?? null, new Map(visible.map(([player, id]) => [player, present.get(id)!])), pace === 'walk' || pace === 'bike' || pace === 'skate');
+      talk.look(
+        f,
+        commands ?? null,
+        new Map(visible.map(([player, id]) => [player, present.get(id)!])),
+        pace === 'walk' || pace === 'bike' || pace === 'skate',
+      );
       return visible.map(([player]) => player);
     },
   };
 
   /** Lo siguiente que se le pide al juego. Va una cosa por fotograma: mover a todos es una sola. */
-  function act(f: Field, commands: MapCommands, wanted: ReadonlyMap<number, Actor>, present: ReadonlyMap<number, MapCharacter>, extra: readonly MapCharacter[]): void {
+  function act(
+    f: Field,
+    commands: MapCommands,
+    wanted: ReadonlyMap<number, Actor>,
+    present: ReadonlyMap<number, MapCharacter>,
+    extra: readonly MapCharacter[],
+  ): void {
     if (creating !== null && !present.has(creating)) retryAt.set(creating, frame + RETRY_FRAMES);
     creating = null;
     // Primero quitar: un número no puede estar dos veces. A medio montar no: aún le están cargando el modelo.
     const leaving = extra.find((c) => c.ready);
     if (leaving) return void commands.remove(leaving);
     if (wanted.size === 0 || !commands.ready()) return;
-    const next = settled && !f.busy && f.free > MAP.spare ? [...wanted].find(([id]) => !present.has(id) && !extra.some((c) => c.id === id) && frame >= (retryAt.get(id) ?? 0)) : undefined;
+    const next =
+      settled && !f.busy && f.free > MAP.spare
+        ? [...wanted].find(([id]) => !present.has(id) && !extra.some((c) => c.id === id) && frame >= (retryAt.get(id) ?? 0))
+        : undefined;
     if (next) {
       const [id, a] = next;
       const height = targetOf(a, f.player.position[1])[1];
       const who = { id, model: MAP.models[a.look], facing: FACINGS.indexOf(a.facing), x: a.x, z: a.y, height };
       if (!roomForModel()) retryAt.set(id, frame + RETRY_FRAMES);
-      else if (commands.create(f.manager, f.map, who)) return dressed.set(id, frame), void (creating = id);
+      else if (commands.create(f.manager, f.map, who)) return (dressed.set(id, frame), void (creating = id));
     }
     const changes: Change[] = [];
     for (const c of present.values()) {

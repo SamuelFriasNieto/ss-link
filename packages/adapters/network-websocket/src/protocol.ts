@@ -51,8 +51,7 @@ export function newRoomCode(random: (n: number) => Uint8Array = (n) => crypto.ge
 /** Lo que escribe el jugador, en la forma del código: mayúsculas, sin espacios ni guiones. */
 export const normalizeRoomCode = (input: string) => input.toUpperCase().replace(/[\s-]/g, '');
 
-export const isRoomCode = (s: string) =>
-  s.length === ROOM_CODE_LENGTH && Array.from(s).every((c) => ROOM_CODE_ALPHABET.includes(c));
+export const isRoomCode = (s: string) => s.length === ROOM_CODE_LENGTH && Array.from(s).every((c) => ROOM_CODE_ALPHABET.includes(c));
 
 /** Dirección de una sala: `<servidor>/rooms/<código>?v=<protocolo>`. */
 export const roomUrl = (server: string, code: string) => `${server.replace(/\/+$/, '')}/rooms/${code}?v=${ROOM_PROTOCOL}`;

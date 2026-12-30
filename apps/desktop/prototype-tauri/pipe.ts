@@ -9,7 +9,10 @@ export function pipe(url: string, port: MessagePort): Promise<void> {
     const m = decode(e.data) as { rgba?: ArrayBuffer; samples?: ArrayBuffer; pipeWall?: number; wireBytes?: number };
     m.pipeWall = wall;
     m.wireBytes = e.data.byteLength;
-    port.postMessage(m, [m.rgba, m.samples].filter((b) => b !== undefined));
+    port.postMessage(
+      m,
+      [m.rgba, m.samples].filter((b) => b !== undefined),
+    );
   };
   port.onmessage = (e) => socket.send(encode(e.data));
   return new Promise((ok, fail) => {

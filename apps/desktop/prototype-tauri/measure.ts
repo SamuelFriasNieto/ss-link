@@ -14,12 +14,43 @@ const share = (c: Counts[]) => {
 const quantile = (v: number[], q: number) => (v.length ? [...v].sort((a, b) => a - b)[Math.min(v.length - 1, Math.floor(v.length * q))] : null);
 const summary = (v: number[]) => ({ n: v.length, p50: quantile(v, 0.5), p95: quantile(v, 0.95), p99: quantile(v, 0.99), max: quantile(v, 1) });
 /** Lo que se tarda de más respecto al viaje más rápido: así no importa que los relojes no coincidan. */
-const spread = (v: number[]) => { const least = Math.min(...v); return summary(v.map((x) => x - least)); };
+const spread = (v: number[]) => {
+  const least = Math.min(...v);
+  return summary(v.map((x) => x - least));
+};
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 localStorage.setItem('sslink.player', JSON.stringify({ muted: true }));
 
-const seen = { transport: [] as number[], up: [] as number[], down: [] as number[], socket: [] as number[], engine: [] as number[], refresh: [] as number[], imageGap: [] as number[], audioGap: [] as number[], real: [] as number[], counts: [] as Counts[], errors: [] as string[], bytes: 0, distinct: new Set<number>() };
-const clear = () => Object.assign(seen, { transport: [], up: [], down: [], socket: [], engine: [], refresh: [], imageGap: [], audioGap: [], real: [], counts: [], bytes: 0, distinct: new Set() });
+const seen = {
+  transport: [] as number[],
+  up: [] as number[],
+  down: [] as number[],
+  socket: [] as number[],
+  engine: [] as number[],
+  refresh: [] as number[],
+  imageGap: [] as number[],
+  audioGap: [] as number[],
+  real: [] as number[],
+  counts: [] as Counts[],
+  errors: [] as string[],
+  bytes: 0,
+  distinct: new Set<number>(),
+};
+const clear = () =>
+  Object.assign(seen, {
+    transport: [],
+    up: [],
+    down: [],
+    socket: [],
+    engine: [],
+    refresh: [],
+    imageGap: [],
+    audioGap: [],
+    real: [],
+    counts: [],
+    bytes: 0,
+    distinct: new Set(),
+  });
 
 const contexts: AudioContext[] = [];
 const Real = window.AudioContext;
@@ -67,7 +98,21 @@ async function enter(port: MessagePort): Promise<boolean> {
 }
 let imageAt = 0;
 let audioAt = 0;
-function look(m: { t: string; forAt: number; engineMs: number; upWall: number; downWall: number; pipeWall?: number; wireBytes?: number; rgba: ArrayBuffer; real: number; message: string; counts: Counts; game?: Game; error?: string }) {
+function look(m: {
+  t: string;
+  forAt: number;
+  engineMs: number;
+  upWall: number;
+  downWall: number;
+  pipeWall?: number;
+  wireBytes?: number;
+  rgba: ArrayBuffer;
+  real: number;
+  message: string;
+  counts: Counts;
+  game?: Game;
+  error?: string;
+}) {
   const now = performance.now();
   if (m.t === 'frame') {
     const from = sent.get(m.forAt);
@@ -89,8 +134,10 @@ function look(m: { t: string; forAt: number; engineMs: number; upWall: number; d
   } else if (m.t === 'audio') {
     if (audioAt) seen.audioGap.push(now - audioAt);
     audioAt = now;
-  } else if (m.t === 'speed') { seen.real.push(m.real); seen.counts.push(m.counts); }
-  else if (m.t === 'driven') driven?.(m);
+  } else if (m.t === 'speed') {
+    seen.real.push(m.real);
+    seen.counts.push(m.counts);
+  } else if (m.t === 'driven') driven?.(m);
   else if (m.t === 'error') seen.errors.push(m.message);
 }
 
@@ -137,5 +184,18 @@ async function run(port: MessagePort) {
     bench.send(JSON.stringify({ end: speed }));
   }
   const canvas = document.querySelector<HTMLCanvasElement>('#game canvas');
-  bench.send(JSON.stringify({ done: true, free, phases, errors: seen.errors, orders, visible: document.visibilityState, sound: contexts.map((c) => c.state), focused: document.hasFocus(), agent: navigator.userAgent, picture: canvas?.toDataURL('image/png') }));
+  bench.send(
+    JSON.stringify({
+      done: true,
+      free,
+      phases,
+      errors: seen.errors,
+      orders,
+      visible: document.visibilityState,
+      sound: contexts.map((c) => c.state),
+      focused: document.hasFocus(),
+      agent: navigator.userAgent,
+      picture: canvas?.toDataURL('image/png'),
+    }),
+  );
 }

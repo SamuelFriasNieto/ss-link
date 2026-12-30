@@ -2,7 +2,8 @@ import { expect, test } from 'vitest';
 import { FakeStory } from '../test/fake-story';
 import { compareSaves } from './save-diff';
 
-const says = (given: Uint8Array, changes: Parameters<typeof compareSaves>[2] = []) => compareSaves(new FakeStory().file(), given, changes).map((c) => `${c.expected ? '' : 'NO '}${c.what}`);
+const says = (given: Uint8Array, changes: Parameters<typeof compareSaves>[2] = []) =>
+  compareSaves(new FakeStory().file(), given, changes).map((c) => `${c.expected ? '' : 'NO '}${c.what}`);
 
 test('dos partidas iguales no cambian en nada', () => {
   expect(says(new FakeStory().file())).toEqual([]);
@@ -10,7 +11,14 @@ test('dos partidas iguales no cambian en nada', () => {
 
 test('dice qué medalla, marca, entrenador, variable y objeto cambia, y si se esperaba', () => {
   const given = new FakeStory().badge(0).flag(617).trainer(39).variable(16610, 1).item(0xbc0, 0, 410).item(0xe68, 3, 149, 2).file();
-  const all = ['medalla 0: 0 → 1', 'marca 617: 0 → 1', 'marca 1779 (entrenador 39): 0 → 1', 'variable 16610: 0 → 1', 'objeto 410 (MT y MO): 0 → 1', 'objeto 149 (bayas): 0 → 2'];
+  const all = [
+    'medalla 0: 0 → 1',
+    'marca 617: 0 → 1',
+    'marca 1779 (entrenador 39): 0 → 1',
+    'variable 16610: 0 → 1',
+    'objeto 410 (MT y MO): 0 → 1',
+    'objeto 149 (bayas): 0 → 2',
+  ];
   expect(says(given)).toEqual(all.map((what) => `NO ${what}`));
   expect(says(given, [{ badge: { bit: 0 }, set: [617], gym: [39], vars: [[16610, 1]], tm: { item: 410 }, bonus: [{ item: 149, quantity: 2 }] }])).toEqual(all);
 });

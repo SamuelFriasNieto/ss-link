@@ -77,11 +77,15 @@ export interface Field {
 }
 
 /** `none`: no hay ningún mapa en marcha. `odd`: lo hay, pero no tiene la forma que debe. */
-export function readField(memory: Memory, region: string, fieldPointer: number, data: Pick<FieldProgram, 'field' | 'object' | 'followMon'>): Field | 'none' | 'odd' {
+export function readField(
+  memory: Memory,
+  region: string,
+  fieldPointer: number,
+  data: Pick<FieldProgram, 'field' | 'object' | 'followMon'>,
+): Field | 'none' | 'odd' {
   const { field: FIELD, followMon: FOLLOW_MON } = data;
   const slot = data.object.size;
-  const part = (address: number | null | undefined, length: number): MemoryView | null =>
-    address ? memory.read(region, { address, length }) : null;
+  const part = (address: number | null | undefined, length: number): MemoryView | null => (address ? memory.read(region, { address, length }) : null);
 
   const at = part(fieldPointer, 4)?.u32(fieldPointer);
   const field = part(at, FIELD.size);

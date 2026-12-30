@@ -5,7 +5,14 @@ const trip = (m: unknown) => decode(encode(m).buffer);
 
 describe('los mensajes entre la ventana y el motor de Rust', () => {
   test('llegan igual, con sus binarios en su sitio y de su tipo', () => {
-    const message = { t: 'x', text: 'ñ €', list: [1, null, { deep: Uint8Array.of(1, 2, 3) }], sound: Int16Array.of(-1, 300), image: Uint8Array.of(9, 8).buffer, empty: new Uint8Array(0) };
+    const message = {
+      t: 'x',
+      text: 'ñ €',
+      list: [1, null, { deep: Uint8Array.of(1, 2, 3) }],
+      sound: Int16Array.of(-1, 300),
+      image: Uint8Array.of(9, 8).buffer,
+      empty: new Uint8Array(0),
+    };
     expect(trip(message)).toEqual(message);
   });
 

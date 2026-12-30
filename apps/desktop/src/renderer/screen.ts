@@ -25,7 +25,13 @@ export const frameSize = (screens: ScreenArea[]) => ({
 export const scaleOf = (image: { width: number }, screens: ScreenArea[]) => Math.max(1, Math.round(image.width / frameSize(screens).width));
 
 /** La misma pantalla, en píxeles de una imagen `scale` veces más grande. */
-export const scaled = (s: ScreenArea, scale: number): ScreenArea => ({ ...s, x: s.x * scale, y: s.y * scale, width: s.width * scale, height: s.height * scale });
+export const scaled = (s: ScreenArea, scale: number): ScreenArea => ({
+  ...s,
+  x: s.x * scale,
+  y: s.y * scale,
+  width: s.width * scale,
+  height: s.height * scale,
+});
 
 /** Reparte la imagen del emulador: cada lienzo enseña su pantalla y mide lo que ella. Los que aún no existen se dejan. */
 export function paintScreens(image: ImageData, screens: ScreenArea[], canvases: (HTMLCanvasElement | null)[]): void {

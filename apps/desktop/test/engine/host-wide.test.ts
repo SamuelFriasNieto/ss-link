@@ -8,7 +8,12 @@ async function loaded({ offers = true } = {}) {
   const asked: (number | null)[] = [];
   const state = { onMap: true };
   const engine: EnginePlugin = {
-    kind: 'engine', id: 'prueba', name: 'Prueba', systemId: 'nds', familyId: 'pokemon', games: [],
+    kind: 'engine',
+    id: 'prueba',
+    name: 'Prueba',
+    systemId: 'nds',
+    familyId: 'pokemon',
+    games: [],
     identify: () => ({ engineId: 'prueba', gameId: 'prueba', versionId: null, label: 'Prueba', level: 'exact' }),
     activate: (ctx) => {
       if (offers) ctx.capabilities.provide(WIDE_VIEW, { apply: (ratio) => (asked.push(ratio), state.onMap ? ratio : null) }, 'engine');

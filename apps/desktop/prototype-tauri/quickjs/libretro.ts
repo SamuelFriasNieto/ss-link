@@ -9,20 +9,34 @@ export type { AvInfo, CoreCallbacks };
 /** La imagen no pasa por JavaScript: va de Rust a la ventana. Aquí solo hay esta marca, que sigue el camino de siempre. */
 export const FRAME = { frame: 'en Rust' } as unknown as ArrayBuffer;
 const picture = { slice: () => ({ buffer: FRAME }) } as unknown as Uint8ClampedArray<ArrayBuffer>;
-const no = () => { throw new Error('Esto no está en el prototipo del motor en Rust'); };
-const outside = () => { throw new Error('Fuera de la memoria que anuncia el núcleo'); };
+const no = () => {
+  throw new Error('Esto no está en el prototipo del motor en Rust');
+};
+const outside = () => {
+  throw new Error('Fuera de la memoria que anuncia el núcleo');
+};
 /** Aquí un puntero es el número de su trozo (`mapped`): la memoria no sale de Rust. */
 export const readNative = (zone: number, length: number, at = 0): Uint8Array => native.readZone(zone, at, length) ?? outside();
-export const writeNative = (zone: number, bytes: Uint8Array, at = 0): void => { if (!native.writeZone(zone, at, bytes)) outside(); };
+export const writeNative = (zone: number, bytes: Uint8Array, at = 0): void => {
+  if (!native.writeZone(zone, at, bytes)) outside();
+};
 
 export class LibretroCore {
   /** Las funciones de nuestro Azahar, por su declaración en C. Las de otros núcleos no están. */
   readonly func = (declaration: string): ((...a: any[]) => any) => {
     const name = /(\w+)\(/.exec(declaration)?.[1] ?? '';
     const own: Record<string, (...a: any[]) => any> = {
-      sslink_read: (address, out) => { const b = native.gameRead(address, out.length); if (b) out.set(b); return !!b; },
+      sslink_read: (address, out) => {
+        const b = native.gameRead(address, out.length);
+        if (b) out.set(b);
+        return !!b;
+      },
       sslink_write: (address, bytes) => native.gameWrite(address, bytes),
-      sslink_regions: (out, max) => { const all = native.gameRegions(max); out.set(all); return all.length / 2; },
+      sslink_regions: (out, max) => {
+        const all = native.gameRegions(max);
+        out.set(all);
+        return all.length / 2;
+      },
       sslink_set_clock: (ms) => native.setClock(ms),
     };
     return own[name] ?? no;
@@ -38,11 +52,18 @@ export class LibretroCore {
     return this.zones;
   }
   private readonly info: { name: string; version: string; needFullpath: boolean };
-  constructor(dll: string, dirs: { system: string; save: string }, private readonly cb: CoreCallbacks, options: CoreOptions) {
+  constructor(
+    dll: string,
+    dirs: { system: string; save: string },
+    private readonly cb: CoreCallbacks,
+    options: CoreOptions,
+  ) {
     const chosen = (options as unknown as { chosen: Record<string, string> }).chosen;
     this.info = JSON.parse(native.open(dll, dirs.system, dirs.save, Object.entries(chosen).flat()));
   }
-  systemInfo() { return this.info; }
+  systemInfo() {
+    return this.info;
+  }
   loadGame(path: string, data?: Uint8Array): AvInfo {
     const av = native.load(path, data ?? null);
     if (!av) throw new Error(native.message() ?? 'El núcleo no carga la ROM');
@@ -61,11 +82,23 @@ export class LibretroCore {
     if (samples) this.cb.audio(samples);
     if (size) this.cb.video(picture, size[0], size[1]);
   }
-  memory(id: 0 | 2, part?: { offset: number; length: number }): Uint8Array | null { return native.memory(id, part?.offset ?? 0, part?.length ?? -1) ?? null; }
-  writeMemory(id: 0 | 2, data: Uint8Array, offset = 0): boolean { return native.writeMemory(id, data, offset); }
-  serialize(): Uint8Array | null { return native.serialize() ?? null; }
-  unserialize(data: Uint8Array): boolean { this.zones = null; return native.unserialize(data); }
-  unload(): void { this.zones = null; native.unload(); }
+  memory(id: 0 | 2, part?: { offset: number; length: number }): Uint8Array | null {
+    return native.memory(id, part?.offset ?? 0, part?.length ?? -1) ?? null;
+  }
+  writeMemory(id: 0 | 2, data: Uint8Array, offset = 0): boolean {
+    return native.writeMemory(id, data, offset);
+  }
+  serialize(): Uint8Array | null {
+    return native.serialize() ?? null;
+  }
+  unserialize(data: Uint8Array): boolean {
+    this.zones = null;
+    return native.unserialize(data);
+  }
+  unload(): void {
+    this.zones = null;
+    native.unload();
+  }
 }
 
 /** Con SS_PROBE: lo que mira azahar.test.ts de la memoria, la hora y los estados, con el anfitrión de Rust. */
@@ -91,5 +124,18 @@ function probe() {
   const loadMs = native.now() - t;
   t = native.now();
   for (let i = 0; i < 20000; i++) native.gameRead(at, 16);
-  native.log('PRUEBA 3DS ' + JSON.stringify({ zonas: zones.length / 2, nadaEnCero: native.gameRead(0, 16) === undefined, escribe: written, hora: clockSet, estadoMB: state && state.length / 1e6, vuelve: back, saveMs, loadMs, lecturaUs: (native.now() - t) / 20 }));
+  native.log(
+    'PRUEBA 3DS ' +
+      JSON.stringify({
+        zonas: zones.length / 2,
+        nadaEnCero: native.gameRead(0, 16) === undefined,
+        escribe: written,
+        hora: clockSet,
+        estadoMB: state && state.length / 1e6,
+        vuelve: back,
+        saveMs,
+        loadMs,
+        lecturaUs: (native.now() - t) / 20,
+      }),
+  );
 }

@@ -13,7 +13,7 @@ function encodeMessages(texts: string[], seed: number): Uint8Array {
   dv.setUint16(2, seed, true);
   let at = tableEnd;
   units.forEach((u, i) => {
-    const key = (Math.imul(Math.imul(seed, 0x2fd) & 0xffff, i + 1)) & 0xffff;
+    const key = Math.imul(Math.imul(seed, 0x2fd) & 0xffff, i + 1) & 0xffff;
     const k2 = (key | (key << 16)) >>> 0;
     dv.setUint32(4 + i * 8, (at ^ k2) >>> 0, true);
     dv.setUint32(8 + i * 8, (u.length ^ k2) >>> 0, true);

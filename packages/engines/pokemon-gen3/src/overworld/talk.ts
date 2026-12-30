@@ -6,7 +6,12 @@ import type { GameCode } from './code';
 import type { Field, MapObject } from './field';
 
 /** Hacia dónde queda la casilla de delante, por orden de `facing`. */
-const AHEAD = [[0, 1], [0, -1], [-1, 0], [1, 0]] as const;
+const AHEAD = [
+  [0, 1],
+  [0, -1],
+  [-1, 0],
+  [1, 0],
+] as const;
 
 function isAhead({ player }: Field, c: MapObject): boolean {
   const [dx, dy] = AHEAD[player.facing];

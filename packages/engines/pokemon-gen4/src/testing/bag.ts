@@ -28,7 +28,9 @@ export function openBag(view: MemoryView, machines: number): ((pocket: 0 | 2 | 3
     // Los ocho están en la misma mochila, que ocupa menos de 2 KiB.
     if (new Set(all).size < POCKETS || Math.max(...all) - Math.min(...all) > 0x800) continue;
     return (pocket) =>
-      Array.from({ length: pocket === POCKET.machines ? machines : SLOTS[pocket] }, (_, i) => view.u16(slots.get(pocket)! + 4 * i)!).filter((item) => item !== 0);
+      Array.from({ length: pocket === POCKET.machines ? machines : SLOTS[pocket] }, (_, i) => view.u16(slots.get(pocket)! + 4 * i)!).filter(
+        (item) => item !== 0,
+      );
   }
   return null;
 }

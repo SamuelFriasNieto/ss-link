@@ -46,11 +46,20 @@ export interface Native {
 }
 const root = globalThis as unknown as Record<string, unknown> & { native: Native };
 export const native = root.native;
-const line = (...a: unknown[]) => native.log(a.map((x) => (x instanceof Error ? `${x.message}\n${x.stack}` : typeof x === 'string' ? x : JSON.stringify(x))).join(' '));
+const line = (...a: unknown[]) =>
+  native.log(a.map((x) => (x instanceof Error ? `${x.message}\n${x.stack}` : typeof x === 'string' ? x : JSON.stringify(x))).join(' '));
 root.console = { log: line, warn: line, error: line, info: line, debug: line };
 root.performance = { now: () => native.now(), timeOrigin: native.origin() };
-root.TextEncoder = class { encode(s = '') { return native.utf8(s); } };
-root.TextDecoder = class { decode(b: Uint8Array) { return native.text(b); } };
+root.TextEncoder = class {
+  encode(s = '') {
+    return native.utf8(s);
+  }
+};
+root.TextDecoder = class {
+  decode(b: Uint8Array) {
+    return native.text(b);
+  }
+};
 root.crypto = {
   getRandomValues: (b: Uint8Array) => (b.set(native.random(b.length)), b),
   randomUUID: () => [...native.random(16)].map((x, i) => ([4, 6, 8, 10].includes(i) ? '-' : '') + x.toString(16).padStart(2, '0')).join(''),
@@ -66,7 +75,9 @@ Object.assign(root, {
   setTimeout: (cb: () => void, ms = 0) => add(cb, ms, null),
   setInterval: (cb: () => void, ms = 0) => add(cb, ms, Math.max(1, ms)),
   setImmediate: (cb: () => void) => add(cb, 0, null),
-  clearTimeout: drop, clearInterval: drop, clearImmediate: drop,
+  clearTimeout: drop,
+  clearInterval: drop,
+  clearImmediate: drop,
   /** Llama a los que tocan y dice cuántos ms faltan para el siguiente. */
   __timers() {
     const t = native.now();
@@ -88,9 +99,16 @@ class Bytes extends Uint8Array {
     const b = this.subarray(from, to);
     return encoding === 'latin1' ? String.fromCharCode(...b) : native.text(b);
   }
-  private get view() { return new DataView(this.buffer, this.byteOffset, this.byteLength); }
-  readUInt32LE(at = 0) { return this.view.getUint32(at, true); }
-  readBigUInt64LE(at = 0) { return this.view.getBigUint64(at, true); }
+  private get view() {
+    return new DataView(this.buffer, this.byteOffset, this.byteLength);
+  }
+  readUInt32LE(at = 0) {
+    return this.view.getUint32(at, true);
+  }
+  readBigUInt64LE(at = 0) {
+    return this.view.getBigUint64(at, true);
+  }
 }
-const bytesFrom = (x: string | number[], encoding?: string) => (typeof x !== 'string' ? Bytes.from(x) : encoding === 'hex' ? Bytes.from(x.match(/../g)!.map((h) => parseInt(h, 16))) : native.utf8(x));
+const bytesFrom = (x: string | number[], encoding?: string) =>
+  typeof x !== 'string' ? Bytes.from(x) : encoding === 'hex' ? Bytes.from(x.match(/../g)!.map((h) => parseInt(h, 16))) : native.utf8(x);
 root.Buffer = { alloc: (n: number) => new Bytes(n), from: bytesFrom };

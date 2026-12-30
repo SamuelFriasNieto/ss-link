@@ -62,7 +62,14 @@ export function MonHead({ locale, mon, name, level, sprite, hidden }: MonHeadPro
  * Tarjeta con el resumen de un Pokémon de un equipo (el propio o el de un amigo): quién es, con sus tipos, y sus datos
  * (`MonFacts`). `hidden` quita los que no se deben enseñar (ver `MON_FIELDS`). Todo el texto va como texto.
  */
-export function MonSummary({ id, hint, name, level, sprite, ...facts }: { id: string; /** La línea de abajo: qué más se puede hacer. */ hint?: string } & MonHeadProps & MonFactsProps) {
+export function MonSummary({
+  id,
+  hint,
+  name,
+  level,
+  sprite,
+  ...facts
+}: { id: string; /** La línea de abajo: qué más se puede hacer. */ hint?: string } & MonHeadProps & MonFactsProps) {
   return (
     <div className="mon-card" role="tooltip" id={id}>
       <MonHead locale={facts.locale} mon={facts.mon} name={name} level={level} sprite={sprite} hidden={facts.hidden} />

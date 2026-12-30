@@ -105,7 +105,9 @@ export function createOverworld(game: Game, code: GameCode): Overworld & OnScree
   const colorsOf = (look: ActorLook): Uint8Array | null => {
     if (!colors.has(look)) {
       const table = u32(game, 0x0800_0000 + version.namedAt.objectPalettes);
-      const row = Array.from({ length: COLOR_TABLE.max }, (_, i) => table + i * COLOR_TABLE.row).find((at) => (u32(game, at + COLOR_TABLE.tag) & 0xffff) === COLORS[look]);
+      const row = Array.from({ length: COLOR_TABLE.max }, (_, i) => table + i * COLOR_TABLE.row).find(
+        (at) => (u32(game, at + COLOR_TABLE.tag) & 0xffff) === COLORS[look],
+      );
       colors.set(look, row === undefined ? null : (view(game, u32(game, row), PALETTE_SIZE)?.raw.slice() ?? null));
     }
     return colors.get(look)!;
@@ -147,7 +149,12 @@ export function createOverworld(game: Game, code: GameCode): Overworld & OnScree
     const surfers = [...present.values()].filter(isSurfing);
     // El Pokémon de Surf no se va con quien lleva encima: seguiría a quien ocupe su hueco. El del jugador no se toca.
     const loose = f.mounts.find(({ rider }) => rider !== f.player.slot && !surfers.some((c) => c.slot === rider));
-    if (loose) return void code.start({ func: 'destroySprite', args: [loose.at], onlyIf: { address: routineAddress(loose), value: version.functions.updateSurfMount | 1 } });
+    if (loose)
+      return void code.start({
+        func: 'destroySprite',
+        args: [loose.at],
+        onlyIf: { address: routineAddress(loose), value: version.functions.updateSurfMount | 1 },
+      });
     if (extra.length) {
       const [c] = extra;
       return void code.start({ func: 'remove', args: [c.at], onlyIf: { address: idAddress(c), value: u32(game, idAddress(c)) } });
@@ -190,9 +197,21 @@ export function createOverworld(game: Game, code: GameCode): Overworld & OnScree
       const corner = grid.corner(f.map);
       const at = { x: x + (corner?.x ?? 0), y: y + (corner?.y ?? 0) };
       const { riding } = f;
-      const pace: ActorPace = riding & (RIDING.surf | RIDING.underwater) ? 'surf' : riding & (RIDING.machBike | RIDING.acroBike) ? 'bike' : riding & RIDING.dash ? 'run' : 'walk';
-      const exact = height === GROUND ? {} : { exact: { x: at.x * SIXTEENTHS + MIDDLE, y: at.y * SIXTEENTHS + MIDDLE, height: (height - GROUND) * SIXTEENTHS } };
-      return { world: program.world, mapId: f.map, ...at, outdoors: corner !== null, ...(corner ? { area: corner.area } : {}), facing: FACINGS[facing], look: lookOf(f), pace, ...exact };
+      const pace: ActorPace =
+        riding & (RIDING.surf | RIDING.underwater) ? 'surf' : riding & (RIDING.machBike | RIDING.acroBike) ? 'bike' : riding & RIDING.dash ? 'run' : 'walk';
+      const exact =
+        height === GROUND ? {} : { exact: { x: at.x * SIXTEENTHS + MIDDLE, y: at.y * SIXTEENTHS + MIDDLE, height: (height - GROUND) * SIXTEENTHS } };
+      return {
+        world: program.world,
+        mapId: f.map,
+        ...at,
+        outdoors: corner !== null,
+        ...(corner ? { area: corner.area } : {}),
+        facing: FACINGS[facing],
+        look: lookOf(f),
+        pace,
+        ...exact,
+      };
     },
 
     where() {
@@ -213,7 +232,7 @@ export function createOverworld(game: Game, code: GameCode): Overworld & OnScree
         code.cancel();
         talk.cancel();
         settled = false;
-        return (shown = new Set()), [];
+        return ((shown = new Set()), []);
       }
       settled ||= !f.busy;
       const wanted = new Map<number, Wanted>();

@@ -28,9 +28,19 @@ const LATE = 6;
 /** Delante, donde no hay casillas: entre qué distancias, cuánto a un lado y cuánto más arriba o más abajo. */
 const AHEAD = { from: TILE / 4, to: 1.75 * TILE, side: 0.75 * TILE, height: TILE };
 /** Hacia dónde se mira, según la cámara: a la derecha y hacia el fondo. */
-const WAYS = [[0, 1], [0, -1], [-1, 0], [1, 0]];
+const WAYS = [
+  [0, 1],
+  [0, -1],
+  [-1, 0],
+  [1, 0],
+];
 /** Y por casillas, en el mapa. */
-const TILES = [[0, -1], [0, 1], [-1, 0], [1, 0]];
+const TILES = [
+  [0, -1],
+  [0, 1],
+  [-1, 0],
+  [1, 0],
+];
 
 type Ours = (c: MapCharacter) => boolean;
 
@@ -117,7 +127,7 @@ export class Talk {
 
   /** Para el juego en ese evento, o lo mantiene parado. False si no se puede: ya se soltó, o hay alguien del juego debajo. */
   hold(f: Field, { character: c, event, held }: Talker, isOurs: Ours): boolean {
-    if (held) return this.room.wait(), true;
+    if (held) return (this.room.wait(), true);
     if (this.over || this.under(f, c, isOurs)) return false;
     return this.stop(event);
   }

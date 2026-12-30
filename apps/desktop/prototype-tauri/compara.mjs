@@ -33,7 +33,9 @@ const sha = (b) => createHash('sha1').update(b).digest('hex').slice(0, 12);
 const steady = (b) => {
   const at = b.indexOf('GP3D');
   if (at < 0) throw new Error('El estado no lleva el bloque GP3D');
-  return Buffer.from(b).fill(0, at, at + b.readUInt32LE(at + 4)).fill(0, b.length - 4);
+  return Buffer.from(b)
+    .fill(0, at, at + b.readUInt32LE(at + 4))
+    .fill(0, b.length - 4);
 };
 
 const fixed = {
@@ -43,7 +45,10 @@ const fixed = {
     // La DS lee la hora del PC por su cuenta: aquí, una fija que avanza con el juego.
     b.onLoad({ filter: /core-clock\.ts$/ }, ({ path }) => {
       const code = readFileSync(path, 'utf8');
-      const changed = code.replace("{ melonds_start_time_mode: 'sync' }", "{ melonds_start_time_mode: 'absolute', melonds_start_time_absolute_year: '2026', melonds_start_time_absolute_month: '12', melonds_start_time_absolute_day: '30', melonds_start_time_absolute_hour: '12', melonds_start_time_absolute_minute: '0' }");
+      const changed = code.replace(
+        "{ melonds_start_time_mode: 'sync' }",
+        "{ melonds_start_time_mode: 'absolute', melonds_start_time_absolute_year: '2026', melonds_start_time_absolute_month: '12', melonds_start_time_absolute_day: '30', melonds_start_time_absolute_hour: '12', melonds_start_time_absolute_minute: '0' }",
+      );
       if (changed === code) throw new Error('Ha cambiado SYNCED_CLOCK');
       return { contents: changed, loader: 'ts' };
     });
@@ -53,7 +58,16 @@ mkdirSync(join(here, 'dist-compara'), { recursive: true });
 const common = { bundle: true, logLevel: 'warning', absWorkingDir: here, define: { __PRODUCT__: 'null' } };
 const js = { node: join(here, 'dist-compara/node.cjs'), rust: join(here, 'dist-compara/quickjs.js') };
 await Promise.all([
-  build({ ...common, platform: 'node', format: 'cjs', external: ['electron', 'koffi'], alias: { ws: dirname(require.resolve('ws/package.json')) }, entryPoints: ['sidecar.ts'], plugins: [fixed], outfile: js.node }),
+  build({
+    ...common,
+    platform: 'node',
+    format: 'cjs',
+    external: ['electron', 'koffi'],
+    alias: { ws: dirname(require.resolve('ws/package.json')) },
+    entryPoints: ['sidecar.ts'],
+    plugins: [fixed],
+    outfile: js.node,
+  }),
   build({ ...common, ...forQuickjs, entryPoints: ['quickjs/engine.ts'], plugins: [fixed, quickjs], outfile: js.rust }),
 ]);
 
@@ -63,10 +77,12 @@ async function open(kind, data) {
   let log = '';
   p.stderr.on('data', (d) => (log += d));
   const exit = new Promise((r) => p.on('exit', r));
-  const { port, token } = JSON.parse(await new Promise((ok, fail) => {
-    p.stdout.once('data', ok);
-    void exit.then((code) => fail(new Error(`${kind}: el motor se ha cerrado al arrancar (${code}). ${log.slice(-600)}`)));
-  }));
+  const { port, token } = JSON.parse(
+    await new Promise((ok, fail) => {
+      p.stdout.once('data', ok);
+      void exit.then((code) => fail(new Error(`${kind}: el motor se ha cerrado al arrancar (${code}). ${log.slice(-600)}`)));
+    }),
+  );
   const s = new WebSocket(`ws://127.0.0.1:${port}/${token}`);
   const early = [];
   const waiting = [];
@@ -79,16 +95,34 @@ async function open(kind, data) {
     if (w >= 0) waiting.splice(w, 1)[0].ok(m);
     else if (m.t === 'session' || m.t === 'frame' || m.t === 'saved') early.push(m);
   });
-  const send = (m) => { const b = Buffer.from(JSON.stringify(m)); const h = Buffer.alloc(4); h.writeUInt32LE(b.length); s.send(Buffer.concat([h, b])); };
+  const send = (m) => {
+    const b = Buffer.from(JSON.stringify(m));
+    const h = Buffer.alloc(4);
+    h.writeUInt32LE(b.length);
+    s.send(Buffer.concat([h, b]));
+  };
   const wait = (what, test) => {
     const i = early.findIndex(test);
     if (i >= 0) return Promise.resolve(early.splice(i, 1)[0]);
-    return new Promise((ok, fail) => { const t = setTimeout(() => fail(new Error(`${kind}: no llega ${what}. ${log.slice(-600)}`)), 60000); waiting.push({ test, ok: (m) => { clearTimeout(t); ok(m); } }); });
+    return new Promise((ok, fail) => {
+      const t = setTimeout(() => fail(new Error(`${kind}: no llega ${what}. ${log.slice(-600)}`)), 60000);
+      waiting.push({
+        test,
+        ok: (m) => {
+          clearTimeout(t);
+          ok(m);
+        },
+      });
+    });
   };
   const session = await wait('la sesión', (m) => m.t === 'session');
   const play = async (frames, { press = [], touch, memory = false } = {}) => {
     const at = (v, size) => Math.round((v / size) * 0xfffe - 0x7fff);
-    const pointer = !touch ? { x: 0, y: 0, pressed: false } : ds ? { x: at(touch[0], 256), y: at(192 + touch[1], 384), pressed: true } : { x: at(40 + touch[0], 400), y: at(240 + touch[1], 480), pressed: true };
+    const pointer = !touch
+      ? { x: 0, y: 0, pressed: false }
+      : ds
+        ? { x: at(touch[0], 256), y: at(192 + touch[1], 384), pressed: true }
+        : { x: at(40 + touch[0], 400), y: at(240 + touch[1], 480), pressed: true };
     const done = wait('la parada', (m) => m.t === 'quieto');
     send({ t: 'juega', frames, memory, state: { buttons: press.reduce((n, b) => n | (1 << B[b]), 0), pointer } });
     const q = await done;
@@ -111,7 +145,10 @@ async function run(kind, data, first = false) {
   const notes = [{ what: 'sesión', data: { session: JSON.stringify({ ...g.session, savedAt: null }) } }];
   let last;
   let since = []; // todas las órdenes desde la parada anterior: el motor solo cuenta lo de cada una
-  const step = async (frames, how) => { since.push((last = await g.play(frames, how))); return last; };
+  const step = async (frames, how) => {
+    since.push((last = await g.play(frames, how)));
+    return last;
+  };
   const note = async (what, memory = true) => {
     const q = await step(1, { memory });
     const all = (k) => sha(JSON.stringify(since.map((x) => x[k])));
@@ -120,10 +157,26 @@ async function run(kind, data, first = false) {
     const plugins = JSON.stringify(notes.length === 1 ? [...new Set(said)].sort() : said);
     const heard = { imágenes: all('image'), sonido: all('sound'), muestras: String(since.reduce((n, x) => n + x.samples, 0)), lecturas: all('game') };
     since = [];
-    notes.push({ what, battle: q.game.now.battle === true, data: { fotograma: q.at, sitio: where(q), equipo: JSON.stringify(q.game.party), lectura: JSON.stringify(q.game), imagen: q.image, ...heard, plugins, ...Object.fromEntries(Object.entries(q.memory).map(([k, v]) => [`memoria ${k}`, v])) } });
+    notes.push({
+      what,
+      battle: q.game.now.battle === true,
+      data: {
+        fotograma: q.at,
+        sitio: where(q),
+        equipo: JSON.stringify(q.game.party),
+        lectura: JSON.stringify(q.game),
+        imagen: q.image,
+        ...heard,
+        plugins,
+        ...Object.fromEntries(Object.entries(q.memory).map(([k, v]) => [`memoria ${k}`, v])),
+      },
+    });
     return q;
   };
-  const tap = async (b, after) => { await step(6, { press: [b] }); await step(after); };
+  const tap = async (b, after) => {
+    await step(6, { press: [b] });
+    await step(after);
+  };
   await step(180);
   if (ds) {
     for (let i = 0; i < 90 && last.game.now.free !== true; i++) await tap(i % 2 ? 'A' : 'START', 40);
@@ -148,7 +201,14 @@ async function run(kind, data, first = false) {
   await step(30);
   await note('texto instantáneo puesto');
   await state('save');
-  const walk = async () => { const from = where(last); for (const d of ['RIGHT', 'DOWN', 'LEFT', 'UP']) { await step(60, { press: [d] }); await step(30); if (where(last) !== from) return; } };
+  const walk = async () => {
+    const from = where(last);
+    for (const d of ['RIGHT', 'DOWN', 'LEFT', 'UP']) {
+      await step(60, { press: [d] });
+      await step(30);
+      if (where(last) !== from) return;
+    }
+  };
   await walk();
   await note('anda');
   await state('load');
@@ -193,12 +253,24 @@ async function run(kind, data, first = false) {
   const random = (n) => (seed = (seed * 48271) % 0x7fffffff) % n;
   const keys = ['UP', 'DOWN', 'LEFT', 'RIGHT', 'UP', 'DOWN', 'LEFT', 'RIGHT', 'A', 'A', 'B', 'X'];
   for (let i = 0; i < Number(process.env.SS_AZAR ?? 12); i++) {
-    for (let k = 0; k < 12; k++) { await step(8 + random(30), { press: [keys[random(keys.length)]] }); await step(6); }
+    for (let k = 0; k < 12; k++) {
+      await step(8 + random(30), { press: [keys[random(keys.length)]] });
+      await step(6);
+    }
     await note(`teclas al azar ${i + 1}`, i % 3 === 2);
   }
   const code = await g.close();
   const files = {};
-  const list = (d, at = '') => { for (const f of readdirSync(join(d, at), { withFileTypes: true })) { const p = at ? `${at}/${f.name}` : f.name; if (f.isDirectory()) list(d, p); else { const b = readFileSync(join(d, p)); files[p] = sha(ds && p.endsWith('.state') ? steady(b) : b); } } };
+  const list = (d, at = '') => {
+    for (const f of readdirSync(join(d, at), { withFileTypes: true })) {
+      const p = at ? `${at}/${f.name}` : f.name;
+      if (f.isDirectory()) list(d, p);
+      else {
+        const b = readFileSync(join(d, p));
+        files[p] = sha(ds && p.endsWith('.state') ? steady(b) : b);
+      }
+    }
+  };
   list(data);
   if (files[`saves/${basename(rom, extname(rom))}.sav`] === sha(readFileSync(sav))) throw new Error('No ha guardado dentro del juego: ¿SS_GUARDAR?');
   notes.push({ what: 'archivos al cerrar', data: { ...files, salida: String(code) } });
@@ -223,8 +295,13 @@ if (!ds) {
 const names = Array.from({ length: Number(process.env.SS_PASADAS ?? (ds ? 2 : 6)) }, (_, i) => [`node-${i + 1}`, `rust-${i + 1}`]).flat();
 const runs = {};
 const queue = [...names];
-await Promise.all(Array.from({ length: 4 }, async () => { for (let n; (n = queue.shift()); ) runs[n] = await run(n.split('-')[0], join(out, n)); }));
-for (const n of names) console.log(`${n}: ${runs[n].frames} fotogramas en ${runs[n].secs} s${/error|panic/i.test(runs[n].log) ? `\n  ${runs[n].log.slice(-500)}` : ''}`);
+await Promise.all(
+  Array.from({ length: 4 }, async () => {
+    for (let n; (n = queue.shift());) runs[n] = await run(n.split('-')[0], join(out, n));
+  }),
+);
+for (const n of names)
+  console.log(`${n}: ${runs[n].frames} fotogramas en ${runs[n].secs} s${/error|panic/i.test(runs[n].log) ? `\n  ${runs[n].log.slice(-500)}` : ''}`);
 let failed = 0;
 const total = {};
 runs['node-1'].notes.forEach(({ what }, i) => {
@@ -234,7 +311,10 @@ runs['node-1'].notes.forEach(({ what }, i) => {
   if (all.some((x) => x?.what !== what)) throw new Error(`Las pasadas no hacen lo mismo en «${what}»`);
   const found = {};
   for (const k of new Set(all.flatMap((x) => Object.keys(x.data)))) {
-    const verdict = judge(node.map((x) => x.data[k]), rust.map((x) => x.data[k]));
+    const verdict = judge(
+      node.map((x) => x.data[k]),
+      rust.map((x) => x.data[k]),
+    );
     total[verdict] = (total[verdict] ?? 0) + 1;
     if (verdict === 'distinto' || (ds && verdict !== 'igual')) failed++; // la DS se repite: si algo cambia solo, es un fallo
     if (verdict !== 'igual') (found[verdict] ??= []).push(k);
@@ -242,7 +322,11 @@ runs['node-1'].notes.forEach(({ what }, i) => {
   const says = Object.entries(found).map(([v, ks]) => `${v}: ${ks.length > 6 ? `${ks.slice(0, 6).join(', ')} y ${ks.length - 6} más` : ks.join(', ')}`);
   console.log(`  ${what}${all[0].data.sitio ? ` ${all[0].data.sitio}` : ''}${all[0].battle ? ' en combate' : ''}: ${says.join(' | ') || 'igual'}`);
 });
-console.log(`datos: ${Object.entries(total).map(([v, n]) => `${n} ${v}`).join(', ')}`);
+console.log(
+  `datos: ${Object.entries(total)
+    .map(([v, n]) => `${n} ${v}`)
+    .join(', ')}`,
+);
 
 // Cada motor abre lo que ha dejado el otro, la partida y el estado: es lo que le pasará a quien ya usa la app.
 console.log('');
@@ -258,14 +342,25 @@ async function reopen(kind, from) {
   await g.close();
   return { ok, saved: String(g.session.savedAt !== null), image: q.image, sound: q.sound, game: JSON.stringify(q.game), memory: JSON.stringify(q.memory) };
 }
-const pairs = [['node', 'node'], ['rust', 'node'], ['node', 'rust'], ['rust', 'rust']];
+const pairs = [
+  ['node', 'node'],
+  ['rust', 'node'],
+  ['node', 'rust'],
+  ['rust', 'rust'],
+];
 const got = await Promise.all(pairs.map(([k, f]) => reopen(k, f)));
 got.forEach((r, i) => {
   const other = Object.keys(r).filter((k) => r[k] !== got[0][k]);
   // La memoria y el sonido de la 3DS cambian solos de una pasada a otra.
   if (!r.ok || other.some((k) => ds || !['memory', 'sound'].includes(k))) failed++;
-  console.log(`${pairs[i][0]} abre lo de ${pairs[i][1]}: ${r.ok ? 'carga el estado' : 'NO CARGA el estado'}${other.length ? `, distinto en ${other.join(', ')}` : i ? ', y todo sale igual' : ''}`);
+  console.log(
+    `${pairs[i][0]} abre lo de ${pairs[i][1]}: ${r.ok ? 'carga el estado' : 'NO CARGA el estado'}${other.length ? `, distinto en ${other.join(', ')}` : i ? ', y todo sale igual' : ''}`,
+  );
 });
 const unsure = total['sin conclusión'];
-console.log(failed ? `\n${failed} diferencias entre los motores` : `\nlos dos motores hacen lo mismo${unsure ? `, menos en ${unsure} datos que no se pueden comparar porque cambian en cada pasada` : ''}`);
+console.log(
+  failed
+    ? `\n${failed} diferencias entre los motores`
+    : `\nlos dos motores hacen lo mismo${unsure ? `, menos en ${unsure} datos que no se pueden comparar porque cambian en cada pasada` : ''}`,
+);
 process.exit(failed ? 1 : 0);

@@ -30,13 +30,19 @@ if (where === 'adb') {
   copyFileSync(rom, join(dir, 'juego.nds'));
   copyFileSync(sav, join(dir, 'data/saves/juego.sav'));
   clean = () => rmSync(dir, { recursive: true, force: true });
-  child = spawn(motor, ['--engine'], { env: { ...process.env, SS_ROM: join(dir, 'juego.nds'), SS_DATA: join(dir, 'data'), SS_CORES: cores }, stdio: ['pipe', 'pipe', 'pipe'] });
+  child = spawn(motor, ['--engine'], {
+    env: { ...process.env, SS_ROM: join(dir, 'juego.nds'), SS_DATA: join(dir, 'data'), SS_CORES: cores },
+    stdio: ['pipe', 'pipe', 'pipe'],
+  });
 }
 let log = '';
 const hello = await new Promise((ok, fail) => {
   const take = (d) => {
     log = (log + d).slice(-20000);
-    if (/"t":"failure"/.test(log)) { console.log(log.slice(-3000)); process.exit(1); }
+    if (/"t":"failure"/.test(log)) {
+      console.log(log.slice(-3000));
+      process.exit(1);
+    }
     const m = /\{[^{}]*"token"[^{}]*\}/.exec(log);
     if (m) ok(JSON.parse(m[0]));
   };
@@ -45,34 +51,68 @@ const hello = await new Promise((ok, fail) => {
   child.once('exit', (c) => fail(new Error(`el motor se ha cerrado (${c})\n${log}`)));
   setTimeout(() => fail(new Error(`el motor no dice nada\n${log}`)), 20000).unref();
 });
-child.once('exit', (c) => { console.log(`motor cerrado (${c})`); if (!done) { console.log(log.slice(-3000)); process.exit(1); } });
+child.once('exit', (c) => {
+  console.log(`motor cerrado (${c})`);
+  if (!done) {
+    console.log(log.slice(-3000));
+    process.exit(1);
+  }
+});
 let done = false;
 if (where === 'adb') adb('forward', `tcp:${hello.port}`, `tcp:${hello.port}`);
 
 const socket = new WebSocket(`ws://127.0.0.1:${hello.port}/${hello.token}`);
 const seen = { engine: [], counts: [], real: [], errors: [], frames: 0 };
 let driven;
-const send = (m) => { const b = Buffer.from(JSON.stringify(m)); const h = Buffer.alloc(4); h.writeUInt32LE(b.length); socket.send(Buffer.concat([h, b])); };
+const send = (m) => {
+  const b = Buffer.from(JSON.stringify(m));
+  const h = Buffer.alloc(4);
+  h.writeUInt32LE(b.length);
+  socket.send(Buffer.concat([h, b]));
+};
 socket.on('message', (raw) => {
   const m = JSON.parse(raw.subarray(4, 4 + raw.readUInt32LE(0)));
-  if (m.t === 'frame') { seen.engine.push(m.engineMs); seen.frames++; send({ t: 'frame-ack' }); }
-  else if (m.t === 'speed') { seen.real.push(m.real); seen.counts.push(m.counts); }
-  else if (m.t === 'driven') driven?.(m);
+  if (m.t === 'frame') {
+    seen.engine.push(m.engineMs);
+    seen.frames++;
+    send({ t: 'frame-ack' });
+  } else if (m.t === 'speed') {
+    seen.real.push(m.real);
+    seen.counts.push(m.counts);
+  } else if (m.t === 'driven') driven?.(m);
   else if (m.t === 'error') seen.errors.push(m.message);
 });
-await new Promise((ok, fail) => { socket.on('open', ok); socket.on('error', fail); });
+await new Promise((ok, fail) => {
+  socket.on('open', ok);
+  socket.on('error', fail);
+});
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let next = performance.now();
-const pace = () => { const now = performance.now(); while (next <= now) next += 1000 / 60; send({ t: 'refresh', at: now }); timer = setTimeout(pace, Math.max(0, next - performance.now())); };
+const pace = () => {
+  const now = performance.now();
+  while (next <= now) next += 1000 / 60;
+  send({ t: 'refresh', at: now });
+  timer = setTimeout(pace, Math.max(0, next - performance.now()));
+};
 let timer = setTimeout(pace, 0);
-const drive = (frames, buttons) => new Promise((r) => { driven = r; send({ t: 'drive', id: 1, frames, state: { buttons, pointer: { x: 0, y: 0, pressed: false } } }); });
+const drive = (frames, buttons) =>
+  new Promise((r) => {
+    driven = r;
+    send({ t: 'drive', id: 1, frames, state: { buttons, pointer: { x: 0, y: 0, pressed: false } } });
+  });
 await wait(3000);
 send({ t: 'playback', speed: 5, normalSound: true });
 let free = false;
 const from = performance.now();
-for (let i = 0; i < 90 && performance.now() - from < 90000 && !(free = (await drive(0, 0)).game?.now.free === true); i++) { await drive(8, i % 2 ? 1 << 8 : 1 << 3); await drive(40, 0); }
+for (let i = 0; i < 90 && performance.now() - from < 90000 && !(free = (await drive(0, 0)).game?.now.free === true); i++) {
+  await drive(8, i % 2 ? 1 << 8 : 1 << 3);
+  await drive(40, 0);
+}
 console.log(`en la partida: ${free} (${Math.round((performance.now() - from) / 1000)} s)`);
-const q = (v, p) => { const s = [...v].sort((a, b) => a - b); return s.length ? s[Math.min(s.length - 1, Math.floor(s.length * p))].toFixed(1) : '-'; };
+const q = (v, p) => {
+  const s = [...v].sort((a, b) => a - b);
+  return s.length ? s[Math.min(s.length - 1, Math.floor(s.length * p))].toFixed(1) : '-';
+};
 const heat = () => (where === 'adb' ? ` | batería ${Number(/^ +temperature: (\d+)/m.exec(adb('shell', 'dumpsys battery | head -20'))?.[1]) / 10} °C` : '');
 for (const speed of (process.env.SPEEDS ?? '1,5').split(',').map(Number)) {
   send({ t: 'playback', speed, normalSound: true });
@@ -81,13 +121,23 @@ for (const speed of (process.env.SPEEDS ?? '1,5').split(',').map(Number)) {
   await wait(Number(seconds) * 1000);
   const [a, b] = [seen.counts[0], seen.counts.at(-1)];
   const per = (k) => ((b[k] - a[k]) * 1000) / (b.at - a.at);
-  console.log(`${speed}x: real ${seen.real.slice(1).map((r) => r.toFixed(2)).join(' ')} | img/s ${(seen.frames / Number(seconds)).toFixed(1)} | motor p50 ${q(seen.engine, 0.5)} p95 ${q(seen.engine, 0.95)} p99 ${q(seen.engine, 0.99)} max ${q(seen.engine, 1)} ms | ms por s: núcleo ${per('coreMs').toFixed(0)} lecturas ${per('readMs').toFixed(0)} TS ${(per('busyMs') - per('coreMs') - per('readMs')).toFixed(0)} | fotogramas/s ${per('frames').toFixed(0)}${heat()}`);
+  console.log(
+    `${speed}x: real ${seen.real
+      .slice(1)
+      .map((r) => r.toFixed(2))
+      .join(
+        ' ',
+      )} | img/s ${(seen.frames / Number(seconds)).toFixed(1)} | motor p50 ${q(seen.engine, 0.5)} p95 ${q(seen.engine, 0.95)} p99 ${q(seen.engine, 0.99)} max ${q(seen.engine, 1)} ms | ms por s: núcleo ${per('coreMs').toFixed(0)} lecturas ${per('readMs').toFixed(0)} TS ${(per('busyMs') - per('coreMs') - per('readMs')).toFixed(0)} | fotogramas/s ${per('frames').toFixed(0)}${heat()}`,
+  );
 }
 console.log('errores:', seen.errors);
 clearTimeout(timer);
 done = true;
 child.stdin.end();
-await new Promise((r) => { child.once('exit', r); setTimeout(r, 8000).unref(); });
+await new Promise((r) => {
+  child.once('exit', r);
+  setTimeout(r, 8000).unref();
+});
 if (where === 'adb') adb('forward', '--remove', `tcp:${hello.port}`);
 clean();
 process.exit(0);

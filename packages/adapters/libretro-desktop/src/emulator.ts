@@ -74,11 +74,17 @@ export class LibretroEmulator implements Emulator, Memory {
     private readonly profile: CoreProfile = MELONDS,
   ) {
     this.hardware = hardwareFor(profile, options); // antes que el núcleo (ver hidden-gl.ts)
-    this.core = new LibretroCore(dllPath, dirs, {
-      video: (rgba, width, height) => this.videoCb({ rgba, width, height }),
-      audio: (samples) => this.audioCb(samples),
-      input: (port, device, index, id) => inputValue(this.input, port, device, index, id),
-    }, new CoreOptions(profile.options(this.resolutionWith(!!this.hardware))), this.hardware);
+    this.core = new LibretroCore(
+      dllPath,
+      dirs,
+      {
+        video: (rgba, width, height) => this.videoCb({ rgba, width, height }),
+        audio: (samples) => this.audioCb(samples),
+        input: (port, device, index, id) => inputValue(this.input, port, device, index, id),
+      },
+      new CoreOptions(profile.options(this.resolutionWith(!!this.hardware))),
+      this.hardware,
+    );
     this.clock = profile.clock(this.core);
     this.memory = memoryMap[0] ? profile.memory(this.core, memoryMap[0]) : null;
     this.save = profile.save(this.core, dirs.save);

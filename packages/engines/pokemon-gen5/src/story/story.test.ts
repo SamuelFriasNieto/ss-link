@@ -119,7 +119,10 @@ describe('dar un líder', () => {
   });
 
   test('el octavo es otro en cada juego, con la misma clave y su marca', () => {
-    for (const [edition, mark, other] of [[20, 2424, 2425], [21, 2425, 2424]]) {
+    for (const [edition, mark, other] of [
+      [20, 2424, 2425],
+      [21, 2425, 2424],
+    ]) {
       const s = start({ edition });
       s.readyFor('gym-opelucid');
       expect(s.story.catchUp(['gym-opelucid']).map((g) => g.boss.name)).toEqual(['el líder de Ciudad Caolín']);
@@ -141,7 +144,12 @@ describe('dar un líder', () => {
 describe('la mochila', () => {
   test('las MT van en el orden del juego: 1 a 92, 93 a 95 y las MO', () => {
     const s = start();
-    s.save.fill('machines', [[328, 1], [419, 1], [618, 1], [420, 1]]);
+    s.save.fill('machines', [
+      [328, 1],
+      [419, 1],
+      [618, 1],
+      [420, 1],
+    ]);
     s.story.catchUp(['gym-elesa']);
     expect(s.save.pocket('machines').map(([item]) => item)).toEqual([328, 399, 419, 618, 420]);
   });
@@ -154,7 +162,10 @@ describe('la mochila', () => {
   });
 
   test('Bel da la MO02 y Cheren la MO03, una sola vez', () => {
-    for (const [key, item] of [['bianca-driftveil', 421], ['cheren-twist', 422]] as const) {
+    for (const [key, item] of [
+      ['bianca-driftveil', 421],
+      ['cheren-twist', 422],
+    ] as const) {
       const s = start();
       s.readyFor(key);
       expect(s.story.catchUp([key])).toHaveLength(1);
@@ -164,25 +175,52 @@ describe('la mochila', () => {
 
   test('lo opcional: las bayas se ordenan por número y las medicinas nuevas van delante, como en el juego', () => {
     const s = start();
-    s.save.fill('berries', [[149, 2], [157, 1]]);
+    s.save.fill('berries', [
+      [149, 2],
+      [157, 1],
+    ]);
     s.save.fill('medicine', [[17, 3]]);
     s.readyFor('cheren-route-10');
-    expect(s.story.catchUp(['cheren-striaton', 'bianca-route-8', 'cheren-route-10']).map((g) => g.got)).toEqual([['3 Bayas Aranja'], ['un Restaurar Todo'], ['2 Revivir Máximo']]);
-    expect(s.save.pocket('berries')).toEqual([[149, 2], [155, 3], [157, 1]]);
-    expect(s.save.pocket('medicine')).toEqual([[29, 2], [23, 1], [17, 3]]);
+    expect(s.story.catchUp(['cheren-striaton', 'bianca-route-8', 'cheren-route-10']).map((g) => g.got)).toEqual([
+      ['3 Bayas Aranja'],
+      ['un Restaurar Todo'],
+      ['2 Revivir Máximo'],
+    ]);
+    expect(s.save.pocket('berries')).toEqual([
+      [149, 2],
+      [155, 3],
+      [157, 1],
+    ]);
+    expect(s.save.pocket('medicine')).toEqual([
+      [29, 2],
+      [23, 1],
+      [17, 3],
+    ]);
   });
 
   test('si ya hay, se suma sin mover nada; si no cabe, el jefe se da igual', () => {
     const s = start();
-    s.save.fill('medicine', [[17, 3], [23, 4]]);
+    s.save.fill('medicine', [
+      [17, 3],
+      [23, 4],
+    ]);
     s.save.fill('berries', [[155, 998]]);
     expect(s.story.catchUp(['cheren-striaton', 'bianca-route-8']).map((g) => g.got)).toEqual([[], ['un Restaurar Todo']]);
-    expect(s.save.pocket('medicine')).toEqual([[17, 3], [23, 5]]);
+    expect(s.save.pocket('medicine')).toEqual([
+      [17, 3],
+      [23, 5],
+    ]);
     expect(s.save.pocket('berries')).toEqual([[155, 998]]);
   });
 
   test('si en un bolsillo hay algo que no es suyo, no se da nada', () => {
-    for (const [pocket, item] of [['machines', 17], ['key', 328], ['berries', 328], ['medicine', 155], ['items', 420]] as const) {
+    for (const [pocket, item] of [
+      ['machines', 17],
+      ['key', 328],
+      ['berries', 328],
+      ['medicine', 155],
+      ['items', 420],
+    ] as const) {
       const s = start();
       s.save.fill(pocket, [[item, 1]]);
       expect(s.story.catchUp(['gym-elesa'])).toEqual([]);
@@ -223,9 +261,18 @@ describe('las tablas', () => {
   test('ningún jefe se da en el mapa donde salta una escena que deja lista', () => {
     // De los mapas de la ROM: variable, valor y mapa de las escenas que saltan al entrar o al pisar una casilla.
     const scenes = [
-      [0x4095, 1, 321], [0x408c, 1, 154], [0x409c, 1, 326], [0x40ac, 1, 51], [0x40af, 4, 31], [0x4093, 1, 329], [0x4093, 2, 329], [0x408f, 4, 96],
-      [0x40b4, 1, 198], [0x40a7, 1, 205],
+      [0x4095, 1, 321],
+      [0x408c, 1, 154],
+      [0x409c, 1, 326],
+      [0x40ac, 1, 51],
+      [0x40af, 4, 31],
+      [0x4093, 1, 329],
+      [0x4093, 2, 329],
+      [0x408f, 4, 96],
+      [0x40b4, 1, 198],
+      [0x40a7, 1, 205],
     ];
-    for (const b of BOSSES) for (const [id, value] of b.vars ?? []) for (const [v, x, map] of scenes) if (v === id && x === value) expect(b.awayFrom, b.key).toContain(map);
+    for (const b of BOSSES)
+      for (const [id, value] of b.vars ?? []) for (const [v, x, map] of scenes) if (v === id && x === value) expect(b.awayFrom, b.key).toContain(map);
   });
 });

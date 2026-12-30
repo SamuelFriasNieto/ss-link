@@ -14,7 +14,11 @@ import { type DailyLists, dailyOptions, loadDailyLists } from './special';
 const TABLE_OF_MAP = { johto: { column: 0x00, wide: false, none: 0xff }, sinnoh: { column: 0x0e, wide: true, none: 0xffff } } as const;
 
 /** Una hora de cada franja. */
-const HOURS: [DayPeriod, number][] = [['morning', 4], ['day', 10], ['night', 20]];
+const HOURS: [DayPeriod, number][] = [
+  ['morning', 4],
+  ['day', 10],
+  ['night', 20],
+];
 
 /** La tabla de cada mapa, tal como la carga el juego (null: no tiene, o es de relleno); null si la ROM no las tiene donde debe. */
 export async function openTables(
@@ -101,7 +105,10 @@ function sinnohGroups(loaded: Uint8Array, map: number, data: WildSpecial | undef
   for (const option of dailyOptions(data, map, lists)) {
     for (const mon of read({ swarm: false, daily: option })?.find((g) => g.variant === 'daily')?.mons ?? []) {
       const seen = daily.get(mon.species);
-      daily.set(mon.species, seen ? { ...mon, min: Math.min(seen.min, mon.min), max: Math.max(seen.max, mon.max), chance: Math.max(seen.chance, mon.chance) } : mon);
+      daily.set(
+        mon.species,
+        seen ? { ...mon, min: Math.min(seen.min, mon.min), max: Math.max(seen.max, mon.max), chance: Math.max(seen.chance, mon.chance) } : mon,
+      );
     }
   }
   return daily.size ? [...groups, { method: 'grass', variant: 'daily', mons: [...daily.values()] }] : groups;

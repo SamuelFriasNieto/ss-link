@@ -51,7 +51,7 @@ export class OwnMemory {
       const all = this.memory.read(this.region, { address: at, length: size });
       return !!all && all.raw.every((b) => b === 0) && this.memory.write(this.region, at, new Uint8Array(Uint32Array.of(MARK).buffer));
     }
-    if (this.wait > 0) return this.wait--, false;
+    if (this.wait > 0) return (this.wait--, false);
     if (this.caller.start({ func, args: [this.caller.scratch, at, 0, size, COMMIT, READ_WRITE] })) this.wait = RETRY_AFTER;
     return false;
   }
