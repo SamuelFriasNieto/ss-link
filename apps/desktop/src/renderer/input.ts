@@ -1,5 +1,6 @@
 import type { Disposable, InputState, ScreenArea } from '@ss-link/core';
 import { buttonBits, DEFAULT_CONTROLS, JOYPAD, STICK_DIRECTIONS, type Controls, type StickDirection } from './controls';
+import { isMac } from './platform';
 import { crossOf, STICK_AT_REST, type Stick } from './stick';
 
 /** Botones libretro (bit de `InputState.buttons`). */
@@ -12,6 +13,9 @@ const TYPING = ['INPUT', 'SELECT', 'TEXTAREA'];
 
 /** ¿Va esta tecla a un control de la ventana (escribir un nombre, mover un deslizador) y no al juego? */
 export const isTyping = (e: Event) => TYPING.includes((e.target as HTMLElement | null)?.tagName ?? '');
+
+/** ¿Abre una lista? En un Mac, mientras está abierta se queda con el teclado: como sin foco, no llega aviso de lo que se levanta. */
+export const opensList = (e: Event) => isMac() && (e.target as HTMLElement | null)?.tagName === 'SELECT';
 
 /** Al rango libretro. Un eje puede pasarse un poco de 1. */
 const toRange = ({ x, y }: Stick): Stick => ({ x: axis(x), y: axis(y) });
@@ -42,6 +46,7 @@ export class Input {
     target.addEventListener('keydown', (e) => this.key(e as KeyboardEvent, true), { signal });
     target.addEventListener('keyup', (e) => this.key(e as KeyboardEvent, false), { signal });
     target.addEventListener('blur', () => this.releaseKeys(), { signal });
+    target.addEventListener('mousedown', (e) => opensList(e) && this.releaseKeys(), { signal });
   }
 
   get state(): InputState {
@@ -153,6 +158,8 @@ export class Input {
   }
 
   private key(e: KeyboardEvent, down: boolean): void {
+    // Con Cmd pulsada, macOS no avisa de las teclas que se levantan: se quedarían pilladas. Y Cmd+Q es del sistema (ADR 0081).
+    if (e.metaKey && isMac()) return this.releaseKeys();
     const b = this.keys.get(e.code);
     const direction = this.stick && STICK_DIRECTIONS.find((d) => this.keyboard[d] === e.code);
     if ((b === undefined && !direction) || this.suspended) return;

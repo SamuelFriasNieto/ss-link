@@ -6,6 +6,7 @@ import type { LibraryApi, RomRow } from '../preload/preload';
 import { gameName, lookup, texts } from '../texts';
 import { ago } from './ago';
 import { fromBase64, loadLastGame, type LastMon, type Picture } from './last-game';
+import { isMac } from './platform';
 import { romError } from './rom-error';
 
 type Catalog = Awaited<ReturnType<LibraryApi['catalog']>>;
@@ -138,7 +139,7 @@ export function Selector({ api, play, locale }: { api: LibraryApi; play: (path: 
     });
   }, [api]);
 
-  const needs = (game: Game | undefined) => (game ? lookup(t.needs.systems, game.system) : undefined);
+  const needs = ({ system }: Game) => (isMac() ? lookup(t.needs.macSystems, system) : undefined) ?? lookup(t.needs.systems, system);
 
   function verify(game: Game, verified: boolean | undefined, name: string, confirm: Prompt['confirm']) {
     if (verified) return confirm();

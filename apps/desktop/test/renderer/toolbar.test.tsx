@@ -182,7 +182,15 @@ describe('Toolbar: estados de guardado', () => {
     expect(slot(3).textContent).toContain('3/1');
     expect(slot(2).getAttribute('aria-pressed')).toBe('true');
     expect(slot(1).getAttribute('aria-pressed')).toBe('false');
-    expect(screen.getByText(/F1–F4 cargan/)).toBeTruthy();
+    expect(screen.getByText(/^F1–F4 cargan/)).toBeTruthy();
+  });
+
+  test('en un Mac dice que las F van con fn: solas son el brillo y demás', () => {
+    const platform = vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel');
+    show();
+    openStates();
+    expect(screen.getByText(/^fn\+F1–F4 cargan/)).toBeTruthy();
+    platform.mockRestore();
   });
 
   test('elegir un hueco solo lo elige', () => {

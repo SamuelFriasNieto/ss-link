@@ -4,13 +4,15 @@ import { join } from 'node:path';
 import { identifyRom, type Locale, type Plugins, systemFor } from '@ss-link/core';
 import { romFile } from '../engine/rom-file';
 import { gameName, texts, type Texts } from '../texts';
-import { RomLibrary, type Entry, type LibraryStore } from './rom-library';
+import { key, RomLibrary, type Entry, type LibraryStore } from './rom-library';
+
+/** Lo que una partida no puede llevar en el nombre, para no salir de su carpeta. En macOS, «:» y «\» son letras más, y una ROM puede llevarlas. */
+const NOT_IN_A_NAME = process.platform === 'darwin' ? /\// : /[\\/:]/;
 
 function validate(data: unknown, t: Texts['library']): Entry[] {
   const ids = new Set<string>();
   const names = new Set<string>();
   const paths = new Set<string>();
-  const key = (name: string) => (process.platform === 'win32' ? name.replaceAll('/', '\\').toLowerCase() : name);
   if (!Array.isArray(data)) throw Error(t.damagedList);
   for (const e of data) {
     if (
@@ -20,7 +22,7 @@ function validate(data: unknown, t: Texts['library']): Entry[] {
       ids.has(e.id) ||
       typeof e.save !== 'string' ||
       !e.save ||
-      /[\\/:]/.test(e.save) ||
+      NOT_IN_A_NAME.test(e.save) ||
       /^\.+$/.test(e.save) ||
       names.has(key(e.save)) ||
       typeof e.path !== 'string' ||

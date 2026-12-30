@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, expect, test } from 'vitest';
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { listenShortcuts, type Shortcut } from '../../src/renderer/shortcuts';
 import { assign, DEFAULT_CONTROLS } from '../../src/renderer/controls';
 
@@ -10,7 +10,10 @@ beforeEach(() => {
   got = [];
   sub = listenShortcuts(window, (s) => got.push(s));
 });
-afterEach(() => sub.dispose());
+afterEach(() => {
+  vi.restoreAllMocks();
+  sub.dispose();
+});
 const press = (code: string, init: KeyboardEventInit = {}, on: EventTarget = document.body) =>
   on.dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true, ...init }));
 
@@ -101,6 +104,33 @@ test('si la ventana pierde el foco con la Mayús derecha pulsada, no se queda pi
   window.dispatchEvent(new Event('blur')); // se soltó fuera: no llega su keyup
   press('F2');
   expect(got).toEqual([{ t: 'state', action: 'load', slot: 2 }]);
+});
+
+test('en un Mac, si Select se suelta con Cmd pulsada no llega su keyup: tampoco se queda pillada', () => {
+  vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel');
+  sub.setKeys(assign(DEFAULT_CONTROLS, 'keyboard', 'select', 'KeyC').controls.keyboard);
+  press('KeyC');
+  press('MetaLeft', { metaKey: true });
+  press('F2');
+  expect(got).toEqual([{ t: 'state', action: 'load', slot: 2 }]);
+});
+
+test('en un Mac, tampoco si se suelta con una lista abierta, que se queda con el teclado', () => {
+  vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel');
+  sub.setKeys(assign(DEFAULT_CONTROLS, 'keyboard', 'select', 'KeyC').controls.keyboard);
+  press('KeyC');
+  document.getElementById('lista')!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+  press('F2');
+  expect(got).toEqual([{ t: 'state', action: 'load', slot: 2 }]);
+});
+
+test('en Windows, ni la tecla Windows ni una lista sueltan Select: con ella pulsada, las F siguen sin hacer nada', () => {
+  sub.setKeys(assign(DEFAULT_CONTROLS, 'keyboard', 'select', 'KeyC').controls.keyboard);
+  press('KeyC');
+  press('MetaLeft', { metaKey: true });
+  document.getElementById('lista')!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+  press('F2');
+  expect(got).toEqual([]);
 });
 
 test('las teclas F de los estados no cuentan al mantenerlas, escribiendo ni con Ctrl, Alt o Windows', () => {

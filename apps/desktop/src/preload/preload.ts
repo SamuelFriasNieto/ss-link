@@ -75,5 +75,8 @@ const api: SslinkApi = {
 
 contextBridge.exposeInMainWorld('sslink', api);
 
+// El menú de macOS se queda con el teclado, y la ventana no se entera de las teclas que se levantan: es como perder el foco.
+ipcRenderer.on('menu-open', () => window.dispatchEvent(new Event('blur')));
+
 // El MessagePort del motor no cruza contextBridge: se pasa a la página con window.postMessage.
 ipcRenderer.on('engine-port', (e) => window.postMessage('engine-port', '*', e.ports));

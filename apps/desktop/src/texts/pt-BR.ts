@@ -140,6 +140,9 @@ export const ptBR: Texts = {
         '3ds':
           'Um arquivo .3ds ou .cci completo e descriptografado, uma placa de vídeo com Vulkan 1.1 e um processador com SSE4.2 (quase todos desde 2011). Só testamos os cartuchos europeus na versão 1.0.',
       },
+      macSystems: {
+        '3ds': 'Um arquivo .3ds ou .cci completo e descriptografado. Só testamos os cartuchos europeus na versão 1.0.',
+      },
     },
     unsupported: 'Jogo não suportado',
   },
@@ -162,6 +165,7 @@ export const ptBR: Texts = {
     undo: 'Desfazer carregamento',
     undoHint: 'Volta para o momento antes do último carregamento',
     keys: 'F1–F4 carregar · Shift Esq.+F1–F4 salvar',
+    macKeys: 'fn+F1–F4 carregar · Shift Esq.+fn+F1–F4 salvar',
   },
   options: {
     title: 'Opções',
@@ -262,6 +266,7 @@ export const ptBR: Texts = {
     clear: { keyboard: (action) => `Remover ${action} do teclado`, gamepad: (action) => `Remover ${action} do controle` },
     clearHint: 'Deixar não designado',
     reserved: 'Esc cancela. Esc, F1–F4 (salvar estado) e Shift esquerdo não podem ser designados.',
+    macReserved: 'Esc cancela. Esc, Cmd, Caps Lock, F1–F4 (salvar estado) e Shift esquerdo não podem ser designados.',
     reset: 'Restaurar configurações padrão',
     actions: {
       up: 'Cima',
@@ -300,6 +305,7 @@ export const ptBR: Texts = {
       AltLeft: 'Alt',
       AltRight: 'Alt Gr',
     },
+    macKeyNames: { AltLeft: 'Option esquerdo', AltRight: 'Option direito' },
     numpad: (key) => `${key} (num.)`,
     buttons: [
       'Inferior (A / ✕)',
@@ -330,6 +336,7 @@ export const ptBR: Texts = {
     report: 'Reportar um bug no Discord',
     usage:
       'O ss-link envia avisos anônimos para sabermos quantas pessoas jogam e o que dá errado. Ao abrir um jogo: qual é, a versão do programa e se é o primeiro naquele dia. Se algo der errado: o erro e em que parte do programa aconteceu, ou o que não está funcionando, com o jogo e a versão. Eles não incluem seu nome, seu IP não é armazenado, e seus arquivos, sua ROM e seu save nunca são enviados.',
+    usageMac: 'Em um Mac, o ss-link não envia estatísticas nem relatórios de erros. Se algo der errado, só vamos saber se você nos contar.',
     version: 'Versão do programa',
     unknown: 'Desconhecida',
     game: 'Jogo',
@@ -396,6 +403,25 @@ export const ptBR: Texts = {
     emojis: 'Emojis',
     send: 'Enviar',
     tooFast: 'Você está rápido demais: aguarde um momento antes de enviar uma nova mensagem.',
+  },
+
+  menu: {
+    about: 'Sobre o ss-link',
+    hide: 'Ocultar ss-link',
+    hideOthers: 'Ocultar Outros',
+    showAll: 'Mostrar Tudo',
+    quit: 'Encerrar ss-link',
+    edit: 'Editar',
+    undo: 'Desfazer',
+    redo: 'Refazer',
+    cut: 'Cortar',
+    copy: 'Copiar',
+    paste: 'Colar',
+    selectAll: 'Selecionar Tudo',
+    window: 'Janela',
+    minimize: 'Minimizar',
+    fullScreen: 'Tela Cheia',
+    bringAllToFront: 'Trazer Todas para a Frente',
   },
 
   library: {

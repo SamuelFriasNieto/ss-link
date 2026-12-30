@@ -2,7 +2,8 @@
 // salen de las asignaciones (controls.ts); las de los estados de guardado son fijas.
 import type { Disposable } from '@ss-link/core';
 import { APP_SHORTCUTS, DEFAULT_CONTROLS, type AppShortcut, type Controls } from './controls';
-import { isTyping } from './input';
+import { isTyping, opensList } from './input';
+import { isMac } from './platform';
 
 export type Shortcut = AppShortcut | { t: 'state'; action: 'save' | 'load'; slot: number };
 
@@ -25,7 +26,8 @@ export function listenShortcuts(target: EventTarget, run: (s: Shortcut) => void,
    */
   let selectHeld = false;
   const watchSelect = (e: KeyboardEvent, down: boolean) => {
-    if (keys.select !== null && e.code === keys.select) selectHeld = down;
+    if (e.metaKey && isMac()) selectHeld = false; // si se suelta ahora, no se sabrá (ver input.ts)
+    else if (keys.select !== null && e.code === keys.select) selectHeld = down;
     // Con las dos Mayúsculas, Windows puede no avisar de que se ha soltado una: sin Mayús, Select (si es una) no está.
     else if (keys.select?.startsWith('Shift') && !e.shiftKey) selectHeld = false;
   };
@@ -47,9 +49,11 @@ export function listenShortcuts(target: EventTarget, run: (s: Shortcut) => void,
   const onBlur = () => {
     selectHeld = false; // si se suelta con la ventana sin foco, no llega ningún aviso
   };
+  const onMouseDown = (e: Event) => opensList(e) && onBlur();
   target.addEventListener('keydown', onKey);
   target.addEventListener('keyup', onKeyUp);
   target.addEventListener('blur', onBlur);
+  target.addEventListener('mousedown', onMouseDown);
   return {
     setKeys(keyboard) {
       keys = keyboard;
@@ -62,6 +66,7 @@ export function listenShortcuts(target: EventTarget, run: (s: Shortcut) => void,
       target.removeEventListener('keydown', onKey);
       target.removeEventListener('keyup', onKeyUp);
       target.removeEventListener('blur', onBlur);
+      target.removeEventListener('mousedown', onMouseDown);
     },
   };
 }
