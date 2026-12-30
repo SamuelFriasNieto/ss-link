@@ -166,7 +166,7 @@ Si no quieres la columna, **Opciones → Ocultar la columna** le da su hueco al 
 
 ## Más fácil, más difícil o más rápido
 
-Nada de esto viene encendido. Se cambia cuando quieras en **Ajustes → Partida**, salvo lo que diga otro sitio. En Esmeralda, de momento solo está el **Texto instantáneo**.
+Nada de esto viene encendido. Se cambia cuando quieras en **Ajustes → Partida**, salvo lo que diga otro sitio. En Esmeralda, de momento solo están el **Texto instantáneo**, el **Repelente** y **Curar**.
 
 - **Dificultad**: los jefes llevan más Pokémon. Con **Hard**, hasta dos más; con **Harder**, todos los que puedan. Algunos jefes conservan siempre su equipo: mira [cada juego](#lo-propio-de-cada-juego).
 - **Igualar niveles**: los niveles de tus rivales suben hasta los de tu equipo. Nunca bajan.
@@ -301,6 +301,7 @@ Es el primer juego de Game Boy Advance y acaba de llegar. Lo que funciona:
 - Tu equipo, con sus datos y los movimientos que le quedan por aprender.
 - Los Pokémon salvajes y el buscador, con los brotes masivos y con Feebas. Algunas cosas están ocultas hasta que las pides en **Enseñar también**.
 - El texto instantáneo, en el mapa y en los combates.
+- Curar el equipo desde la sala, y el repelente. En la Pirámide y el Pike Batalla, **Débiles** no hace nada: ahí tampoco valen los Repelentes del juego.
 - Los objetos del mapa: los del suelo, los ocultos, los que te dan y las bayas de los árboles.
 - Tu rival, durante un combate. En el Frente de Batalla sale su equipo, pero no el nombre del entrenador.
 - Las salas: el chat y, con los amigos que juegan a Esmeralda, su equipo, y os veis por el mapa, con los emotes y la flecha para seguir a alguien, y podéis hablaros con la A. En bici, los amigos llevan siempre la de carreras.
@@ -308,7 +309,7 @@ Es el primer juego de Game Boy Advance y acaba de llegar. Lo que funciona:
 Lo que aún falta:
 
 - Hacer la historia juntos, y combatir en pareja o uno contra otro.
-- Curar, el repelente, la revancha, la dificultad, y lo de la experiencia y el tope de nivel.
+- La revancha, la dificultad, y lo de la experiencia y el tope de nivel.
 
 Lo que cambia:
 
