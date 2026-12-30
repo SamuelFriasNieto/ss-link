@@ -6,7 +6,7 @@
 // Las capturas `ficha-*.png` son para comparar a ojo lo que se imprime con lo que enseña el juego.
 import { openEmulator } from '@ss-link/adapter-libretro-desktop';
 import { identifyRom, isUnavailable, type Key, MEMORY, PortRegistry, ROM, startSession, type Unavailable, type VideoFrame } from '@ss-link/core';
-import { abilityName, moveName, natureInfo, PARTY, type PartyMon, POKEDEX, POSITION, speciesName } from '@ss-link/family-pokemon';
+import { type GameNames, natureInfo, PARTY, type PartyMon, GAME_TEXT, LEARNSETS, POKEDEX, POSITION, speciesName, SPRITES } from '@ss-link/family-pokemon';
 import { gbaSystem } from '@ss-link/system-gba';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -15,6 +15,7 @@ import { romFile } from '../../apps/desktop/src/engine/rom-file';
 import { png } from '../headless/png';
 import { plugins } from '../systems';
 import { Player } from './player';
+import { checkIcons, checkRom } from './rom';
 
 /** Los mapas del camino, por su grupo y su número. */
 const MAP = {
@@ -43,8 +44,8 @@ function check(what: string, ok: boolean): void {
   if (!ok) throw new Error(`Mal: ${what}`);
 }
 
-const describe = (m: PartyMon) =>
-  `${m.nickname} (${speciesName(m.species)}) Nv. ${m.level} PS ${m.hp}/${m.maxHp} · ${natureInfo(m.nature, 'es')?.name} · ${abilityName(m.ability)} · ${m.moves.map((move) => `${moveName(move.id)} ${move.pp}`).join(', ')}`;
+const describe = (m: PartyMon, names: GameNames) =>
+  `${m.nickname} (${speciesName(m.species)}) Nv. ${m.level} PS ${m.hp}/${m.maxHp} · ${natureInfo(m.nature, 'es')?.name} · ${names.ability(m.ability)} · ${m.moves.map((move) => `${names.move(move.id)} ${move.pp}`).join(', ')}`;
 
 async function main() {
   mkdirSync(outDir, { recursive: true });
@@ -78,6 +79,8 @@ async function main() {
   };
   const capability = <T>(key: Key<T>) => ready(ctx.capabilities.get(key));
   const [party, position, dex] = [capability(PARTY), capability(POSITION), capability(POKEDEX)];
+  const [text, sprites] = [capability(GAME_TEXT), capability(SPRITES)];
+  const { names, places } = await checkRom({ text, sprites, learnsets: capability(LEARNSETS) }, Object.values(MAP), outDir);
 
   const read = { total: 0, none: 0 };
   /** Lo último que se leyó, y desde qué fotograma se está en ese mapa. */
@@ -110,7 +113,7 @@ async function main() {
     check(`vistos: ${[...seen].join(', ')}`, seen.has(STARTER));
     writeFileSync(join(outDir, `${name}.sav`), player.save());
     shot(name);
-    console.log(`${name}: mapa ${at.mapId} · X ${at.x} · Y ${at.y} | ${describe(mons[0])} | vistos: ${[...seen].map((n) => speciesName(n)).join(', ')}`);
+    console.log(`${name}: mapa ${at.mapId} (${places.get(at.mapId)}) · X ${at.x} · Y ${at.y} | ${describe(mons[0], names)} | vistos: ${[...seen].map((n) => speciesName(n)).join(', ')}`);
   };
 
   try {
@@ -119,6 +122,7 @@ async function main() {
       return mons.every((m) => m.hp === m.maxHp);
     });
     summary(player, shot);
+    await checkIcons(player, emu, sprites, () => frame, shot);
   } catch (err) {
     shot('parado');
     throw new Error(`${(err as Error).message}. Mira parado.png`, { cause: err });

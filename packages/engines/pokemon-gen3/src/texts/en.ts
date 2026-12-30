@@ -2,6 +2,7 @@ import type { Texts } from './es';
 
 export const en: Texts = {
   noMemory: "The game's memory isn't available",
+  noRom: "The ROM can't be read",
   cannotRead: "This version of the game can't be read",
   notStarted: "The save hasn't started yet (are you on the title screen?)",
   loading: 'The game is loading',

@@ -17,6 +17,19 @@ export const ADDRESSES = [
 ] as const;
 export type Address = (typeof ADDRESSES)[number];
 
+/** Las tablas de la ROM que no están en su cabecera de los datos (`cartridge`, en `game.ts`). */
+export const TABLES = [
+  /** Lo que aprende cada especie por nivel. */
+  'learnsets',
+  /** Lo que cuenta el juego de cada movimiento, desde el 1. */
+  'moveInfo',
+  /** Las cabeceras de los mapas, por grupos. */
+  'maps',
+  /** Los sitios del mapa de la región. */
+  'places',
+] as const;
+export type Table = (typeof TABLES)[number];
+
 export interface GameVersion extends Record<Address, number> {
   id: string;
   label: string;
@@ -26,17 +39,19 @@ export interface GameVersion extends Record<Address, number> {
   language: string;
   /** Un sitio de la ROM donde el código del juego nombra cada dirección: si ahí hay otra, es otro programa. */
   usedAt: Record<Address, number>;
+  /** El sitio de la ROM donde el código nombra cada tabla. No se compara: la dirección se lee de ahí. */
+  namedAt: Record<Table, number>;
 }
 
-type VersionJson = Omit<GameVersion, Address | 'usedAt'> & Record<Address, string> & { usedAt: Record<Address, string> };
+type VersionJson = Omit<GameVersion, Address | 'usedAt' | 'namedAt'> & Record<Address, string> & { usedAt: Record<Address, string>; namedAt: Record<Table, string> };
 
-const parse = (raw: Record<Address, string>, where: string) => Object.fromEntries(ADDRESSES.map((a) => [a, hex(raw[a], `${where}.${a}`)])) as Record<Address, number>;
+const parse = <K extends string>(keys: readonly K[], raw: Record<K, string>, where: string) => Object.fromEntries(keys.map((k) => [k, hex(raw[k], `${where}.${k}`)])) as Record<K, number>;
 
 /** Convierte los JSON en datos validados. Lanza si alguno está mal o sin rellenar. */
 export function parseVersions(raw: VersionJson[]): GameVersion[] {
   return raw.map((v) => {
     if (!games.find((g) => g.id === v.gameId)?.prefixes.some((p) => v.gameCode.startsWith(p))) throw new Error(`Datos del juego: ${v.id}.gameId no es el de su código`);
-    return { ...v, ...parse(v, v.id), usedAt: parse(v.usedAt, `${v.id}.usedAt`), sha1: v.sha1.toLowerCase() };
+    return { ...v, ...parse(ADDRESSES, v, v.id), usedAt: parse(ADDRESSES, v.usedAt, `${v.id}.usedAt`), namedAt: parse(TABLES, v.namedAt, `${v.id}.namedAt`), sha1: v.sha1.toLowerCase() };
   });
 }
 

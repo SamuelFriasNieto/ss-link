@@ -1,3 +1,4 @@
+export * from './tiles';
 import type { RomHeader, RomReader, SystemPlugin } from '@ss-link/core';
 
 const HEADER_SIZE = 0xc0;

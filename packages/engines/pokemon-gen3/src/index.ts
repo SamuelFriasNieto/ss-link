@@ -1,12 +1,16 @@
-import { type EnginePlugin, MEMORY, unavailable, WIDE_VIEW } from '@ss-link/core';
+import { type EnginePlugin, MEMORY, ROM, unavailable, WIDE_VIEW } from '@ss-link/core';
 import {
   BATTLE, DUO_BATTLE, EXP_SHARE, FRIEND_INTERACTION, GAME_TEXT, INSTANT_TEXT, LEARNSETS, LEVEL_CAP, MAP_ITEMS, ON_SCREEN, OVERWORLD, PARTY, PARTY_CARE,
   PLAYER_BATTLE, POKEDEX, POSITION, REMATCH, REPEL, SPRITES, STORY, WILD_ENCOUNTERS,
 } from '@ss-link/family-pokemon';
 import { gbaSystem } from '@ss-link/system-gba';
+import { Cartridge } from './cartridge';
 import { games } from './game';
 import { ENGINE_ID, identifyGen3, sameProgram } from './identify';
+import { learnsetReader } from './learnsets';
 import { partyReader, pokedex, positionReader } from './readers';
+import { spriteReader } from './sprites';
+import { gameText } from './text';
 import { texts } from './texts';
 import { loadVersions } from './versions';
 
@@ -17,8 +21,8 @@ const versions = loadVersions();
 
 /** Lo que aún no hace este motor (#486 a #492). */
 const NOT_YET = [
-  BATTLE, DUO_BATTLE, EXP_SHARE, FRIEND_INTERACTION, GAME_TEXT, INSTANT_TEXT, LEARNSETS, LEVEL_CAP, MAP_ITEMS, ON_SCREEN, OVERWORLD, PARTY_CARE,
-  PLAYER_BATTLE, REMATCH, REPEL, SPRITES, STORY, WIDE_VIEW, WILD_ENCOUNTERS,
+  BATTLE, DUO_BATTLE, EXP_SHARE, FRIEND_INTERACTION, INSTANT_TEXT, LEVEL_CAP, MAP_ITEMS, ON_SCREEN, OVERWORLD, PARTY_CARE,
+  PLAYER_BATTLE, REMATCH, REPEL, STORY, WIDE_VIEW, WILD_ENCOUNTERS,
 ];
 
 /** Motor Pokémon (3.ª generación): Esmeralda. Solo lee. */
@@ -37,10 +41,15 @@ export const gen3Engine: EnginePlugin = {
     const memory = ctx.ports.get(MEMORY);
     const region = memory?.regions()[0]?.name;
     const game = !version ? unavailable(t.cannotRead) : memory && region !== undefined ? { memory, region, version, texts: t } : unavailable(t.noMemory);
+    const file = ctx.ports.get(ROM);
+    const rom = !version ? unavailable(t.cannotRead) : file ? new Cartridge(file, version) : unavailable(t.noRom);
     const provided = [
       ctx.capabilities.provide(PARTY, 'version' in game ? partyReader(game) : game, 'engine'),
       ctx.capabilities.provide(POSITION, 'version' in game ? positionReader(game) : game, 'engine'),
       ctx.capabilities.provide(POKEDEX, 'version' in game ? pokedex(game) : game, 'engine'),
+      ctx.capabilities.provide(GAME_TEXT, rom instanceof Cartridge ? gameText(rom) : rom, 'engine'),
+      ctx.capabilities.provide(SPRITES, rom instanceof Cartridge ? spriteReader(rom) : rom, 'engine'),
+      ctx.capabilities.provide(LEARNSETS, rom instanceof Cartridge ? learnsetReader(rom) : rom, 'engine'),
       ...NOT_YET.map((key) => ctx.capabilities.provide<unknown>(key, unavailable(t.notYet), 'engine')),
     ];
     return { dispose: () => provided.forEach((p) => p.dispose()) };

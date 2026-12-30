@@ -1,4 +1,6 @@
 // Ayudas para las herramientas de `tools/`: no son parte de la API de la app. Importa `@ss-link/engine-pokemon-gen3/testing`.
+import type { Memory } from '@ss-link/core';
+import { encodePartyPk3, type PartyMon, PK3_PARTY_SIZE } from '@ss-link/family-pokemon';
 
 /**
  * Dónde está lo que hace falta para jugar solo (`tools/emerald`): las direcciones de pokeemerald, iguales en español y en
@@ -17,3 +19,11 @@ export const emeraldPlay = {
   /** El menú de Start: en qué opción está el cursor y, en el byte siguiente, cuántas hay. */
   menu: 0x0203760e,
 } as const;
+
+/** Cambia el equipo en la memoria. */
+export function setEmeraldTeam(emu: Memory, team: readonly PartyMon[]): void {
+  const bytes = new Uint8Array(6 * PK3_PARTY_SIZE);
+  team.forEach((m, i) => bytes.set(encodePartyPk3(m), i * PK3_PARTY_SIZE));
+  emu.write('main', 0x0202_44ec, bytes);
+  emu.write('main', 0x0202_44e9, Uint8Array.of(team.length));
+}

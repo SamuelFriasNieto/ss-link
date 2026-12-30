@@ -1,6 +1,7 @@
 // Lo que lee el jugador, en español: de aquí sale la forma de los demás idiomas (ADR 0075).
 export interface Texts {
   noMemory: string;
+  noRom: string;
   cannotRead: string;
   notStarted: string;
   loading: string;
@@ -10,6 +11,7 @@ export interface Texts {
 
 export const es: Texts = {
   noMemory: 'La memoria del juego no está disponible',
+  noRom: 'No se puede leer la ROM',
   cannotRead: 'No se sabe leer esta versión del juego',
   notStarted: 'La partida aún no ha empezado (¿estás en la pantalla de título?)',
   loading: 'El juego está cargando',

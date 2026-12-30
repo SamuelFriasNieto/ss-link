@@ -15,3 +15,23 @@ export const program = {
   /** En el segundo bloque: un bit por especie, por su número de la Pokédex nacional. */
   dex: { size: 52, caught: 0x28, seen: 0x5c },
 } as const;
+
+/** Las tablas de la ROM, iguales de forma en todas las versiones. */
+export const cartridge = {
+  /** Al principio de la ROM, el juego lleva una cabecera con punteros a sus datos, para otros programas. Dónde está cada uno. */
+  tables: { icons: 0x138, iconPalettes: 0x13c, palettes: 0x140, moves: 0x148, abilities: 0x1c0, items: 0x1c8, moveData: 0x1cc },
+  /** Los nombres: cuántos hay, lo que ocupa cada fila y, al principio de ella, lo que ocupa el nombre con su final. */
+  names: {
+    move: { table: 'moves', count: 355, row: 13, width: 13 },
+    ability: { table: 'abilities', count: 78, row: 13, width: 13 },
+    item: { table: 'items', count: 377, row: 44, width: 14 },
+  },
+  /** Los datos de un movimiento. */
+  move: { row: 12, power: 1, type: 2, accuracy: 3, pp: 4 },
+  /** En la cabecera de un mapa, su sitio. */
+  map: { section: 0x14 },
+  /** Los sitios: cuántos hay y, en su fila, el puntero al nombre. */
+  place: { count: 213, row: 8, name: 4 },
+  /** Cada paleta de los iconos es un puntero y una etiqueta. */
+  paletteRow: 8,
+} as const;

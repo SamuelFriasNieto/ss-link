@@ -1,5 +1,5 @@
 // Una GBA de mentira: su RAM, con la partida de Esmeralda puesta a mano, y una ROM con lo justo para reconocerla.
-import { MEMORY, type Memory, MemoryView, PortRegistry, type RomInfo, romBytes, type Session, startSession } from '@ss-link/core';
+import { MEMORY, type Memory, MemoryView, PortRegistry, ROM, type RomInfo, type RomReader, romBytes, type Session, startSession } from '@ss-link/core';
 import { encodePartyPk3, type PartyMon } from '@ss-link/family-pokemon';
 import { gbaSystem } from '@ss-link/system-gba';
 import { gen3Engine } from '../index';
@@ -97,8 +97,9 @@ export function fakeRom(version: GameVersion, moved?: Address) {
   return romBytes(rom);
 }
 
-export function sessionOf(game: FakeGame | null, info = romInfo(game?.version ?? loadVersions()[0])): Session {
+export function sessionOf(game: FakeGame | null, info = romInfo(game?.version ?? loadVersions()[0]), rom?: RomReader): Session {
   const ports = new PortRegistry();
   if (game) ports.set(MEMORY, game.memory);
+  if (rom) ports.set(ROM, rom);
   return startSession({ rom: info, match: gen3Engine.identify(info) }, { systems: [gbaSystem], families: [], engines: [gen3Engine], features: [] }, ports);
 }

@@ -18,5 +18,11 @@
     "saveBlock2": "0x00050C",
     "mapHeader": "0x06EAFC",
     "main": "0x000488"
+  },
+  "namedAt": {
+    "learnsets": "0x06930C",
+    "moveInfo": "0x1C3B1C",
+    "maps": "0x084AB8",
+    "places": "0x12375C"
   }
 }

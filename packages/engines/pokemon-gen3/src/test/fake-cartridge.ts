@@ -1,0 +1,109 @@
+// Un cartucho de Esmeralda de mentira, con las tablas que lee el motor en sitios cualesquiera: nada sale de una ROM.
+import { type RomReader, romBytes } from '@ss-link/core';
+import { encodeText3 } from '@ss-link/family-pokemon';
+import { type GameVersion, loadVersions, type Table } from '../versions';
+
+const BASE = 0x0800_0000;
+const SIZE = 0x20_0000;
+/** Donde la cabecera de los datos lleva cada puntero. */
+const HEADER = { icons: 0x138, iconPalettes: 0x13c, palettes: 0x140, moves: 0x148, abilities: 0x1c0, items: 0x1c8, moveData: 0x1cc } as const;
+
+export class FakeCartridge {
+  readonly bytes = new Uint8Array(SIZE);
+  private readonly view = new DataView(this.bytes.buffer);
+  private readonly at = new Map<string, number>();
+  /** Lo que se va añadiendo, detrás de lo demás. */
+  private free = 0x1d_0000;
+  reads = 0;
+  readonly rom: RomReader = {
+    read: async (offset, length) => {
+      this.reads++;
+      return romBytes(this.bytes).read(offset, length);
+    },
+  };
+
+  constructor(readonly version: GameVersion = loadVersions()[0]) {}
+
+  /** Deja sitio y devuelve dónde. */
+  private room(size: number): number {
+    const at = this.free;
+    this.free += (size + 3) & ~3;
+    return at;
+  }
+
+  /** Donde está esa tabla. La primera vez, le hace sitio y escribe quién lleva a ella. */
+  table(name: keyof typeof HEADER | Table, size: number): number {
+    const known = this.at.get(name);
+    if (known !== undefined) return known;
+    const at = this.room(size);
+    this.at.set(name, at);
+    this.pointer(name in HEADER ? HEADER[name as keyof typeof HEADER] : this.version.namedAt[name as Table], at);
+    return at;
+  }
+
+  pointer(at: number, to: number): void {
+    this.view.setUint32(at, BASE + to, true);
+  }
+
+  /** Un texto suelto, y dónde ha quedado. `|` es el cambio de línea del juego. */
+  text(text: string): number {
+    const bytes = text.split('|').flatMap((line, i) => [...(i ? [0xfe] : []), ...encodeText3(line).slice(0, -1)]);
+    const at = this.room(bytes.length + 1);
+    this.bytes.set([...bytes, 0xff], at);
+    return at;
+  }
+
+  private names(table: 'moves' | 'abilities' | 'items', count: number, width: number, names: Record<number, string>): this {
+    const at = this.table(table, count * width);
+    for (let i = 0; i < count; i++) this.bytes.set(encodeText3(names[i] ?? '-'), at + i * width);
+    return this;
+  }
+  moves = (names: Record<number, string>) => this.names('moves', 355, 13, names);
+  abilities = (names: Record<number, string>) => this.names('abilities', 78, 13, names);
+  items = (names: Record<number, string>) => this.names('items', 377, 44, names);
+
+  /** El sitio de un mapa y cómo se llama. */
+  map(group: number, map: number, section: number, name: string): this {
+    const groups = this.table('maps', 34 * 4);
+    const maps = this.room(64 * 4);
+    const header = this.room(0x1c);
+    this.pointer(groups + group * 4, maps);
+    this.pointer(maps + map * 4, header);
+    this.bytes[header + 0x14] = section;
+    if (section < 213) this.pointer(this.table('places', 213 * 8) + section * 8 + 4, this.text(name));
+    return this;
+  }
+
+  /** Efecto, potencia, tipo, precisión y PP, y lo que cuenta de él. */
+  move(id: number, [power, type, accuracy, pp]: readonly number[], description: string): this {
+    this.bytes.set([0, power, type, accuracy, pp], this.table('moveData', 355 * 12) + id * 12);
+    this.pointer(this.table('moveInfo', 354 * 4) + (id - 1) * 4, this.text(description));
+    return this;
+  }
+
+  /** `internal`: el número que le da el juego a la especie. */
+  learnset(internal: number, moves: readonly (readonly [level: number, id: number])[]): this {
+    const at = this.room(moves.length * 2 + 2);
+    [...moves.map(([level, id]) => (level << 9) | id), 0xffff].forEach((word, i) => this.view.setUint16(at + i * 2, word, true));
+    this.pointer(this.table('learnsets', 412 * 4) + internal * 4, at);
+    return this;
+  }
+
+  /** Un icono con sus dos fotogramas, cada uno de un color de la paleta; con `twice`, detrás van otros dos, del color siguiente. */
+  icon(index: number, palette: number, color: number, twice = false): this {
+    const at = this.room(0x800);
+    this.bytes.fill(color * 0x11, at, at + 0x200);
+    if (twice) this.bytes.fill((color + 1) * 0x11, at + 0x400, at + 0x600);
+    this.pointer(this.table('icons', 440 * 4) + index * 4, at);
+    this.bytes[this.table('iconPalettes', 440) + index] = palette;
+    return this;
+  }
+
+  /** Los colores de una paleta, de 15 bits. */
+  palette(index: number, colors: Record<number, number>): this {
+    const at = this.room(32);
+    for (const [i, color] of Object.entries(colors)) this.view.setUint16(at + Number(i) * 2, color, true);
+    this.pointer(this.table('palettes', 3 * 8) + index * 8, at);
+    return this;
+  }
+}

@@ -129,7 +129,7 @@ describe('las pruebas que tocan', () => {
   });
 
   test('una herramienta de pruebas se prueba a sí misma', () => {
-    expect(tests('tools/sprites/compare.ts')).toEqual(['IPGS:sprites', 'EK2A:n3ds']);
+    expect(tests('tools/sprites/compare.ts')).toEqual(['IPGS:sprites', 'EK2A:n3ds', 'BPES:equipo-gba', 'BPEE:equipo-gba']);
     expect(tests('tools/n3ds/cli.ts')).toEqual(['EK2A:n3ds']);
   });
 
