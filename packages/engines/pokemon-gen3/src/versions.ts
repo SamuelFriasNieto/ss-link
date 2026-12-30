@@ -36,6 +36,8 @@ export const ADDRESSES = [
   'effectArguments',
   /** El mapa donde está el errante. No va en la partida: al abrirla no está en ninguno hasta que se cambia de mapa. */
   'roamerMap',
+  /** Con un 1, al andar no sale ningún salvaje. El juego lo mira siempre, pero no lo pone nunca. */
+  'wildDisabled',
 ] as const;
 export type Address = (typeof ADDRESSES)[number];
 
@@ -85,6 +87,8 @@ export const FUNCTIONS = [
   'renderFont',
   /** La que enseña lo pintado en una ventana. */
   'copyWindow',
+  /** La que cura el equipo en un Centro Pokémon. */
+  'healParty',
 ] as const;
 export type GameFunction = (typeof FUNCTIONS)[number];
 

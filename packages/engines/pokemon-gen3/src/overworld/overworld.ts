@@ -5,7 +5,7 @@ import type { Actor, ActorLook, ActorPace, Facing, FriendInteraction, OnScreen, 
 import { unavailable } from '@ss-link/core';
 import { program } from '../game';
 import { type Game, u32, view } from '../readers';
-import { COPIES, COPY_PALETTE, FIRST_ID, GameCode, MAX_FRIENDS } from './code';
+import { COPIES, COPY_PALETTE, FIRST_ID, type GameCode, MAX_FRIENDS } from './code';
 import { bob, BORDER, type Field, giveOrder, idAddress, isIdle, type MapObject, readField, RIDING, routineAddress } from './field';
 import { Grid } from './grid';
 import { Talk } from './talk';
@@ -81,9 +81,8 @@ function heightOf({ exact }: Actor): number {
   return height >= 1 && height <= MAX_HEIGHT ? height : GROUND;
 }
 
-export function createOverworld(game: Game): Overworld & OnScreen & { talk: FriendInteraction } {
+export function createOverworld(game: Game, code: GameCode): Overworld & OnScreen & { talk: FriendInteraction } {
   const { memory, region, version, texts } = game;
-  const code = new GameCode(memory, region, version);
   const talk = new Talk(code);
   const grid = new Grid(memory, region, version.namedAt.maps);
 

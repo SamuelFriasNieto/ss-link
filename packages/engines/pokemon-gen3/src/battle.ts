@@ -4,7 +4,7 @@ import { unavailable } from '@ss-link/core';
 import { type BattleReader, type BattleSide, type PartyMon3, PK3_PARTY_SIZE, readSlots3 } from '@ss-link/family-pokemon';
 import type { Cartridge } from './cartridge';
 import { cartridge as header, program } from './game';
-import { type Game, PARTY_SIZE, started, u32, view } from './readers';
+import { type Game, inBattle, PARTY_SIZE, started, u32, view } from './readers';
 
 /** Los combatientes: tú, el rival, tu segundo y su segundo. */
 const BATTLERS = 4;
@@ -56,9 +56,8 @@ export function battleReader(game: Game, rom: Cartridge | null): BattleReader {
   return {
     read() {
       if (!started(game)) return none(texts.notStarted);
-      const { inBattle, battle } = program;
-      const at = version.main + inBattle.at;
-      if (!((view(game, at, 1)?.u8(at) ?? 0) & inBattle.bit)) return none(texts.noBattle);
+      if (!inBattle(game)) return none(texts.noBattle);
+      const { battle } = program;
       const flags = u32(game, version.battleFlags);
       const is = (bits: number) => (flags & bits) !== 0;
       if (is(battle.unreadable)) return unavailable(texts.unknownBattle);

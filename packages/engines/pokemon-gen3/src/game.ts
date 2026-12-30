@@ -43,6 +43,8 @@ export const program = {
     /** El errante. El PID es cero hasta que sale, y al capturarlo o debilitarlo deja de estar activo. */
     roamer: { at: 0x31dc, size: 0x14, pid: 4, species: 8, level: 0x0c, active: 0x13 },
   },
+  /** Los pasos que le quedan al Repelente, en el primer bloque: 250 como mucho, así que caben en su primer byte. */
+  repel: 0x13de,
   /** Los objetos, en el primer bloque: las marcas de la partida, un bit cada una, y los árboles: su baya, su estado (el bit alto es otra cosa) y cuántas da. */
   items: {
     flags: { at: 0x1270, size: 0x12c },

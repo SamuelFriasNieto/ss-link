@@ -11,7 +11,7 @@
 // - `free`, qué hueco le toca a un personaje nuevo: si no queda ninguno, un amigo cede el suyo a uno del juego.
 import type { Memory, MemoryPiece } from '@ss-link/core';
 import { assemble } from '@ss-link/system-nds';
-import type { MapFunction, GameVersion } from '../versions';
+import type { GameFunction, GameVersion, MapFunction } from '../versions';
 
 /** Los números de los amigos entre los personajes del mapa. El juego no los usa. */
 export const FIRST_ID = 200;
@@ -405,7 +405,7 @@ export const COPY_PALETTE = 11;
 const LOOK = { size: 0x24, reflectionTag: 0x04, palette: 0x0c, noReflection: 0x11ff, noReflectionLoad: 0x80, paletteMask: 0x0f };
 
 export interface GameCall {
-  func: MapFunction;
+  func: GameFunction;
   /** Siete como mucho. */
   args: readonly number[];
   /** Solo se llama si en esa dirección sigue habiendo ese valor. */

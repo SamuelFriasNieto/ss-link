@@ -1,5 +1,6 @@
 import abilities from '../../data/abilities-gen3.json';
 import type { MonMove, PartyMon, StatSet } from '../mon';
+import type { MonCare } from '../party-care';
 import { MOVE_SLOTS, shuffle, STAT_ORDER } from '../pk45';
 import { internalSpecies3, nationalSpecies3 } from './species3';
 import { decodeText3, encodeText3 } from './text3';
@@ -17,6 +18,8 @@ const OFF = {
   checksum: 0x1c,
   species: 0x20,
   item: 0x22,
+  /** Los Más PP, dos bits por movimiento. */
+  ppUps: 0x28,
   moves: 0x2c,
   pp: 0x34,
   evs: 0x38,
@@ -79,8 +82,8 @@ const unownForm = (pid: number) => (((pid >>> 18) & 0xc0) | ((pid >>> 12) & 0x30
 /** Si los bytes son de un Pokémon que el juego da por roto. */
 export const isBadEgg3 = (raw: Uint8Array): boolean => (raw[OFF.flags] & BAD_EGG) !== 0;
 
-/** Descodifica un Pokémon del equipo de la 3.ª generación, o null si no lo es o si el juego lo tiene a medio descifrar. */
-export function decodePartyPk3(raw: Uint8Array): PartyMon3 | null {
+/** Los bytes de un Pokémon del equipo ya descifrados y en orden, o null si no lo es o si el juego lo tiene a medio descifrar. */
+function openPk3(raw: Uint8Array): { buf: Uint8Array; dv: DataView; species: number } | null {
   if (raw.length !== PK3_PARTY_SIZE || isBadEgg3(raw)) return null;
   const buf = new Uint8Array(raw);
   const dv = viewOf(buf);
@@ -94,7 +97,17 @@ export function decodePartyPk3(raw: Uint8Array): PartyMon3 | null {
   if (species === null) return null;
   const [level, hp, maxHp] = [buf[OFF.level], u16(OFF.hp), u16(OFF.maxHp)];
   if (dv.getUint32(OFF.status, true) > STATUS_MAX || level < 1 || level > 100 || maxHp < 1 || maxHp > 999 || hp > maxHp) return null;
+  return { buf, dv, species };
+}
 
+/** Descodifica un Pokémon del equipo de la 3.ª generación, o null si no lo es o si el juego lo tiene a medio descifrar. */
+export function decodePartyPk3(raw: Uint8Array): PartyMon3 | null {
+  const open = openPk3(raw);
+  if (!open) return null;
+  const { buf, dv, species } = open;
+  const u16 = (at: number) => dv.getUint16(at, true);
+  const pid = dv.getUint32(OFF.pid, true);
+  const [level, hp, maxHp] = [buf[OFF.level], u16(OFF.hp), u16(OFF.maxHp)];
   const ivWord = dv.getUint32(OFF.ivs, true);
   const [stats, ivs, evs] = [{}, {}, {}] as [StatSet, StatSet, StatSet];
   STAT_ORDER.forEach((stat, i) => {
@@ -126,6 +139,20 @@ export function decodePartyPk3(raw: Uint8Array): PartyMon3 | null {
     item: u16(OFF.item),
     moves,
   };
+}
+
+/** Lo que necesita curarse de un Pokémon del equipo de la 3.ª generación, como `monCare`. */
+export function monCare3(raw: Uint8Array): MonCare | null {
+  const open = openPk3(raw);
+  if (!open) return null;
+  const { buf, dv } = open;
+  const moves: MonCare['moves'] = [];
+  for (let i = 0; i < MOVE_SLOTS; i++) {
+    const id = dv.getUint16(OFF.moves + i * 2, true);
+    if (id) moves.push({ id, pp: buf[OFF.pp + i], ppUps: (buf[OFF.ppUps] >> (i * 2)) & 3 });
+  }
+  const egg = ((dv.getUint32(OFF.ivs, true) >>> EGG_BIT) & 1) === 1;
+  return { egg, hp: dv.getUint16(OFF.hp, true), maxHp: dv.getUint16(OFF.maxHp, true), status: dv.getUint32(OFF.status, true), moves };
 }
 
 /**
