@@ -69,6 +69,11 @@ export class Wardrobe {
   /** Mira cómo está todo. Llámalo en cada fotograma, antes que nada. */
   look(f: Field, commands: MapCommands | null, frame: number): void {
     this.frame = frame;
+    // Tras cargar un estado no vale nada de lo que se sabía. De los modelos se cuentan de más los que no se vean.
+    if (commands && !commands.continues()) {
+      for (const known of [this.asked, this.wornAt, this.plain, this.models]) known.clear();
+      this.converting = null;
+    }
     this.rack.clear();
     [this.free, this.playerBusy] = [0, false];
     const all = f.system ? bytes(this.game, f.system + SLOTS.at, SLOTS.count * SLOTS.size) : null;
@@ -84,6 +89,14 @@ export class Wardrobe {
       }
     }
     for (const { worn } of f.characters) if (worn) this.wornAt.set(worn, frame);
+    // La que hay sin haberla pedido viene de un estado guardado, y también hay que soltarla. Quien la llevaba puede acabar de
+    // irse. No es del juego: la suya lleva la marca del jugador, y `readOutfit` no la da.
+    for (const outfit of this.rack.keys()) {
+      if (this.asked.has(outfit)) continue;
+      this.asked.set(outfit, { at: frame, times: 1 });
+      this.wornAt.set(outfit, frame);
+    }
+    for (const [outfit, at] of this.wornAt) if (frame - at > AFTER_REMOVING && !this.rack.has(outfit)) this.wornAt.delete(outfit);
     if (f.system !== this.system) this.models.clear();
     this.system = f.system;
     for (const [outfit, asked] of this.asked) if (this.isLoaded(outfit)) asked.times = 0;
@@ -91,7 +104,7 @@ export class Wardrobe {
     if (this.rack.size > 0 && commands?.loader) this.giveBack(commands.loader);
   }
 
-  /** Si hay algún conjunto cargado que no sea del jugador. */
+  /** Si no hay ningún conjunto cargado que no sea del jugador. */
   get empty(): boolean {
     return this.rack.size === 0;
   }
@@ -179,8 +192,7 @@ export class Wardrobe {
       const asked = this.asked.get(outfit);
       const waiting = this.frame - (asked?.at ?? -Infinity);
       if (this.rack.has(outfit)) {
-        if (!asked) this.asked.set(outfit, { at: this.frame, times: 1 });
-        else if (this.isStuck(outfit)) this.giveUp(id, actor);
+        if (this.isStuck(outfit)) this.giveUp(id, actor);
         continue;
       }
       if (waiting < ASK_FRAMES || !mayLoad || this.playerBusy || this.free <= SPARE_SLOTS) continue;

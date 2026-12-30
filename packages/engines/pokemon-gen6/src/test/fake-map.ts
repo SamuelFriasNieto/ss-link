@@ -551,6 +551,18 @@ export class FakeMap extends FakeGame {
       [GAME_EVENT, 0x200],
       [SCRIPTS, 0x40],
     ].map(([at, size]) => [at, this.memory.read('main', { address: at, length: size })?.raw] as const);
-    return () => kept.forEach(([at, bytes]) => (bytes ? this.put(at, bytes) : this.drop(at)));
+    const [all, models, loading, hole] = [this.all, [...this.models], [...this.loading], this.hole];
+    const [room, returning, ticks] = [this.room, [...this.returning], this.ticks];
+    return () => {
+      kept.forEach(([at, bytes]) => (bytes ? this.put(at, bytes) : this.drop(at)));
+      const passed = this.ticks - ticks;
+      this.models.clear();
+      for (const model of models) this.models.add(model);
+      this.loading.clear();
+      for (const [slot, when] of loading) this.loading.set(slot, when + passed);
+      [this.all, this.hole, this.returning] = [all, hole, returning.map((when) => when + passed)];
+      this.spend([this.room[0] - room[0], this.room[1] - room[1]]);
+      this.hole = hole;
+    };
   }
 }

@@ -301,6 +301,28 @@ async function stage(game: Game3ds, check: Check, rom: string, dir: string) {
         await run(30);
       }
     },
+    // Un estado con cinco vestidos, cuando ya se han ido o son otros: su ropa se tiene que soltar.
+    async 'estados-llenos'() {
+      await all();
+      const [full, many] = [emu.saveState()!, dressed()];
+      friends = new Map();
+      await run(ALL_OUT);
+      const after = outfitRoomXY(emu);
+      emu.loadState(full);
+      await run(ALL_OUT + 100);
+      const again = outfitRoomXY(emu);
+      const back = again.general >= after.general - 32768 && again.graphics >= after.graphics - 65536;
+      check(again.general > 0 && ours().length === 0 && back, `con ${many} en el estado y nadie ya, se suelta su ropa: ${state()}`);
+      emu.loadState(full);
+      friends = new Map(Array.from({ length: 7 }, (_, i): [string, Actor] => [`otro-${i}`, beside((i % 4) - 2, i < 4 ? 1 : 2, outfit(i + 20))]));
+      const frames = await until(() => seen.length === 7, ALL_IN);
+      await run(300);
+      check(seen.length === 7 && dressed() >= many - 1 && (await alive()), `y con otros siete, en ${frames} fotogramas: ${state()}`);
+      const from = trip.at().mapId;
+      await trip.held(['DOWN', 'B'], () => trip.at().mapId !== from, 500);
+      await run(200);
+      check(trip.at().mapId !== from && (await alive()), `  y se pasa andando a otra zona, desde donde ya no se les ve: ${state()}`);
+    },
     async guardar() {
       await all();
       const before = emu.saveRam()!.slice();

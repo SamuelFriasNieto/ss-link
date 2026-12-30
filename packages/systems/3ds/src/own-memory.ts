@@ -37,6 +37,12 @@ export class OwnMemory {
     this.caller = new GameCaller(memory, region, call);
   }
 
+  /** Si ya está y lleva nuestra marca, sin pedirla. */
+  taken(): boolean {
+    const { at } = this.place;
+    return this.memory.read(this.region, { address: at, length: 4 })?.u32(at) === MARK;
+  }
+
   /**
    * True si la memoria está y es nuestra; si no está, la pide. Llámalo antes de usarla y en cada fotograma: cargar un estado
    * puede quitarla. False también si en ese sitio hay algo de otro.

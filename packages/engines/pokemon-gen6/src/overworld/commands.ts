@@ -48,7 +48,18 @@ type Dressing = Record<keyof typeof DRESS_PRINTS | 'loader', number>;
 type FieldFunctions = Record<keyof typeof FIELD_PRINTS, number>;
 
 /** Nuestra memoria: una página, en direcciones que el juego no usa. */
-const OWN = { at: 0x0f00_0000, size: 0x1000, code: 0x40, header: 0x400, list: 0x500, event: 0x800, countdown: 0x840, functions: 0x850, outfit: 0x900 } as const;
+const OWN = {
+  at: 0x0f00_0000,
+  size: 0x1000,
+  code: 0x40,
+  header: 0x400,
+  list: 0x500,
+  event: 0x800,
+  countdown: 0x840,
+  functions: 0x850,
+  outfit: 0x900,
+  stamp: 0x980,
+} as const;
 /** En `OWN.outfit`: la ficha de un conjunto, su cuerpo y la ropa de la que sale. */
 const SHEET = { body: 0x10, saved: 0x50, size: 0x60 } as const;
 
@@ -298,6 +309,9 @@ const same = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every(
 
 /** Las órdenes del mapa. Una cada vez: el juego la cumple en la vuelta siguiente. */
 export class MapCommands {
+  /** Lo último que se ha apuntado en `OWN.stamp`. Empieza al azar, para no coincidir con lo de otra sesión. */
+  private stamp = Math.floor(Math.random() * 0x8000_0000);
+
   private readonly caller: GameCaller;
   private readonly own: OwnMemory;
   private readonly code: ReturnType<typeof ourCode>;
@@ -356,12 +370,26 @@ export class MapCommands {
   }
 
   /** Busca en el código de la pieza del mapa. Es un mega: basta con una vez, porque siempre están a la misma distancia. */
-  findInField(code: { address: number; length: number }): FieldFunctions | null {
+  findInField(code: { address: number; length: number }): FieldFunctions | null | undefined {
     const view = this.memory.read(this.region, code);
-    if (!view) return null;
+    if (!view) return undefined;
     const finder = new ArmFinder(view);
     const [request, release] = [finder.only(FIELD_PRINTS.request), finder.only(FIELD_PRINTS.release)];
     return request && release ? { request: request - code.address, release: release - code.address } : null;
+  }
+
+  /**
+   * Si el juego viene del fotograma anterior: deja una cuenta en nuestra memoria, que un estado guardado también lleva, y mira
+   * si sigue siendo la suya. Llámalo en cada fotograma.
+   */
+  continues(): boolean {
+    const at = OWN.at + OWN.stamp;
+    // Hasta que la memoria es nuestra tiene que seguir a cero.
+    if (!this.own.taken()) return false;
+    const same = this.memory.read(this.region, { address: at, length: 4 })?.u32(at) === this.stamp;
+    this.stamp = (this.stamp + 1) >>> 0;
+    this.memory.write(this.region, at, words([this.stamp]));
+    return same;
   }
 
   /** Pasa la ropa de una partida al cuerpo de un conjunto, que queda en `converted`. */

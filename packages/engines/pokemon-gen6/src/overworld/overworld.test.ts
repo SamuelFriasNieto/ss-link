@@ -636,6 +636,55 @@ describe('la ropa de cada uno (#582)', () => {
     expect(outfits()).toEqual([GIRL]);
   });
 
+  test('la ropa que trae un estado guardado y ya no lleva nadie se suelta, también con la app recién abierta', () => {
+    friends = crowd(3);
+    run(100);
+    const back = game.save();
+    friends.clear();
+    run(150);
+    expect(game.outfits.loaded).toBe(0);
+    back();
+    run(150);
+    expect([game.friends.length, game.outfits.loaded]).toEqual([0, 0]);
+
+    back();
+    start();
+    run(150);
+    expect([game.friends.length, game.outfits.loaded]).toEqual([0, 0]);
+  });
+
+  test('la ropa que ya estaba en un estado y alguien lleva se suelta cuando se va', () => {
+    put({ outfit: GIRL }, 60);
+    start();
+    run(60);
+    expect(outfits()).toEqual([GIRL]);
+    friends.clear();
+    run(150);
+    expect(game.outfits.loaded).toBe(0);
+  });
+
+  test('tras un estado de cuando el modelo de la chica no estaba cargado, se vuelve a contar lo que gasta', () => {
+    put({ look: 'boy', outfit: BOY }, 60);
+    const back = game.save();
+    put({ outfit: GIRL }, 60);
+    expect(outfits()).toEqual([GIRL]);
+    back();
+    // Al chico le sobra sitio; a ella, con su modelo, no le llega.
+    game.spare(3_000_000, 1500 * 1024);
+    put({ outfit: GIRL }, 200);
+    expect(outfits()).toEqual([null]);
+  });
+
+  test('a quien no cupo se le vuelve a mirar tras un estado de cuando había sitio', () => {
+    const back = game.save();
+    game.spare(3_000_000, 900 * 1024);
+    put({ outfit: GIRL }, 100);
+    expect(outfits()).toEqual([null]);
+    back();
+    run(100);
+    expect(outfits()).toEqual([GIRL]);
+  });
+
   test('al volver de un combate se carga otra vez, y se le ve como iba', () => {
     friends = crowd(3);
     run(100);
