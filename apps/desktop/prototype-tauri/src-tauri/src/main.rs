@@ -4,22 +4,30 @@
 //   sin definir      el de Rust, en este proceso
 //   split            el de Rust, en otro proceso
 //   programa|arg     el de siempre, en Bun o en Node
+// Las opciones de desarrollo son las de Electron: las lee main.ts y, al medir, la ventana (options.ts). Aquí, solo las de tools/app y
+// tools/coop, que manejan la app desde fuera, y la carpeta de la ventana, que va dentro de --data-dir:
+//   --remote-debugging-port=0   deja manejar la ventana (solo Windows)
+//   --close-with-stdin          al cerrarse su entrada, guarda y sale: no depende del sistema ni de quien la abrió
 #![windows_subsystem = "windows"]
 mod clock;
 mod core;
 mod engine;
+mod gl;
 mod pace;
 mod shell;
 use std::io::{BufRead, BufReader, Read};
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
 use std::sync::OnceLock;
-use tauri::{AppHandle, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder, WindowEvent};
-
-/// Lo que wry pone por su cuenta, y que suene sin tocar nada: Electron lo deja, y WebView2, no.
-const BROWSER: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection, --autoplay-policy=no-user-gesture-required";
+use tauri::{AppHandle, LogicalSize, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 
 enum Running { Here(engine::Engine), Apart(Child) }
+
+fn flag(name: &str) -> bool { std::env::args().any(|a| a == name) }
+/// El valor de `--nombre=valor`.
+fn option(name: &str) -> Option<String> {
+    std::env::args().find_map(|a| a.strip_prefix(name)?.strip_prefix('=').map(str::to_string))
+}
 
 fn here() -> engine::Engine {
     let var = |n: &str| std::env::var(n).unwrap_or_else(|_| panic!("falta {n}")).replace('\\', "/");
@@ -42,9 +50,22 @@ fn apart(line: &str) -> (Running, String) {
     (Running::Apart(child), hello)
 }
 
+/// Lo que se le pide a WebView2, que es Chromium. En Linux y en Android no hay nada de esto.
+fn browser_args(muted: bool) -> String {
+    // Electron deja sonar sin tocar nada; WebView2, no. Lo primero es lo que wry pone por su cuenta.
+    let bench = std::env::var("SS_BENCH").unwrap_or_default();
+    let mut args = format!("--autoplay-policy=no-user-gesture-required --disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,{bench}");
+    if let Some(port) = option("--remote-debugging-port") {
+        // Quien la maneja desde fuera la puede tener tapada: sin esto dejaría de pintarse, y las capturas saldrían viejas.
+        args += &format!(",CalculateNativeWinOcclusion --remote-debugging-port={port} --disable-renderer-backgrounding --disable-background-timer-throttling --disable-backgrounding-occluded-windows");
+    }
+    if muted { args += " --mute-audio" }
+    args
+}
+
 fn main() {
     if std::env::var_os("SS_THROTTLE").is_none() { core::full_speed() }
-    if std::env::args().any(|a| a == "--engine") {
+    if flag("--engine") {
         if shell::serve() { return }
         let engine = here();
         println!("{}", engine.hello);
@@ -56,7 +77,8 @@ fn main() {
         Ok(line) => apart(&line),
         Err(_) => { let e = here(); let h = e.hello.clone(); (Running::Here(e), h) }
     };
-    let hello: serde_json::Value = serde_json::from_str(&hello).expect("el motor no ha dicho su puerto");
+    let mut hello: serde_json::Value = serde_json::from_str(&hello).expect("el motor no ha dicho su puerto");
+    hello["args"] = std::env::args().skip(1).collect();
     let mut running = Some(running);
     tauri::Builder::default()
         .setup(move |app| {
@@ -64,8 +86,7 @@ fn main() {
                 .title("ss-link (prototipo Tauri)")
                 .inner_size(1280.0, 860.0)
                 .initialization_script(format!("window.__ENGINE__ = {hello}"))
-                // Electron deja sonar sin tocar nada; WebView2, no. Lo primero es lo que wry pone por su cuenta.
-                .additional_browser_args(&format!("--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,{} --autoplay-policy=no-user-gesture-required", std::env::var("SS_BENCH").unwrap_or_default()));
+                .additional_browser_args(&browser_args(false));
             if let Ok(dir) = std::env::var("SS_DATA") {
                 window = window.data_directory(PathBuf::from(dir).join("webview"));
             }
@@ -103,16 +124,27 @@ fn app() {
             });
             let handle = app.handle().clone();
             let _ = MAIN.set(shell::start(config, move |what, m, main| window(&handle, what, m, main)));
+            if flag("--close-with-stdin") {
+                let app = app.handle().clone();
+                std::thread::spawn(move || {
+                    let _ = std::io::stdin().read_to_end(&mut vec![]);
+                    if !close() { app.exit(0) }
+                });
+            }
             Ok(())
         })
         .on_window_event(|_, event| if let WindowEvent::CloseRequested { api, .. } = event {
-            // Primero el motor guarda; después la cierra main.ts. Si ese hilo se ha caído, se cierra y ya.
-            let Some(main) = MAIN.get().filter(|m| !m.ended()) else { return };
-            api.prevent_close();
-            main.inbox.tell(r#"{"t":"close"}"#.into());
+            if close() { api.prevent_close() }
         })
         .run(tauri::generate_context!())
         .expect("no se pudo abrir la ventana");
+}
+
+/// Pide a main.ts que cierre: primero el motor guarda. False si ese hilo se ha caído, y entonces se cierra y ya.
+fn close() -> bool {
+    let main = MAIN.get().filter(|m| !m.ended());
+    if let Some(main) = main { main.inbox.stop() }
+    main.is_some()
 }
 
 fn window(app: &AppHandle, what: &str, m: &serde_json::Value, main: &engine::Inbox) {
@@ -130,19 +162,27 @@ fn window(app: &AppHandle, what: &str, m: &serde_json::Value, main: &engine::Inb
 }
 
 fn open(app: AppHandle, m: serde_json::Value) -> tauri::Result<()> {
-    app.clone().run_on_main_thread(move || {
-        let hello = &MAIN.wait().hello;
-        let mute = if m["muted"] == true { "--mute-audio" } else { "" };
-        let browser = format!("{BROWSER} {mute} {}", std::env::var("SS_BENCH").unwrap_or_default());
-        let mut window = WebviewWindowBuilder::new(&app, "main", WebviewUrl::App("index.html".into()))
-            .title(m["title"].as_str().unwrap_or("ss-link"))
-            .inner_size(m["width"].as_f64().unwrap_or(1280.0), m["height"].as_f64().unwrap_or(860.0))
-            .initialization_script(format!("window.__MAIN__ = {hello}"))
-            .additional_browser_args(&browser);
-        if let (Some(x), Some(y)) = (m["x"].as_f64(), m["y"].as_f64()) { window = window.position(x, y) }
-        if let Ok(dir) = std::env::var("SS_WEBVIEW") { window = window.data_directory(dir.into()) }
-        if let Err(e) = window.build() { eprintln!("no se pudo abrir la ventana: {e}") }
-    })
+    app.clone().run_on_main_thread(move || if let Err(e) = build(&app, &m) { eprintln!("no se pudo abrir la ventana: {e}") })
+}
+fn build(app: &AppHandle, m: &serde_json::Value) -> tauri::Result<()> {
+    let hello = &MAIN.wait().hello;
+    let (width, height) = (m["width"].as_f64().unwrap_or(1280.0), m["height"].as_f64().unwrap_or(860.0));
+    let mut window = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
+        .title(m["title"].as_str().unwrap_or("ss-link"))
+        .inner_size(width, height)
+        .initialization_script(format!("window.__MAIN__ = {hello}"))
+        .additional_browser_args(&browser_args(m["muted"] == true));
+    let place = m["x"].as_f64().zip(m["y"].as_f64());
+    if let Some((x, y)) = place { window = window.position(x, y) }
+    if let Some(dir) = option("--data-dir") { window = window.data_directory(PathBuf::from(dir).join("webview")) }
+    let window = window.build()?;
+    if place.is_some() {
+        // En su mitad de la pantalla tiene que caber con los bordes, que en Electron ya van en la medida.
+        let (outer, inner, scale) = (window.outer_size()?, window.inner_size()?, window.scale_factor()?);
+        let border = |a: u32, b: u32| f64::from(a - b) / scale;
+        window.set_size(LogicalSize::new(width - border(outer.width, inner.width), height - border(outer.height, inner.height)))?;
+    }
+    Ok(())
 }
 
 /// Elegir un archivo, con el diálogo del sistema.

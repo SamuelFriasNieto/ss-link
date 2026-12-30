@@ -2,6 +2,29 @@
 
 Cómo se investiga la memoria de un juego y cómo se comprueba cada cosa con el juego real. Las órdenes se ejecutan desde la raíz del repositorio.
 
+## El motor de Rust
+
+Los juegos de las herramientas y de `pnpm ready` corren en el motor de la app de Tauri: el emulador en Rust, y la herramienta en QuickJS, como los plugins (ADR 0081). Hay que compilarlo una vez, y otra cuando cambie su código en Rust. Hacen falta Rust ([rustup](https://rustup.rs)) y, en Windows, las herramientas de C++ de Visual Studio.
+
+```bash
+pnpm --filter @ss-link/desktop motor
+```
+
+En Windows, lánzalo desde PowerShell: el `link.exe` de Git Bash no es el de Visual Studio y la compilación falla. Si falta el motor o es anterior a su código, las herramientas lo dicen y no arrancan. `SS_MOTOR` dice la ruta de otro.
+
+`tools/rust/launch.ts` mete una herramienta en el motor, y por fuera se usa igual que con `tsx`. Los scripts de `tools/package.json` ya lo llevan. Si lanzas un archivo a mano, ponlo delante:
+
+```bash
+cd tools && pnpm exec tsx rust/launch.ts headless/cli.ts <rom> <copia.sav> <salida> headless/plan-ejemplo.json
+```
+
+- **En Node** sigue lo que no abre un juego (`names`, `wild`, `scan`) y lo que reparte el trabajo (`ready`, `duo-battle`, la comparación de `sound`), que abre cada juego en su motor.
+- **QuickJS no trae Node.** Lo que use una herramienta tiene que estar en `apps/desktop/prototype-tauri/quickjs/` o en `tools/rust/program.ts`. Si falta, añádelo ahí con su caso en `tools/rust/fixtures/`, que se compara con Node.
+- **Calcular mucho es más lento que en Node.** Si una herramienta tarda por sus propias cuentas y no por el juego, haz las cuentas en Node.
+- **`--resolucion` en DS** solo funciona en Windows: en otro sistema, el motor de Rust aún no abre OpenGL.
+- **Un archivo de tests se lanza igual que una herramienta.** `tools/rust/emulator.test.ts` pasa así los de `adapter-libretro-desktop`, y dice cuáles no y por qué. Ahí `vitest` es `tools/rust/vitest.ts`, que tiene solo lo que usan esos tests. Si falta algo, añádelo con su caso en `vitest.test.ts`, que lo compara con el de verdad.
+- **`app` y `coop`** abren la app de Tauri con su ventana. La compilan ellos, así que también se lanzan desde PowerShell. La primera vez tarda más, y después, unos segundos. `app` solo funciona en Windows, porque maneja la ventana con el protocolo de Chromium.
+
 ## Añadir una versión de un juego
 
 Las versiones son **datos** (ADR 0008): `packages/engines/pokemon-gen4/versions/<id>.json`, con la huella SHA-1 de la ROM, su código, idioma y direcciones. Lo que ya sabemos de SoulSilver España (`soul-silver-es.json`): `0x021118C0` apunta al bloque de datos de la partida; en `+0xA0` está el equipo y en `+0x1244` la posición (mapa, entrada, x, y; 4 bytes cada uno). Una ROM con el mismo código pero otra huella se usa como "no verificada"; una de otro idioma o región, sin datos, también debería funcionar: la app encuentra sola el equipo y la posición (ADR 0018). Añadir sus datos es opcional, pero sin ellos el combate se busca en toda la memoria cada 5 segundos.
@@ -124,7 +147,7 @@ pnpm --filter @ss-link/tools headless -- <rom> <vacia.sav> <carpeta-salida> tool
 
 ## Todo lo que pide un cambio, en una orden
 
-`pnpm ready` corre a la vez lint, tipos, tests y build y, si pasan, también a la vez, las pruebas con el juego que tocan por los archivos que cambia la rama, incluso sin commit. Reparte el procesador con los huecos de `duo-battle`, así que respeta lo que estén probando otras sesiones. Solo enseña lo que falla, un resumen y, al final, lo que tienes que mirar tú.
+`pnpm ready` corre a la vez formato, lint, tipos, tests y build y, si pasan, también a la vez, las pruebas con el juego que tocan por los archivos que cambia la rama, incluso sin commit. Reparte el procesador con los huecos de `duo-battle`, así que respeta lo que estén probando otras sesiones. Solo enseña lo que falla, un resumen y, al final, lo que tienes que mirar tú.
 
 ```bash
 pnpm ready                                # todo
@@ -167,9 +190,9 @@ Y a la vez, las ayudas (`care.ts`): un equipo herido, envenenado, dormido y sin 
 Con la carpeta ya hecha se puede correr solo una de las tres cosas, y los salvajes y las ayudas también por casos:
 
 ```bash
-cd tools && pnpm exec tsx emerald/wild.ts "ruta/a/la.rom.gba" salida [feebas-1 errante …]
-cd tools && pnpm exec tsx emerald/items.ts "ruta/a/la.rom.gba" salida
-cd tools && pnpm exec tsx emerald/care.ts "ruta/a/la.rom.gba" salida [curar | repelente | cueva | agua]
+cd tools && pnpm exec tsx rust/launch.ts emerald/wild.ts "ruta/a/la.rom.gba" salida [feebas-1 errante …]
+cd tools && pnpm exec tsx rust/launch.ts emerald/items.ts "ruta/a/la.rom.gba" salida
+cd tools && pnpm exec tsx rust/launch.ts emerald/care.ts "ruta/a/la.rom.gba" salida [curar | repelente | cueva | agua]
 ```
 
 Para el juego entero:
@@ -259,7 +282,7 @@ pnpm --filter @ss-link/tools duo-battle -- "rom A.nds" copiaA.sav ["rom B.nds" c
 pnpm --filter @ss-link/tools duo-battle -- "otra rom.nds" copia.sav --huellas   # ¿encuentra todas las funciones en esta versión?
 ```
 
-Si el entorno aislado de Windows devuelve `spawn EPERM` con `tsx` o `fork`, ejecuta desde la raíz la misma prueba sin `tsx` (Node quita los tipos en el mismo proceso) y mensajes en archivos temporales. Sigue habiendo un proceso por consola. Usa una carpeta temporal propia para las copias y las capturas. Esta opción mantiene los permisos del entorno y las restricciones de red.
+Si el entorno aislado de Windows devuelve `spawn EPERM` con `tsx` o `fork`, ejecuta desde la raíz la misma prueba sin `tsx` (Node quita los tipos en el mismo proceso) y mensajes en archivos temporales. Sigue habiendo un proceso por consola, pero el juego corre en Node y no en el motor de Rust, que necesita esas tuberías. Usa una carpeta temporal propia para las copias y las capturas. Esta opción mantiene los permisos del entorno y las restricciones de red.
 
 ```powershell
 node -r ./tools/duo-battle/isolated.js tools/duo-battle/cli.ts "rom A.nds" copiaA.sav "rom B.nds" copiaB.sav --casos ganar

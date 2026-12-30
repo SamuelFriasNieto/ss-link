@@ -18,7 +18,7 @@ export interface RunDeps {
 }
 
 /** Con esto en rojo los juegos se prueban igual: arreglarlo no cambia lo que hacen. */
-const HARMLESS = new Set(['lint']);
+const HARMLESS = new Set(['format:check', 'lint']);
 const MOST_LINES = 60;
 const LAST_LINES = 30;
 

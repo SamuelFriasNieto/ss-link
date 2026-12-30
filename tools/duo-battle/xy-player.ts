@@ -2,6 +2,7 @@
 import type { DuoOutcome } from '@ss-link/family-pokemon';
 import { type ChildProcess, fork } from 'node:child_process';
 import { join } from 'node:path';
+import { LAUNCHER } from '../rust/inside';
 import type { Order, State, WirePacket } from './xy-game';
 
 let failures = 0;
@@ -30,7 +31,7 @@ export class Game {
     sav: string,
     outDir: string,
   ) {
-    this.child = fork(join(__dirname, 'xy-game.ts'), [rom, sav, outDir], {
+    this.child = fork(LAUNCHER, [join(__dirname, 'xy-game.ts'), rom, sav, outDir], {
       execArgv: process.execArgv,
       stdio: ['ignore', 'ignore', process.env.XY_DEBUG ? 'inherit' : 'ignore', 'ipc'],
     });

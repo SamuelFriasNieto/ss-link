@@ -1,6 +1,6 @@
 // Opciones de desarrollo para las pruebas, con una copia de la app o con dos a la vez (tools/coop). La versión publicada las ignora.
 import { RESOLUTIONS, SPEEDS } from '../engine/protocol';
-import { option } from './startup';
+import { option } from './option';
 
 /** La sala en la que entrar al abrir. Que el código y el nombre valgan lo comprueba la sala, que es quien sabe explicarlo. */
 export interface JoinRoom {

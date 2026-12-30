@@ -57,6 +57,7 @@ beforeAll(async () => {
     sha1End: () => sha1.digest('hex'),
     size: (p: string) => fs.statSync(p, { throwIfNoEntry: false })?.size,
     modified: (p: string) => fs.statSync(p).mtimeMs,
+    isDir: (p: string) => fs.statSync(p, { throwIfNoEntry: false })?.isDirectory() ?? false,
     readAt: (p: string, offset: number, length: number) => new Uint8Array(fs.readFileSync(p).subarray(offset, offset + length)),
     write: (p: string, b: Uint8Array) => fs.writeFileSync(p, b),
     rename: (a: string, b: string) => fs.renameSync(a, b),

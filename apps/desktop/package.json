@@ -10,6 +10,7 @@
     "build": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON build.mjs",
     "start": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON build.mjs && electron .",
     "installer": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/installer.mjs",
+    "motor": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON prototype-tauri/build.mjs && cargo build --release --no-default-features --bin motor --manifest-path prototype-tauri/src-tauri/Cargo.toml",
     "typecheck": "tsc --noEmit && tsc --noEmit -p prototype-tauri",
     "test": "vitest run"
   },

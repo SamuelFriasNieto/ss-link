@@ -2,6 +2,7 @@
 // worktrees distintos no se pisen.
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { OpenOptions, PlayerName } from './actions';
@@ -47,7 +48,7 @@ export function openSession(files: SessionFiles): AppSession | null {
   return session && alive(session.pid) ? session : null;
 }
 
-/** La que se quedó sin quien la vigile (alguien cerró su proceso): sus ventanas pueden seguir abiertas. */
+/** La que se quedó sin quien la vigile (alguien cerró su proceso): sus ventanas se cierran solas, pero quedan sus copias. */
 export function lostSession(files: SessionFiles): AppSession | null {
   const session = written(files);
   return session && !alive(session.pid) ? session : null;
@@ -58,5 +59,8 @@ export function touchSession(files: SessionFiles): void {
   const now = new Date();
   if (existsSync(files.session)) utimesSync(files.session, now, now);
 }
+
+/** Lo de la ventana sigue en uso un momento después de cerrarla. Con `rmSync` no vale: en Node 24, en Windows, no lo reintenta. */
+export const removeSession = (files: SessionFiles) => rm(files.dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
 
 export const askClose = (files: SessionFiles) => writeFileSync(files.close, '');

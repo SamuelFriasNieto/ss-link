@@ -99,7 +99,7 @@ describe('preparePlayer', () => {
   test('si esa copia de la app está abierta no toca nada: la pisaría al guardar', () => {
     put('real.sav', 'real');
     put('a/saves/Mi juego.sav', 'avanzada');
-    put('a/lockfile', '');
+    put('a/webview/EBWebView/lockfile', '');
     expect(() => prepare({ reset: true })).toThrow(/abierta/);
     expect(save()).toBe('avanzada');
   });

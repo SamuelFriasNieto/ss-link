@@ -30,9 +30,9 @@ root.process.parentPort = {
   },
 };
 Object.assign(root, {
-  __open() {
+  __open(resolution: number) {
     if (rom === undefined) return;
-    tell({ t: 'config', cores, system: `${data}/system`, saves: `${data}/saves`, storageRoot: data, resolution: 1, locale: 'es' });
+    tell({ t: 'config', cores, system: `${data}/system`, saves: `${data}/saves`, storageRoot: data, resolution, locale: 'es' });
     tell({ t: 'port' }, [port]);
     tell({ t: 'load', romPath: rom });
   },

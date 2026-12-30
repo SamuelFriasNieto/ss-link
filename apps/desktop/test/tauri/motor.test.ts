@@ -171,6 +171,26 @@ describe.skipIf(!motor)('el motor en Rust', { timeout: LIMIT }, () => {
     expect(await enters(token)).toBe(true);
   });
 
+  test.each([
+    ['?resolution=2', 2],
+    ['?resolution=0', 1],
+    ['?resolution=9', 1],
+    ['', 1],
+  ])('la ventana dice a qué resolución se dibuja: «%s»', async (query, resolution) => {
+    const data = folder();
+    const js = join(data, 'prueba.js');
+    writeFileSync(
+      js,
+      "let done = false; Object.assign(globalThis, { __open(resolution) { native.log('PRUEBA ' + resolution); done = true; }, __timers: () => 1000, __done: () => done, __message() {}, __stop: () => (done = true) });",
+    );
+    const engine = launch('', data, js);
+    const { port, token } = await engine.hello;
+    new WebSocket(`ws://127.0.0.1:${port}/${token}${query}`).onerror = () => {};
+    await expect.poll(engine.log, { timeout: LIMIT / 2 }).toContain('PRUEBA');
+    expect(engine.log()).toContain(`PRUEBA ${resolution}\n`);
+    await engine.close();
+  });
+
   test('la imagen llega entera y con sus colores', async () => {
     const game = await play('color.nds', colorRom(0x001f)); // rojo
     await game.drive(30);

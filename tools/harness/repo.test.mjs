@@ -98,6 +98,14 @@ describe('ganchos de la puerta (ADR 0034)', () => {
     expect(hooks['pre-push']).toBe('node tools/harness/gate.mjs push');
   });
 
+  test('la puerta, la CI y `pnpm ready` comprueban el formato, y solo la puerta formatea', () => {
+    const text = (path) => readFileSync(join(ROOT, path), 'utf8');
+    expect(text('tools/harness/gate.mjs')).toMatch(/const QUICK = \['format:check'/);
+    expect(text('tools/ready/cli.ts')).toMatch(/const CHECKS = \['format:check'/);
+    const runs = Array.from(text('.github/workflows/ci.yml').matchAll(/run: (pnpm format.*)/g), (m) => m[1].trim());
+    expect(runs).toEqual(['pnpm format:check']);
+  });
+
   test('Claude Code no ejecuta comprobaciones al final de cada turno', () => {
     expect(read('.claude/settings.json').hooks?.Stop).toBeUndefined();
   });

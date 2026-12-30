@@ -4,6 +4,7 @@
 mod clock;
 mod core;
 mod engine;
+mod gl;
 mod pace;
 mod shell;
 use std::io::Read;
@@ -12,7 +13,9 @@ fn main() {
     core::full_speed();
     let args: Vec<_> = std::env::args().collect();
     if args.iter().any(|a| a == "--engine") && shell::serve() { return }
-    let var = |n: &str| std::env::var(n).unwrap_or_else(|_| panic!("falta {n}")).replace('\\', "/");
+    // Un programa de prueba (SS_JS) abre él mismo su juego.
+    let program = std::env::var_os("SS_JS").is_some();
+    let var = |n: &str| std::env::var(n).unwrap_or_else(|_| if program { String::new() } else { panic!("falta {n}") }).replace('\\', "/");
     if args.iter().any(|a| a == "--principal") {
         let config = serde_json::json!({
             "args": args, "userData": var("SS_DATA"), "resources": var("SS_RESOURCES"), "user": "",

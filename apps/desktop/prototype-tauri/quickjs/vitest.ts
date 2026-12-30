@@ -1,9 +1,8 @@
 // oxlint-disable typescript/no-explicit-any -- hace de vitest: compara y espía lo que le den, sea lo que sea
 // Lo justo de vitest para correr en el motor de Rust los mismos tests que ya pasa el de Electron (pruebas.mjs).
 import { native } from './globals';
-import { pictures } from './libretro';
 
-pictures.real = true;
+(globalThis as { __pixels?: boolean }).__pixels = true; // ver libretro.ts
 
 type Fn = (...a: any[]) => unknown;
 interface Suite {
@@ -259,6 +258,13 @@ const mocked = (first: (...a: any[]) => any, restore = () => {}): Mock => {
 };
 /** Un test que aquí no se puede pasar, con el motivo. */
 class Skipped extends Error {}
+/** Lo que recibe cada test, y lo que va antes y después de él. */
+const context = {
+  onTestFinished,
+  skip(yes: unknown = true, why = '') {
+    if (yes) throw new Skipped(why);
+  },
+};
 const spies = new Set<Mock>();
 const globals = globalThis as any;
 const real = Object.fromEntries(
@@ -401,10 +407,10 @@ async function runSuite(s: Suite, path: string[], each: { before: Fn[]; after: F
     finished = [];
     try {
       try {
-        for (const f of inside.before) await f();
-        await item.run({ onTestFinished });
+        for (const f of inside.before) await f(context);
+        await item.run(context);
       } finally {
-        for (const f of [...inside.after, ...finished]) await f();
+        for (const f of [...inside.after, ...finished]) await f(context);
       }
       count.bien++;
       line('bien', name, `  (${Math.round(native.now() - from)} ms)`);

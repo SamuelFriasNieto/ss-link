@@ -229,8 +229,7 @@ const heard = (m: { t: string; id: number; value: unknown; hello: object; m: unk
   else if (m.t === 'exit') {
     children.delete(m.id);
     child?.emit('exit', m.code);
-  } else if (m.t === 'close') windows[0]?.close();
-  else if (m.t === 'second-instance') app.emit('second-instance');
+  } else if (m.t === 'second-instance') app.emit('second-instance');
 };
 Object.assign(root, {
   __open() {},

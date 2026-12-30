@@ -1,29 +1,21 @@
 // El proceso que mantiene abierta la app entre órdenes. Lo lanza `app open`; nadie más tiene que llamarlo.
 // Uso: tsx app/serve.ts <raíz del repositorio>
-import { spawn, type ChildProcess } from 'node:child_process';
-import { existsSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import type { ChildProcess } from 'node:child_process';
+import { existsSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { startLocalServer, type LocalServer } from '../../apps/rooms-server/src/node-server';
-import { askToClose, desktop, electronPath } from '../coop/launch';
-import { instanceArgs } from '../coop/setup';
+import { askToClose, openWindow } from '../coop/launch';
+import { instanceArgs, webview } from '../coop/setup';
 import type { PlayerName } from './actions';
-import { IDLE_MS, sessionFiles, type AppSession, type ServeOptions } from './session';
+import { IDLE_MS, removeSession, sessionFiles, type AppSession, type ServeOptions } from './session';
 
 const files = sessionFiles(process.argv[2]);
 const options = JSON.parse(readFileSync(files.options, 'utf8')) as ServeOptions;
 
-/** Windows no deja de pintar una ventana aunque esté tapada: sin esto, las capturas salen viejas y el juego parece parado. */
-const KEEP_PAINTING = [
-  '--disable-features=CalculateNativeWinOcclusion',
-  '--disable-renderer-backgrounding',
-  '--disable-background-timer-throttling',
-  '--disable-backgrounding-occluded-windows',
-];
-
-/** El puerto que ha elegido Chromium para manejarlo desde fuera: lo apunta en la carpeta de datos. */
+/** El puerto que ha elegido Chromium para manejarlo desde fuera: lo apunta en su carpeta. */
 async function portOf(dataDir: string, child: ChildProcess): Promise<number> {
-  const file = join(dataDir, 'DevToolsActivePort');
+  const file = join(webview(dataDir), 'DevToolsActivePort');
   for (let i = 0; i < 120; i++) {
     if (child.exitCode !== null) throw new Error(`La app se ha cerrado al abrirse (código ${child.exitCode})`);
     const port = existsSync(file) ? Number(readFileSync(file, 'utf8').split('\n')[0]) : 0;
@@ -53,9 +45,7 @@ async function main(): Promise<void> {
       const args = instanceArgs(name, { rom, roomsUrl: server.url, dataDir, speed: options.speed });
       // Con una sola copia no hay sala que compartir.
       const own = options.two ? args : args.filter((a) => !a.startsWith('--room='));
-      const child = spawn(electronPath(), [desktop, ...KEEP_PAINTING, '--remote-debugging-port=0', '--muted', ...own], {
-        stdio: ['ignore', 'inherit', 'inherit'],
-      });
+      const child = openWindow(['--remote-debugging-port=0', '--muted', ...own], 'inherit');
       children.push(child);
       opened.push({ name, port: await portOf(dataDir, child), rom });
     }
@@ -70,8 +60,8 @@ async function main(): Promise<void> {
 }
 
 main().then(
-  () => {
-    rmSync(files.dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+  async () => {
+    await removeSession(files);
     process.exit(0);
   },
   (err) => {

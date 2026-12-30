@@ -3,6 +3,7 @@
 import type { Locale } from '@ss-link/core';
 import type { LanguageState } from '../src/locale';
 import type { RomRow, SslinkApi } from '../src/preload/preload';
+import { windowOptions } from './options';
 import { pipe } from './pipe';
 import { decode, encode } from './wire';
 
@@ -10,6 +11,8 @@ interface Hello {
   port: number;
   token: string;
   worker: boolean;
+  /** Al medir, con lo que se ha abierto la app. */
+  args?: string[];
 }
 declare const window: Window & {
   __ENGINE__?: Hello;
@@ -20,14 +23,15 @@ declare const window: Window & {
 const address = ({ port, token }: Hello) => `ws://127.0.0.1:${port}/${token}`;
 
 /** Une la ventana con un motor: le llega el puerto como en Electron. */
-async function connect(hello: Hello): Promise<void> {
+async function connect(hello: Hello, asked = ''): Promise<void> {
+  const url = address(hello) + asked;
   const { port1, port2 } = new MessageChannel();
   if (hello.worker) {
     const thread = new Worker('pipe-worker.js');
-    thread.postMessage(address(hello), [port1]);
+    thread.postMessage(url, [port1]);
     const failure = await new Promise((r) => (thread.onmessage = (e) => r(e.data)));
     if (failure) throw new Error(String(failure));
-  } else await pipe(address(hello), port1);
+  } else await pipe(url, port1);
   window.postMessage('engine-port', '*', [port2]);
 }
 
@@ -129,6 +133,7 @@ async function app(hello: Hello): Promise<void> {
 /** Al medir: el único juego que hay, para poder volver a él desde la portada. */
 function alone(engine: Hello): void {
   const nothing = async () => {};
+  const dev = windowOptions(engine.args ?? []);
   const only: RomRow = { id: 'prototipo', path: 'prototipo', name: 'Prototipo', game: 'prototipo', savedAt: null, missing: false, verified: true };
   window.sslink = {
     library: {
@@ -142,10 +147,10 @@ function alone(engine: Hello): void {
     language: { choice: 'es', locale: 'es' },
     setLanguage: async () => window.sslink.language,
     changeGame: async () => location.reload(),
-    loadRom: () => connect(engine).then(() => 'prototipo'),
+    loadRom: (_path, resolution) => connect(engine, `?resolution=${dev.resolution ?? resolution}`).then(() => 'prototipo'),
     onEngineCrashed() {},
     onAutoload: (cb) => void setTimeout(() => cb('prototipo'), 0),
-    appInfo: async () => ({ version: 'prototipo-tauri', roomsUrl: null, joinRoom: null, speed: null }),
+    appInfo: async () => ({ version: 'prototipo-tauri', roomsUrl: dev.roomsUrl, joinRoom: dev.joinRoom, speed: dev.speed }),
     onUpdateReady() {},
     openUpdateNews: nothing,
     openDiscord: nothing,

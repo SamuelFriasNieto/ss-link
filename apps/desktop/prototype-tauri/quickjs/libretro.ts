@@ -1,18 +1,19 @@
 // PROTOTIPO (#544). La misma clase que packages/adapters/libretro-desktop/src/libretro.ts, con el anfitrión en Rust.
 // Es lo único del emulador que cambia: lo de encima (emulator.ts, game-memory.ts, los perfiles) es el código de siempre.
+import type { Locale } from '@ss-link/core';
+import { blocked, refusal } from '../../../../packages/adapters/libretro-desktop/src/cannot-load';
+import type { HardwareRender } from '../../../../packages/adapters/libretro-desktop/src/hidden-gl';
 import type { AvInfo, CoreCallbacks } from '../../../../packages/adapters/libretro-desktop/src/libretro';
 import type { CoreOptions } from '../../../../packages/adapters/libretro-desktop/src/core-options';
 import type { MappedZone } from '../../../../packages/adapters/libretro-desktop/src/memory-map';
-import type { Locale } from '@ss-link/core';
-import { blocked, refusal } from '../../../../packages/adapters/libretro-desktop/src/cannot-load';
 import { native } from './globals';
 export type { AvInfo, CoreCallbacks };
 
 /** La imagen no pasa por JavaScript: va de Rust a la ventana. Aquí solo hay esta marca, que sigue el camino de siempre. */
 export const FRAME = { frame: 'en Rust' } as unknown as ArrayBuffer;
 const picture = { slice: () => ({ buffer: FRAME }) } as unknown as Uint8ClampedArray<ArrayBuffer>;
-/** Los tests sí miran la imagen (vitest.ts). */
-export const pictures = { real: false };
+/** Los tests (vitest.ts) y los programas de prueba (tools/rust) sí quieren la imagen: comparan colores y hacen capturas. */
+const image = () => ((globalThis as { __pixels?: boolean }).__pixels ? new Uint8ClampedArray(native.frame()) : picture);
 const no = () => {
   throw new Error('Esto no está en el prototipo del motor en Rust');
 };
@@ -61,17 +62,16 @@ export class LibretroCore {
     dirs: { system: string; save: string },
     private readonly cb: CoreCallbacks,
     options?: CoreOptions,
-    _hardware?: unknown, // OpenGL: aquí no está
+    /** Se abre antes que el núcleo (hidden-gl.ts), y desde ahí Rust ya se entiende solo con él. */
+    _hardware: HardwareRender | null = null,
     locale: Locale = 'es',
   ) {
     const chosen = (options as unknown as { chosen: Record<string, string> } | undefined)?.chosen ?? {};
-    let info: string;
     try {
-      info = native.open(dll, dirs.system, dirs.save, Object.entries(chosen).flat());
+      this.info = JSON.parse(native.open(dll, dirs.system, dirs.save, Object.entries(chosen).flat()));
     } catch (err) {
       throw blocked(dll, err, locale);
     }
-    this.info = JSON.parse(info);
   }
   systemInfo() {
     return this.info;
@@ -92,7 +92,7 @@ export class LibretroCore {
     this.zones = null;
     const samples = native.audio();
     if (samples) this.cb.audio(samples);
-    if (size) this.cb.video(pictures.real ? new Uint8ClampedArray(native.frame().buffer as ArrayBuffer) : picture, size[0], size[1]);
+    if (size) this.cb.video(image(), size[0], size[1]);
   }
   memory(id: 0 | 2, part?: { offset: number; length: number }): Uint8Array | null {
     return native.memory(id, part?.offset ?? 0, part?.length ?? -1) ?? null;

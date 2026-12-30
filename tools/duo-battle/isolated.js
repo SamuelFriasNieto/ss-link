@@ -75,6 +75,8 @@ function channel(dir, incoming, outgoing, receive) {
 }
 
 const player = resolve('tools/duo-battle/player.ts');
+// Aquí el juego no corre en el motor de Rust: el lanzador necesita las tuberías que este entorno no deja abrir.
+const launcher = resolve('tools/rust/launch.ts');
 const key = 'SS_LINK_DUO_CHANNEL';
 if (process.env[key] && resolve(process.argv[1]) === player) {
   const dir = process.env[key];
@@ -89,9 +91,9 @@ if (process.env[key] && resolve(process.argv[1]) === player) {
 } else {
   const fork = childProcess.fork;
   childProcess.fork = (file, args, options) => {
-    if (resolve(file) !== player) return fork(file, args, options);
+    if (resolve(file) !== launcher || resolve(args[0]) !== player) return fork(file, args, options);
     const dir = fs.mkdtempSync(join(tmpdir(), 'ss-duo-ipc-'));
-    const child = childProcess.spawn(process.execPath, ['-r', __filename, player, ...args], {
+    const child = childProcess.spawn(process.execPath, ['-r', __filename, ...args], {
       env: { ...process.env, [key]: dir },
       stdio: ['ignore', 'ignore', process.env.DUO_DEBUG ? 'inherit' : 'ignore'],
       windowsHide: true,

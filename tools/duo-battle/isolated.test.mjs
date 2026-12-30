@@ -43,7 +43,7 @@ test('dos jugadores TS aislados reciben sus órdenes en orden y conservan sus by
       `
       import { fork } from 'node:child_process';
       for (const side of ['A', 'B']) {
-        const child = fork('tools/duo-battle/player.ts', [side]);
+        const child = fork('tools/rust/launch.ts', ['tools/duo-battle/player.ts', side]);
         child.on('message', ({side, bytes}) => {
           if (!(bytes instanceof Uint8Array)) throw Error('tipo inesperado');
           console.log(side + bytes[0]);

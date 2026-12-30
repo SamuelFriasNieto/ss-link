@@ -16,16 +16,12 @@ const motor = option('motor') ?? join(process.env.CARGO_TARGET_DIR ?? at('src-ta
 if (!existsSync(motor)) throw new Error(`Falta el motor compilado: ${motor}`);
 
 const KOFFI = 'prueba la unión con koffi; lo mismo, en Rust, está en src-tauri/src/core.rs';
-const GL = 'el motor de Rust aún no dibuja a más resolución';
 /** Los que no se pasan, y por qué. */
 const OUT = {
   'audio-video-enable.test.ts': KOFFI,
   'core-options.test.ts': KOFFI,
   'memory-map.test.ts': KOFFI,
   'native-copy.test.ts': KOFFI,
-  'hd.test.ts': GL,
-  'hd-save.test.ts': GL,
-  'hd-fallback.test.ts': GL,
   'azahar.test.ts': 'necesita un programa de 3DS (SSLINK_3DS_PROGRAM); recorrido-3ds.mjs lo mira con un juego',
   'libretro.electron.test.ts': 'es del propio Electron',
   'cpu-placement.test.ts': 'abre otros procesos',
@@ -87,7 +83,7 @@ async function run({ file, part, parts }) {
     plugins: [quickjs],
     alias: { vitest: at('quickjs/vitest.ts') },
     define: { __PRODUCT__: 'null', __PART__: JSON.stringify([part, parts]), __SKIPPED__: JSON.stringify(SKIPPED), __dirname: JSON.stringify(dirname(file)) },
-    stdin: { contents: `import './quickjs/globals'; import ${JSON.stringify(file)};`, resolveDir: at('.'), loader: 'ts' },
+    stdin: { contents: `import './quickjs/globals'; import './quickjs/buffer'; import ${JSON.stringify(file)};`, resolveDir: at('.'), loader: 'ts' },
   }).catch((err) => (failure = String(err)));
   // Desde la carpeta de su paquete, como Vitest.
   const p = spawn(motor, [], {

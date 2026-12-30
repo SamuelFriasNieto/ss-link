@@ -53,22 +53,21 @@ test.skipIf(!existsSync(DLL))('el sonido del chip va tantas veces más despacio 
   const dir = mkdtempSync(join(tmpdir(), 'sslink-gba-'));
   const emu = openEmulator({ id: 'gba', memoryMap: [MAIN] }, CORES, { system: dir, save: dir });
   let left: number[] = [];
+  // Sin pasar la lista como argumentos: son decenas de miles, y QuickJS no admite tantos.
+  const [lowest, highest] = [Math.min, Math.max].map((pick) => () => left.reduce((a, b) => pick(a, b)));
   emu.onAudio((s) => {
     for (let i = 0; i < s.length; i += 2) left.push(s[i]);
   });
   try {
     const { fps } = emu.load(toneRom(), join(dir, 'tono.gba'));
     emu.runFrame();
-    /** Lo más bajo y lo más alto que ha sonado. Sin repartir la lista en una llamada: en QuickJS (#544) no caben más de 65535 valores. */
-    const ends = () => left.reduce(([low, high], v) => [Math.min(low, v), Math.max(high, v)], [Infinity, -Infinity]);
     /** Cuántos ciclos por segundo suenan con ese valor. */
     const hertz = (asked: number) => {
       emu.write('main', ASKED, Uint8Array.of(asked & 0xff, asked >> 8));
       for (let i = 0; i < 5; i++) emu.runFrame();
       left = [];
       for (let i = 0; i < 60; i++) emu.runFrame();
-      const [low, high] = ends();
-      const middle = (low + high) / 2;
+      const middle = (lowest() + highest()) / 2;
       return left.filter((v, i) => i > 0 && v > middle && left[i - 1] <= middle).length / (60 / fps);
     };
     for (const [asked, slower] of [
@@ -94,8 +93,7 @@ test.skipIf(!existsSync(DLL))('el sonido del chip va tantas veces más despacio 
       for (let i = 1; i <= 100; i++) {
         left = [];
         emu.runFrame();
-        const [low, high] = ends();
-        if (high - low > 100) frames = i;
+        if (highest() - lowest() > 100) frames = i;
       }
       return frames;
     };

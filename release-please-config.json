@@ -46,6 +46,7 @@
         "tools/ready",
         "tools/release",
         "tools/rematch",
+        "tools/rust",
         "tools/scaffold",
         "tools/scan",
         "tools/sound",

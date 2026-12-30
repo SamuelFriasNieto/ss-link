@@ -1,7 +1,6 @@
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import koffi from 'koffi';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { CoreOptions } from './core-options';
 import { LibretroCore } from './libretro';
@@ -49,6 +48,31 @@ test.skipIf(!ready || !NO_VULKAN)('sin Vulkan rechaza la carga, sin cerrar el pr
   expect(() => core!.loadGame(PROGRAM)).toThrow(/Vulkan 1\.1.*controlador/);
 });
 
+/** Un cartucho sin juego: lo justo para que el núcleo lea sus cabeceras. Dice que está cifrado; `readable`, si es mentira. */
+function markedCartridge(name: string, readable: boolean): string {
+  const [NCCH, TITLE] = [0x4000, 0x0004_0000_0005_5e00n];
+  const rom = Buffer.alloc(0x6000);
+  rom.write('NCSD', 0x100);
+  rom.writeUInt32LE(NCCH / 0x200, 0x120); // dónde empieza el juego y cuánto ocupa, en bloques
+  rom.writeUInt32LE((rom.length - NCCH) / 0x200, 0x124);
+  rom.write('NCCH', NCCH + 0x100);
+  rom.writeUInt32LE((rom.length - NCCH) / 0x200, NCCH + 0x104);
+  rom.writeBigUInt64LE(TITLE, NCCH + 0x118);
+  rom.writeUInt32LE(0x400, NCCH + 0x180); // tiene cabecera extendida
+  rom.writeUInt32LE(8, NCCH + 0x1b0); // y archivos
+  rom.writeUInt32LE(1, NCCH + 0x1b4);
+  rom.writeBigUInt64LE(readable ? TITLE : 0xa5a5_a5a5_a5a5_a5a5n, NCCH + 0x400);
+  const path = join(dir, name);
+  writeFileSync(path, rom);
+  return path;
+}
+
+// Sin Vulkan, el núcleo mira la ROM antes que la tarjeta: si se queja de Vulkan es que la ROM le vale.
+test.skipIf(!existsSync(DLL) || !NO_VULKAN)('una copia descifrada que se dice cifrada le vale; una cifrada, no', () => {
+  expect(() => core!.loadGame(markedCartridge('cifrada.3ds', false))).toThrow(/cargar la ROM|cifrada/);
+  expect(() => core!.loadGame(markedCartridge('marcada.3ds', true))).toThrow(/Vulkan 1\.1/);
+});
+
 test.skipIf(!ready || NO_VULKAN)(
   'abre Vulkan sin ayuda, entrega la imagen, deja leer y escribir la memoria y poner la hora',
   () => {
@@ -83,10 +107,12 @@ test.skipIf(!ready || NO_VULKAN)(
     expect(consoleClock(read)).toBe(HALF_PAST_TEN + 7_200_000);
 
     // Una imagen que no se va a ver no se trae de la tarjeta gráfica: llega un fotograma repetido, sin datos.
-    const video = vi.spyOn(core as unknown as { video(data: unknown): void }, 'video');
-    for (let i = 0; i < 5; i++) core!.runFrame(false);
-    expect(video.mock.calls.map(([data]) => !!data)).toEqual([false, false, false, false, false]);
+    // En el motor de Rust lo que da el núcleo no pasa por JavaScript: ahí solo se ve que no sale imagen.
+    const video = 'video' in core! ? vi.spyOn(core as unknown as { video(data: unknown): void }, 'video') : null;
     image = null;
+    for (let i = 0; i < 5; i++) core!.runFrame(false);
+    expect(image).toBeNull();
+    if (video) expect(video.mock.calls.map(([data]) => !!data)).toEqual([false, false, false, false, false]);
     core!.runFrame();
     expect(image).toMatchObject({ width: 400, height: 480 });
     expect(new Set(new Uint32Array(image!.rgba.buffer, image!.rgba.byteOffset, 400 * 480)).size).toBeGreaterThan(8);
@@ -97,7 +123,7 @@ test.skipIf(!ready || NO_VULKAN)(
 /** En milisegundos desde el año 2000. */
 const HALF_PAST_TEN = Date.UTC(2026, 11, 26, 22, 30) - Date.UTC(2000, 0, 1);
 
-const setClock = (milliseconds: number): boolean => koffi.load(DLL).func('bool sslink_set_clock(uint64_t milliseconds)')(milliseconds);
+const setClock = (milliseconds: number): boolean => core!.func('bool sslink_set_clock(uint64_t milliseconds)')(milliseconds);
 
 /** La hora que leen los programas, en la página que la consola comparte con todos: dos fichas, y un contador que dice cuál vale. */
 function consoleClock(read: (address: number, size: number) => Uint8Array | null): number {
@@ -107,10 +133,9 @@ function consoleClock(read: (address: number, size: number) => Uint8Array | null
 }
 
 function memory() {
-  const lib = koffi.load(DLL);
-  const read = lib.func('bool sslink_read(uint32_t address, _Out_ uint8_t *out, uint32_t size)');
-  const write = lib.func('bool sslink_write(uint32_t address, const uint8_t *data, uint32_t size)');
-  const regions = lib.func('uint32_t sslink_regions(_Out_ uint32_t *out, uint32_t max)');
+  const read = core!.func('bool sslink_read(uint32_t address, _Out_ uint8_t *out, uint32_t size)');
+  const write = core!.func('bool sslink_write(uint32_t address, const uint8_t *data, uint32_t size)');
+  const regions = core!.func('uint32_t sslink_regions(_Out_ uint32_t *out, uint32_t max)');
   return {
     read: (address: number, size: number) => {
       const out = new Uint8Array(size);

@@ -5,6 +5,7 @@ import { type ChildProcess, fork } from 'node:child_process';
 import { join } from 'node:path';
 import type { DuoChallenge, DuoOutcome, DuoPhase } from '@ss-link/family-pokemon';
 import type { TestData } from '../engines';
+import { LAUNCHER } from '../rust/inside';
 import type { Answer, Order, WirePacket } from './orders';
 
 export type Point = [number, number];
@@ -54,8 +55,8 @@ export class Player {
   ) {
     // Lo que escribe el núcleo no interesa, y son cientos de líneas.
     this.child = fork(
-      join(__dirname, 'player.ts'),
-      [rom, sav, String(speed), Player.draws ? 'yes' : 'no', Player.instantText.includes(name[0]) ? 'instant' : 'typed'],
+      LAUNCHER,
+      [join(__dirname, 'player.ts'), rom, sav, String(speed), Player.draws ? 'yes' : 'no', Player.instantText.includes(name[0]) ? 'instant' : 'typed'],
       { execArgv: process.execArgv, stdio: ['ignore', 'ignore', process.env.DUO_DEBUG ? 'inherit' : 'ignore', 'ipc'] },
     );
     this.label = new Promise((ok, no) => this.waiting.set(0, { ok: (v) => ok(v as string), no }));

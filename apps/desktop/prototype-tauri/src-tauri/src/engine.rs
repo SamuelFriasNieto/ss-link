@@ -1,6 +1,7 @@
 // PROTOTIPO (#544). El motor sin Node ni Bun: el emulador, el disco y los mensajes en Rust, y la lógica (EngineHost y los
 // plugins, el mismo TypeScript de Electron) en QuickJS, en este mismo hilo. Así leer la memoria del juego es una llamada.
 use crate::core::{separate_threads, Core, Input};
+use crate::gl::Gl;
 use rquickjs::{function::Func, ArrayBuffer, CatchResultExt, Context, Ctx, Exception, Function, Object, Result, Runtime, TypedArray};
 use sha1::{Digest, Sha1};
 use sha2::Sha256;
@@ -12,8 +13,8 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 enum Event {
-    /// Se ha conectado la ventana, le ha llegado algo de ella, o se ha ido.
-    Open, Message(Vec<u8>), Closed,
+    /// Se ha conectado la ventana (y la resolución que pide), le ha llegado algo de ella, o se ha ido.
+    Open(u32), Message(Vec<u8>), Closed,
     /// Algo de quien lo ha arrancado (`Start::host`): un JSON, y bytes si los lleva.
     Host(String, Vec<u8>),
     Stop,
@@ -28,7 +29,7 @@ impl Inbox {
 }
 
 /// Lo que usan las funciones de Rust que llama JavaScript. Cada QuickJS tiene el suyo, en su hilo.
-struct Shared { core: Option<Core>, out: Sender<(Vec<u8>, Vec<u8>)>, sha1: Sha1, start: Instant, config: String, host: Host, hello: String, lock: Option<std::fs::File> }
+struct Shared { core: Option<Core>, gl: Option<Gl>, out: Sender<(Vec<u8>, Vec<u8>)>, sha1: Sha1, start: Instant, config: String, host: Host, hello: String, lock: Option<std::fs::File> }
 thread_local!(static SHARED: std::cell::Cell<*mut Shared> = const { std::cell::Cell::new(std::ptr::null_mut()) });
 fn shared() -> &'static mut Shared {
     unsafe { SHARED.get().as_mut() }.expect("fuera del hilo de QuickJS")
@@ -84,10 +85,11 @@ fn write_zone<'js>(ctx: Ctx<'js>, index: usize, offset: f64, b: Bytes<'js>) -> R
     Ok(core(&ctx)?.zone(index).and_then(|z| part(z, offset, b.len())).map(|p| p.copy_from_slice(b)).is_some())
 }
 fn load<'js>(ctx: Ctx<'js>, path: String, rom: Option<Bytes<'js>>) -> Result<Option<Vec<f64>>> {
-    Ok(core(&ctx)?.load(&path, rom.map(|r| raw(&r).to_vec())).map(|a| a.to_vec()))
+    let av = core(&ctx)?.load(&path, rom.map(|r| raw(&r).to_vec())).map_err(|e| Exception::throw_message(&ctx, &e))?;
+    Ok(av.map(|a| a.to_vec()))
 }
 fn open<'js>(ctx: Ctx<'js>, dll: String, system: String, save: String, options: Vec<String>) -> Result<String> {
-    let c = Core::open(&dll, &system, &save, options).map_err(|e| Exception::throw_message(&ctx, &e))?;
+    let c = Core::open(&dll, &system, &save, options, shared().gl.take()).map_err(|e| Exception::throw_message(&ctx, &e))?;
     let info = serde_json::json!({ "name": c.name, "version": c.version, "needFullpath": c.need_fullpath }).to_string();
     shared().core = Some(c);
     Ok(info)
@@ -125,6 +127,21 @@ fn lock(path: String) -> bool {
 /// Lo que se añade a la clave para decir solo que se ha intentado abrir otra copia.
 const OTHER: &str = "-otra";
 
+/// Un programa hasta que acaba: su código de salida y lo que ha escrito.
+fn command<'js>(ctx: Ctx<'js>, program: String, args: Vec<String>) -> Result<Object<'js>> {
+    let done = fail(&ctx, std::process::Command::new(program).args(args).stdin(std::process::Stdio::null()).output())?;
+    let o = Object::new(ctx)?;
+    o.set("status", done.status.code())?;
+    o.set("stdout", String::from_utf8_lossy(&done.stdout).into_owned())?;
+    o.set("stderr", String::from_utf8_lossy(&done.stderr).into_owned())?;
+    Ok(o)
+}
+/// Los nombres de lo que hay en una carpeta.
+fn read_dir(ctx: Ctx, path: String) -> Result<Vec<String>> {
+    let names = || std::fs::read_dir(path)?.map(|f| Ok(f?.file_name().to_string_lossy().into_owned())).collect();
+    fail(&ctx, names())
+}
+
 fn install<'js>(ctx: &Ctx<'js>) -> Result<()> {
     let n = Object::new(ctx.clone())?;
     n.set("log", Func::from(|s: String| eprintln!("{s}")))?;
@@ -152,13 +169,14 @@ fn install<'js>(ctx: &Ctx<'js>) -> Result<()> {
     n.set("post", Func::from(|b: Bytes<'js>| { let _ = shared().out.send((raw(&b).to_vec(), vec![])); }))?;
     n.set("postFrame", Func::from(post_frame))?;
     n.set("separateThreads", Func::from(separate_threads))?;
+    n.set("openGl", Func::from(|ctx: Ctx<'js>| Gl::open().map(|gl| shared().gl = Some(gl)).map_err(|e| Exception::throw_message(&ctx, &e))))?;
+    n.set("usesGl", Func::from(|| shared().core.as_ref().is_some_and(Core::uses_gl)))?;
     n.set("open", Func::from(open))?;
     n.set("load", Func::from(load))?;
     n.set("message", Func::from(|ctx: Ctx<'js>| core(&ctx).map(|c| c.message())))?;
     n.set("input", Func::from(|ctx: Ctx<'js>, buttons: u32, x: i32, y: i32, p: i32, sx: i32, sy: i32| core(&ctx).map(|c| c.input(Input { buttons, x: x as i16, y: y as i16, pressed: p as i16, sx: sx as i16, sy: sy as i16 }))))?;
-    n.set("run", Func::from(|ctx: Ctx<'js>, draw: bool| core(&ctx).map(|c| c.run(draw).map(|(w, h)| vec![w, h]))))?;
+    n.set("run", Func::from(|ctx: Ctx<'js>, draw: bool| core(&ctx)?.run(draw).map(|size| size.map(|(w, h)| vec![w, h])).map_err(|e| Exception::throw_message(&ctx, &e))))?;
     n.set("audio", Func::from(audio))?;
-    n.set("frame", Func::from(|ctx: Ctx<'js>| core(&ctx).and_then(|c| TypedArray::<u8>::new_copy(ctx, c.frame()))))?;
     n.set("memory", Func::from(memory))?;
     n.set("writeMemory", Func::from(write_memory))?;
     n.set("zones", Func::from(|ctx: Ctx<'js>| core(&ctx).map(|c| c.zones().into_iter().map(|n| n as f64).collect::<Vec<_>>())))?;
@@ -172,18 +190,35 @@ fn install<'js>(ctx: &Ctx<'js>) -> Result<()> {
     n.set("setClock", Func::from(|ctx: Ctx<'js>, ms: f64| core(&ctx).map(|c| c.set_clock(ms as u64))))?;
     n.set("setZone", Func::from(|ctx: Ctx<'js>, west: Option<i32>| core(&ctx).map(|c| c.set_zone(west))))?;
     n.set("removeDir", Func::from(|ctx: Ctx<'js>, p: String| fail(&ctx, std::fs::remove_dir_all(p).or_else(|e| if e.kind() == std::io::ErrorKind::NotFound { Ok(()) } else { Err(e) }))))?;
-    n.set("list", Func::from(|ctx: Ctx<'js>, p: String| fail(&ctx, std::fs::read_dir(p).map(|all| all.flatten().map(|f| f.file_name().to_string_lossy().into_owned()).collect::<Vec<_>>()))))?;
     n.set("setModified", Func::from(|ctx: Ctx<'js>, p: String, ms: f64| fail(&ctx, std::fs::File::options().write(true).open(p).and_then(|f| f.set_modified(UNIX_EPOCH + Duration::from_secs_f64(ms / 1000.0))))))?;
+    n.set("isDir", Func::from(|p: String| std::path::Path::new(&p).is_dir()))?;
+    n.set("readDir", Func::from(read_dir))?;
     n.set("cwd", Func::from(|| std::env::current_dir().unwrap_or_default().to_string_lossy().into_owned()))?;
     n.set("tmp", Func::from(|| std::env::temp_dir().to_string_lossy().into_owned()))?;
+    // Lo que sigue lo usan los programas de prueba (tools/rust), no la app.
+    n.set("frame", Func::from(|ctx: Ctx<'js>| { let f = core(&ctx)?.take_frame(); ArrayBuffer::new(ctx, f) }))?;
+    n.set("env", Func::from(|| std::env::vars_os().flat_map(|(k, v)| [k, v]).map(|s| s.to_string_lossy().into_owned()).collect::<Vec<_>>()))?;
+    n.set("command", Func::from(command))?;
+    // Un programa no sigue después de su `process.exit`. El plazo es para que salga lo último que ha mandado.
+    n.set("halt", Func::from(|ms: u32| -> () { std::thread::sleep(Duration::from_millis(ms.into())); std::process::exit(0) }))?;
     n.set("probe", std::env::var_os("SS_PROBE").is_some())?;
     n.set("unload", Func::from(|ctx: Ctx<'js>| core(&ctx).map(|c| c.unload())))?;
     ctx.globals().set("native", n)
 }
 
+/// La resolución que pide la ventana en la dirección (`?resolution=2`). Las que hay son las de `RESOLUTIONS` (protocol.ts).
+fn resolution(query: Option<&str>) -> u32 {
+    let asked = query.and_then(|q| q.split('&').find_map(|p| p.strip_prefix("resolution="))).and_then(|n| n.parse().ok());
+    asked.filter(|n| (1..=3).contains(n)).unwrap_or(1)
+}
+
 fn run(events: Receiver<Event>, script: Vec<u8>) {
     let rt = Runtime::new().unwrap();
     rt.set_max_stack_size(4 << 20);
+    // Un programa de prueba tiene que acabar mal si una promesa suya falla y nadie la mira.
+    rt.set_host_promise_rejection_tracker(Some(Box::new(|ctx, promise, reason, handled| {
+        if let Ok(f) = ctx.globals().get::<_, Function>("__rejected") { let _ = f.call::<_, ()>((promise, reason, handled)); }
+    })));
     let context = Context::full(&rt).unwrap();
     let jobs = || context.with(|ctx| while ctx.drain_jobs().is_err() { eprintln!("una promesa ha fallado") });
     let report = |what: &str, r: std::result::Result<(), String>| if let Err(e) = r { eprintln!("{what}: {e}") };
@@ -198,12 +233,12 @@ fn run(events: Receiver<Event>, script: Vec<u8>) {
             let wait = f.call::<_, f64>(()).catch(&ctx).map_err(|e| eprintln!("temporizador: {e}")).unwrap_or(1.0);
             (wait, ctx.globals().get::<_, Function>("__done").unwrap().call::<_, bool>(()).unwrap())
         });
-        if done {
-            return;
-        }
         if rt.is_job_pending() {
             jobs();
             continue;
+        }
+        if done {
+            return;
         }
         let event = match events.recv_timeout(Duration::from_secs_f64(wait / 1000.0)) {
             Ok(e) => e,
@@ -214,7 +249,7 @@ fn run(events: Receiver<Event>, script: Vec<u8>) {
         context.with(|ctx| {
             let g = |n: &str| ctx.globals().get::<_, Function>(n).unwrap();
             let r = match event {
-                Event::Open => g("__open").call::<_, ()>(()),
+                Event::Open(resolution) => g("__open").call::<_, ()>((resolution,)),
                 Event::Message(b) => ArrayBuffer::new(ctx.clone(), b).and_then(|b| g("__message").call((b,))),
                 Event::Closed => g("__closed").call(()),
                 Event::Host(json, bytes) => TypedArray::<u8>::new(ctx.clone(), bytes).and_then(|b| g("__host").call((json, b))),
@@ -294,8 +329,10 @@ pub fn engine_script() -> Vec<u8> { include_bytes!("../../dist-quickjs/engine.js
 
 /// El motor de un solo juego, sin quien lo mande: el de los tests y el que se mide.
 pub fn start(rom: String, data: String, cores: String, worker: bool) -> Engine {
-    for d in ["system", "saves"] {
-        std::fs::create_dir_all(format!("{data}/{d}")).unwrap();
+    if !data.is_empty() {
+        for d in ["system", "saves"] {
+            std::fs::create_dir_all(format!("{data}/{d}")).unwrap();
+        }
     }
     let script = std::env::var("SS_JS").ok().and_then(|p| std::fs::read(p).ok()).unwrap_or_else(engine_script);
     let config = serde_json::json!({ "rom": rom, "data": data, "cores": cores }).to_string();
@@ -314,7 +351,7 @@ pub fn launch(what: Start) -> Engine {
     let Start { script, config, host, keep, .. } = what;
     let address = hello.clone();
     let thread = std::thread::Builder::new().stack_size(16 << 20).spawn(move || {
-        let mine = Box::into_raw(Box::new(Shared { core: None, out, sha1: Sha1::new(), start: Instant::now(), config, host, hello: address, lock: None }));
+        let mine = Box::into_raw(Box::new(Shared { core: None, gl: None, out, sha1: Sha1::new(), start: Instant::now(), config, host, hello: address, lock: None }));
         SHARED.set(mine);
         run(inbox, script);
         SHARED.set(std::ptr::null_mut());
@@ -335,8 +372,9 @@ fn attend(tcp: TcpStream, token: &str, tell: &Sender<Event>, outbox: &Mutex<Outb
     let _ = tcp.set_nodelay(true);
     let Ok(writer) = tcp.try_clone() else { return };
     // Cualquier página web puede intentar abrir un WebSocket a 127.0.0.1: solo quien sepa la clave.
+    let mut wanted = 1;
     #[allow(clippy::result_large_err)]
-    let check = |req: &tungstenite::handshake::server::Request, res| if req.uri().path() == format!("/{token}") { Ok(res) } else {
+    let check = |req: &tungstenite::handshake::server::Request, res| if req.uri().path() == format!("/{token}") { wanted = resolution(req.uri().query()); Ok(res) } else {
         if req.uri().path() == format!("/{token}{OTHER}") { let _ = tell.send(Event::Host(r#"{"t":"second-instance"}"#.into(), vec![])); }
         Err(tungstenite::http::Response::builder().status(401).body(None).unwrap())
     };
@@ -345,7 +383,7 @@ fn attend(tcp: TcpStream, token: &str, tell: &Sender<Event>, outbox: &Mutex<Outb
     let gone = AtomicBool::new(false);
     std::thread::scope(|threads| {
         threads.spawn(|| send(writer, outbox, &gone));
-        let _ = tell.send(Event::Open);
+        let _ = tell.send(Event::Open(wanted));
         while let Ok(m) = socket.read() {
             if m.is_binary() {
                 let _ = tell.send(Event::Message(m.into_data().to_vec()));

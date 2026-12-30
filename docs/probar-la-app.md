@@ -1,5 +1,7 @@
 # Probar la app mientras se desarrolla
 
+Hay dos: la de Electron, que es la que se publica, y la de Tauri, que la va a sustituir (ADR 0081). `start` y las órdenes con `electron` abren la primera. `tools/app` y `tools/coop`, la segunda.
+
 ```bash
 pnpm --filter @ss-link/desktop start
 ```
@@ -10,7 +12,7 @@ pnpm --filter @ss-link/desktop start
 
 Con `tools/app` la app se queda abierta entre una orden y la siguiente, y se le pide lo que sea por la terminal: jugar hasta un punto, pulsar un botón de la ventana, leerla o capturarla, con una copia o con dos en una sala. Está en «Probar la app» de [`herramientas.md`](herramientas.md). Es lo que usan los agentes.
 
-La app también tiene opciones de desarrollo para una captura suelta:
+La app de Electron también tiene opciones de desarrollo para una captura suelta:
 
 ```bash
 cd apps/desktop
@@ -30,14 +32,14 @@ Para probar con dos instancias en el mismo PC, con un servidor local y **sin toc
 pnpm --filter @ss-link/tools coop
 ```
 
-Compila la app, arranca un servidor de salas y abre dos ventanas, una en cada mitad de la pantalla, con el último juego que abriste y ya en la misma sala. La de la derecha va sin sonido. Al cerrar las dos, o con Ctrl+C, se guardan las partidas y se para todo.
+Compila la app, arranca un servidor de salas y abre dos ventanas, una en cada mitad de la pantalla, con el último juego que abriste y ya en la misma sala. La de la derecha va sin sonido. Hace falta lo mismo que para compilar el motor (`herramientas.md`, «El motor de Rust»). Al cerrar las dos, o con Ctrl+C, se guardan las partidas y se para todo.
 
 - Cada una tiene su partida, en `.pruebas/a` y `.pruebas/b`. La primera vez es una copia de la tuya, y después sigue donde la dejaste. `--reset` vuelve a copiarla y olvida la pareja.
 - `--rom=<rom>` abre otro juego, y `--rom-b=<rom>` uno distinto en la segunda copia, para probar una sala mixta. `--sav-a=<sav>` y `--sav-b=<sav>` dicen de qué partida parte cada una. Para probar la pareja, mejor dos distintas: si no, los dos jugadores son el mismo entrenador.
 - `--speed=5` acelera las dos copias, sin cambiar la velocidad guardada de cada una. Si el PC no llega, bajan solas.
 - El teclado solo llega a la ventana activa.
 
-Lo mismo, a mano:
+Lo mismo, a mano y con la de Electron:
 
 ```bash
 pnpm --filter @ss-link/rooms-server dev                     # servidor local en ws://127.0.0.1:8787
