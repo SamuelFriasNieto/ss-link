@@ -1,5 +1,5 @@
 {
   "extends": "../../../tsconfig.base.json",
   "compilerOptions": { "types": ["node"] },
-  "include": ["*.ts", "quickjs/*.ts"]
+  "include": ["*.ts", "quickjs/*.ts", "compara/*.ts"]
 }
