@@ -8,7 +8,9 @@ import { program } from '../game';
 import { type Game, started } from '../readers';
 import { type Change, fits, MapCommands } from './commands';
 import { type Field, type MapCharacter, readField, WAYS } from './field';
+import { type Outfit, ownOutfit } from './outfit';
 import { Talk } from './talk';
+import { Wardrobe } from './wardrobe';
 import { type Areas, readZones } from './zones';
 
 const { tile: TILE, map: MAP } = program;
@@ -33,7 +35,7 @@ const MAX_BEHIND = 5 * TILE;
 const STILL_FRAMES = 8;
 
 /** Lo que se espera a que el modelo de alguien esté cargado. */
-const DRESSING_FRAMES = 60;
+const DRAWING_FRAMES = 60;
 
 /** Los números de nuestros personajes. Los del juego son bajos, y el del jugador, el 0xFF. */
 const FIRST_ID = 0x8000;
@@ -127,7 +129,8 @@ export function createOverworld(game: Game, support: () => MapSupport | null | u
   let creating: number | null = null;
   const retryAt = new Map<number, number>();
   /** Cuándo se vio por primera vez a cada uno en este mapa, o la última vez que tenía su modelo. */
-  const dressed = new Map<number, number>();
+  const drawnAt = new Map<number, number>();
+  const wardrobe = new Wardrobe(game);
   /** Cuándo se movió por última vez cada uno. */
   const moved = new Map<number, number>();
   /** Desde que hay este mapa, el jugador ha podido moverse: el juego ya ha acabado de montarlo. */
@@ -197,6 +200,7 @@ export function createOverworld(game: Game, support: () => MapSupport | null | u
       if (pace === undefined || look === null) return 'hidden';
       const [x, y] = [tileOf(position[0]), tileOf(position[2])];
       const area = given.area(f.map);
+      const outfit = ownOutfit(game);
       // A pie se va por el centro de las casillas menos en unos pocos sitios: mientras dure, basta con decir la casilla.
       const free = f.onRails || facing >= FACINGS.length;
       const onGrid = onFoot && !free ? centred[0] || centred[1] : centred[0] && centred[1];
@@ -211,6 +215,7 @@ export function createOverworld(game: Game, support: () => MapSupport | null | u
         facing: sideOf(heading),
         look,
         pace,
+        ...(outfit !== null ? { outfit } : {}),
         exact: { ...exact, height: Math.round(position[1] / SIXTEENTH) },
       };
     },
@@ -234,32 +239,34 @@ export function createOverworld(game: Game, support: () => MapSupport | null | u
       if (!given || !f) {
         settled = false;
         moved.clear();
-        dressed.clear();
+        drawnAt.clear();
+        wardrobe.forget();
         talk.forget();
         return ((shown = new Set()), []);
       }
       settled ||= !f.busy;
       const wanted = new Map([...numbered(friends)].filter(([, a]) => inSight(f, a, given.area(f.map))));
       const ours = f.characters.filter(isOurs);
+      wardrobe.look(f, commands ?? null, frame);
+      // Al juego no se le toca nada hasta que hay a quién enseñar, o alguien que quitar.
+      const needed = wanted.size > 0 || ours.length > 0 || !wardrobe.empty;
+      if (needed && commands === undefined) commands = MapCommands.find(memory, region, { site: version.loopSite, to: version.loopStep, block: given.block });
       const present = new Map<number, MapCharacter>();
       const extra: MapCharacter[] = [];
       for (const c of ours) {
         const want = wanted.get(c.id);
         // Al volver de un combate el juego los conserva, pero solo carga los modelos de los suyos: hay que hacerlos de nuevo.
         // El de uno recién creado tarda un poco.
-        if (!c.bare) dressed.set(c.id, frame);
-        const drawn = frame - (dressed.get(c.id) ?? -Infinity) < DRESSING_FRAMES;
+        // Y a uno vestido le falta hasta que vuelva a estar su ropa.
+        if (!c.bare || (c.worn && !wardrobe.isLoaded(c.worn))) drawnAt.set(c.id, frame);
+        const drawn = frame - (drawnAt.get(c.id) ?? -Infinity) < DRAWING_FRAMES;
         // Sin la marca, entraría en la partida: no debería pasar, pero de eso depende. Se quita, y vuelve con ella.
-        if (want && !present.has(c.id) && c.model === MAP.models[want.look] && c.unsaved && drawn) present.set(c.id, c);
+        if (want && !present.has(c.id) && isAs(c, want) && c.unsaved && drawn) present.set(c.id, c);
         else extra.push(c);
       }
-      for (const known of [moved, dressed]) for (const id of known.keys()) if (!present.has(id) && id !== creating) known.delete(id);
+      for (const known of [moved, drawnAt]) for (const id of known.keys()) if (!present.has(id) && id !== creating) known.delete(id);
 
-      // Al juego no se le toca nada hasta que hay a quién enseñar, o alguien que quitar.
-      if (wanted.size > 0 || ours.length > 0) {
-        if (commands === undefined) commands = MapCommands.find(memory, region, { site: version.loopSite, to: version.loopStep, block: given.block });
-        if (commands && !commands.running()) act(f, commands, wanted, present, extra);
-      }
+      if (needed && commands && !commands.running()) act(f, commands, wanted, present, extra);
 
       shown = new Set([...present.values()].filter((c) => c.ready && !c.bare).map((c) => c.id));
       const visible = [...ids].filter(([, id]) => shown.has(id));
@@ -274,6 +281,17 @@ export function createOverworld(game: Game, support: () => MapSupport | null | u
     },
   };
 
+  function newcomer(f: Field, id: number, a: Actor, outfit: Outfit | null) {
+    const height = targetOf(a, f.player.position[1])[1];
+    return { id, model: (outfit ? MAP.dressed : MAP.models)[a.look], facing: FACINGS.indexOf(a.facing), x: a.x, z: a.y, height };
+  }
+
+  /** Si ese personaje es como hay que ver al amigo: con su ropa o, sin ella, con el aspecto de siempre. */
+  function isAs(c: MapCharacter, want: Actor): boolean {
+    const outfit = wardrobe.outfitFor(c.id, want, commands ?? null);
+    return outfit === null ? c.model === MAP.models[want.look] : c.model === MAP.dressed[want.look] && c.worn === outfit;
+  }
+
   /** Lo siguiente que se le pide al juego. Va una cosa por fotograma: mover a todos es una sola. */
   function act(
     f: Field,
@@ -287,17 +305,20 @@ export function createOverworld(game: Game, support: () => MapSupport | null | u
     // Primero quitar: un número no puede estar dos veces. A medio montar no: aún le están cargando el modelo.
     const leaving = extra.find((c) => c.ready);
     if (leaving) return void commands.remove(leaving);
-    if (wanted.size === 0 || !commands.ready()) return;
-    const next =
-      settled && !f.busy && f.free > MAP.spare
-        ? [...wanted].find(([id]) => !present.has(id) && !extra.some((c) => c.id === id) && frame >= (retryAt.get(id) ?? 0))
-        : undefined;
-    if (next) {
-      const [id, a] = next;
-      const height = targetOf(a, f.player.position[1])[1];
-      const who = { id, model: MAP.models[a.look], facing: FACINGS.indexOf(a.facing), x: a.x, z: a.y, height };
+    if ((wanted.size === 0 && wardrobe.done) || !commands.ready()) return;
+    const mayCreate = settled && !f.busy;
+    if (wardrobe.step(f, commands, wanted, mayCreate && (f.free > MAP.spare || present.size === wanted.size))) return;
+    for (const [id, a] of mayCreate && f.free > MAP.spare ? wanted : []) {
+      if (present.has(id) || extra.some((c) => c.id === id) || frame < (retryAt.get(id) ?? 0)) continue;
+      const outfit = wardrobe.outfitFor(id, a, commands);
+      // Hasta que su ropa está cargada no aparece: si no, se le vería cambiarse.
+      if (outfit === 'soon' || (outfit && !wardrobe.isLoaded(outfit))) continue;
+      const room = outfit ? wardrobe.room(f, outfit) : 'yes';
       if (!roomForModel()) retryAt.set(id, frame + RETRY_FRAMES);
-      else if (commands.create(f.manager, f.map, who)) return (dressed.set(id, frame), void (creating = id));
+      else if (room === 'no') wardrobe.giveUp(id, a);
+      else if (room === 'later') continue;
+      else if (commands.create(f.manager, f.map, newcomer(f, id, a, outfit), outfit)) return (drawnAt.set(id, frame), void (creating = id));
+      break;
     }
     const changes: Change[] = [];
     for (const c of present.values()) {

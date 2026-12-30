@@ -137,21 +137,45 @@ export const program = {
       actionState: 0x900,
       /** Su modelo, ya montado para dibujarlo; 0 si no lo tiene. Que esté fuera de la pantalla va en otro sitio. */
       drawing: 0x97c,
+      /** El conjunto que lleva, si su modelo es de los que se visten: la ficha (`dress.outfit`) y, detrás, el cuerpo. */
+      worn: 0x998,
       finished: 2,
     },
     /** Sin moverse del sitio: de pie, andar (dura 16 fotogramas) y correr (8). La 0 para la animación donde esté, a medio paso. */
     actions: { stand: 1, walk: 26, run: 27 },
     /** El modelo que lleva el jugador. */
     looks: { 2: 'boy', 1: 'girl' } as Partial<Record<number, 'boy' | 'girl'>>,
-    /**
-     * Con qué modelo se ve a un amigo: Calem y Serena como rivales, sin gorro. Los del jugador no valen: su ropa ocupa
-     * 2,35 MB por cada conjunto distinto, y con dos el juego se queda sin memoria y se para.
-     */
+    /** Con qué modelo se ve a un amigo sin vestir: Calem y Serena como rivales, sin gorro. */
     models: { boy: 147, girl: 148 },
+    /** Y vestido: los del jugador, que se montan por piezas con el conjunto que se diga (`wardrobe.ts`). */
+    dressed: { boy: 2, girl: 1 },
     /** El primer montón de memoria del juego, los dos de los que salen los modelos y lo que tiene que quedar libre para uno más. */
     heaps: { root: 0x1400_0038, needs: { 0x14b: 0x34000, 0x14c: 0x24000 } as Record<number, number> },
     /** Huecos que se le dejan siempre al juego: al entrar en una zona crea a los suyos, y sin sitio se para. */
     spare: 6,
+  },
+  /**
+   * La ropa en el mapa (#581). Fuente: RE-DEX (MIT), `docs/re/x-field-move-models.md`, y lo que se midió en el juego.
+   * `system`, en el gestor de personajes: el puntero a quien lleva los modelos. En él, los dos montones para cargar ropa y los huecos.
+   */
+  dress: {
+    system: 0x14b0,
+    heaps: { general: 0x04, graphics: 0x0c },
+    /** Un hueco: lo que se le ha pedido, cómo está y su conjunto. */
+    slots: { at: 0x1df8, count: 20, size: 16, outfit: 4, ask: { load: 1, drop: 4 }, state: { free: 0, loaded: 3, dropping: 5 } },
+    /**
+     * Un conjunto: 12 bytes con la forma del cuerpo (1, chico), de quién son las piezas (1, del jugador; 0, de los demás) y el
+     * puntero al cuerpo, que son 0x40 bytes con la piel y el número de cada prenda.
+     */
+    outfit: { size: 12, shape: 1, mark: 3, body: 8, bodySize: 0x40 },
+    /**
+     * Quien carga las piezas: el puntero a su lista y, en ella, las cargas. En cada una, `fresh` es 1 recién pedida, y `state`
+     * es 1 mientras carga y 2 (`loaded`) cuando está. `place` es el hueco del jugador en el que va, o -1.
+     */
+    loader: { list: 0x3c, first: 4, count: 20, load: { size: 0x20, fresh: 0, state: 1, loaded: 2, place: 0x10, outfit: 0x14 } },
+    /** El montón general: dónde empieza desde el que da el sistema, y su número. El de los gráficos sí cuelga de `heaps.root`. */
+    general: { from: 0x38, id: 0x5a },
+    graphics: 0x5d,
   },
   /**
    * La historia compartida (ADR 0030). `blocks`: los bloques de la partida donde está, con su número y su sitio en el archivo
@@ -167,6 +191,8 @@ export const program = {
     },
     /** En `trainer`: el ID con su parte secreta, y el nombre. */
     profile: { trainerId: 0, name: 0x48, nameChars: 12 },
+    /** En `trainer`: la ropa, el peinado, el color del pelo y la piel, en cuatro palabras de campos de bits. */
+    outfit: { at: 0x30, size: 16 },
     /** En `misc`: un bit por medalla. */
     badges: 0x0c,
     /** En `events`: primero las variables, de 16 bits, y detrás las marcas (las de `mapItems.flags`). */
