@@ -86,8 +86,8 @@ describe('las partidas, con el disco de Rust', () => {
   });
 
   test('una carpeta que empieza igual también es fuera', async () => {
-    const name = dir.split('/').at(-1);
-    await expect(new world.FsStorage(dir).put(`../${name}2/x.sav`, Uint8Array.of(1))).rejects.toThrow(/fuera de la carpeta/);
+    const key = ['..', `${dir.split('/').at(-1)}2`, 'x.sav'].join('/');
+    await expect(new world.FsStorage(dir).put(key, Uint8Array.of(1))).rejects.toThrow(/fuera de la carpeta/);
   });
 });
 
