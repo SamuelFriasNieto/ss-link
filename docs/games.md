@@ -33,6 +33,8 @@ They are the newest games in ss-link, and [some things are still missing](playin
 - A processor with SSE4.2, which almost every PC since 2011 has.
 - About 1.5 GB of free memory while you play.
 
+On a Mac you only need the memory, because the app brings the rest.
+
 ### Pokémon Emerald
 
 **It isn't in the installed app yet**: for now, only in the development version.

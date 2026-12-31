@@ -1,0 +1,103 @@
+diff --git a/src/libretro/CMakeLists.txt b/src/libretro/CMakeLists.txt
+index d8b1062..0aa4ad7 100644
+--- a/src/libretro/CMakeLists.txt
++++ b/src/libretro/CMakeLists.txt
+@@ -265,6 +265,7 @@ set_target_properties(melondsds_libretro PROPERTIES PREFIX "")
+ # Some platforms or compilers don't use the expected suffixes for shared libraries
+ if (APPLE)
+     set_target_properties(melondsds_libretro PROPERTIES SUFFIX ".dylib")
++    target_sources(melondsds_libretro PRIVATE sslink.cpp sslink.hpp) # ss-link
+ elseif(ANDROID)
+     set_target_properties(melondsds_libretro PROPERTIES SUFFIX "_android.so")
+ elseif (UNIX)
+diff --git a/src/libretro/core/core.cpp b/src/libretro/core/core.cpp
+index 10ccc4c..a4ba5aa 100644
+--- a/src/libretro/core/core.cpp
++++ b/src/libretro/core/core.cpp
+@@ -39,6 +39,7 @@
+ #include "../retro/task_queue.hpp"
+ #include "../environment.hpp"
+ #include "render/software.hpp"
++#include "sslink.hpp" // ss-link
+ 
+ #if defined(HAVE_OPENGL) || defined(HAVE_OPENGLES)
+ #include "../render/opengl.hpp"
+@@ -90,7 +91,7 @@ date::local_seconds LocalTime() noexcept {
+     using namespace std::chrono;
+ 
+     std::time_t now = system_clock::to_time_t(system_clock::now());
+-    std::tm tm = *std::localtime(&now);
++    std::tm tm = sslink::LocalTime(now); // ss-link
+ 
+     year_month_day date {year{tm.tm_year + 1900}, month{tm.tm_mon + 1u}, day{(unsigned)tm.tm_mday}};
+     seconds time = hours{tm.tm_hour} + minutes{tm.tm_min} + seconds{tm.tm_sec};
+diff --git a/src/libretro/sslink.cpp b/src/libretro/sslink.cpp
+new file mode 100644
+index 0000000..eceea67
+--- /dev/null
++++ b/src/libretro/sslink.cpp
+@@ -0,0 +1,44 @@
++#include "sslink.hpp"
++
++#include <cstdint>
++#include <dlfcn.h>
++
++#define SSLINK_EXPORT extern "C" __attribute__((visibility("default")))
++
++namespace {
++    bool zoneFixed = false;
++    int64_t zoneWest = 0;
++    uintptr_t glFramebuffer = 0;
++}
++
++std::tm sslink::LocalTime(std::time_t now) noexcept {
++    std::tm local {};
++    if (zoneFixed) {
++        const std::time_t shifted = now - static_cast<std::time_t>(zoneWest);
++        gmtime_r(&shifted, &local);
++    } else {
++        localtime_r(&now, &local);
++    }
++    return local;
++}
++
++/// With `fixed`, local time is UTC minus `seconds_west`, without daylight saving; otherwise, the computer's again.
++SSLINK_EXPORT void sslink_set_zone(bool fixed, int64_t seconds_west) {
++    zoneFixed = fixed;
++    zoneWest = seconds_west;
++}
++
++/// For retro_hw_render_callback::get_proc_address.
++SSLINK_EXPORT void* sslink_gl_proc(const char* name) {
++    static void* const opengl = dlopen("/System/Library/Frameworks/OpenGL.framework/OpenGL", RTLD_LAZY | RTLD_LOCAL);
++    return opengl ? dlsym(opengl, name) : nullptr;
++}
++
++/// For retro_hw_render_callback::get_current_framebuffer: the last one given to sslink_set_gl_framebuffer.
++SSLINK_EXPORT uintptr_t sslink_gl_framebuffer() {
++    return glFramebuffer;
++}
++
++SSLINK_EXPORT void sslink_set_gl_framebuffer(uintptr_t framebuffer) {
++    glFramebuffer = framebuffer;
++}
+diff --git a/src/libretro/sslink.hpp b/src/libretro/sslink.hpp
+new file mode 100644
+index 0000000..dc4d361
+--- /dev/null
++++ b/src/libretro/sslink.hpp
+@@ -0,0 +1,14 @@
++// ss-link, macOS only. Two things that on Windows the app does from outside the core, and here it cannot:
++//
++// - The time zone. On Windows it changes the one in msvcrt.dll, which only the core uses. Here the whole process shares
++//   the C library, so the core keeps a zone of its own.
++// - The functions a libretro frontend gives for OpenGL. They have to be native code (the core looks up hundreds of
++//   symbols in one call), and macOS does not let the app write machine code as it does on Windows.
++#pragma once
++
++#include <ctime>
++
++namespace sslink {
++    /// Local time, in the zone set with sslink_set_zone or else in the computer's.
++    std::tm LocalTime(std::time_t now) noexcept;
++}

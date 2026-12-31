@@ -1,6 +1,6 @@
 # Las herramientas
 
-Cómo se investiga la memoria de un juego y cómo se comprueba cada cosa con el juego real. Las órdenes se ejecutan desde la raíz del repositorio.
+Cómo se investiga la memoria de un juego y cómo se comprueba cada cosa con el juego real. Las órdenes se ejecutan desde la raíz del repositorio. En un Mac son las mismas, con `$TMPDIR` donde pone `$TEMP` y `python3` donde pone `python`.
 
 ## Añadir una versión de un juego
 

@@ -7,7 +7,10 @@ import { ControlsTab } from '../../src/renderer/ControlsTab';
 import { DEFAULT_CONTROLS, type Action, type Controls } from '../../src/renderer/controls';
 import { SettingsWindow } from '../../src/renderer/SettingsWindow';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
 
 /** La pestaña dentro de la ventana Ajustes, con estado de verdad, y un mando de mentira al que se le pueden pulsar botones. */
 function show({ padName = null as string | null, stick = false, useless = [] as Action[] } = {}) {
@@ -183,6 +186,41 @@ describe('pestaña Controles', () => {
     key('ShiftLeft');
     expect(screen.getByText('Pulsa una tecla…')).toBeTruthy();
     expect(w.controls().keyboard.a).toBe('KeyX');
+  });
+
+  test('en un Mac, Cmd no se asigna, y con otra tecla sigue siendo del sistema: Cmd+Q cierra la app (ADR 0081)', () => {
+    vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel');
+    const { controls } = show();
+    expect(screen.getByText(/^Esc cancela\. Esc, Cmd, Bloq Mayús, F1–F4/)).toBeTruthy();
+    fireEvent.click(cell('A, teclado: X'));
+    for (const code of ['MetaLeft', 'KeyQ']) expect(fireEvent.keyDown(window, { code, metaKey: true })).toBe(true); // nadie se la queda
+    expect(controls()).toEqual(DEFAULT_CONTROLS);
+    key('AltRight');
+    expect(cell('A, teclado: Opción dcha.')).toBeTruthy(); // y las teclas se llaman como en su teclado
+  });
+
+  test('en un Mac, Bloq Mayús no se asigna: el botón se quedaría pulsado, y se sigue esperando otra tecla', () => {
+    vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel');
+    const { controls } = show();
+    fireEvent.click(cell('A, teclado: X'));
+    key('CapsLock');
+    expect(screen.getByText('Pulsa una tecla…')).toBeTruthy();
+    key('KeyP');
+    expect(controls().keyboard.a).toBe('KeyP');
+  });
+
+  test('en Windows no se habla de Cmd, y las teclas se llaman y se asignan como siempre, también con la de Windows pulsada', () => {
+    const { controls } = show();
+    expect(screen.getByText(/^Esc cancela\. Esc, F1–F4/)).toBeTruthy();
+    fireEvent.click(cell('A, teclado: X'));
+    expect(fireEvent.keyDown(window, { code: 'KeyP', metaKey: true })).toBe(false); // se la queda la casilla
+    expect(controls().keyboard.a).toBe('KeyP');
+    fireEvent.click(cell('A, teclado: P'));
+    key('AltRight');
+    expect(cell('A, teclado: Alt Gr')).toBeTruthy();
+    fireEvent.click(cell('A, teclado: Alt Gr'));
+    key('CapsLock');
+    expect(controls().keyboard.a).toBe('CapsLock');
   });
 
   test('F1–F4 no se asignan: se sigue esperando otra tecla', () => {

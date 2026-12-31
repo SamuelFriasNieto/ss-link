@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { oneSetPerCore, separateCoreThreads } from './cpu-placement';
 
 /** La lista que da Windows: una entrada de 32 bytes por procesador lógico. `extra`: bytes de más que traería una versión futura. */
@@ -130,4 +130,15 @@ test('si Windows no lo permite, el juego arranca igual', () => {
       throw new Error('no existe esa función');
     }),
   ).toBe(0);
+});
+
+// Un error aquí acabaría en los informes de fallos (ADR 0079), uno por cada juego que se abre.
+test.skipIf(process.platform === 'win32')('fuera de Windows no hay nada que separar, y no es un fallo', () => {
+  const failed = vi.spyOn(console, 'error').mockImplementation(() => {});
+  try {
+    expect(separateCoreThreads()).toBe(0);
+    expect(failed).not.toHaveBeenCalled();
+  } finally {
+    failed.mockRestore();
+  }
 });

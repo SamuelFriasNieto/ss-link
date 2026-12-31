@@ -58,8 +58,10 @@ function windowsCpuSets(): CpuSets {
  *
  * Es un ajuste de todo el proceso: se llama una vez, desde el proceso del motor. Devuelve en cuántos núcleos queda
  * repartido, o 0 si no se ha cambiado nada. Nunca falla: sin esto, el juego funciona igual, pero menos estable.
+ * Solo en Windows: macOS no deja elegir y los reparte él.
  */
-export function separateCoreThreads(open: () => CpuSets = windowsCpuSets): number {
+export function separateCoreThreads(open: (() => CpuSets) | null = process.platform === 'win32' ? windowsCpuSets : null): number {
+  if (!open) return 0;
   try {
     const cpu = open();
     const ids = oneSetPerCore(cpu.list());

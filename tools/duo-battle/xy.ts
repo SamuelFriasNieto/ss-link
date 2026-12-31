@@ -139,6 +139,9 @@ const CASES: Record<string, Case> = {
   'liga-corte': { ...MALVA, leaves: 0, result: 'void' },
   escena: { trainers: [], scene: { map: 262, tile: 2, vars: [[16509, 1]] }, weaken: true, result: 'won' },
 };
+/** Cuántos Pokémon hay entre todos los rivales. */
+const mons = (foes: readonly string[]): number => foes.flatMap((team) => team.split(', ')).length;
+
 const wanted = option('casos', [...Object.keys(CASES), ...ROOM_CASES].join()).split(',');
 if (!outDir || wanted.some((c) => !CASES[c] && !ROOM_CASES.includes(c))) {
   console.error(
@@ -198,7 +201,8 @@ async function play(title: string): Promise<void> {
       for (const [i, g] of games.entries()) {
         const s = steps[i];
         const battle = JSON.stringify(s.battle);
-        if (s.battle && s.battle.foeLevels.length > g.foes.length) g.foes = s.battle.foeLevels;
+        // El juego va llenando el equipo de cada rival, y la primera lectura puede salir a medias: vale la que más Pokémon tenga.
+        if (s.battle && mons(s.battle.foeLevels) > mons(g.foes)) g.foes = s.battle.foeLevels;
         if (s.phase === 'fighting' && battle !== g.battle && s.battle) {
           if (process.env.XY_LOG) console.log(`  f${f} ${g.name} lee ${battle}`);
           g.battle = battle;

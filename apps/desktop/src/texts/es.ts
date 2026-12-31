@@ -154,6 +154,10 @@ export const es = {
         '3ds':
           'Un archivo .3ds o .cci completo y descifrado, una tarjeta gráfica con Vulkan 1.1 y un procesador con SSE4.2 (casi todos desde 2011). Solo hemos probado los cartuchos europeos en su versión 1.0.',
       } as Record<string, string>,
+      /** En un Mac, la gráfica y el procesador valen todos. */
+      macSystems: {
+        '3ds': 'Un archivo .3ds o .cci completo y descifrado. Solo hemos probado los cartuchos europeos en su versión 1.0.',
+      } as Record<string, string>,
     },
     unsupported: 'Juego no compatible',
   },
@@ -177,6 +181,8 @@ export const es = {
     undo: 'Deshacer carga',
     undoHint: 'Vuelve a donde estabas antes de la última carga',
     keys: 'F1–F4 cargan · Mayús izquierda+F1–F4 guardan',
+    /** En el teclado de un Mac, sin fn son el brillo y demás. */
+    macKeys: 'fn+F1–F4 cargan · Mayús izquierda+fn+F1–F4 guardan',
   },
   options: {
     title: 'Opciones',
@@ -279,6 +285,7 @@ export const es = {
     clear: { keyboard: (action: string) => `Quitar ${action} del teclado`, gamepad: (action: string) => `Quitar ${action} del mando` },
     clearHint: 'Dejar sin asignar',
     reserved: 'Esc cancela. Esc, F1–F4 (estados de guardado) y Mayús izquierda no se pueden asignar.',
+    macReserved: 'Esc cancela. Esc, Cmd, Bloq Mayús, F1–F4 (estados de guardado) y Mayús izquierda no se pueden asignar.',
     reset: 'Restaurar valores de fábrica',
     /** Las acciones; los botones de la consola con letra se llaman igual en todas partes. */
     actions: {
@@ -319,6 +326,8 @@ export const es = {
       AltLeft: 'Alt',
       AltRight: 'Alt Gr',
     },
+    /** Las que en el teclado de un Mac se llaman de otra manera. */
+    macKeyNames: { AltLeft: 'Opción izda.', AltRight: 'Opción dcha.' },
     numpad: (key: string) => `${key} (num.)`,
     /** Los botones del mando, por su posición en la distribución estándar. */
     buttons: [
@@ -350,6 +359,7 @@ export const es = {
     report: 'Avisar de un fallo en Discord',
     usage:
       'ss-link envía avisos anónimos para saber cuánta gente juega y qué falla. Al abrir un juego: cuál es, la versión de la app y si es el primero del día. Si algo va mal: el error y en qué parte de la app, o qué no funciona, con el juego y la versión. No llevan tu nombre, tu IP no se guarda, y no incluyen tus archivos, tu ROM ni tu partida.',
+    usageMac: 'En un Mac, ss-link no envía estadísticas ni errores. Si algo falla, solo lo sabremos si lo cuentas.',
     version: 'Versión de la app',
     unknown: 'Desconocida',
     game: 'Juego',
@@ -419,6 +429,26 @@ export const es = {
     emojis: 'Emoticonos',
     send: 'Enviar',
     tooFast: 'Vas muy rápido: espera un momento antes de enviar otro mensaje.',
+  },
+
+  /** El menú de macOS (ADR 0081), con los nombres que usa el sistema. */
+  menu: {
+    about: 'Acerca de ss-link',
+    hide: 'Ocultar ss-link',
+    hideOthers: 'Ocultar otras apps',
+    showAll: 'Mostrar todo',
+    quit: 'Salir de ss-link',
+    edit: 'Edición',
+    undo: 'Deshacer',
+    redo: 'Rehacer',
+    cut: 'Cortar',
+    copy: 'Copiar',
+    paste: 'Pegar',
+    selectAll: 'Seleccionar todo',
+    window: 'Ventana',
+    minimize: 'Minimizar',
+    fullScreen: 'Pantalla completa',
+    bringAllToFront: 'Traer todo al frente',
   },
 
   /** El proceso principal: los diálogos del sistema y lo que falla al elegir o abrir una ROM. */

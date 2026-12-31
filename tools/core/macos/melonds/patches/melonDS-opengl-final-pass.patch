@@ -1,0 +1,53 @@
+diff --git a/src/GPU3D_OpenGL.cpp b/src/GPU3D_OpenGL.cpp
+--- a/src/GPU3D_OpenGL.cpp
++++ b/src/GPU3D_OpenGL.cpp
+@@ -262,6 +262,7 @@ bool GLRenderer3D::Init()
+     glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(IndexBuffer), nullptr, GL_DYNAMIC_DRAW);
+ 
+     glGenFramebuffers(1, &MainFramebuffer);
++    glGenFramebuffers(1, &FinalPassFramebuffer);
+ 
+     // color buffers
+     glGenTextures(1, &ColorBufferTex);
+@@ -295,6 +296,7 @@ GLRenderer3D::~GLRenderer3D()
+     Texcache.Reset();
+ 
+     glDeleteFramebuffers(1, &MainFramebuffer);
++    glDeleteFramebuffers(1, &FinalPassFramebuffer);
+     glDeleteTextures(1, &ColorBufferTex);
+     glDeleteTextures(1, &DepthBufferTex);
+     glDeleteTextures(1, &AttrBufferTex);
+@@ -362,6 +364,10 @@ void GLRenderer3D::SetRenderSettings(int scale, bool betterpolygons) noexcept
+     glFramebufferTexture(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, AttrBufferTex, 0);
+     glDrawBuffers(2, fbassign);
+ 
++    glBindFramebuffer(GL_FRAMEBUFFER, FinalPassFramebuffer);
++    glFramebufferTexture(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, ColorBufferTex, 0);
++    glDrawBuffers(1, fbassign);
++
+     glBindFramebuffer(GL_FRAMEBUFFER, 0);
+ 
+     //glLineWidth(scale);
+@@ -1239,6 +1245,10 @@ void GLRenderer3D::RenderSceneChunk(int y, int h)
+ 
+     if (GPU3D.RenderDispCnt & 0x00A0) // fog/edge enabled
+     {
++        // Edges and fog are worked out from the depth and attribute buffers. Reading a texture that is also attached to
++        // the framebuffer being drawn to is undefined: Apple GPUs give what it had after the clear, without the polygons
++        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, FinalPassFramebuffer);
++
+         glColorMaski(0, GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+         glColorMaski(1, GL_FALSE, GL_FALSE, GL_FALSE, GL_FALSE);
+ 
+diff --git a/src/GPU3D_OpenGL.h b/src/GPU3D_OpenGL.h
+--- a/src/GPU3D_OpenGL.h
++++ b/src/GPU3D_OpenGL.h
+@@ -161,6 +161,7 @@ private:
+     GLuint ColorBufferTex {}, DepthBufferTex {}, AttrBufferTex {};
+ 
+     GLuint MainFramebuffer {};
++    GLuint FinalPassFramebuffer {};
+ };
+ }
+ #endif
+\ No newline at end of file

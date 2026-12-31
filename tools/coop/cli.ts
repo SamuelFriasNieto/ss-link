@@ -12,7 +12,7 @@ import { instanceArgs, lastRom, parseArgs, preparePlayer, romOf, saveFile, type 
 
 const USAGE = 'Uso: pnpm --filter @ss-link/tools coop [--rom=<rom>] [--rom-b=<rom>] [--sav-a=<sav>] [--sav-b=<sav>] [--speed=5] [--reset]';
 /** La carpeta de datos de la app de verdad. De aquí solo se lee. */
-const appData = join(process.env.APPDATA ?? join(homedir(), '.config'), 'ss-link');
+const appData = join(process.env.APPDATA ?? join(homedir(), process.platform === 'darwin' ? 'Library/Application Support' : '.config'), 'ss-link');
 
 function openApp(player: 'A' | 'B', args: string[]): { child: ChildProcess; closed: Promise<void> } {
   const child = spawn(electronPath(), [desktop, ...args], { stdio: ['ignore', 'pipe', 'pipe'] });

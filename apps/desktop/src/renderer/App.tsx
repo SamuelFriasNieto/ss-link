@@ -8,7 +8,7 @@ import { sessionName, texts } from '../texts';
 import { Audio } from './audio';
 import { ControlsTab } from './ControlsTab';
 import { emoteOf, loadControls, saveControls } from './controls';
-import { debugInfo, DEV_VERSION } from './debug-info';
+import { COMMIT, debugInfo, DEV_VERSION } from './debug-info';
 import { exposeDrive } from './drive';
 import { DebugTab } from './DebugTab';
 import { VideoTab } from './VideoTab';
@@ -28,6 +28,7 @@ import { noticeIn, useNotices } from './notices';
 import { GameTab } from './GameTab';
 import { LanguageTab } from './LanguageTab';
 import { LayoutTab } from './LayoutTab';
+import { isMac } from './platform';
 import { enterRoom } from './Room';
 import { RoomCard } from './RoomCard';
 import { RoomChat } from './room-chat';
@@ -669,7 +670,15 @@ export function App() {
                 <DebugTab
                   onReport={() => void window.sslink.openDiscord()}
                   locale={locale}
-                  info={debugInfo({ version: DEV_VERSION ?? room?.version ?? null, session, speed: settings.speed, realSpeed, padName, locale })}
+                  info={debugInfo({
+                    version: DEV_VERSION ?? room?.version ?? null,
+                    mac: isMac() ? { commit: COMMIT } : null,
+                    session,
+                    speed: settings.speed,
+                    realSpeed,
+                    padName,
+                    locale,
+                  })}
                 />
               ),
             },

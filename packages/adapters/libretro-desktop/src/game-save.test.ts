@@ -7,7 +7,7 @@ import { LibretroEmulator } from './emulator';
 import type { GameSave } from './game-save';
 import { idleRom } from './test-rom';
 
-const DLL = join(__dirname, '..', '..', '..', '..', 'cores', 'melondsds_libretro.dll');
+const DLL = join(__dirname, '..', '..', '..', '..', 'cores', MELONDS.file);
 
 test.skipIf(!existsSync(DLL))('el emulador lleva la partida por donde diga el perfil: la prepara antes de cargar y le cuenta cada fotograma', () => {
   const dir = mkdtempSync(join(tmpdir(), 'sslink-partida-'));

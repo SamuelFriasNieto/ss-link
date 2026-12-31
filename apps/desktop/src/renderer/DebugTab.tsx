@@ -3,6 +3,7 @@ import type { Locale } from '@ss-link/core';
 import { useState } from 'react';
 import { texts } from '../texts';
 import type { DebugLine } from './debug-info';
+import { isMac } from './platform';
 
 export function DebugTab({ info, locale, onReport }: { info: DebugLine[]; locale: Locale; onReport(): void }) {
   const t = texts[locale].debug;
@@ -17,7 +18,7 @@ export function DebugTab({ info, locale, onReport }: { info: DebugLine[]; locale
   };
   return (
     <>
-      <p className="muted">{t.usage}</p>
+      <p className="muted">{isMac() ? t.usageMac : t.usage}</p>
       <p className="muted">{t.hint}</p>
       <div className="actions">
         <span className="muted" role="status">

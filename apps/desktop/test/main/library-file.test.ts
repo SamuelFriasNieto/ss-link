@@ -40,15 +40,18 @@ test('la lista sobrevive al reinicio y --rom respeta una partida reservada', asy
   expect(readFileSync(save, 'utf8')).toBe('partida');
 });
 
-test('una lista dañada no se sustituye ni permite salir de saves', async ({ onTestFinished }) => {
-  const s = setup();
-  onTestFinished(s.cleanup);
-  await s.lib.migrate(s.path);
-  const bad = readFileSync(s.file, 'utf8').replace('"Juego"', '"../Juego"');
-  writeFileSync(s.file, bad);
-  await expect(s.lib.add(s.path)).rejects.toThrow();
-  expect(readFileSync(s.file, 'utf8')).toBe(bad);
-});
+test.for(process.platform === 'darwin' ? ['../Juego'] : ['../Juego', '..\\Juego', 'C:Juego'])(
+  'una lista dañada (%s) no se sustituye ni permite salir de saves',
+  async (save, { onTestFinished }) => {
+    const s = setup();
+    onTestFinished(s.cleanup);
+    await s.lib.migrate(s.path);
+    const bad = readFileSync(s.file, 'utf8').replace('"Juego"', JSON.stringify(save));
+    writeFileSync(s.file, bad);
+    await expect(s.lib.add(s.path)).rejects.toThrow();
+    expect(readFileSync(s.file, 'utf8')).toBe(bad);
+  },
+);
 
 test('la última ROM ilegible no impide abrir otra ni adopta su partida', async ({ onTestFinished }) => {
   const s = setup();
@@ -78,6 +81,37 @@ test('los estados y las copias de seguridad sin .sav también reservan su nombre
   expect((await s.lib.add(s.path, true))?.save).toBe('Juego (5)');
   expect(readFileSync(join(dir, '1.state'), 'utf8')).toBe('estado');
 });
+
+test.runIf(process.platform === 'darwin')(
+  'en macOS, una partida con otras mayúsculas es la de esta ROM: pregunta en vez de pisarla',
+  async ({ onTestFinished }) => {
+    const s = setup();
+    onTestFinished(s.cleanup);
+    mkdirSync(join(s.root, 'saves'));
+    writeFileSync(join(s.root, 'saves/JUEGO.sav'), 'partida');
+    await s.lib.migrate();
+    expect(await s.lib.add(s.path)).toBeNull();
+    const entry = await s.lib.add(s.path, true);
+    expect(entry?.save).toBe('JUEGO');
+    expect((await s.lib.add(join(s.root, 'juego.nds')))?.id).toBe(entry?.id); // y la ROM, la misma
+  },
+);
+
+test.runIf(process.platform === 'darwin')(
+  'en macOS, «:» y «\\» son letras más de un nombre: se ofrece la partida que las lleva, y una nueva las conserva',
+  async ({ onTestFinished }) => {
+    const s = setup();
+    onTestFinished(s.cleanup);
+    const [old, other] = [join(s.root, 'Pokémon: Plata.nds'), join(s.root, 'Pokémon\\Oro.nds')];
+    for (const rom of [old, other]) writeFileSync(rom, romWithCode('IPGS'));
+    mkdirSync(join(s.root, 'saves'));
+    writeFileSync(join(s.root, 'saves/Pokémon: Plata.sav'), 'partida');
+    await s.lib.migrate();
+    expect(await s.lib.add(old)).toBeNull(); // pregunta si es la suya
+    expect((await s.lib.add(old, true))?.save).toBe('Pokémon: Plata');
+    expect((await s.lib.add(other, true))?.save).toBe('Pokémon\\Oro');
+  },
+);
 
 test('actualiza etiquetas antiguas sin perder ids, y rechaza juegos desconocidos en el selector', async ({ onTestFinished }) => {
   const s = setup();

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { InputState } from '@ss-link/core';
-import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { assign, DEFAULT_CONTROLS } from '../../src/renderer/controls';
 import { Input, JOYPAD } from '../../src/renderer/input';
 import { STICK_AT_REST } from '../../src/renderer/stick';
@@ -53,6 +53,69 @@ describe('teclado', () => {
     window.dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowUp' }));
     window.dispatchEvent(new Event('blur'));
     expect(pressed(JOYPAD.UP)).toBe(0);
+  });
+});
+
+describe('la tecla Cmd de macOS', () => {
+  const key = (type: string, code: string, metaKey = false) => {
+    const e = new KeyboardEvent(type, { code, metaKey, cancelable: true });
+    window.dispatchEvent(e);
+    return e;
+  };
+  const platform = (name: string) => vi.spyOn(navigator, 'platform', 'get').mockReturnValue(name);
+  afterEach(() => vi.restoreAllMocks());
+
+  test('suelta las del juego: mientras se mantiene, macOS no avisa de las que se levantan', () => {
+    platform('MacIntel');
+    input.setPad(1 << JOYPAD.B, STICK_AT_REST);
+    key('keydown', 'ArrowRight');
+    key('keydown', 'MetaLeft', true);
+    expect(input.state.buttons).toBe(1 << JOYPAD.B); // el mando no: ese sí avisa
+    key('keyup', 'MetaLeft');
+    key('keydown', 'ArrowRight'); // no se había levantado: su repetición la vuelve a pulsar
+    expect(pressed(JOYPAD.RIGHT)).toBe(1);
+  });
+
+  test('suelta también el joystick', () => {
+    platform('MacIntel');
+    input.setStick(true);
+    key('keydown', 'KeyI');
+    key('keydown', 'MetaRight', true);
+    expect(input.state.stick).toEqual({ x: 0, y: 0 });
+  });
+
+  test('con otra tecla es un atajo del sistema: el juego ni la recibe ni se la quita (Cmd+Q cierra la app, y Q es la L)', () => {
+    platform('MacIntel');
+    expect(key('keydown', 'KeyQ', true).defaultPrevented).toBe(false);
+    expect(changes).toEqual([]);
+  });
+
+  test('en Windows es la de Inicio, y no cambia nada: el sistema avisa de todo lo que se levanta', () => {
+    platform('Win32');
+    key('keydown', 'ArrowRight');
+    key('keydown', 'MetaLeft', true);
+    expect(pressed(JOYPAD.RIGHT)).toBe(1);
+    expect(key('keydown', 'KeyQ', true).defaultPrevented).toBe(true);
+    expect(pressed(JOYPAD.L)).toBe(1);
+  });
+});
+
+describe('una lista abierta con el ratón', () => {
+  const click = (tag: string) => document.body.appendChild(document.createElement(tag)).dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+  beforeEach(() => void window.dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowRight' })));
+  afterEach(() => vi.restoreAllMocks());
+
+  test('en un Mac se queda con el teclado: se sueltan las del juego, porque de las que se levanten no llega aviso', () => {
+    vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel');
+    click('input'); // un deslizador no: se puede correr mientras se baja el volumen
+    expect(pressed(JOYPAD.RIGHT)).toBe(1);
+    click('select');
+    expect(pressed(JOYPAD.RIGHT)).toBe(0);
+  });
+
+  test('en Windows no cambia nada', () => {
+    click('select');
+    expect(pressed(JOYPAD.RIGHT)).toBe(1);
   });
 });
 

@@ -1,6 +1,7 @@
 # 0032. Núcleo melonDS DS propio que no dibuja el 2D de los fotogramas que no se ven
 
 - Fecha: 2026-12-13
+- Precisado por 0081: en macOS el núcleo se compila en cada Mac, con los mismos parches y alguno más.
 
 ## Contexto
 

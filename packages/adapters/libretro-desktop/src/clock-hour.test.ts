@@ -4,10 +4,11 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { MELONDS } from './core-profiles';
 import { LibretroEmulator } from './emulator';
 import { consoleClock, idleRom, secondsOfDay } from './test-rom';
 
-const DLL = join(__dirname, '..', '..', '..', '..', 'cores', 'melondsds_libretro.dll');
+const DLL = join(__dirname, '..', '..', '..', '..', 'cores', MELONDS.file);
 const DAY = 24 * 3600;
 
 describe.skipIf(!existsSync(DLL))('la hora de la consola con el núcleo real', () => {

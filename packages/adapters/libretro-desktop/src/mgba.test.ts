@@ -3,9 +3,10 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
+import { MGBA } from './core-profiles';
 import { LibretroCore } from './libretro';
 
-const DLL = join(__dirname, '..', '..', '..', '..', 'cores', 'mgba_libretro.dll');
+const DLL = join(__dirname, '..', '..', '..', '..', 'cores', MGBA.file);
 
 /** Una ROM de GBA que pinta de rojo el primer píxel y se queda quieta. */
 function redPixelRom(): Uint8Array {

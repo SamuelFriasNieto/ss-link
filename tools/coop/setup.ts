@@ -1,5 +1,5 @@
 // Lo que prepara tools/coop antes de abrir las dos copias de la app: opciones, partidas y argumentos de cada una.
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readlinkSync, rmSync } from 'node:fs';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { SPEEDS } from '../../apps/desktop/src/engine/protocol';
 
@@ -66,13 +66,24 @@ export interface PlayerSetup {
   reset: boolean;
 }
 
+/** Si hay una copia de la app abierta con esa carpeta de datos: Chromium deja ahí una marca mientras corre. */
+function inUse(dataDir: string): boolean {
+  if (existsSync(join(dataDir, 'lockfile'))) return true; // el de Windows, que lo borra al cerrarse la app
+  try {
+    // En macOS es un enlace a «equipo-proceso», que no existe. Si la app se cae, se queda: hay que mirar si el proceso sigue.
+    process.kill(Number(readlinkSync(join(dataDir, 'SingletonLock')).split('-').pop()), 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Deja lista la partida de un jugador. `copied`: copiada de `source`; `kept`: sigue con la de las pruebas anteriores;
  * `new`: no hay ninguna, y el juego empieza de cero.
  */
 export function preparePlayer({ dataDir, rom, source, reset }: PlayerSetup): 'copied' | 'kept' | 'new' {
-  // Chromium tiene este archivo en la carpeta de datos mientras la app está abierta, y Windows lo borra al cerrarse.
-  if (existsSync(join(dataDir, 'lockfile'))) throw new Error(`Ya hay una copia de la app abierta con ${dataDir}: ciérrala antes`);
+  if (inUse(dataDir)) throw new Error(`Ya hay una copia de la app abierta con ${dataDir}: ciérrala antes`);
   const target = saveFile(dataDir, rom);
   const exists = existsSync(target);
   if (exists && !reset) return 'kept';

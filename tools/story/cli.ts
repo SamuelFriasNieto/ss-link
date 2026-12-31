@@ -9,7 +9,7 @@ import { plugins } from '../../apps/desktop/src/plugins';
 // Sin jefes, da a uno que está al principio. El plan (como los de tools/headless) lleva el juego hasta el mapa, quieto y sin menús; sin él,
 // vale para una partida normal. Trabaja sobre la partida en memoria: nunca escribe en el .sav que se le pasa, pero dale
 // igualmente una COPIA. En X e Y (`xy.ts`), sin jefes los da todos, cada uno en su momento de la historia.
-import { JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
+import { coreFile, JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
 import {
   CapabilityRegistry,
   EMULATOR,
@@ -81,7 +81,7 @@ async function main(): Promise<void> {
   const { copies, isValid } = testing(id.match, 'savesTest').savesTest(id.match);
   const storyBoss = required(data.storyBoss);
   if (partner) requireSameProgram(data.program, (await game(resolve(from, partner))).program);
-  const emu = new LibretroEmulator(resolve(__dirname, '..', '..', 'cores', 'melondsds_libretro.dll'), { system: work, save: work }, ndsSystem.memoryMap);
+  const emu = new LibretroEmulator(resolve(__dirname, '..', '..', 'cores', coreFile('nds')), { system: work, save: work }, ndsSystem.memoryMap);
   let image: VideoFrame | null = null;
   emu.onVideo((f) => (image = { ...f, rgba: f.rgba.slice() }));
   emu.load(rom, romPath);

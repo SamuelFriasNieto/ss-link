@@ -3,9 +3,10 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
+import { MELONDS } from './core-profiles';
 
 const ROOT = join(__dirname, '..', '..', '..', '..');
-const DLL = join(ROOT, 'cores', 'melondsds_libretro.dll');
+const DLL = join(ROOT, 'cores', MELONDS.file);
 const ELECTRON: string = require('electron') as unknown as string; // en Node, el paquete exporta la ruta del ejecutable
 
 // Electron prohíbe las vistas directas sobre memoria nativa (koffi.view); en Node sí funcionan.
@@ -93,6 +94,33 @@ test.skipIf(!existsSync(DLL))(
   40000,
 );
 
+// En macOS un hilo puede escribir código o ejecutarlo, no las dos cosas, y V8 y melonDS lo cambian en el mismo hilo (ADR
+// 0081). Si el núcleo se va sin devolverlo, la siguiente función que V8 tenga compilada tumba el proceso.
+test.skipIf(process.platform !== 'darwin' || !existsSync(DLL))(
+  'después de cada llamada al núcleo, lo que V8 ha compilado se sigue pudiendo ejecutar',
+  () => {
+    const out = runInElectron(
+      (TMP) => `
+    const { LibretroEmulator } = require(${JSON.stringify(join(__dirname, 'emulator.ts'))});
+    const { idleRom } = require(${JSON.stringify(join(__dirname, 'test-rom.ts'))});
+    let sum = 0;
+    const compiled = () => { for (let i = 0; i < 20000; i++) sum = (sum * 31 + i) | 0; };
+    for (let i = 0; i < 500; i++) compiled();
+    const then = (step, value) => { compiled(); process.stdout.write(' ' + step); return value; };
+    const emu = then('crear', new LibretroEmulator(${JSON.stringify(DLL)}, { system: ${JSON.stringify(TMP)}, save: ${JSON.stringify(TMP)} }, [{ name: 'main', base: 0x02000000, size: 0x400000 }]));
+    then('cargar', emu.load(idleRom(), 'quieta.nds'));
+    for (let i = 0; i < 60; i++) { emu.runFrame(); compiled(); }
+    const state = then('guardar', emu.saveState());
+    then('volver', emu.loadState(state));
+    then('fotograma', emu.runFrame());
+    then('descargar', emu.unload());
+  `,
+    );
+    expect(out).toContain('crear cargar guardar volver fotograma descargar');
+  },
+  40000,
+);
+
 // Con OpenGL (ADR 0070) el núcleo y la app se llaman el uno al otro de formas que en Electron tumbaban el proceso a ratos.
 test.skipIf(!existsSync(DLL))(
   'a más resolución que la consola funciona dentro de Electron',
@@ -110,7 +138,7 @@ test.skipIf(!existsSync(DLL))(
     emu.unload();
   `,
     );
-    // Sin OpenGL 4.3, a la de la consola: tampoco puede caerse.
+    // Sin el OpenGL que hace falta, a la de la consola: tampoco puede caerse.
     expect(out).toMatch(/resolucion=2 imagen=512x768|resolucion=1 imagen=256x384/);
   },
   40000,

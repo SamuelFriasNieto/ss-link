@@ -1,6 +1,7 @@
 # 0073. Núcleo de 3DS: Azahar con parches, y Vulkan dentro del núcleo
 
 - Fecha: 2026-12-26
+- Precisado por 0081: en macOS, que no trae Vulkan, el núcleo usa MoltenVK.
 
 ## Contexto
 

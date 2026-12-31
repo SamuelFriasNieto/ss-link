@@ -1,0 +1,90 @@
+diff --git a/src/gba/cart/gpio.c b/src/gba/cart/gpio.c
+index f714cf8..278b2bd 100644
+--- a/src/gba/cart/gpio.c
++++ b/src/gba/cart/gpio.c
+@@ -11,6 +11,7 @@
+ #include <mgba-util/formatting.h>
+ #include <mgba-util/hash.h>
+ #include <mgba-util/memory.h>
++#include "../../platform/libretro/sslink_zone.h" // ss-link
+ 
+ mLOG_DEFINE_CATEGORY(GBA_HW, "GBA Pak Hardware", "gba.hardware");
+ 
+@@ -312,7 +313,7 @@ void _rtcUpdateClock(struct GBACartridgeHardware* hw) {
+ 	t -= hw->rtc.offset;
+ 
+ 	struct tm date;
+-	localtime_r(&t, &date);
++	sslink_localtime_r(&t, &date);
+ 	hw->rtc.time[0] = _rtcBCD(date.tm_year - 100);
+ 	hw->rtc.time[1] = _rtcBCD(date.tm_mon + 1);
+ 	hw->rtc.time[2] = _rtcBCD(date.tm_mday);
+diff --git a/src/gba/savedata.c b/src/gba/savedata.c
+index fdafa5b..7dcb6f2 100644
+--- a/src/gba/savedata.c
++++ b/src/gba/savedata.c
+@@ -19,6 +19,7 @@
+ 
+ #include <errno.h>
+ #include <fcntl.h>
++#include "../platform/libretro/sslink_zone.h" // ss-link
+ 
+ // Some testing was done here...
+ // Erase cycles can vary greatly.
+@@ -676,7 +677,7 @@ void GBASavedataRTCRead(struct GBASavedata* savedata) {
+ 	date.tm_min = _unBCD(savedata->p->memory.hw.rtc.time[5]);
+ 	date.tm_sec = _unBCD(savedata->p->memory.hw.rtc.time[6]);
+ 	date.tm_isdst = -1;
+-	rtcTime = mktime(&date);
++	rtcTime = sslink_mktime(&date);
+ #else
+ 	struct SceDateTime date;
+ 	date.year = _unBCD(savedata->p->memory.hw.rtc.time[0]) + 2000;
+diff --git a/src/platform/libretro/sslink_zone.c b/src/platform/libretro/sslink_zone.c
+new file mode 100644
+index 0000000..1d7de61
+--- /dev/null
++++ b/src/platform/libretro/sslink_zone.c
+@@ -0,0 +1,25 @@
++#include "sslink_zone.h"
++
++#include <stdbool.h>
++#include <stdint.h>
++
++static bool fixed;
++static int64_t west;
++
++/* With `is_fixed`, local time is UTC minus `seconds_west`, without daylight saving; otherwise, the computer's again. */
++__attribute__((visibility("default"))) void sslink_set_zone(bool is_fixed, int64_t seconds_west) {
++	fixed = is_fixed;
++	west = seconds_west;
++}
++
++struct tm* sslink_localtime_r(const time_t* t, struct tm* date) {
++	if (!fixed) {
++		return localtime_r(t, date);
++	}
++	time_t shifted = *t - west;
++	return gmtime_r(&shifted, date);
++}
++
++time_t sslink_mktime(struct tm* date) {
++	return fixed ? timegm(date) + west : mktime(date);
++}
+diff --git a/src/platform/libretro/sslink_zone.h b/src/platform/libretro/sslink_zone.h
+new file mode 100644
+index 0000000..d24ae13
+--- /dev/null
++++ b/src/platform/libretro/sslink_zone.h
+@@ -0,0 +1,11 @@
++/* ss-link, macOS only: the time zone the core reads the clock with. On Windows ss-link changes the one in msvcrt.dll,
++ * which nobody else in the process uses; here the C library is shared by the whole process, so the core keeps its own. */
++#ifndef SSLINK_ZONE_H
++#define SSLINK_ZONE_H
++
++#include <time.h>
++
++struct tm* sslink_localtime_r(const time_t* t, struct tm* date);
++time_t sslink_mktime(struct tm* date);
++
++#endif

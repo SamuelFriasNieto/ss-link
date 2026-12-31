@@ -1,6 +1,7 @@
 # 0080. Núcleo de GBA: mGBA, compilado por nosotros
 
 - Fecha: 2026-12-29
+- Precisado por 0081: en macOS el núcleo se compila en cada Mac, con las herramientas de Xcode, el mismo parche y otro para la hora.
 
 ## Contexto
 

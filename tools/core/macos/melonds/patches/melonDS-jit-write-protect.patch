@@ -1,0 +1,51 @@
+diff --git a/src/ARMJIT.cpp b/src/ARMJIT.cpp
+index 4c46eea..6305f02 100644
+--- a/src/ARMJIT.cpp
++++ b/src/ARMJIT.cpp
+@@ -230,16 +230,20 @@ void SlowBlockTransfer7(u32 addr, u64* data, u32 num)
+ INSTANTIATE_SLOWMEM(0)
+ INSTANTIATE_SLOWMEM(1)
+ 
++// ss-link: whoever unlocks the JIT memory locks it again before returning. On Apple Silicon the switch belongs to the
++// thread and covers every JIT of the process: left open, the next JavaScript that V8 has compiled crashes.
+ ARMJIT::~ARMJIT() noexcept
+ {
+     JitEnableWrite();
+     ResetBlockCache();
++    JitEnableExecute();
+ }
+ 
+ void ARMJIT::Reset() noexcept
+ {
+     JitEnableWrite();
+     ResetBlockCache();
++    JitEnableExecute();
+ 
+     Memory.Reset();
+ }
+@@ -501,7 +505,11 @@ void ARMJIT::SetJITArgs(JITArgs args) noexcept
+         || LiteralOptimizations != args.LiteralOptimizations
+         || BranchOptimizations != args.BranchOptimizations
+         || FastMemory != args.FastMemory)
++    {
++        JitEnableWrite();
+         ResetBlockCache();
++        JitEnableExecute();
++    }
+ 
+     MaxBlockSize = args.MaxBlockSize;
+     LiteralOptimizations = args.LiteralOptimizations;
+diff --git a/src/ARMJIT_A64/ARMJIT_Compiler.cpp b/src/ARMJIT_A64/ARMJIT_Compiler.cpp
+index ca0ea12..057d280 100644
+--- a/src/ARMJIT_A64/ARMJIT_Compiler.cpp
++++ b/src/ARMJIT_A64/ARMJIT_Compiler.cpp
+@@ -448,6 +448,9 @@ Compiler::Compiler(melonDS::NDS& nds) : Arm64Gen::ARM64XEmitter(), NDS(nds)
+     JitMemMainSize -= JitMemSecondarySize;
+ 
+     SetCodeBase((u8*)GetRWPtr(), (u8*)GetRXPtr());
++#ifndef __SWITCH__
++    nds.JIT.JitEnableExecute(); // ss-link: see ARMJIT::~ARMJIT
++#endif
+ }
+ 
+ Compiler::~Compiler()

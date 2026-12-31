@@ -1,5 +1,5 @@
 // Proceso principal: ventana aislada (sin Node), un proceso de motor por ROM y el canal entre ambos (ADR 0005).
-import { app, autoUpdater, BrowserWindow, dialog, ipcMain, nativeImage, MessageChannelMain, screen, shell, utilityProcess } from 'electron';
+import { app, autoUpdater, BrowserWindow, dialog, ipcMain, Menu, nativeImage, MessageChannelMain, screen, shell, utilityProcess } from 'electron';
 import { execFile } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, extname, join, resolve } from 'node:path';
@@ -13,6 +13,7 @@ import { Closing } from './closing';
 import { Language } from './language';
 import { devOptions, half, pressMs } from './dev-options';
 import { DISCORD_URL } from './links';
+import { macMenu } from './menu';
 import { crash, isFailure, toFailure, watchConsole, type Problem } from '../failure';
 import { plugins, romExtensions } from '../plugins';
 import { desktopLibrary } from './library-file';
@@ -36,6 +37,8 @@ declare const __PRODUCT__: Product | null;
 declare const __POSTHOG_KEY__: string | null;
 const product = __PRODUCT__;
 const release = product !== null;
+/** Lo que instaló Squirrel, solo en Windows: en macOS la app no se actualiza sola, porque para eso tendría que ir firmada (ADR 0081). */
+const squirrel = process.platform === 'win32' ? product : null;
 
 /**
  * Opciones de desarrollo: `--rom=<ruta>` carga una ROM al abrir; `--screenshot=<png>` captura la ventana (y su texto, en `<png>.txt`) tras `--after=<ms>` y sale;
@@ -147,7 +150,21 @@ function run(): void {
   const t = () => texts[language.locale];
   // Síncrono: la ventana lo pide una vez, antes de pintar nada.
   ipcMain.on('language', (e) => void (e.returnValue = language.state));
-  ipcMain.handle('set-language', (_, choice: unknown) => language.choose(choice));
+  const showMenu = () => {
+    if (process.platform !== 'darwin') return;
+    const menu = Menu.buildFromTemplate(macMenu(t().menu));
+    menu.on('menu-will-show', () => {
+      // Para soltar las teclas (preload.ts). Con el menú abierto, la app sigue viva un poco más que la ventana.
+      if (!win.isDestroyed()) win.webContents.send('menu-open');
+    });
+    Menu.setApplicationMenu(menu);
+  };
+  showMenu();
+  ipcMain.handle('set-language', (_, choice: unknown) => {
+    const state = language.choose(choice);
+    showMenu(); // también cambia de idioma
+    return state;
+  });
 
   ipcMain.on('failure', (_, f: unknown) => isFailure(f) && reports.failure('window', f));
   win.webContents.on('render-process-gone', (_, { reason, exitCode }) => {
@@ -271,8 +288,8 @@ function run(): void {
     });
   });
 
-  if (product) {
-    const updates = new Updates(autoUpdater, { ...product, onReady: (version) => win.webContents.send('update-ready', version) });
+  if (squirrel) {
+    const updates = new Updates(autoUpdater, { ...squirrel, onReady: (version) => win.webContents.send('update-ready', version) });
     ipcMain.handle('update-news', () => {
       const url = updates.newsUrl();
       if (url) void shell.openExternal(url);
@@ -343,7 +360,7 @@ async function confirmRestart(win: BrowserWindow, t: Texts): Promise<boolean> {
 app.on('window-all-closed', () => app.quit());
 
 // Squirrel da este identificador a los accesos directos: con el mismo, la ventana se agrupa con su icono en la barra de tareas.
-if (product) app.setAppUserModelId(`com.squirrel.${product.id}.${product.name}`);
+if (squirrel) app.setAppUserModelId(`com.squirrel.${squirrel.id}.${squirrel.name}`);
 
 const runFile = promisify(execFile);
 void startApp({

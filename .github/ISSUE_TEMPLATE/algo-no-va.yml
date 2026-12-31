@@ -27,5 +27,5 @@ body:
   - type: input
     id: windows
     attributes:
-      label: Your Windows version
-      placeholder: Windows 11
+      label: Your system
+      placeholder: Windows 11, or macOS 15 on Apple Silicon

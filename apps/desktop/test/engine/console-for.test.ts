@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { coreFile } from '@ss-link/adapter-libretro-desktop';
 import { ndsSystem } from '@ss-link/system-nds';
 import { consoleFor } from '../../src/engine/console-for';
 
@@ -13,9 +14,9 @@ test('cada ROM, con el núcleo de su consola', () => {
 });
 
 test('si falta el núcleo de esa consola, se dice cuál', () => {
-  const exists = (path: string) => norm(path) === 'C:/cores/melondsds_libretro.dll';
+  const exists = (path: string) => norm(path) === `C:/cores/${coreFile('nds')}`; // en macOS, un .dylib (ADR 0081)
   expect(() => consoleFor('juego.nds', plugins, 'C:/cores', { release: false, locale: 'es', exists })).not.toThrow();
-  expect(() => consoleFor('juego.3ds', plugins, 'C:/cores', { release: false, locale: 'es', exists })).toThrow(/azahar_libretro\.dll.*fetch-core/);
+  expect(() => consoleFor('juego.3ds', plugins, 'C:/cores', { release: false, locale: 'es', exists })).toThrow(/azahar_libretro\.(?:dll|dylib).*fetch-core/);
 });
 
 test('un archivo que no es de ninguna consola', () => {

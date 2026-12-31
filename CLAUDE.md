@@ -34,7 +34,7 @@ apps/<app>           → todo                 raíz de composición (apps/deskto
 
 ```bash
 pnpm install          # dependencias (instala también los ganchos pre-commit y pre-push de git)
-pnpm fetch-core       # descarga los núcleos (melonDS DS, Azahar y mGBA) a cores/
+pnpm fetch-core       # descarga los núcleos (melonDS DS, Azahar y mGBA) a cores/; en un Mac los compila (ADR 0081)
 pnpm format           # formatea todo con oxfmt; el commit ya formatea lo que lleva
 pnpm format:check     # solo comprueba el formato
 pnpm lint             # oxlint + reglas de capas

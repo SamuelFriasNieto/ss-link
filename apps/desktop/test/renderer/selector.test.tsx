@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, expect, test, vi } from 'vitest';
+import { afterEach, expect, onTestFinished, test, vi } from 'vitest';
 import { saveLastGame } from '../../src/renderer/last-game';
 import { Selector } from '../../src/renderer/Selector';
 import type { LibraryApi, RomRow } from '../../src/preload/preload';
@@ -84,6 +84,15 @@ test('antes de elegir una ROM de 3DS se dice qué hace falta', async () => {
   expect(api.preview).not.toHaveBeenCalled();
   await click('Elegir ROM');
   await waitFor(() => expect(api.preview).toHaveBeenCalled());
+});
+test('en un Mac no se piden ni gráfica ni procesador, que allí no hay que mirarlos', async () => {
+  const platform = vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel');
+  onTestFinished(() => platform.mockRestore());
+  show([row], [...GAMES, y]);
+  await screen.findByRole('heading', { name: 'SoulSilver' });
+  fireEvent.click(screen.getByRole('button', { name: /^Y/ }));
+  expect(await screen.findByText(/\.3ds o \.cci.*descifrado/)).toBeTruthy();
+  expect(screen.queryByText(/Vulkan|SSE4/)).toBeNull();
 });
 test('y también si la versión no está verificada; en una de DS, no', async () => {
   show([{ ...row, id: 'y', game: 'y', path: '/b/Y.3ds', name: 'Y.3ds', code: 'EK2A', verified: false }], [...GAMES, y]);

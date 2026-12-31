@@ -1,0 +1,44 @@
+diff --git a/src/GPU3D_OpenGL.cpp b/src/GPU3D_OpenGL.cpp
+--- a/src/GPU3D_OpenGL.cpp
++++ b/src/GPU3D_OpenGL.cpp
+@@ -856,6 +856,7 @@ int GLRenderer3D::RenderPolygonEdgeBatch(int i) const
+     for (int iend = i; iend < NumFinalPolys; iend++)
+     {
+         const RendererPolygon* cur_rp = &PolygonList[iend];
++        if (cur_rp->PrimType != rp->PrimType) break;
+         if (cur_rp->RenderKey != renderkey) break;
+         if (cur_rp->TexID != texid) break;
+         if (cur_rp->TexRepeat != texrepeat) break;
+@@ -937,6 +938,32 @@ void GLRenderer3D::RenderSceneChunk(int y, int h)
+         i += RenderPolygonBatch(i);
+     }
+ 
++    // At a higher resolution, neighbouring polygons that do not share all their vertices leave thin gaps
++    // between them, and the background shows through. Draw the edges as well, but only over the background
++    if (ScaleFactor > 1)
++    {
++        for (int i = 0; i < NumFinalPolys; )
++        {
++            RendererPolygon* rp = &PolygonList[i];
++
++            if (rp->PolyData->IsShadowMask) { i++; continue; }
++            if (rp->PolyData->Translucent) { i++; continue; }
++            if (rp->PrimType == GL_LINES) { i++; continue; }
++
++            if (rp->PolyData->Attr & (1<<14))
++                glDepthFunc(GL_LEQUAL);
++            else
++                glDepthFunc(GL_LESS);
++
++            // so far, only the background has bit7
++            glStencilFunc(GL_NOTEQUAL, (rp->PolyData->Attr >> 24) & 0x3F, 0x80);
++            glStencilOp(GL_KEEP, GL_KEEP, GL_REPLACE);
++            glStencilMask(0xFF);
++
++            i += RenderPolygonEdgeBatch(i);
++        }
++    }
++
+     // if edge marking is enabled, mark all opaque edges
+     // TODO BETTER EDGE MARKING!!! THIS SUCKS
+     /*if (RenderDispCnt & (1<<5))

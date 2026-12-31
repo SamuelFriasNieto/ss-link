@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { texts } from '../texts';
 import { actionName, buttonLabel, keyLabel } from './control-names';
 import { APP_SHORTCUTS, assign, DEFAULT_CONTROLS, CONSOLE_BUTTONS, RESERVED_KEYS, STICK_DIRECTIONS, type Action, type Controls, type Device } from './controls';
+import { isMac } from './platform';
 
 export interface ControlsTabProps {
   controls: Controls;
@@ -62,9 +63,10 @@ export function ControlsTab(p: ControlsTabProps) {
         capture(null);
         return;
       }
-      if (c?.device !== 'keyboard') return;
+      if (c?.device !== 'keyboard' || (e.metaKey && isMac())) return; // Cmd es del sistema (ver input.ts)
       e.preventDefault(); // la tecla es para asignar: ni mueve el foco ni pulsa botones
-      if (e.repeat || RESERVED_KEYS.includes(e.code)) return;
+      // Un Mac no avisa de cuándo se suelta Bloq Mayús, solo de cuándo se enciende y se apaga: el botón se quedaría pulsado.
+      if (e.repeat || RESERVED_KEYS.includes(e.code) || (e.code === 'CapsLock' && isMac())) return;
       swallowUp.current = e.code;
       set('keyboard', c.action, e.code);
     };
@@ -151,7 +153,7 @@ export function ControlsTab(p: ControlsTabProps) {
           {APP_SHORTCUTS.filter(useful).map(row)}
         </tbody>
       </table>
-      <p className="muted">{t.reserved}</p>
+      <p className="muted">{isMac() ? t.macReserved : t.reserved}</p>
       <div className="actions">
         <button
           type="button"

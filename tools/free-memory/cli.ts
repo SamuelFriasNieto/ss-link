@@ -5,7 +5,7 @@
 // El combate es contra el primer entrenador de los datos de prueba; el cambio de mapa, el de llegar hasta él. Usa siempre una
 // copia de la partida.
 // Con una ROM de 3DS, la partida es su archivo `main` y se prueba todo seguido (`n3ds.ts`).
-import { JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
+import { coreFile, JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
 import { identifyRom, type VideoFrame, romBytes } from '@ss-link/core';
 import { n3dsSystem } from '@ss-link/system-3ds';
 import { ndsSystem } from '@ss-link/system-nds';
@@ -53,7 +53,7 @@ async function run(name: Case, rom: Uint8Array): Promise<void> {
   const [program, data] = [mapProgram(id.match), testData(id.match)];
   console.log(`\n== ${name} · ${id.match.label}`);
   const work = mkdtempSync(join(tmpdir(), 'sslink-libre-'));
-  const emu = new LibretroEmulator(resolve(__dirname, '..', '..', 'cores', 'melondsds_libretro.dll'), { system: work, save: work }, ndsSystem.memoryMap);
+  const emu = new LibretroEmulator(resolve(__dirname, '..', '..', 'cores', coreFile('nds')), { system: work, save: work }, ndsSystem.memoryMap);
   try {
     let image: VideoFrame | null = null;
     emu.onVideo((f) => (image = { ...f, rgba: f.rgba.slice() }));

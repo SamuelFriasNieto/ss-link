@@ -1,7 +1,7 @@
 import type { MemoryRegion } from '@ss-link/core';
 import { azaharMemory } from './azahar-memory';
 import { AzaharSave } from './azahar-save';
-import { AzaharClock, type ConsoleClock, CoreClock, msvcrtZone, SYNCED_CLOCK } from './core-clock';
+import { AzaharClock, type ConsoleClock, CoreClock, msvcrtZone, SYNCED_CLOCK, zoneOfItsOwn } from './core-clock';
 import { BlockMemory, type GameMemory, MappedMemory } from './game-memory';
 import { CartridgeSave, type GameSave } from './game-save';
 import type { LibretroCore } from './libretro';
@@ -23,21 +23,32 @@ export interface CoreProfile {
   save(core: LibretroCore, saveDir: string): GameSave;
 }
 
+/** Lo que cambia en macOS, en ADR 0081. */
+const MAC = process.platform === 'darwin';
+
+const library = (core: string) => `${core}_libretro.${MAC ? 'dylib' : 'dll'}`;
+
+/** La zona horaria que leen melonDS y mGBA. */
+const zoneOf = (core: LibretroCore) => (MAC ? zoneOfItsOwn(core.func('void sslink_set_zone(bool fixed, int64_t seconds_west)')) : msvcrtZone());
+
+/** Cómo dibuja melonDS a más resolución: `compute` es el mejor, pero pide un OpenGL que macOS no tiene. */
+const RENDER_MODE = MAC ? 'opengl' : 'compute';
+
 export const MELONDS: CoreProfile = {
-  file: 'melondsds_libretro.dll',
+  file: library('melondsds'),
   options: (resolution) => ({
     ...SYNCED_CLOCK,
-    ...(resolution === 1 ? {} : { melonds_render_mode: 'compute', melonds_opengl_resolution: String(resolution) }),
+    ...(resolution === 1 ? {} : { melonds_render_mode: RENDER_MODE, melonds_opengl_resolution: String(resolution) }),
   }),
   upscaling: 'our-gl',
-  clock: () => new CoreClock(msvcrtZone()),
+  clock: (core) => new CoreClock(zoneOf(core)),
   memory: (core, region) => new BlockMemory(core, region),
   save: (core) => new CartridgeSave(core),
 };
 
 /** Abre Vulkan por su cuenta, sin ventana (ADR 0073). */
 export const AZAHAR: CoreProfile = {
-  file: 'azahar_libretro.dll',
+  file: library('azahar'),
   options: (resolution) => ({ citra_graphics_api: 'Vulkan', citra_resolution_factor: String(resolution) }),
   upscaling: 'own',
   clock: (core) => new AzaharClock(core.func('bool sslink_set_clock(uint64_t milliseconds)')),
@@ -45,12 +56,12 @@ export const AZAHAR: CoreProfile = {
   save: (_core, saveDir) => new AzaharSave(saveDir),
 };
 
-/** Lee la hora como melonDS, de `msvcrt.dll` (ADR 0080). No dibuja a más resolución que la consola. */
+/** Lee la hora como melonDS (ADR 0080). No dibuja a más resolución que la consola. */
 export const MGBA: CoreProfile = {
-  file: 'mgba_libretro.dll',
+  file: library('mgba'),
   options: () => ({}),
   upscaling: 'none',
-  clock: () => new CoreClock(msvcrtZone()),
+  clock: (core) => new CoreClock(zoneOf(core)),
   memory: (core, region) => new MappedMemory(core, mgbaMemory(core), region),
   save: (core) => new MgbaSave(core),
 };

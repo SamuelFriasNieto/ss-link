@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import { DebugTab } from '../../src/renderer/DebugTab';
 import { debugInfo } from '../../src/renderer/debug-info';
 import { sessionOf } from './fake-engine';
@@ -32,6 +32,11 @@ describe('debugInfo', () => {
 
   test('mientras no se sabe la versión, lo dice', () => {
     expect(debugInfo({ ...nothing, version: null })).toContainEqual(['Versión de la app', 'Desconocida']);
+  });
+
+  test('en un Mac dice también que lo es, y de qué commit sale: allí la app la compila cada uno (ADR 0081)', () => {
+    expect(debugInfo({ ...nothing, mac: { commit: 'e83ea53c' } })).toContainEqual(['Versión de la app', '0.3.0 · macOS · e83ea53c']);
+    expect(debugInfo({ ...nothing, mac: { commit: null } })).toContainEqual(['Versión de la app', '0.3.0 · macOS']);
   });
 
   test('con juego: qué es, cómo se ha reconocido, a cuánto va y qué funciona', () => {
@@ -103,6 +108,17 @@ test.each([
 ] as const)('cuenta qué envía la app (%s)', (locale, text) => {
   render(<DebugTab onReport={() => {}} locale={locale} info={[]} />);
   expect(screen.getByText(text)).toBeTruthy();
+});
+
+test.each([
+  ['es', /^En un Mac, ss-link no envía estadísticas ni errores\./, /avisos anónimos/],
+  ['en', /^On a Mac, ss-link doesn't send any statistics or errors\./, /anonymous notices/],
+] as const)('en un Mac no envía nada, y lo dice (%s)', (locale, text, elsewhere) => {
+  const platform = vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel');
+  onTestFinished(() => platform.mockRestore());
+  render(<DebugTab onReport={() => {}} locale={locale} info={[]} />);
+  expect(screen.getByText(text)).toBeTruthy();
+  expect(screen.queryByText(elsewhere)).toBeNull();
 });
 
 test.each([

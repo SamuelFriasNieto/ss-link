@@ -31,15 +31,15 @@ export const CAPTURED_AT = 0x02100000;
 const [STR, LDR, STRH, LDRH, STRB] = [0xe5800000, 0xe5900000, 0xe1c000b0, 0xe1d000b0, 0xe5c00000];
 
 /** Un ensamblador mínimo de ARM para el programa del ARM9 de `idleRom`: `ldr` de constantes, cargas y guardados, saltos. */
-function arm9Rom(
-  write: (a: {
-    ldr: (rd: number, value: number) => void;
-    op: (base: number, rd: number, rn: number) => void;
-    here: () => number;
-    raw: (word: number) => void;
-    branch: (to: number, cond?: number) => void;
-  }) => void,
-): Uint8Array {
+interface Arm9 {
+  ldr: (rd: number, value: number) => void;
+  op: (base: number, rd: number, rn: number) => void;
+  here: () => number;
+  raw: (word: number) => void;
+  branch: (to: number, cond?: number) => void;
+}
+
+function arm9Rom(write: (a: Arm9) => void): Uint8Array {
   const rom = idleRom();
   const view = new DataView(rom.buffer);
   const code: number[] = [];
@@ -61,8 +61,9 @@ function arm9Rom(
     const literalAt = (code.length + slot) * 4;
     code[at] = (code[at] | (literalAt - (at * 4 + 8))) >>> 0;
   }
-  if ((code.length + pool.length) * 4 > 0x200) throw new Error('El programa no cabe en la ROM de prueba');
-  [...code, ...pool].forEach((word, i) => view.setUint32(0x200 + i * 4, word >>> 0, true));
+  const program = [...code, ...pool];
+  program.forEach((word, i) => view.setUint32(0x200 + i * 4, word >>> 0, true));
+  view.setUint32(0x2c, Math.max(0x200, program.length * 4), true); // lo que ocupa, en la cabecera
   return rom;
 }
 
@@ -108,16 +109,15 @@ export function backdropRom({ capture }: { capture: boolean }): Uint8Array {
   });
 }
 
-/** Cuadrados que tapan la pantalla en cada fotograma de `polygonsRom`: los justos para que dibujarlos lleve un rato. */
-export const POLYGONS = 200;
+type Draw3d = Arm9 & { store: (address: number, value: number) => void };
 
 /**
- * Una ROM que pinta con el 3D la pantalla A entera, en cada fotograma, con `POLYGONS` cuadrados del color de
- * `CAPTURE_COLOR_AT`, sobre fondo negro. melonDS dibuja el 3D en otro hilo y el 2D recoge cada línea cuando la compone:
- * dice si un núcleo sigue esperando a ese hilo después de fotogramas sin dibujar (ADR 0032).
+ * Una ROM que dibuja con el 3D en la pantalla A, sobre fondo negro. `draw` escribe lo que manda en cada fotograma, y
+ * `setup`, lo que manda una vez, al empezar.
  */
-export function polygonsRom(polygons = POLYGONS): Uint8Array {
-  return arm9Rom(({ ldr, op, here, raw, branch }) => {
+function scene3dRom(draw: (a: Draw3d) => void, setup: (a: Draw3d) => void = () => {}): Uint8Array {
+  return arm9Rom((arm9) => {
+    const { ldr, op, here, branch } = arm9;
     const store = (address: number, value: number) => {
       ldr(0, address);
       ldr(1, value);
@@ -134,7 +134,24 @@ export function polygonsRom(polygons = POLYGONS): Uint8Array {
     store(0x04000454, 0); //          proyección: identidad
     store(0x04000440, 2);
     store(0x04000454, 0); //          posición y vector: identidad
+    setup({ ...arm9, store });
     const frame = here();
+    draw({ ...arm9, store });
+    store(0x04000540, 0); //                                SWAP_BUFFERS: se dibuja en el fotograma siguiente
+    branch(frame);
+  });
+}
+
+/** Cuadrados que tapan la pantalla en cada fotograma de `polygonsRom`: los justos para que dibujarlos lleve un rato. */
+export const POLYGONS = 200;
+
+/**
+ * Una ROM que pinta con el 3D la pantalla A entera, en cada fotograma, con `POLYGONS` cuadrados del color de
+ * `CAPTURE_COLOR_AT`, sobre fondo negro. melonDS dibuja el 3D en otro hilo y el 2D recoge cada línea cuando la compone:
+ * dice si un núcleo sigue esperando a ese hilo después de fotogramas sin dibujar (ADR 0032).
+ */
+export function polygonsRom(polygons = POLYGONS): Uint8Array {
+  return scene3dRom(({ ldr, op, here, raw, branch, store }) => {
     ldr(3, polygons);
     const polygon = here();
     store(0x040004a4, 0x001f00c0); //                       POLYGON_ATTR: opaco, las dos caras
@@ -150,9 +167,94 @@ export function polygonsRom(polygons = POLYGONS): Uint8Array {
     store(0x04000504, 0); //                                END_VTXS
     raw(0xe2533001); //                                     subs r3, r3, #1
     branch(polygon, 0x1); //                                bne
-    store(0x04000540, 0); //                                SWAP_BUFFERS: se dibuja en el fotograma siguiente
-    branch(frame);
   });
+}
+
+/**
+ * Una ROM que tapa la pantalla A con cuadrados rojos. En dos sitios, uno de ellos comparte un lado casi vertical con otros
+ * dos, puestos uno encima del otro, y no tiene un vértice donde se juntan: a más resolución ese vértice se redondea, y puede
+ * quedar una rendija de menos de un píxel (ADR 0081). Por la de la izquierda se vería el fondo, que es negro; por la de la
+ * derecha, un cuadrado azul que hay detrás.
+ */
+export function seamRom(): Uint8Array {
+  const [TOP, BOTTOM] = [0x1000, -0x1000];
+  /** Los tres cuadrados de una mitad de la pantalla. El lado común baja de `at` a `at + 2 * lean`, en 1/32 de píxel. */
+  const half = (left: number, at: number, right: number, lean: number) => [
+    [left, TOP],
+    [at, TOP],
+    [at + lean, 0],
+    [left, 0],
+    [left, 0],
+    [at + lean, 0],
+    [at + 2 * lean, BOTTOM],
+    [left, BOTTOM],
+    [at, TOP],
+    [right, TOP],
+    [right, BOTTOM],
+    [at + 2 * lean, BOTTOM],
+  ];
+  return scene3dRom(({ store }) => {
+    const squares = (color: number, z: number, corners: number[][]) => {
+      store(0x04000480, color); //                          COLOR
+      for (const [x, y] of corners) {
+        store(0x0400048c, (((y & 0xffff) << 16) | (x & 0xffff)) >>> 0); // VTX_16: x e y…
+        store(0x0400048c, z); //                            …y z
+      }
+    };
+    store(0x040004a4, 0x001f00c0); //                       POLYGON_ATTR: opaco, las dos caras
+    store(0x04000500, 1); //                                BEGIN_VTXS: cuadrados
+    squares(0x7c00, 0x800, [
+      [0, TOP],
+      [0x1000, TOP],
+      [0x1000, BOTTOM],
+      [0, BOTTOM],
+    ]);
+    squares(0x001f, 0, half(-0x1000, -0x800, 0, 9)); //     el vértice, entre dos dieciseisavos de píxel: lo más fino que guarda melonDS
+    squares(0x001f, 0, half(0, 0x800, 0x1000, 8));
+    store(0x04000504, 0); //                                END_VTXS
+  });
+}
+
+/**
+ * Una ROM con los dos efectos que la DS añade cuando ya ha pintado la escena: la niebla y el contorno de los objetos. Son
+ * dos cuadrados blancos sobre fondo negro. El de la izquierda no lleva niebla, y su contorno es verde. El de la derecha la
+ * lleva entera, roja, y tiene el mismo número de polígono que el fondo (63, el más alto): la DS no lo separa de él con un
+ * contorno, que sería azul.
+ */
+export function effectsRom(): Uint8Array {
+  const [LEFT, RIGHT, TOP, BOTTOM] = [-0xc00, 0xc00, 0x800, -0x800];
+  return scene3dRom(
+    ({ ldr, op, store }) => {
+      const square = (attributes: number, from: number, to: number) => {
+        store(0x040004a4, 0x001f00c0 | attributes); //      POLYGON_ATTR: opaco, las dos caras, y su niebla y su número
+        store(0x04000500, 1); //                            BEGIN_VTXS: cuadrados
+        store(0x04000480, 0x7fff); //                       COLOR: blanco
+        ldr(0, 0x04000494); //                              VTX_XY: x e y; la z, la del anterior (0)
+        for (const [x, y] of [
+          [from, TOP],
+          [to, TOP],
+          [to, BOTTOM],
+          [from, BOTTOM],
+        ]) {
+          ldr(1, (((y & 0xffff) << 16) | (x & 0xffff)) >>> 0);
+          op(STR, 1, 0);
+        }
+        store(0x04000504, 0); //                            END_VTXS
+      };
+      square(8 << 24, LEFT, -0x400);
+      square((63 << 24) | (1 << 15), 0x400, RIGHT);
+    },
+    ({ ldr, op, store }) => {
+      store(0x04000060, 0xa0); //                           DISP3DCNT: contornos y niebla
+      store(0x04000350, 0x3f1f0000); //                     color de borrado: negro, opaco, con el número 63 y sin niebla
+      store(0x04000330, 0x03e00000); //                     color del contorno de los números 8 a 15: verde
+      store(0x0400033c, 0x7c000000); //                     …y de los 56 a 63: azul
+      store(0x04000358, 0x001f001f); //                     color de la niebla: rojo
+      ldr(0, 0x04000360);
+      ldr(1, 0x7f7f7f7f); //            FOG_TABLE: entera a cualquier distancia
+      for (let i = 0; i < 8; i++) op(STR + i * 4, 1, 0);
+    },
+  );
 }
 
 const fromBcd = (v: number) => (v & 0x0f) + (v >> 4) * 10;

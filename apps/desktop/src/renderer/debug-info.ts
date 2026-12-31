@@ -11,9 +11,15 @@ type Session = Extract<FromEngine, { t: 'session' }>;
 declare const __DEV_VERSION__: string | null | undefined;
 export const DEV_VERSION = typeof __DEV_VERSION__ === 'undefined' ? null : __DEV_VERSION__;
 
+/** El commit del que sale la app de un Mac, que la compila cada uno (ADR 0081). En las demás es null. */
+declare const __COMMIT__: string | null | undefined;
+export const COMMIT = typeof __COMMIT__ === 'undefined' ? null : __COMMIT__;
+
 export interface DebugSources {
   /** Null: aún no se sabe. */
   version: string | null;
+  /** Solo en un Mac. */
+  mac?: { commit: string | null } | null;
   session: Pick<Session, 'label' | 'gameId' | 'gameCode' | 'level' | 'features' | 'hello' | 'resolution'> | null;
   /** La velocidad elegida, y a cuánto va de verdad si se sabe. */
   speed: number;
@@ -24,7 +30,7 @@ export interface DebugSources {
 
 export type DebugLine = [name: string, value: string];
 
-export function debugInfo({ version, session, speed, realSpeed, padName, locale }: DebugSources): DebugLine[] {
+export function debugInfo({ version, mac, session, speed, realSpeed, padName, locale }: DebugSources): DebugLine[] {
   const t = texts[locale].debug;
   const chosen = times(speed, locale);
   const { wanted, shown } = session?.resolution ?? { wanted: 1, shown: 1 };
@@ -38,5 +44,5 @@ export function debugInfo({ version, session, speed, realSpeed, padName, locale 
         ...session.features.map((f): DebugLine => [featureName(f, locale), f.available ? t.works : `${t.unavailable}${f.reason ? `: ${f.reason}` : ''}`]),
       ]
     : [[t.game, t.none]];
-  return [[t.version, version ?? t.unknown], ...game, [t.pad, padName ?? t.none]];
+  return [[t.version, [version ?? t.unknown, ...(mac ? ['macOS', mac.commit] : [])].filter(Boolean).join(' · ')], ...game, [t.pad, padName ?? t.none]];
 }

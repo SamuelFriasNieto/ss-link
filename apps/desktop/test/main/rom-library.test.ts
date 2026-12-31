@@ -1,6 +1,6 @@
 import type { Locale } from '@ss-link/core';
 import { expect, test } from 'vitest';
-import { LibrarySession, RomLibrary, type Entry } from '../../src/main/rom-library';
+import { key, LibrarySession, RomLibrary, type Entry } from '../../src/main/rom-library';
 
 const a = '/uno/Juego.nds';
 const b = '/dos/Juego.nds';
@@ -189,6 +189,18 @@ test.runIf(process.platform === 'win32')('el diálogo y --rom pueden usar separa
   const added = await s.lib.add('C:/roms/Juego.nds');
   expect((await s.lib.add('C:\\roms\\Juego.nds'))?.id).toBe(added?.id);
   expect(s.store.read()).toHaveLength(1);
+});
+
+test('en Windows, un archivo es el mismo con otras mayúsculas u otros separadores', () => {
+  expect(key('C:/Roms/Juego.nds', 'win32')).toBe(key('c:\\ROMS\\juego.nds', 'win32'));
+  expect(key('Pokémon'.normalize('NFC'), 'win32')).not.toBe(key('Pokémon'.normalize('NFD'), 'win32'));
+});
+
+test('en macOS, con otras mayúsculas o la tilde escrita de otra manera; pero «\\» es una letra más', () => {
+  expect(key('/Users/ana/Diamond.nds', 'darwin')).toBe(key('/users/ANA/diamond.nds', 'darwin'));
+  expect(key('Pokémon'.normalize('NFC'), 'darwin')).toBe(key('POKÉMON'.normalize('NFD'), 'darwin'));
+  for (const eszett of ['ß', 'ẞ']) expect(key(`Wei${eszett}e Edition`, 'darwin')).toBe(key('WEISSE Edition', 'darwin')); // para su disco, también
+  expect(key('a\\b', 'darwin')).not.toBe(key('a/b', 'darwin'));
 });
 
 test('una entrada quitada no se puede volver a abrir con la ruta anterior', async () => {

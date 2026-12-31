@@ -7,6 +7,7 @@ import { texts } from '../texts';
 import { ago, clock } from './ago';
 import { useFocusBack } from './focus-back';
 import { BackIcon, ColumnIcon, FullscreenIcon, MutedIcon, OptionsIcon, SoundIcon, StateIcon, SwapIcon, UndoIcon } from './icons';
+import { isMac } from './platform';
 import { PRESETS, presetOf, SIZE, SPLIT, swap, withPreset, type PresetId } from './screen-layout';
 import type { Settings } from './settings';
 
@@ -171,7 +172,7 @@ function States({
               {t.undo}
             </button>
           </div>
-          <p className="muted">{t.keys}</p>
+          <p className="muted">{isMac() ? t.macKeys : t.keys}</p>
         </div>
       )}
     </div>

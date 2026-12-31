@@ -12,7 +12,7 @@ import { plugins } from '../../apps/desktop/src/plugins';
 // En Esmeralda (`gba.ts`): overworld -- <rom> <inicial.sav, de emerald> [carpeta-de-capturas]
 // En X e Y (`xy.ts`): overworld -- <rom> <copia del archivo main> [carpeta-de-capturas]
 // Usa siempre una copia de la partida.
-import { JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
+import { coreFile, JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
 import {
   CapabilityRegistry,
   EventBus,
@@ -95,7 +95,7 @@ async function main(): Promise<void> {
   const { follows, girl, saveTouch, staysWhileSaving } = kit;
   const outside = tile ? { map: tile[0], x: tile[1], y: tile[2] } : required(kit.outside);
   if (partner) requireSameProgram(kit.program, (await game(resolve(from, partner))).program);
-  const emu = new LibretroEmulator(resolve(__dirname, '..', '..', 'cores', 'melondsds_libretro.dll'), { system: work, save: work }, ndsSystem.memoryMap);
+  const emu = new LibretroEmulator(resolve(__dirname, '..', '..', 'cores', coreFile('nds')), { system: work, save: work }, ndsSystem.memoryMap);
   let image: VideoFrame | null = null;
   emu.onVideo((f) => (image = { ...f, rgba: f.rgba.slice() }));
   emu.load(rom, romPath);

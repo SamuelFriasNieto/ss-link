@@ -140,6 +140,9 @@ export const en: Texts = {
         '3ds':
           'A complete, decrypted .3ds or .cci file, a graphics card with Vulkan 1.1 and a processor with SSE4.2 (almost all since 2011). We have only tested European cartridges in version 1.0.',
       },
+      macSystems: {
+        '3ds': 'A complete, decrypted .3ds or .cci file. We have only tested European cartridges in version 1.0.',
+      },
     },
     unsupported: 'Unsupported game',
   },
@@ -162,6 +165,7 @@ export const en: Texts = {
     undo: 'Undo load',
     undoHint: 'Go back to where you were before the last load',
     keys: 'F1–F4 load · Left Shift+F1–F4 save',
+    macKeys: 'fn+F1–F4 load · Left Shift+fn+F1–F4 save',
   },
   options: {
     title: 'Options',
@@ -252,6 +256,7 @@ export const en: Texts = {
     clear: { keyboard: (action) => `Remove ${action} from the keyboard`, gamepad: (action) => `Remove ${action} from the controller` },
     clearHint: 'Leave unassigned',
     reserved: "Esc cancels. Esc, F1–F4 (save states) and Left Shift can't be assigned.",
+    macReserved: "Esc cancels. Esc, Cmd, Caps Lock, F1–F4 (save states) and Left Shift can't be assigned.",
     reset: 'Restore defaults',
     actions: {
       up: 'Up',
@@ -290,6 +295,7 @@ export const en: Texts = {
       AltLeft: 'Alt',
       AltRight: 'Alt Gr',
     },
+    macKeyNames: { AltLeft: 'Left Option', AltRight: 'Right Option' },
     numpad: (key) => `${key} (num.)`,
     buttons: [
       'Bottom (A / ✕)',
@@ -320,6 +326,7 @@ export const en: Texts = {
     report: 'Report a bug on Discord',
     usage:
       "ss-link sends anonymous notices so we know how many people play and what goes wrong. When you open a game: which one it is, the app version and whether it's the first one that day. If something goes wrong: the error and which part of the app it happened in, or what isn't working, with the game and the version. They don't include your name, your IP address isn't stored, and your files, your ROM and your save are never sent.",
+    usageMac: "On a Mac, ss-link doesn't send any statistics or errors. If something goes wrong, we'll only know if you tell us.",
     version: 'App version',
     unknown: 'Unknown',
     game: 'Game',
@@ -386,6 +393,25 @@ export const en: Texts = {
     emojis: 'Emojis',
     send: 'Send',
     tooFast: "You're going too fast: wait a moment before sending another message.",
+  },
+
+  menu: {
+    about: 'About ss-link',
+    hide: 'Hide ss-link',
+    hideOthers: 'Hide Others',
+    showAll: 'Show All',
+    quit: 'Quit ss-link',
+    edit: 'Edit',
+    undo: 'Undo',
+    redo: 'Redo',
+    cut: 'Cut',
+    copy: 'Copy',
+    paste: 'Paste',
+    selectAll: 'Select All',
+    window: 'Window',
+    minimize: 'Minimize',
+    fullScreen: 'Full Screen',
+    bringAllToFront: 'Bring All to Front',
   },
 
   library: {

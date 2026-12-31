@@ -4,7 +4,7 @@
 
 [![Two ss-link windows, Leo's and Ana's, showing the same moment in both games](https://ss-link-app.vercel.app/media/share.jpg)](https://ss-link-app.vercel.app/)
 
-**[See it in action](https://ss-link-app.vercel.app/)** · **[Download for Windows](https://github.com/SamuelFriasNieto/ss-link/releases/latest/download/ss-link-Setup.exe)** · **[How to play](docs/playing.md)** · **[Supported games](docs/games.md)** · **[Discord](https://ss-link-app.vercel.app/discord)**
+**[See it in action](https://ss-link-app.vercel.app/)** · **[Download for Windows](https://github.com/SamuelFriasNieto/ss-link/releases/latest/download/ss-link-Setup.exe)** · **[On a Mac](#on-a-mac)** · **[How to play](docs/playing.md)** · **[Supported games](docs/games.md)** · **[Discord](https://ss-link-app.vercel.app/discord)**
 
 - **See each other on the map.** Join the same room with a code, up to eight players, and your friends walk around in your game.
 - **Battle together.** When a trainer challenges your partner, you can jump in and fight the battle as a team. You can also battle each other.
@@ -20,13 +20,34 @@ It works with Pokémon HeartGold, SoulSilver, Platinum, Diamond, Pearl, Black an
 
 ## Install
 
-For 64-bit Windows 10 or 11. All you need is your own ROM. Pokémon X and Y also need a graphics card, or integrated graphics, with Vulkan 1.1 and up-to-date drivers.
+For 64-bit Windows 10 or 11 ([on a Mac](#on-a-mac), you build it yourself). All you need is your own ROM. Pokémon X and Y also need a graphics card, or integrated graphics, with Vulkan 1.1 and up-to-date drivers.
 
 1. Download `ss-link-Setup.exe` from the [latest release](https://github.com/SamuelFriasNieto/ss-link/releases/latest) and open it.
 2. Windows warns you that it doesn't know the publisher, because the app isn't digitally signed: click **More info → Run anyway**.
 3. The app installs and opens by itself. You'll find it on the desktop and in the Start menu.
 
 The guide explains [what to do if Windows blocks it](docs/playing.md#if-windows-blocks-it), and [how it updates and how to uninstall it](docs/playing.md#new-versions-and-uninstalling).
+
+### On a Mac
+
+There's no download for macOS yet: you build the app once, and then it opens like any other. It needs macOS 13.5 or later. It has been tested on a Mac with Apple Silicon, but not on an Intel one: [tell us](#found-a-bug) how it goes.
+
+1. Install [Node 24](https://nodejs.org/), [CMake](https://cmake.org/download/) (or `brew install cmake`) and Apple's command line tools, version 15 or later (`xcode-select --install`).
+2. In the Terminal, in the folder where you want the code:
+
+   ```bash
+   git clone https://github.com/SamuelFriasNieto/ss-link
+   cd ss-link
+   npx -y pnpm@10 install
+   npx -y pnpm@10 --filter @ss-link/desktop run installer:macos
+   ```
+
+   The first time it also builds the emulators, so it takes a few minutes.
+3. Open the `.dmg` it leaves in `apps/desktop/installer/`, in a folder with the version number, and drag **ss-link** to Applications.
+
+It doesn't update itself. For a new version, run `git pull` and the last two commands again. Your saves stay where they are.
+
+What you build is the code of that day, which can be newer than the release your friends have, even if both apps show the same version. If something doesn't work between you, that may be why.
 
 ## What the app sends
 
@@ -46,7 +67,7 @@ Every bit helps: testing your version of the game, translating or coding. [`CONT
 
 ## Development requirements
 
-- Windows 11 x64, Node 24, pnpm 10.
+- Windows 11 x64 or macOS, Node 24, pnpm 10. On a Mac, also CMake and Apple's command line tools 15 or later (`xcode-select --install`), because the emulator cores are built there.
 - To open a game, your own ROM (for example Pokémon SoulSilver Spain, code `IPGS`). **ROMs are not included and must never be added to the repository.**
 
 <a id="puesta-en-marcha"></a>
@@ -56,7 +77,7 @@ Every bit helps: testing your version of the game, translating or coding. [`CONT
 ```bash
 npm i -g pnpm      # once, if you don't have pnpm
 pnpm install       # also installs the git pre-commit and pre-push hooks
-pnpm fetch-core    # downloads the emulator cores (melonDS DS, Azahar and mGBA) to cores/ (pinned versions, ADR 0016). To build your own: tools/core/*/LEEME.md
+pnpm fetch-core    # downloads the emulator cores (melonDS DS, Azahar and mGBA) to cores/ (pinned versions, ADR 0016). To build your own: tools/core/*/LEEME.md. On a Mac it always builds them, which takes a few minutes the first time (ADR 0081)
 pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build
 ```
 

@@ -1,0 +1,45 @@
+diff --git a/src/GPU3D_OpenGL.cpp b/src/GPU3D_OpenGL.cpp
+--- a/src/GPU3D_OpenGL.cpp
++++ b/src/GPU3D_OpenGL.cpp
+@@ -516,7 +516,7 @@ void GLRenderer3D::BuildPolygons(GLRenderer3D::RendererPolygon* polygons, int np
+ 
+         u32 alpha = (polyattr >> 16) & 0x1F;
+ 
+-        u32 vtxattr = polyattr & 0x1F00C8F0;
++        u32 vtxattr = polyattr & 0x3F00C8F0;
+         if (poly->FacingView) vtxattr |= (1<<8);
+         if (poly->WBuffer)    vtxattr |= (1<<9);
+ 
+diff --git a/src/OpenGL_shaders/3DFinalPassEdgeFS.glsl b/src/OpenGL_shaders/3DFinalPassEdgeFS.glsl
+--- a/src/OpenGL_shaders/3DFinalPassEdgeFS.glsl
++++ b/src/OpenGL_shaders/3DFinalPassEdgeFS.glsl
+@@ -29,7 +29,7 @@ bool isless(float a, float b)
+ 
+ bool isgood(vec4 attr, float depth, int refPolyID, float refDepth)
+ {
+-    int polyid = int(attr.r * 63.0);
++    int polyid = int(attr.r * 63.0 + 0.5);
+ 
+     if (polyid != refPolyID && isless(refDepth, depth))
+     return true;
+@@ -46,7 +46,7 @@ void main()
+     vec4 depth = texelFetch(DepthBuffer, coord, 0);
+     vec4 attr = texelFetch(AttrBuffer, coord, 0);
+ 
+-    int polyid = int(attr.r * 63.0);
++    int polyid = int(attr.r * 63.0 + 0.5);
+ 
+     if (attr.g != 0)
+     {
+diff --git a/src/OpenGL_shaders/3DRenderFS.glsl b/src/OpenGL_shaders/3DRenderFS.glsl
+--- a/src/OpenGL_shaders/3DRenderFS.glsl
++++ b/src/OpenGL_shaders/3DRenderFS.glsl
+@@ -106,7 +106,7 @@ void main()
+             if (col.a < 30.5/31) discard;
+ 
+             oAttr.r = float((fPolygonAttr.x >> 24) & 0x3F) / 63.0;
+-            oAttr.g = 0;
++            oAttr.g = 1; // the final pass looks for edges here
+             oAttr.b = float((fPolygonAttr.x >> 15) & 0x1);
+             oAttr.a = 1;
+         }

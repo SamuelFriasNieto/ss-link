@@ -1,0 +1,50 @@
+diff --git a/src/GPU3D_OpenGL.cpp b/src/GPU3D_OpenGL.cpp
+--- a/src/GPU3D_OpenGL.cpp
++++ b/src/GPU3D_OpenGL.cpp
+@@ -438,15 +438,17 @@ u32* GLRenderer3D::SetupVertex(const Polygon* poly, int vid, const Vertex* vtx,
+     while (z > 0xFFFF) { z >>= 1; zshift++; }
+ 
+     u32 x, y;
++    // Keep the 4 bits of fraction: rounded to whole pixels, two edges that touch leave a gap between them,
++    // and what is behind shows through
+     if (ScaleFactor > 1)
+     {
+-        x = (vtx->HiresPosition[0] * ScaleFactor) >> 4;
+-        y = (vtx->HiresPosition[1] * ScaleFactor) >> 4;
++        x = vtx->HiresPosition[0] * ScaleFactor;
++        y = vtx->HiresPosition[1] * ScaleFactor;
+     }
+     else
+     {
+-        x = vtx->FinalPosition[0];
+-        y = vtx->FinalPosition[1];
++        x = vtx->FinalPosition[0] << 4;
++        y = vtx->FinalPosition[1] << 4;
+     }
+ 
+     // correct nearly-vertical edges that would look vertical on the DS
+@@ -707,8 +709,8 @@ void GLRenderer3D::BuildPolygons(GLRenderer3D::RendererPolygon* polygons, int np
+                 cS *= cW;
+                 cT *= cW;
+ 
+-                cX = (cX * ScaleFactor) >> 4;
+-                cY = (cY * ScaleFactor) >> 4;
++                cX *= ScaleFactor;
++                cY *= ScaleFactor;
+ 
+                 u32 w = (u32)cW;
+ 
+diff --git a/src/OpenGL_shaders/3DRenderVS.glsl b/src/OpenGL_shaders/3DRenderVS.glsl
+--- a/src/OpenGL_shaders/3DRenderVS.glsl
++++ b/src/OpenGL_shaders/3DRenderVS.glsl
+@@ -31,7 +31,9 @@ void main()
+     int zshift = (attr >> 16) & 0x1F;
+ 
+     vec4 fpos;
+-    fpos.xy = (((vec2(vPosition.xy) ) * 2.0) / uScreenSize) - 1.0;
++    // The position is in 1/16 of a pixel. The extra 1/4 keeps edges away from the centre of the pixels,
++    // where which side gets the pixel would depend on the direction
++    fpos.xy = (((vec2(vPosition.xy) + 0.25) / 16.0 * 2.0) / uScreenSize) - 1.0;
+ #ifdef WBuffer
+     fZ = float(vPosition.z << zshift) / 16777216.0;
+     fpos.z = 0;

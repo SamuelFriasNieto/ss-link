@@ -4,7 +4,7 @@
 // Uso (desde la raíz): pnpm --filter @ss-link/tools states -- <rom> <copia.sav> [plan.json]
 // El plan (como los de tools/headless) lleva el juego a donde se quiera probar; sin plan, se prueba en el arranque.
 // Trabaja en una carpeta temporal con otra copia: nunca escribe en el .sav que se le pasa, pero dale igualmente una COPIA.
-import { JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
+import { coreFile, JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
 import { FsStorage } from '@ss-link/adapter-storage-fs';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -34,7 +34,7 @@ mkdirSync(join(data, 'saves'), { recursive: true });
 copyFileSync(savPath, sav);
 
 const nds = plugins.systems.find((s) => s.id === 'nds')!;
-const emulator = new LibretroEmulator(join(root, 'cores', 'melondsds_libretro.dll'), { system: data, save: data }, nds.memoryMap);
+const emulator = new LibretroEmulator(join(root, 'cores', coreFile('nds')), { system: data, save: data }, nds.memoryMap);
 const posted: FromEngine[] = [];
 let now = 0;
 const host = new EngineHost({

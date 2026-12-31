@@ -4,9 +4,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 import { CoreOptions, CoreVariable } from './core-options';
+import { MELONDS } from './core-profiles';
 import { LibretroCore } from './libretro';
 
-const DLL = join(__dirname, '..', '..', '..', '..', 'cores', 'melondsds_libretro.dll');
+const DLL = join(__dirname, '..', '..', '..', '..', 'cores', MELONDS.file);
 
 const cString = (s: string) => {
   const bytes = Buffer.from(`${s}\0`, 'utf8');

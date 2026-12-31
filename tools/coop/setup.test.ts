@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
@@ -102,6 +102,18 @@ describe('preparePlayer', () => {
     put('a/lockfile', '');
     expect(() => prepare({ reset: true })).toThrow(/abierta/);
     expect(save()).toBe('avanzada');
+  });
+
+  // En macOS Chromium deja un enlace que dice el equipo y el proceso, y que se queda ahí si la app se cae.
+  test.skipIf(process.platform === 'win32')('en macOS también lo sabe, y no se fía de la marca de una que se cayó', () => {
+    put('real.sav', 'real');
+    put('a/saves/Mi juego.sav', 'avanzada');
+    const lock = join(dir, 'a', 'SingletonLock');
+    symlinkSync(`mi-equipo.local-${process.pid}`, lock);
+    expect(() => prepare({ reset: true })).toThrow(/abierta/);
+    rmSync(lock);
+    symlinkSync('mi-equipo.local-999999999', lock);
+    expect(prepare({ reset: true })).toBe('copied');
   });
 });
 

@@ -35,7 +35,15 @@ export interface LibraryStore {
   rejected?(why: 'unreadable_rom' | 'unsupported_rom', path: string): void;
 }
 
-const key = (name: string) => (process.platform === 'win32' ? name.replaceAll('/', '\\').toLowerCase() : name);
+/**
+ * Dos nombres de archivo, o dos rutas, son el mismo para el disco si su clave es igual. Ni Windows ni macOS distinguen las
+ * mayúsculas; macOS, tampoco cómo va escrita una tilde ni «ß» o «ẞ» de «SS» (por eso pasa por las dos: en mayúsculas, la «ẞ»
+ * no cambia), y para él «\» es una letra más (ADR 0081).
+ */
+export function key(name: string, platform: NodeJS.Platform = process.platform): string {
+  if (platform === 'win32') return name.replaceAll('/', '\\').toLowerCase();
+  return platform === 'darwin' ? name.toLowerCase().toUpperCase().normalize('NFC') : name;
+}
 const fresh = (rom: Rom, save: string): Entry => ({
   ...rom,
   save,

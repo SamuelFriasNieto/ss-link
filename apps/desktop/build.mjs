@@ -25,10 +25,11 @@ function describe() {
 }
 
 /**
- * @param {{ outDir?: string, product?: import('./src/build/product.ts').Product | null }} options `product`: qué app es la
- * versión publicada (ADR 0016); sin él es la de desarrollo, que no busca actualizaciones y admite un servidor de salas local.
+ * @param {{ outDir?: string, product?: import('./src/build/product.ts').Product | null, commit?: string | null }} options
+ * `product`: qué app es la versión publicada (ADR 0016); sin él es la de desarrollo, que no busca actualizaciones y admite un
+ * servidor de salas local. `commit`: de cuál sale, para Ajustes → Diagnóstico; solo lo dice la de macOS (ADR 0081).
  */
-export async function buildApp({ outDir = join(here, 'dist'), product = null } = {}) {
+export async function buildApp({ outDir = join(here, 'dist'), product = null, commit = null } = {}) {
   const release = product !== null;
   // Sin ella la app no envía estadísticas (ADR 0079). La pone release.yml: así no las ensucian ni el desarrollo ni las copias.
   const posthogKey = (release && process.env.POSTHOG_KEY) || null;
@@ -46,6 +47,7 @@ export async function buildApp({ outDir = join(here, 'dist'), product = null } =
       __PRODUCT__: JSON.stringify(product),
       __POSTHOG_KEY__: JSON.stringify(posthogKey),
       __DEV_VERSION__: JSON.stringify(release ? null : devVersion(describe())),
+      __COMMIT__: JSON.stringify(commit),
       ...(release && { 'process.env.NODE_ENV': '"production"' }),
     },
   };

@@ -6,7 +6,7 @@ import { plugins } from '../../apps/desktop/src/plugins';
 // Uso (desde la raíz): pnpm --filter @ss-link/tools sprites -- <rom> <copia.sav> <carpeta-salida> [--sin-pokedex]
 // `--sin-pokedex`: la partida aún no la tiene, y el equipo es lo primero del menú.
 // Las hojas llevan dibujos del juego: no las subas al repositorio.
-import { JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
+import { coreFile, JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
 import { type CoreEvents, EventBus, CapabilityRegistry, identifyRom, isUnavailable, MEMORY, PortRegistry, ROM, type VideoFrame, romBytes } from '@ss-link/core';
 import { lookOf, type MonLook, type PartyMon, type Sprite, speciesName, SPRITES } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
@@ -60,7 +60,7 @@ async function main(): Promise<number> {
   const { females, forms, setTeam, species: last, teams, touch } = testing(id.match, 'iconTest').iconTest(id.match);
   const ports = new PortRegistry();
   ports.set(ROM, { read: async (offset, length) => rom.slice(offset, offset + length) });
-  const emu = new LibretroEmulator(resolve(__dirname, '..', '..', 'cores', 'melondsds_libretro.dll'), { system: work, save: work }, ndsSystem.memoryMap);
+  const emu = new LibretroEmulator(resolve(__dirname, '..', '..', 'cores', coreFile('nds')), { system: work, save: work }, ndsSystem.memoryMap);
   ports.set(MEMORY, emu);
   const capabilities = new CapabilityRegistry();
   const engine = plugins.engines.find((e) => e.id === id.match?.engineId);

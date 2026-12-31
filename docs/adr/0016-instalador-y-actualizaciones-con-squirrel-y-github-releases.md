@@ -3,6 +3,7 @@
 - Fecha: 2026-12-12
 - Precisado por 0017: release-please mantiene un PR de versión; al unirlo crea la etiqueta y el borrador, y la publicación sube el instalador y lo publica, sin pasos a mano.
 - Precisado por 0032: el núcleo fijado puede ser uno propio, compilado y publicado desde este repositorio.
+- Precisado por 0081: todo esto es de Windows. En macOS la app se empaqueta en un `.dmg`, sin publicarla ni actualizaciones, y los núcleos se compilan en cada Mac.
 
 ## Contexto
 
