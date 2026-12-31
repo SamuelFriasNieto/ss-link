@@ -247,6 +247,21 @@ describe('con experiencia', () => {
     expect((['foe', 'side'] as const).map(b.versusExp)).toEqual([0xe320_f000, before[1] - 0x1000_0000]);
   });
 
+  test('en un empate también se reparte, y nadie paga', async () => {
+    fight({ exp: true });
+    fall();
+    for (const g of [a, b]) g.endBattle(2);
+    await settle();
+    expect([outcomes(), money()]).toEqual([
+      ['draw', 'draw'],
+      [1000, 1000],
+    ]);
+    expect([levels(a), levels(b)]).toEqual([
+      [11, 5],
+      [8, 10],
+    ]);
+  });
+
   test('se reparte sobre el equipo de antes, a los dos, y el juego mira quién evoluciona', async () => {
     fight({ exp: true });
     fall();

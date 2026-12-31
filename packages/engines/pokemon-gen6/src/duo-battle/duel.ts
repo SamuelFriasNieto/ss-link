@@ -559,7 +559,9 @@ export class Duel implements DuoBattle {
     this.undoing = this.wayBack = this.script = null;
     this.linked = false;
     this.outbox = [];
-    if (!contest.exp || result === null || result === 'draw' || contest.gains.every((n) => n === 0)) return this.settle(result);
+    // Un empate sin decidir es un reto que no ha podido seguir: no cuenta.
+    const annulled = result === null || (result === 'draw' && contest.result === null);
+    if (!contest.exp || annulled || contest.gains.every((n) => n === 0)) return this.settle(result);
     contest.closing = true;
     contest.result = result;
     this.script = this.recover(contest, result);
@@ -623,7 +625,7 @@ export class Duel implements DuoBattle {
     }
     // Las dos copias del combate pueden separarse: vale la del lado 0.
     const result = yield* this.until(() => contest.result, END_MS);
-    if (contest.exp && result !== 'draw') {
+    if (contest.exp) {
       // La preparación conserva el equipo de antes. El juego solo lo copia a la partida, y mira quién evoluciona, tras uno de entrenador.
       yield* this.pay(this.partyAt(setup, 0), contest.before);
       this.write(setup + SETUP.foe, Uint8Array.of(TRAINER));

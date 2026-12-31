@@ -236,6 +236,7 @@ puerto core.ui-bridge: @ss-link/core
 @ss-link/engine-pokemon-gen6 da pokemon.overworld
 @ss-link/engine-pokemon-gen6 da pokemon.party
 @ss-link/engine-pokemon-gen6 da pokemon.party-care
+@ss-link/engine-pokemon-gen6 da pokemon.player-battle
 @ss-link/engine-pokemon-gen6 da pokemon.pokedex
 @ss-link/engine-pokemon-gen6 da pokemon.position
 @ss-link/engine-pokemon-gen6 da pokemon.rematch
