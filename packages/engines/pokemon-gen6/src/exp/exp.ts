@@ -37,6 +37,9 @@ export class GameExp implements ExpShare, LevelCap {
     return can === true ? info : can;
   }
 
+  /** El tope que hay ahora, o null. */
+  cap = (): number | null => this.limit;
+
   /** Las medallas de la partida, un bit cada una, o null si no hay partida. */
   private badges(): number | null {
     const at = running(this.game);

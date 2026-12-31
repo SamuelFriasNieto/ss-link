@@ -34,7 +34,7 @@ To uninstall it, go to Settings → Apps in Windows. Your saves are kept in `%AP
 
 ## Open your game
 
-Click **Open a ROM** and choose your file: `.nds` for the DS games, `.3ds` or `.cci` for Pokémon X and Y, and `.gba` for Pokémon Emerald. If you have it in a `.zip`, extract it first.
+Click **Open a ROM** and choose your file: `.nds` for the DS games, `.3ds` or `.cci` for Pokémon X and Y, and `.gba` for Pokémon Emerald, which [isn't in the installed app yet](#pokémon-emerald). If you have it in a `.zip`, extract it first.
 
 The game starts, and you play it as on the console. These are the main buttons; [the rest are below](#controls):
 
@@ -170,7 +170,7 @@ None of this is on when you start. You can change it at any time in **Settings �
 - **Match levels**: your opponents' levels go up to match your team's. They never go down.
 - **Exp. Points for the rest of the team**: Pokémon that don't battle earn between 50 and 100% of what the others do. The ones that battle don't lose anything.
 - **Level cap**: your Pokémon stop gaining Exp. Points when they reach the level of the next Gym Leader. You can move it up or down with **Offset**.
-- **Rematches with beaten Trainers**: talk to a Trainer or a Gym Leader you've already beaten and you can battle them again, with their usual team. Rivals and the Elite Four don't offer it, and it isn't available in X and Y yet. In Emerald, if a Trainer is waiting for a rematch on your PokéNav, you get that one first, with the team the game gives them.
+- **Rematches with beaten Trainers**: talk to a Trainer or a Gym Leader you've already beaten and you can battle them again, with their usual team. Rivals and the Elite Four don't offer it. In Emerald, if a Trainer is waiting for a rematch on your PokéNav, you get that one first, with the team the game gives them.
 - **Instant text**: messages appear all at once.
 - **Repel**, in the column: **Weak** keeps away wild Pokémon with a lower level than the first one in your team, and **All** keeps away every one of them as you walk. It turns off when you close the game.
 - **Heal**, next to your team in the room: it leaves your team as if you'd been to a Pokémon Center. It works on the map, not in battles.
@@ -275,14 +275,15 @@ They are the first 3DS games, and the newest in ss-link. What's still missing:
 
 - Battling against each other.
 - Fighting wild Pokémon and the Pokémon League with your partner.
-- Rematches.
 - Music at its normal speed when you speed up the game.
 
 What's different:
 
-- Your friends look like the game's default boy or girl, not like the clothes they chose, and always on foot.
+- You see your friends in the clothes, hairstyle and skin tone they're wearing. They take a couple of seconds to appear, while the game loads their clothes. When there are many of you in one place and the game runs out of memory, some look like the game's default boy or girl instead.
+- Your friends are always on foot, even when they ride a bike, skates or a Pokémon.
 - In battles with your partner, you each bring your whole team, and you can each Mega Evolve one Pokémon. If one of you leaves halfway, you both go back to just before the battle.
 - When a character would fight at your side, your partner takes their place. Triple, rotation and Sky Battles are the game's usual ones.
+- Korrina doesn't offer a rematch: once you beat her, she leaves her Gym for good.
 - Not shared: Korrina at the top of the Tower of Mastery, the last battle with Lysandre, or anything from the League onwards.
 - After Clemont you have to go into Prism Tower and come back out, and after the Gyms in Laverre, Anistar and Snowbelle City, into the Gym.
 - Difficulty gives extra Pokémon to your rival, your friends, Team Flare's admins, Lysandre, Korrina, Ramos and Clemont. The rest keep their team.
@@ -292,6 +293,8 @@ What's different:
 **Save indoors in Lumiose City.** The original game has a bug: if you save on some of the city's streets, it may freeze when you continue. If it happens to you, ss-link notices it after about 10 seconds and offers to **Recover save**: you continue inside a building on the same street, with everything else as it was. Your original save is kept next to it, ending in `.sav.reparada.bak`.
 
 ### Pokémon Emerald
+
+**It isn't in the installed app yet**: for now, only in the development version.
 
 It's the first Game Boy Advance game, and it has just arrived. What works:
 

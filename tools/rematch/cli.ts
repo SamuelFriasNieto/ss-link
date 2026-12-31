@@ -2,7 +2,9 @@
 // habla con uno, espera la pregunta y la contesta. Nunca escribe en el .sav, pero dale una copia.
 // Uso (desde la raíz): pnpm --filter @ss-link/tools rematch -- <rom> <copia.sav> [--casos ganar,perder,…] [--lideres todos|261,318] [--capturas <carpeta>]
 // Casos: ganar (dos veces seguidas), perder, no, sin-app, estado, hermanos, pareja. Con --lideres, además o en vez de ellos,
-// un combate con cada uno de esos líderes, por su número de entrenador. Con Esmeralda, los casos son los de `../emerald/rematch.ts`.
+// un combate con cada uno de esos líderes, por su número de entrenador.
+// En X e Y (`xy.ts`), con una copia del archivo main de la partida fija, los mismos casos y otros dos: primera y guardar.
+// Con Esmeralda, los casos son los de `../emerald/rematch.ts`.
 import { JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
 import {
   CapabilityRegistry,
@@ -13,11 +15,12 @@ import {
   MEMORY,
   PortRegistry,
   ROM,
+  systemFor,
   type VideoFrame,
   romBytes,
-  systemFor,
 } from '@ss-link/core';
 import { BATTLE, DUO_BATTLE, PARTY, REMATCH, type RematchAsk } from '@ss-link/family-pokemon';
+import { n3dsSystem } from '@ss-link/system-3ds';
 import { gbaSystem } from '@ss-link/system-gba';
 import { ndsSystem } from '@ss-link/system-nds';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -26,10 +29,11 @@ import { join, resolve } from 'node:path';
 import { plugins } from '../../apps/desktop/src/plugins';
 import { battleButton } from '../battle/field';
 import { EMERALD_CASES, rematchOfEmerald } from '../emerald/rematch';
-import { testing } from '../engines';
+import { rematchXY, testing } from '../engines';
 import { exitCode, required } from '../game';
 import { png } from '../headless/png';
 import { toTheMap } from '../story/save-game';
+import { CASES_XY, rematchInXY, WHERE_ONLY, whereXY } from './xy';
 
 type Key = keyof typeof JOYPAD;
 const CASES = ['ganar', 'perder', 'no', 'sin-app', 'estado', 'hermanos', 'pareja'];
@@ -42,13 +46,16 @@ const option = (name: string) => {
   return at >= 0 ? args.splice(at, 2)[1] : undefined;
 };
 const wantedLeaders = option('--lideres');
-const givenCases = option('--casos')?.split(',');
+const wantedCases = option('--casos')?.split(',');
 const shotsDir = option('--capturas');
-const [romPath, savPath] = args.map((a) => resolve(from, a));
-const emerald = romPath !== undefined && systemFor(romPath, plugins) === gbaSystem;
-const cases = givenCases ?? (wantedLeaders ? [] : emerald ? [...EMERALD_CASES] : CASES);
-if (!savPath || (!emerald && cases.some((c) => !CASES.includes(c)))) {
-  console.error(`Uso: pnpm --filter @ss-link/tools rematch -- <rom> <copia.sav> [--casos ${CASES.join(',')}] [--lideres todos|<n>,…] [--capturas <carpeta>]`);
+const [romPath, savPath] = args.filter((a) => a !== WHERE_ONLY).map((a) => resolve(from, a));
+const system = romPath ? systemFor(romPath, plugins) : null;
+const inXY = system === n3dsSystem;
+const emerald = system === gbaSystem;
+const all: readonly string[] = inXY ? CASES_XY : emerald ? EMERALD_CASES : CASES;
+const cases = wantedCases ?? (wantedLeaders ? [] : all);
+if (!savPath || cases.some((c) => !all.includes(c))) {
+  console.error(`Uso: pnpm --filter @ss-link/tools rematch -- <rom> <copia.sav> [--casos ${all.join(',')}] [--lideres todos|<n>,…] [--capturas <carpeta>]`);
   process.exit(1);
 }
 
@@ -66,6 +73,13 @@ async function main() {
     const good = await rematchOfEmerald(romPath, savPath, cases, wantedLeaders ?? null, shotsDir ? resolve(from, shotsDir) : null);
     console.log(good ? 'todo bien' : 'hay comprobaciones mal');
     return good ? 0 : 1;
+  }
+  if (inXY) {
+    if (args.includes(WHERE_ONLY)) return whereXY(romPath, savPath).then(() => 0);
+    const leaders = rematchXY.leaders.map((l) => l.trainer);
+    const wanted = wantedLeaders === 'todos' ? leaders : (wantedLeaders?.split(',').map(Number) ?? []);
+    if (wanted.some((n) => !leaders.includes(n))) throw new Error(`Los líderes de este juego son ${leaders.join(', ')}`);
+    return (await rematchInXY(romPath, savPath, cases, wanted, shotsDir ? resolve(from, shotsDir) : null)) ? 0 : 1;
   }
   const rom = new Uint8Array(readFileSync(romPath));
   const id = await identifyRom(romBytes(rom), romPath, plugins);

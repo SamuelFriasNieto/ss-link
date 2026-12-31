@@ -25,9 +25,11 @@ import {
   OVERWORLD,
   PARTY,
   PARTY_CARE,
+  PLAYER_BATTLE,
   POKEDEX,
   type Pokedex,
   POSITION,
+  type Rematch,
   REMATCH,
   REPEL,
   STORY,
@@ -35,6 +37,8 @@ import {
 import { rawPk6 } from '@ss-link/family-pokemon/testing';
 import { cartridge, garcFile } from '@ss-link/system-3ds/testing';
 import { describe, expect, test } from 'vitest';
+import { GAME } from './duo-battle/functions';
+import { archives, program } from './game';
 import { gen6Engine } from './index';
 import { FakeGame, GAME_DATA } from './test/fake-game';
 import { BLOCK, FakeMap } from './test/fake-map';
@@ -241,7 +245,10 @@ describe('los amigos en el mapa', () => {
   const from = 0x0010_0000;
   const file = cartridge({
     program: { code: { from, pages: 0x43c, size: BLOCK - from }, data: { from: 0x005a_6000, pages: 0x1c, size: 0x1b000 }, zeros: 0x100 },
-    files: { 'a/0/1/2': garcFile([...Array.from({ length: 360 }, () => new Uint8Array(4)), table]) },
+    files: {
+      'a/0/1/2': garcFile([...Array.from({ length: 360 }, () => new Uint8Array(4)), table]),
+      [archives.trainers.data]: garcFile(Array.from({ length: 38 }, () => Uint8Array.of(0, 5, 0, 1))),
+    },
   });
 
   test('con la ROM, se ofrecen: lo que hace falta de ella se lee aparte', async () => {
@@ -274,6 +281,28 @@ describe('los amigos en el mapa', () => {
     expect(game.currentEvent).toBe(0);
   });
 
+  test('se les pide la revancha a los vencidos (ADR 0071), y al cerrar la sesión el jugador no se queda parado', async () => {
+    const game = new FakeMap();
+    GAME.trainerEvent.forEach(({ value }, i) => game.w32(0x0042_4000 + i * 4, value));
+    game.flag(1740 + 37);
+    const { capabilities, dispose } = open(game, undefined, 'es', file);
+    const rematch = capabilities.get(REMATCH) as Rematch;
+    const step = () => {
+      const asked = rematch.update(true);
+      game.tick();
+      return asked;
+    };
+    game.script(3037, true);
+    // Lo que lee de la ROM y la memoria que le da la consola tardan un poco.
+    await expect.poll(() => (step(), game.r32(game.currentEvent + program.event.parent))).not.toBe(0);
+    game.scriptEnds();
+    for (let i = 0; i < 3; i++) step();
+    expect([step(), game.currentEvent !== 0]).toEqual([{ trainer: 37, leader: false }, true]);
+    dispose();
+    game.tick();
+    expect(game.currentEvent).toBe(0);
+  });
+
   test('sin ROM no se puede, y se dice', () => {
     for (const key of [OVERWORLD, FRIEND_INTERACTION]) expect(open(new FakeMap()).capabilities.get<unknown>(key), key.id).toEqual(absent('ROM'));
   });
@@ -297,16 +326,16 @@ describe('la historia (ADR 0030)', () => {
 
 describe('lo que aún no hay', () => {
   test('se dice, en el idioma de la app', () => {
-    expect(open().capabilities.get(REMATCH)).toEqual(absent('Pokémon X e Y'));
-    expect(open(undefined, undefined, 'en').capabilities.get(REMATCH)).toEqual(absent('Pokémon X and Y'));
+    expect(open().capabilities.get(PLAYER_BATTLE)).toEqual(absent('Pokémon X e Y'));
+    expect(open(undefined, undefined, 'en').capabilities.get(PLAYER_BATTLE)).toEqual(absent('Pokémon X and Y'));
   });
 
   test('la panorámica no hace falta: ya se ven a lo ancho', () => {
     expect(open().capabilities.get(WIDE_VIEW)).toEqual(absent('ya se ven en panorámica'));
   });
 
-  test('curar, el repelente y el texto instantáneo se ofrecen con la ROM; sin ella, se dice', () => {
-    for (const key of [PARTY_CARE, REPEL, INSTANT_TEXT]) {
+  test('curar, el repelente, el texto instantáneo y la revancha se ofrecen con la ROM; sin ella, se dice', () => {
+    for (const key of [PARTY_CARE, REPEL, INSTANT_TEXT, REMATCH]) {
       expect(open(undefined, undefined, 'es', new Uint8Array(0x200)).capabilities.get<unknown>(key), key.id).not.toHaveProperty('unavailable');
       expect(open().capabilities.get<unknown>(key), key.id).toEqual(absent('ROM'));
     }

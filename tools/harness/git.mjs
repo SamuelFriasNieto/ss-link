@@ -6,7 +6,8 @@ export const EMPTY_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
 
 /** GitRunner real sobre el repositorio en `cwd`. Lanza si git falla. Las rutas con tildes llegan tal cual (sin `core.quotepath`). */
 export function realGit(cwd) {
-  return (args) => execFileSync('git', ['-c', 'core.quotepath=false', ...args], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  return (args) =>
+    execFileSync('git', ['-c', 'core.quotepath=false', ...args], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 64 * 1024 * 1024 });
 }
 
 const lines = (out) => out.split(/\r?\n/).filter((l) => l.trim() !== '');

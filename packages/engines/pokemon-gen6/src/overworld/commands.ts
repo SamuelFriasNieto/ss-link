@@ -1,11 +1,14 @@
 // Lo que se le pide al juego en el mapa: crear un personaje, quitarlo y mover a todos los nuestros. Son funciones suyas
 // (por su huella) y dos trozos de código nuestro que las llaman, en memoria propia (ADR 0074).
 import type { Memory } from '@ss-link/core';
+import type { ActorLook } from '@ss-link/family-pokemon';
 import { ArmFinder, assemble, type CallPlace, CALLER_SIZE, controlMemory, fingerprint, GameCaller, OwnMemory, type Vec3 } from '@ss-link/system-3ds';
 import { program } from '../game';
 import type { MapCharacter } from './field';
+import { bodyOf, lookOf, type Outfit, outfitSheet } from './outfit';
 
 const { character: C, slots: SLOTS } = program.map;
+const { loader: LOADER, heaps: HEAPS, outfit: OUTFIT } = program.dress;
 
 /**
  * Las funciones, por sus primeras instrucciones: la que crea un personaje y carga su modelo si no lo está, como hace el
@@ -25,12 +28,43 @@ const PRINTS = {
   animate: fingerprint('e92d4070 e3520008 e1a04000'),
 };
 type Functions = Record<keyof typeof PRINTS | 'reserve', number>;
+/**
+ * Las de vestir: las que pasan la ropa de la partida al cuerpo de un conjunto, una por aspecto, y la que empieza a cargar sus
+ * piezas. Sin ellas no se viste a nadie, y lo demás sigue igual.
+ */
+const DRESS_PRINTS = {
+  boy: fingerprint('e92d4070 e24dd050 e1a04000 e28d0020'),
+  girl: fingerprint('e92d4070 e24dd048 e1a04000 e1a0000d'),
+  load: fingerprint('e1a0c000 e59f0020 e5900000 e3500000 0a000004'),
+};
+/** Y las de la pieza del mapa: pedir un conjunto y soltarlo. Las dos reciben a quien lleva la ropa y el conjunto. */
+const FIELD_PRINTS = {
+  request: fingerprint('e92d41f0 e1a05000 e1a06001 e3a04000 e3a07001'),
+  release: fingerprint('e92d41f0 e1a05000 e1a06001 e3a04000 e1a01006'),
+};
+/** `loader`: dónde está el puntero a quien carga las piezas. */
+type Dressing = Record<keyof typeof DRESS_PRINTS | 'loader', number>;
+/** A cuánto del principio del código de la pieza del mapa. */
+type FieldFunctions = Record<keyof typeof FIELD_PRINTS, number>;
 
 /** Nuestra memoria: una página, en direcciones que el juego no usa. */
-const OWN = { at: 0x0f00_0000, size: 0x1000, code: 0x40, header: 0x400, list: 0x500, event: 0x800, countdown: 0x840, functions: 0x850 } as const;
+const OWN = {
+  at: 0x0f00_0000,
+  size: 0x1000,
+  code: 0x40,
+  header: 0x400,
+  list: 0x500,
+  event: 0x800,
+  countdown: 0x840,
+  functions: 0x850,
+  outfit: 0x900,
+  stamp: 0x980,
+} as const;
+/** En `OWN.outfit`: la ficha de un conjunto, su cuerpo y la ropa de la que sale. */
+const SHEET = { body: 0x10, saved: 0x50, size: 0x60 } as const;
 
 /**
- * Recibe el gestor, la ficha, la zona y cuántos huecos libres tiene que haber. Todo seguido: entre que existe y que lleva
+ * Recibe el gestor, la ficha, la zona, cuántos huecos libres tiene que haber y el conjunto que lleva (o 0). Todo seguido: entre que existe y que lleva
  * su marca el juego no puede guardar la partida.
  */
 const CREATE = `
@@ -55,7 +89,7 @@ counted:
   cmp r4, r3
   movlo r0, #0
   poplo {r4, r5, r6, pc}
-  mov r3, #0
+  ldr r3, [sp, #16]
   ldr r12, =createCharacter
   blx r12
   cmp r0, #0
@@ -137,6 +171,48 @@ end:
   pop {r4, r5, r6, pc}`;
 
 /**
+ * Recibe a quien lleva la ropa, el conjunto y la función que lo pide. Se empieza a cargar aquí, y no cuando lo haría el juego,
+ * para decirle que va en el segundo hueco del jugador antes de que lo mire: en cualquier otro caso, monta a las chicas sin
+ * pelo y gasta tanto que con seis amigos se para. No llega a usar ese hueco, y `Wardrobe` lo devuelve cuando ha cargado.
+ */
+const WEAR = `
+wear:
+  push {r4, r5, r6, r7, r8, lr}
+  mov r4, r0
+  mov r5, r1
+  mov r6, r2
+  ldr r0, [r4, #general]
+  ldr r1, [r4, #graphics]
+  mov r2, r5
+  ldr r12, =loadOutfit
+  blx r12
+  ldr r7, =loader
+  ldr r7, [r7]
+  ldr r7, [r7, #loads]
+  mov r8, #loadCount
+load:
+  add r7, r7, #4
+  ldr r0, [r7]
+  cmp r0, #0
+  beq another
+  ldrb r1, [r0, #fresh]
+  cmp r1, #1
+  bne another
+  ldrb r1, [r0, #loadMark]
+  cmp r1, #0
+  bne another
+  mov r1, #1
+  str r1, [r0, #place]
+another:
+  sub r8, r8, #1
+  cmp r8, #0
+  bne load
+  mov r0, r4
+  mov r1, r5
+  blx r6
+  pop {r4, r5, r6, r7, r8, pc}`;
+
+/**
  * Las funciones de un evento que solo espera: puede empezar, no tiene nada que hacer al empezar, al acabar ni al borrarse, y
  * dura hasta que se agota la cuenta. La app la renueva en cada aviso: sin ella (o con otro estado guardado), acaba solo.
  */
@@ -180,10 +256,10 @@ export interface Change {
   action: number | null;
 }
 
-function ourCode(functions: Functions): { bytes: Uint8Array; create: number; update: number; wait: Uint8Array } {
+function ourCode(functions: Functions, dressing: Dressing | null): { bytes: Uint8Array; create: number; update: number; wear: number; wait: Uint8Array } {
   const { status, used, ready, noCollision, stays, more, unsaved, id, tileX, tileZ } = C;
   const { size: entrySize, tag, facing, action, actionFacing, transform, newX, newZ } = ENTRY;
-  const { bytes, labels } = assemble(`${CREATE}\n${UPDATE}\n${WAIT}`, OWN.at + OWN.code, {
+  const { bytes, labels } = assemble(`${CREATE}\n${UPDATE}\n${WAIT}\n${WEAR}`, OWN.at + OWN.code, {
     slots: SLOTS,
     slotSize: C.size,
     status,
@@ -211,10 +287,19 @@ function ourCode(functions: Functions): { bytes: Uint8Array; create: number; upd
     treadTile: functions.tread,
     shadeCharacter: functions.shade,
     shadowCharacter: functions.shadow,
+    loadOutfit: dressing?.load ?? 0,
+    loader: dressing?.loader ?? 0,
+    general: HEAPS.general,
+    graphics: HEAPS.graphics,
+    loads: LOADER.list,
+    loadCount: LOADER.count,
+    fresh: LOADER.load.fresh,
+    loadMark: LOADER.load.outfit + OUTFIT.mark,
+    place: LOADER.load.place,
   });
   const table = [labels.nothing, labels.nothing, labels.start, labels.nothing, labels.wait, labels.nothing];
   if (bytes.length > OWN.header - OWN.code) throw new Error('el código no cabe en su sitio');
-  return { bytes, create: labels.create, update: labels.update, wait: words(table) };
+  return { bytes, create: labels.create, update: labels.update, wear: labels.wear, wait: words(table) };
 }
 
 const words = (values: readonly number[]) => new Uint8Array(Uint32Array.from(values).buffer);
@@ -224,6 +309,9 @@ const same = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every(
 
 /** Las órdenes del mapa. Una cada vez: el juego la cumple en la vuelta siguiente. */
 export class MapCommands {
+  /** Lo último que se ha apuntado en `OWN.stamp`. Empieza al azar, para no coincidir con lo de otra sesión. */
+  private stamp = Math.floor(Math.random() * 0x8000_0000);
+
   private readonly caller: GameCaller;
   private readonly own: OwnMemory;
   private readonly code: ReturnType<typeof ourCode>;
@@ -233,10 +321,11 @@ export class MapCommands {
     private readonly region: string,
     place: CallPlace,
     private readonly functions: Functions,
+    private readonly dressing: Dressing | null,
   ) {
     this.caller = new GameCaller(memory, region, place);
     this.own = new OwnMemory(memory, region, place, { at: OWN.at, size: OWN.size, func: functions.reserve });
-    this.code = ourCode(functions);
+    this.code = ourCode(functions, dressing);
   }
 
   /** Con las funciones del juego en marcha, o null si falta alguna. `place.block` es donde acaba su programa. */
@@ -248,7 +337,11 @@ export class MapCommands {
       ...Object.fromEntries(Object.entries(PRINTS).map(([name, print]) => [name, finder.only(print)])),
       reserve: controlMemory(finder),
     } as Record<keyof Functions, number | null>;
-    return Object.values(found).every((at) => at !== null) ? new MapCommands(memory, region, place, found as Functions) : null;
+    if (!Object.values(found).every((at) => at !== null)) return null;
+    const load = finder.only(DRESS_PRINTS.load);
+    // La segunda instrucción lee dónde está quien carga.
+    const [boy, girl, loader] = [finder.only(DRESS_PRINTS.boy), finder.only(DRESS_PRINTS.girl), load && finder.constantAt(load + 4)];
+    return new MapCommands(memory, region, place, found as Functions, boy && girl && load && loader ? { boy, girl, load, loader } : null);
   }
 
   running = () => this.caller.running();
@@ -271,7 +364,64 @@ export class MapCommands {
     );
   }
 
-  create(manager: number, zone: number, who: Newcomer): boolean {
+  /** Dónde está el puntero a quien carga las piezas de la ropa, o null si no se sabe vestir a nadie. */
+  get loader(): number | null {
+    return this.dressing?.loader ?? null;
+  }
+
+  /** Busca en el código de la pieza del mapa. Es un mega: basta con una vez, porque siempre están a la misma distancia. */
+  findInField(code: { address: number; length: number }): FieldFunctions | null | undefined {
+    const view = this.memory.read(this.region, code);
+    if (!view) return undefined;
+    const finder = new ArmFinder(view);
+    const [request, release] = [finder.only(FIELD_PRINTS.request), finder.only(FIELD_PRINTS.release)];
+    return request && release ? { request: request - code.address, release: release - code.address } : null;
+  }
+
+  /**
+   * Si el juego viene del fotograma anterior: deja una cuenta en nuestra memoria, que un estado guardado también lleva, y mira
+   * si sigue siendo la suya. Llámalo en cada fotograma.
+   */
+  continues(): boolean {
+    const at = OWN.at + OWN.stamp;
+    // Hasta que la memoria es nuestra tiene que seguir a cero.
+    if (!this.own.taken()) return false;
+    const same = this.memory.read(this.region, { address: at, length: 4 })?.u32(at) === this.stamp;
+    this.stamp = (this.stamp + 1) >>> 0;
+    this.memory.write(this.region, at, words([this.stamp]));
+    return same;
+  }
+
+  /** Pasa la ropa de una partida al cuerpo de un conjunto, que queda en `converted`. */
+  convert(look: ActorLook, saved: Uint8Array): boolean {
+    if (!this.dressing || this.running()) return false;
+    const raw = new Uint8Array(SHEET.size);
+    raw.set(saved, SHEET.saved);
+    const at = OWN.at + OWN.outfit;
+    return this.memory.write(this.region, at, raw) && this.caller.start({ func: this.dressing[look], args: [at + SHEET.body, at + SHEET.saved] });
+  }
+  /** El cuerpo de la última `convert`, si ya ha acabado y no se ha pedido otra cosa. */
+  converted(): Uint8Array | null {
+    const at = OWN.at + OWN.outfit + SHEET.body;
+    return this.result() === null ? null : (this.memory.read(this.region, { address: at, length: OUTFIT.bodySize })?.raw.slice() ?? null);
+  }
+
+  /** Empieza a cargar un conjunto. `request` y `release` son las direcciones de las funciones de la pieza del mapa. */
+  wear = (system: number, request: number, outfit: Outfit): boolean =>
+    this.dressing !== null && this.lay(outfit) && this.caller.start({ func: this.code.wear, args: [system, OWN.at + OWN.outfit, request] });
+  release = (system: number, release: number, outfit: Outfit): boolean =>
+    this.lay(outfit) && this.caller.start({ func: release, args: [system, OWN.at + OWN.outfit] });
+
+  /** Deja un conjunto donde lo va a leer el juego. */
+  private lay(outfit: Outfit): boolean {
+    const [raw, at] = [new Uint8Array(SHEET.size), OWN.at + OWN.outfit];
+    raw.set(outfitSheet(lookOf(outfit), at + SHEET.body));
+    raw.set(bodyOf(outfit), SHEET.body);
+    return !this.running() && this.memory.write(this.region, at, raw);
+  }
+
+  /** `outfit`, solo con un modelo de los que se visten y con sus piezas ya cargadas. */
+  create(manager: number, zone: number, who: Newcomer, outfit: Outfit | null): boolean {
     const raw = new Uint8Array(HEADER.size);
     const view = new DataView(raw.buffer);
     const fields: [number, number][] = [
@@ -291,7 +441,8 @@ export class MapCommands {
     return (
       !this.running() &&
       this.memory.write(this.region, header, raw) &&
-      this.caller.start({ func: this.code.create, args: [manager, header, zone, program.map.spare + 1] })
+      (outfit === null || this.lay(outfit)) &&
+      this.caller.start({ func: this.code.create, args: [manager, header, zone, program.map.spare + 1, outfit === null ? 0 : OWN.at + OWN.outfit] })
     );
   }
 

@@ -10,6 +10,7 @@ import {
   type DuoPhase,
   type DuoSettings,
   EXP_SHARE,
+  LEVEL_CAP,
   REPEL,
 } from '@ss-link/family-pokemon';
 import { n3dsSystem, programTails } from '@ss-link/system-3ds';
@@ -33,13 +34,15 @@ import { inputState } from '../headless/input';
 import { png } from '../headless/png';
 import type { FriendPanelMsg, FriendPanelRequest } from '../../packages/features/friend-panel/src/messages';
 import { closeGame, play } from '../n3ds/play';
+import { traveller } from '../n3ds/travel';
 import { type App, openApp } from './app';
 
-/** Cómo empieza el equipo: gana de un golpe, a los dos rivales o a uno; con uno solo en pie, que cae en el primer turno o que gana; o con uno que megaevoluciona. */
-export type Team = 'strong' | 'tackle' | 'one-weak' | 'lone' | 'mega';
+/** Cómo empieza el equipo: gana de un golpe, a los dos rivales o a uno; con uno solo en pie, que cae en el primer turno o que gana; con uno que megaevoluciona;
+ * o con uno a punto de subir de nivel, que aprende con sitio o sin él, o evoluciona. */
+export type Team = 'strong' | 'tackle' | 'one-weak' | 'lone' | 'mega' | keyof typeof PUPILS;
 export type WirePacket = [from: number, type: number, data: string];
 export type Order =
-  | { op: 'boot'; team: Team; size: number; share?: number; veteran?: number }
+  | { op: 'boot'; team: Team; size: number; share?: number; cap?: number; veteran?: number }
   | { op: 'expect'; partner: boolean }
   | { op: 'challenge'; trainers: number[]; ally?: number }
   /** Va a un mapa y pisa la casilla de un guion, con la historia en ese momento. */
@@ -66,6 +69,8 @@ export type Order =
   | { op: 'weaken' }
   | { op: 'join' | 'beside'; challenge: DuoChallenge }
   | { op: 'state' }
+  /** El primero que espera aprender un movimiento, si lo hay, olvida el de ese hueco. */
+  | { op: 'learn'; instead: number }
   | { op: 'saveState' }
   | { op: 'loadState' }
   /** Guarda la partida con el menú del juego. Con `path`, la deja ahí. */
@@ -90,7 +95,7 @@ export interface Seen {
   packets: number;
 }
 export interface State {
-  team: { species: number; level: number; hp: number; maxHp: number; exp: number }[];
+  team: { species: number; level: number; hp: number; maxHp: number; exp: number; moves: number[] }[];
   money: number;
   map: number;
 }
@@ -102,11 +107,20 @@ process.on('exit', () => rmSync(work, { recursive: true, force: true }));
 const SAVE: [number, number] = [60, 180];
 /** Avalancha da a los dos de enfrente; Placaje, a uno. */
 const MOVES = { strong: 157, tackle: 33, lone: 157, mega: 33 };
+/** A un paso de subir: Pansear al 10, en el que aprende Incineración (510), y Fletchling al 17, en el que evoluciona. */
+const PUPILS = {
+  'pupil-full': { species: 513, level: 9, exp: 999, moves: [157, 10, 43, 122] },
+  'pupil-room': { species: 513, level: 9, exp: 999, moves: [157, 10, 43] },
+  evolves: { species: 661, level: 16, exp: 3119, moves: [157, 33, 45] },
+};
+const isPupil = (team: Team): team is keyof typeof PUPILS => team in PUPILS;
 /** Lucario con su piedra. */
 const [LUCARIO, LUCARIONITE] = [448, 673];
 
 async function main() {
-  const { cap, ctx, onFrame, press, run, emu, image, party, position, rom, touch } = await play(romPath, readFileSync(savPath), work);
+  const opened = await play(romPath, readFileSync(savPath), work);
+  const { cap, ctx, onFrame, press, run, emu, image, party, rom, touch } = opened;
+  const { at, goTo, held, toShop } = traveller(opened);
   const end = (await programTails(rom))!.code.from;
   const duel = cap.get(DUO_BATTLE);
   if (isUnavailable(duel)) throw new Error(duel.reason);
@@ -128,7 +142,6 @@ async function main() {
     editTeamXY(emu, (m) => void all.push(m.exp()));
     return all;
   };
-  const at = () => position() ?? { mapId: -1, x: 0, y: 0 };
 
   /** Espera a que haya leído la ROM, buscado las funciones y puesto su código en la memoria que le da la consola. */
   const ready = async () => {
@@ -140,12 +153,6 @@ async function main() {
     return duel.available();
   };
 
-  /** Pulsa eso hasta que pase lo que se espera, o hasta esos fotogramas. */
-  const held = async (buttons: string[], until: () => boolean, most: number) => {
-    emu.setInput(inputState(buttons));
-    for (let i = 0; i < most && !until(); i++) await run(1);
-    emu.setInput(inputState([]));
-  };
   /** Sin salvajes por el camino. */
   const quietly = async (what: () => Promise<void>) => {
     const repel = cap.get(REPEL);
@@ -153,21 +160,11 @@ async function main() {
     await what();
     stop();
   };
-  /** De la Ruta 2 a la tienda de Pueblo Acuarela, y su puerta lleva a donde se quiera (tools/story/xy-scenes.ts). */
   const travel = (map: number, vars: [number, number][]) =>
     quietly(async () => {
-      await held(['DOWN', 'B'], () => at().mapId !== 259, 600);
-      await held(['DOWN', 'B'], () => at().y >= 531, 400);
-      await held(['RIGHT', 'B'], () => at().x >= 468, 200);
-      await run(20);
+      await toShop();
       progressXY(emu).put({ vars });
-      const from = at().mapId;
-      if (!scenes.doorsTo(map)) throw new Error(`No hay puertas en ${JSON.stringify(at())}`);
-      for (let i = 0; i < 6 && at().mapId === from; i++) {
-        await held(['DOWN'], () => at().mapId !== from, 14);
-        await held(['RIGHT'], () => at().mapId !== from, 20);
-        await run(60);
-      }
+      await goTo(map);
       // En las salas grandes, la posición tarda en ser la de la sala.
       for (let i = 0; i < 100 && (at().mapId !== map || scenes.busy()); i++) await run(20);
       if (at().mapId !== map) throw new Error(`No llega: ${JSON.stringify(at())}`);
@@ -201,10 +198,13 @@ async function main() {
           if (o.team === 'mega' && i === 0) mon.become(LUCARIO, LUCARIONITE);
           if (o.veteran) mon.veteran(o.veteran);
           if (o.team === 'one-weak') mon.hurt();
-          else mon.strong(MOVES[o.team]);
+          else mon.strong(isPupil(o.team) ? 157 : MOVES[o.team]);
+          if (i === 0 && isPupil(o.team)) mon.pupil(PUPILS[o.team]);
           if (i > 0 && (o.team === 'one-weak' || o.team === 'lone')) mon.faint();
         });
         if (o.team === 'mega' && !allowMegaXY(emu)) throw new Error('No hay partida en marcha');
+        const limit = cap.get(LEVEL_CAP);
+        if (o.cap !== undefined) onFrame(() => void (isUnavailable(limit) || limit.apply(o.cap!)));
         const share = cap.get(EXP_SHARE);
         if (o.share !== undefined) onFrame(() => void (isUnavailable(share) || share.share(o.share!)));
         await run(10);
@@ -279,9 +279,14 @@ async function main() {
         return { panel: app!.panel(), news: app!.news(), busiest: app!.busiest(), packets: app!.packets() } satisfies Seen;
       case 'weaken':
         return weakenFoesXY(emu);
+      case 'learn': {
+        const [asks] = duel.moves();
+        if (asks) duel.learn(asks.pid, asks.move, o.instead);
+        return asks ?? null;
+      }
       case 'state':
         return {
-          team: party().map(({ species, level, hp, maxHp }, i) => ({ species, level, hp, maxHp, exp: exps()[i] })),
+          team: party().map(({ species, level, hp, maxHp, moves }, i) => ({ species, level, hp, maxHp, exp: exps()[i], moves: moves.map(({ id }) => id) })),
           money: moneyXY(emu),
           map: at().mapId,
         } satisfies State;

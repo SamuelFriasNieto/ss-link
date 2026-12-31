@@ -281,6 +281,23 @@ describe('WireActor: cómo se ve un jugador en el mapa de los demás (ADR 0029)'
     expect(parseWireActor(x)).toBeNull();
   });
 
+  describe('con la ropa que lleva (ADR 0029)', () => {
+    const outfit = '88b91905d00932031100000000000000';
+
+    test('va y vuelve; sin ella, no viaja', () => {
+      expect(parseWireActor(JSON.parse(JSON.stringify(toWireActor({ ...actor, outfit }))))).toEqual({ protocol: 1, ...actor, outfit });
+      expect(toWireActor(actor)).not.toHaveProperty('outfit');
+      expect(parseWireActor(toWireActor(actor))).not.toHaveProperty('outfit');
+    });
+
+    test.each([null, 3, '', outfit.slice(1), `${outfit}0`, outfit.toUpperCase().replace('0', 'G'), `${outfit}\n`, [outfit]])(
+      'si no cuadra (%j) se descarta solo ella',
+      (x) => {
+        expect(parseWireActor({ ...toWireActor(actor), outfit: x })).toEqual(toWireActor(actor));
+      },
+    );
+  });
+
   describe('con el sitio exacto, para los mapas con altura o sin casillas (ADR 0029)', () => {
     const exact = { x: 654 * 16 + 11, y: 408 * 16 + 8, height: -24 };
     const placed: Actor = { ...actor, exact };

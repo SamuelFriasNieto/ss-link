@@ -1,8 +1,10 @@
-import { mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { formatFiles, isFormatted } from './format.mjs';
 import { branchFolder, parsePushes, realRun, runGate } from './gate.mjs';
+import { realGit } from './git.mjs';
 
 const TREE = 'tree-actual';
 const SHA = 'c0ffee';
@@ -68,6 +70,7 @@ function deps({
     if (key === `rev-parse ${SHA}^{tree}`) return TREE;
     if (key === 'rev-parse HEAD^{tree}') return onDisk;
     if (key === 'diff --name-only HEAD') return [...staged, ...unstaged].join('\n');
+    if (key.startsWith('diff --cached --raw')) return staged.map((f) => `:100644 100644 aaa bbb M\t${f}`).join('\n');
     if (key.startsWith('diff --name-only')) return unstaged.join('\n');
     if (key.startsWith('ls-files --others')) return untracked.join('\n');
     const [from, to] = args.slice(-2);
@@ -81,7 +84,12 @@ function deps({
     return checksFail && /typecheck/.test(cmd) ? { ok: false, output: 'error TS2322: Type string is not assignable to type number' } : { ok: true, output: '' };
   };
   const said = [];
-  return { git, run, reviewsRoot, ran, say: (text) => said.push(text), said };
+  const formatted = [];
+  const format = (files) => {
+    formatted.push(...files);
+    return { ok: true, output: '' };
+  };
+  return { git, run, format, isFormatted: () => true, formatted, reviewsRoot, ran, say: (text) => said.push(text), said };
 }
 
 const agent = { agent: true };
@@ -95,10 +103,10 @@ describe('commit hecho por Claude Code', () => {
     expect(r.message).toMatch(/TS2322/);
   });
 
-  test('solo pasa lo rápido, lint y tipos, del repositorio entero: los tests y el build son del push', () => {
+  test('solo pasa lo rápido, formato, lint y tipos, del repositorio entero: los tests y el build son del push', () => {
     const d = deps({ changes: readme3 });
     runGate('commit', agent, d);
-    expect(d.ran).toEqual(['pnpm lint', 'pnpm typecheck']);
+    expect(d.ran).toEqual(['pnpm format:check', 'pnpm lint', 'pnpm typecheck']);
   });
 
   test('un cambio grande, o de contrato, se commitea sin revisión: la revisión es al publicar la rama', () => {
@@ -108,8 +116,9 @@ describe('commit hecho por Claude Code', () => {
 
   test('si hay cambios en disco que no van en el commit, se bloquea sin comprobar nada (las comprobaciones verían otro código)', () => {
     for (const extra of [{ unstaged: ['packages/x/src/a.ts'] }, { untracked: ['packages/x/src/nuevo.ts'] }]) {
-      const d = deps({ changes: readme3, ...extra });
+      const d = deps({ changes: readme3, staged: ['packages/x/src/b.ts'], ...extra });
       const r = runGate('commit', agent, d);
+      expect(d.formatted).toEqual([]);
       expect(r.exit).toBe(2);
       expect(r.message).toMatch(/packages\/x\/src\/(a|nuevo)\.ts/);
       expect(r.message).toMatch(/git add/);
@@ -153,8 +162,202 @@ describe('commit hecho por una persona', () => {
   });
 });
 
+describe('el commit formatea lo que lleva', () => {
+  const UGLY = 'export const  a = "1"\n';
+  const TIDY = "export const a = '1';\n";
+
+  function repo(files) {
+    const root = mkdtempSync(join(tmpdir(), 'sslink-format-'));
+    dirs.push(root);
+    const git = realGit(root);
+    git(['init', '-q']);
+    git(['config', 'user.name', 'x']);
+    git(['config', 'user.email', 'x@example.invalid']);
+    git(['config', 'core.autocrlf', 'false']);
+    for (const [name, text] of Object.entries(files)) writeFileSync(join(root, name), text);
+    git(['add', '-A']);
+    git(['commit', '-qm', 'base']);
+    const ran = [];
+    const said = [];
+    const run = (cmd) => {
+      ran.push(cmd);
+      return { ok: true, output: '' };
+    };
+    return {
+      git,
+      ran,
+      said,
+      link: (target, name) => symlinkSync(target, join(root, name)),
+      write: (name, text) => writeFileSync(join(root, name), text),
+      disk: (name) => readFileSync(join(root, name), 'utf8'),
+      index: (name) => git(['show', `:${name}`]),
+      gate: (input) =>
+        runGate('commit', input, {
+          git,
+          run,
+          format: (list) => formatFiles(root, list),
+          isFormatted: (name, text) => isFormatted(root, name, text),
+          reviewsRoot: join(root, 'reviews'),
+          say: (text) => said.push(text),
+        }),
+    };
+  }
+
+  test('lo formatea, lo vuelve a añadir y dice qué ha cambiado', () => {
+    const r = repo({ 'a.ts': TIDY, 'con espacio $x.ts': TIDY });
+    for (const name of ['a.ts', 'con espacio $x.ts', 'nuevo.ts']) r.write(name, UGLY);
+    r.git(['add', '-A']);
+    expect(r.gate(agent)).toEqual({ exit: 0, message: '' });
+    for (const name of ['a.ts', 'con espacio $x.ts', 'nuevo.ts']) {
+      expect(r.index(name)).toBe(TIDY);
+      expect(r.disk(name)).toBe(TIDY);
+    }
+    expect(r.said.join('\n')).toMatch(/nuevo\.ts/);
+    expect(r.ran.length).toBeGreaterThan(0);
+  });
+
+  test('no toca lo que no va en el commit, aunque esté sin formatear', () => {
+    const r = repo({ 'a.ts': TIDY, 'otro.ts': TIDY, 'viejo.ts': UGLY });
+    r.write('a.ts', UGLY);
+    r.git(['add', 'a.ts']);
+    r.write('otro.ts', UGLY);
+    r.write('suelto.ts', UGLY);
+    expect(r.gate(human).exit).toBe(0);
+    expect(r.index('a.ts')).toBe(TIDY);
+    for (const name of ['otro.ts', 'viejo.ts', 'suelto.ts']) expect(r.disk(name), name).toBe(UGLY);
+    expect(r.git(['diff', '--cached', '--name-only']).trim()).toBe('');
+    expect(r.git(['diff', '--name-only']).trim()).toBe('otro.ts');
+  });
+
+  test('los corchetes de un nombre no son un patrón: no arrastra a otro archivo', () => {
+    const r = repo({ 'a[1].ts': TIDY, 'a1.ts': TIDY });
+    r.write('a[1].ts', UGLY);
+    r.git(['--literal-pathspecs', 'add', 'a[1].ts']);
+    r.write('a1.ts', UGLY);
+    r.gate(human);
+    expect(r.index('a[1].ts')).toBe(TIDY);
+    expect(r.index('a1.ts')).toBe(TIDY);
+    expect(r.disk('a1.ts')).toBe(UGLY);
+  });
+
+  test('un archivo añadido a medias no se toca: si lo añadido está sin formatear, bloquea aunque el disco esté bien', () => {
+    const r = repo({ 'a.ts': TIDY });
+    r.write('a.ts', UGLY);
+    r.git(['add', 'a.ts']);
+    r.write('a.ts', `${TIDY}export const c = 3;\n`);
+    const got = r.gate(human);
+    expect(got.exit).toBe(2);
+    expect(got.message).toMatch(/a\.ts/);
+    expect(r.index('a.ts')).toBe(UGLY);
+    expect(r.disk('a.ts')).toBe(`${TIDY}export const c = 3;\n`);
+  });
+
+  test('a medias, pero con lo añadido ya formateado o que oxfmt no formatea, pasa', () => {
+    const r = repo({ 'a.ts': TIDY, 'nota.txt': 'hola\n' });
+    r.write('a.ts', `${TIDY}export const b = 2;\n`);
+    r.write('nota.txt', 'adiós\n');
+    r.git(['add', '-A']);
+    r.write('a.ts', `${UGLY}export const b = 2;\n`);
+    r.write('nota.txt', 'otra vez\n');
+    expect(r.gate(human).exit).toBe(0);
+  });
+
+  test('si no se puede leer lo añadido a medias, bloquea en vez de dejar pasar el commit sin comprobar', () => {
+    const d = deps({ staged: ['a.ts'], unstaged: ['a.ts'] });
+    const git = (args) => {
+      if (args[0] === 'show') throw new Error('ENOBUFS');
+      return d.git(args);
+    };
+    const r = runGate('commit', human, { ...d, git });
+    expect(r.exit).toBe(2);
+    expect(r.message).toMatch(/ENOBUFS/);
+  });
+
+  test('si uno no se puede formatear, los demás quedan añadidos: al repetir el commit van formateados', () => {
+    const r = repo({ 'a.ts': TIDY, 'b.ts': TIDY });
+    r.write('a.ts', UGLY);
+    r.write('b.ts', 'const = (\n');
+    r.git(['add', '-A']);
+    expect(r.gate(agent).exit).toBe(2);
+    expect(r.index('a.ts')).toBe(TIDY);
+    r.write('b.ts', UGLY);
+    r.git(['add', 'b.ts']);
+    expect(r.gate(agent)).toEqual({ exit: 0, message: '' });
+    for (const name of ['a.ts', 'b.ts']) expect(r.index(name), name).toBe(TIDY);
+  });
+
+  test('si no se puede volver a añadir, bloquea en vez de dejar pasar el commit sin comprobar', () => {
+    const r = repo({ 'a.ts': TIDY });
+    r.write('a.ts', UGLY);
+    r.git(['add', 'a.ts']);
+    r.write('.git/index.lock', '');
+    const got = r.gate(agent);
+    expect(got.exit).toBe(2);
+    expect(got.message).toMatch(/index\.lock/);
+  });
+
+  test.skipIf(process.platform === 'win32')('no sigue un enlace simbólico: formatearía un archivo que no va en el commit', () => {
+    const r = repo({ 'viejo.ts': UGLY });
+    r.link('viejo.ts', 'enlace.ts');
+    r.git(['add', '-A']);
+    expect(r.gate(agent).exit).toBe(0);
+    expect(r.disk('viejo.ts')).toBe(UGLY);
+  });
+
+  test('con un commit de solo unos archivos (`git commit <archivo>`) no formatea: el índice de verdad se quedaría atrás', () => {
+    const r = repo({ 'a.ts': TIDY });
+    r.write('a.ts', UGLY);
+    r.git(['add', 'a.ts']);
+    r.gate({ ...agent, partial: true });
+    expect(r.disk('a.ts')).toBe(UGLY);
+    expect(r.ran[0]).toBe('pnpm format:check');
+  });
+
+  test('vale con archivos borrados, renombrados o que oxfmt no formatea', () => {
+    const r = repo({ 'a.ts': TIDY, 'b.ts': `${TIDY}export const b = 2;\n`, 'nota.txt': 'hola\n' });
+    r.git(['rm', '-q', 'a.ts']);
+    r.git(['mv', 'b.ts', 'c.ts']);
+    r.write('nota.txt', 'adiós\n');
+    r.git(['add', '-A']);
+    expect(r.gate(agent)).toEqual({ exit: 0, message: '' });
+    expect(r.said).not.toContainEqual(expect.stringMatching(/Formateado/));
+  });
+
+  test('si no se puede formatear, bloquea con el error y no comprueba nada más', () => {
+    const r = repo({ 'a.ts': TIDY });
+    r.write('a.ts', 'const = (\n');
+    r.git(['add', 'a.ts']);
+    const got = r.gate(agent);
+    expect(got.exit).toBe(2);
+    expect(got.message).toMatch(/a\.ts/);
+    expect(r.ran).toEqual([]);
+  });
+
+  test.each([
+    ['commit', ['-qm', 'x'], TIDY],
+    ['commit -a', ['-qam', 'x'], TIDY],
+    ['commit <archivo>, que solo se comprueba', ['-qm', 'x', 'a.ts'], UGLY],
+  ])('con git de verdad y `%s`, no quedan cambios sueltos', (_name, args, first) => {
+    const r = repo({ 'a.ts': TIDY });
+    const hook = `import { isPartial, runGate } from ${JSON.stringify(new URL('gate.mjs', import.meta.url).href)};
+import { formatFiles, isFormatted } from ${JSON.stringify(new URL('format.mjs', import.meta.url).href)};
+import { realGit } from ${JSON.stringify(new URL('git.mjs', import.meta.url).href)};
+const root = process.cwd();
+const r = runGate('commit', { agent: false, partial: isPartial(process.env) }, { git: realGit(root), run: () => ({ ok: true, output: '' }), format: (list) => formatFiles(root, list), isFormatted: (name, text) => isFormatted(root, name, text), reviewsRoot: root, say() {} });
+process.exit(r.exit);
+`;
+    r.write('.git/hook.mjs', hook);
+    writeFileSync(join(r.git(['rev-parse', '--show-toplevel']).trim(), '.git/hooks/pre-commit'), '#!/bin/sh\nexec node .git/hook.mjs\n', { mode: 0o755 });
+    r.write('a.ts', `${UGLY}export const n = 1;\n`);
+    if (!args.includes('-qam')) r.git(['add', 'a.ts']);
+    r.git(['commit', ...args]);
+    expect(r.git(['show', 'HEAD:a.ts'])).toBe(`${first}export const n = 1;\n`);
+    expect(r.git(['status', '--short'])).toBe('');
+  });
+});
+
 describe('push: las comprobaciones, antes que la revisión', () => {
-  const ALL = ['pnpm lint', 'pnpm typecheck', 'pnpm test', 'pnpm build'];
+  const ALL = ['pnpm format:check', 'pnpm lint', 'pnpm typecheck', 'pnpm test', 'pnpm build'];
   const byHuman = { ...push(), agent: false };
 
   test('las pasa todas, del repositorio entero, lo publique quien lo publique: lo que no ha cambiado lo salta la caché, no un filtro (#541)', () => {
@@ -228,7 +431,7 @@ describe('push: las comprobaciones, antes que la revisión', () => {
   test('dice qué está comprobando, para que el push no parezca colgado', () => {
     const d = deps({ changes: readme3 });
     runGate('push', byHuman, d);
-    expect(d.said).toEqual(['Comprobando lint…', 'Comprobando typecheck…', 'Comprobando test…', 'Comprobando build…']);
+    expect(d.said).toEqual(['Comprobando format:check…', 'Comprobando lint…', 'Comprobando typecheck…', 'Comprobando test…', 'Comprobando build…']);
   });
 
   test('borrar una rama o publicar una etiqueta no comprueba nada', () => {

@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, test } from 'vitest';
+import { formatFiles } from '../harness/format.mjs';
 import { checkRepo } from '../layers/check.mjs';
 import { scaffoldFeature } from './feature.mjs';
 import { languageOf, versionFromRom } from './version.mjs';
@@ -51,7 +52,7 @@ describe('scaffoldFeature', () => {
       /import \{ contadorLogic \} from '@ss-link\/feature-contador\/logic';[\s\S]*features: \[[^\]]*contadorLogic/,
     );
     expect(readFileSync(join(root, 'apps/desktop/src/renderer/features.ts'), 'utf8')).toMatch(
-      /import \{ Contador \} from '@ss-link\/feature-contador\/ui';[\s\S]*'contador': Contador as FeatureUi/,
+      /import \{ Contador \} from '@ss-link\/feature-contador\/ui';[\s\S]*contador: Contador as FeatureUi/,
     );
     expect(JSON.parse(readFileSync(join(root, 'apps/desktop/package.json'), 'utf8')).dependencies['@ss-link/feature-contador']).toBe('workspace:*');
   });
@@ -80,8 +81,8 @@ describe('scaffoldFeature', () => {
     scaffoldFeature(root, 'contador', { desktop: false });
     const text = readFileSync(path, 'utf8');
     const entries = text.match(declaration)?.[2] ?? '';
-    expect(Array.from(entries.matchAll(/'([^']+)': \w+ as FeatureUi,/g), (m) => m[1])).toEqual(ids);
-    expect(text.match(/'contador': Contador/g)).toHaveLength(1);
+    expect(Array.from(entries.matchAll(/(\w+): \w+ as FeatureUi,/g), (m) => m[1])).toEqual(ids);
+    expect(text.match(/contador: Contador/g)).toHaveLength(1);
   });
 
   // La app solo pinta las interfaces que tienen sitio en la columna (apps/desktop/src/renderer/features.ts).
@@ -91,6 +92,27 @@ describe('scaffoldFeature', () => {
     const features = readFileSync(join(root, 'apps/desktop/src/renderer/features.ts'), 'utf8');
     const column = features.match(/export const COLUMN: readonly string\[\] = \[([^\]]*)\]/)?.[1] ?? '';
     expect(column).toMatch(/'contador', 'room'$/);
+  });
+
+  test('caben muchas: la columna y las listas siguen valiendo cuando ya no caben en una línea', () => {
+    const root = miniRepo();
+    const ids = ['uno', 'dos', 'tres'].map((n) => `panel-de-prueba-con-un-nombre-largo-para-llenar-la-linea-${n}`);
+    for (const id of ids) scaffoldFeature(root, id, { desktop: false });
+    const features = readFileSync(join(root, 'apps/desktop/src/renderer/features.ts'), 'utf8');
+    const column = features.match(/export const COLUMN: readonly string\[\] = \[([^\]]*)\]/)?.[1] ?? '';
+    expect(column).toContain('\n');
+    expect(Array.from(column.matchAll(/'([^']+)'/g), (m) => m[1])).toEqual(['here', ...ids, 'room']);
+    const own = features.match(/export const features: Record<string, FeatureUi> = \{([^}]*)\}/)?.[1] ?? '';
+    expect(Array.from(own.matchAll(/'([^']+)':/g), (m) => m[1])).toEqual(ids);
+  });
+
+  test('lo que escribe ya está formateado: format:check no se queja', () => {
+    const root = miniRepo();
+    const created = scaffoldFeature(root, 'estado-discord', { desktop: true });
+    const written = [...created, 'apps/desktop/src/plugins.ts', 'apps/desktop/src/renderer/features.ts'];
+    const before = written.map((f) => readFileSync(join(root, f), 'utf8'));
+    expect(formatFiles(root, written).ok).toBe(true);
+    expect(written.map((f) => readFileSync(join(root, f), 'utf8'))).toEqual(before);
   });
 
   test('si no encuentra dónde poner la interfaz en la columna, lo dice en vez de dejarla sin sitio', () => {

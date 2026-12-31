@@ -35,7 +35,9 @@ They are the newest games in ss-link, and [some things are still missing](playin
 
 ### Pokémon Emerald
 
-It's the first Game Boy Advance game, and it has just arrived: you can play, save, see the wild Pokémon and items around you, and your friends on the map with their teams, and play the story together, but [some of what ss-link adds isn't there yet](playing.md#pokémon-emerald). We've tested the Spanish game and the American one in English.
+**It isn't in the installed app yet**: for now, only in the development version.
+
+It's the first Game Boy Advance game: you can play, save, see the wild Pokémon and items around you, and your friends on the map with their teams, and play the story together, but [some of what ss-link adds isn't there yet](playing.md#pokémon-emerald). We've tested the Spanish game and the American one in English.
 
 ### Other games
 

@@ -8,8 +8,9 @@ Antes, cada commit de Claude Code con 20 líneas de código o más desde la últ
 
 ## Decisión
 
-- **El commit comprueba lo rápido.** El `pre-commit` de git (`gate.mjs git-hook`) ejecuta lint y typecheck, igual para Claude Code que para una persona, y sigue bloqueando a Claude Code si hay cambios en disco fuera del índice. Las comprobaciones se lanzan sin las variables `GIT_*` del gancho: en un worktree apuntan al repositorio real, y los tests que crean repositorios temporales llegaron a escribir en su configuración y su índice.
-- **Los tests y el build son al publicar.** El `pre-push` de git (`gate.mjs push`) ejecuta lint, typecheck, tests y build del repositorio entero, sin repetir lo que ya pasó con los mismos archivos (ADR 0004), también para una persona. Repite lint y typecheck porque un `rebase` no pasa por el `pre-commit`. Corren sobre el disco: si lo que se publica no es lo que hay en él, bloquea a Claude Code y avisa a una persona.
+- **El commit comprueba lo rápido.** El `pre-commit` de git (`gate.mjs git-hook`) ejecuta format:check, lint y typecheck, igual para Claude Code que para una persona, y sigue bloqueando a Claude Code si hay cambios en disco fuera del índice. Las comprobaciones se lanzan sin las variables `GIT_*` del gancho: en un worktree apuntan al repositorio real, y los tests que crean repositorios temporales llegaron a escribir en su configuración y su índice.
+- **El commit formatea lo que lleva.** Antes de comprobar, el `pre-commit` pasa oxfmt por los archivos del commit y los vuelve a añadir. Va después de mirar si hay cambios fuera del índice, y los archivos que los tienen no se tocan: así nunca mete en el commit algo que no iba en él. Si lo añadido de uno de esos está sin formatear, bloquea, porque `format:check` solo ve el disco. Con `git commit <archivo>` solo comprueba, porque git confirma un índice temporal y el de verdad se quedaría sin lo formateado. La CI y `pnpm ready` comprueban el formato, pero no cambian archivos.
+- **Los tests y el build son al publicar.** El `pre-push` de git (`gate.mjs push`) ejecuta format:check, lint, typecheck, tests y build del repositorio entero, sin repetir lo que ya pasó con los mismos archivos (ADR 0004), también para una persona. Repite format:check, lint y typecheck porque un `rebase` no pasa por el `pre-commit`. Corren sobre el disco: si lo que se publica no es lo que hay en él, bloquea a Claude Code y avisa a una persona.
 - **La revisión es al publicar, después de los tests.** Con Claude Code (`CLAUDECODE=1`), el mismo gancho mide lo acumulado desde la última revisión de la rama hasta el commit que se publica. Si hace falta revisión y no hay informe para ese árbol (`<sha>^{tree}`), bloquea el push. Normalmente esto ocurre una vez por rama, antes de abrir el PR. Borrar ramas y publicar etiquetas no pide nada.
 - **Dos revisores según el riesgo** (`classify.mjs`):
   - `revisor` (completo, Opus): contratos (`packages/core/src/`, `capabilities.ts` y `wire/` de una familia, los demás formatos de red —protocolo de sala, `wire.ts` de una funcionalidad, chat—, el adaptador `storage-*` que escribe la partida guardada, paquetes nuevos) y el propio harness, aunque sea una línea.
@@ -22,6 +23,7 @@ Antes, cada commit de Claude Code con 20 líneas de código o más desde la últ
 
 ## Alternativas consideradas
 
+- **Que el commit solo avise de lo que está sin formatear**: obliga a repetirlo por algo que la máquina arregla sola.
 - **Los tests y el build en cada commit**: así fue al principio. Los PR se unen con squash y los commits intermedios no llegan a `main`, así que cada uno pagaba unos tests que solo importan al publicar.
 - **Mantener la revisión por commit y solo subir el umbral**: seguiría habiendo varias revisiones por rama y una completa por cada ronda de arreglos.
 - **Revisar al abrir el PR desde la CI**: la CI no tiene Claude Code. Además, el agente se enteraría tarde, con el PR ya abierto.

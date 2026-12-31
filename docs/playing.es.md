@@ -34,7 +34,7 @@ Para desinstalarla, ve a Configuración → Aplicaciones en Windows. Tus partida
 
 ## Abre tu juego
 
-Pulsa **Abrir una ROM** y elige tu archivo: `.nds` en los juegos de DS, `.3ds` o `.cci` en Pokémon X e Y, y `.gba` en Pokémon Esmeralda. Si lo tienes en un `.zip`, descomprímelo antes.
+Pulsa **Abrir una ROM** y elige tu archivo: `.nds` en los juegos de DS, `.3ds` o `.cci` en Pokémon X e Y, y `.gba` en Pokémon Esmeralda, que [todavía no está en la app instalada](#pokémon-esmeralda). Si lo tienes en un `.zip`, descomprímelo antes.
 
 El juego arranca y se juega como en la consola. Estos son los botones principales; [los demás están más abajo](#controles):
 
@@ -170,7 +170,7 @@ Nada de esto viene encendido. Se cambia cuando quieras en **Ajustes → Partida*
 - **Igualar niveles**: los niveles de tus rivales suben hasta los de tu equipo. Nunca bajan.
 - **Experiencia para el resto del equipo**: los Pokémon que no combaten ganan entre el 50 y el 100 % de lo que ganan los demás. Los que combaten no pierden nada.
 - **Tope de nivel**: tus Pokémon dejan de ganar experiencia al llegar al nivel del siguiente líder de gimnasio. Se puede subir o bajar con **Desfase**.
-- **Revancha con entrenadores vencidos**: habla con un entrenador o un líder al que ya hayas vencido y podrás volver a combatir, con su equipo de siempre. Los rivales y el Alto Mando no la ofrecen, y en X e Y todavía no está. En Esmeralda, si un entrenador te espera con una revancha del PokéNav, primero va esa, con el equipo que le pone el juego.
+- **Revancha con entrenadores vencidos**: habla con un entrenador o un líder al que ya hayas vencido y podrás volver a combatir, con su equipo de siempre. Los rivales y el Alto Mando no la ofrecen. En Esmeralda, si un entrenador te espera con una revancha del PokéNav, primero va esa, con el equipo que le pone el juego.
 - **Texto instantáneo**: los mensajes salen enteros de golpe.
 - **Repelente**, en la columna: **Débiles** evita a los salvajes de nivel inferior al primero de tu equipo, y **Todos**, a cualquiera mientras andas. Se apaga al cerrar el juego.
 - **Curar**, junto a tu equipo en la sala: deja a tu equipo como si salieras de un Centro Pokémon. Funciona en el mapa, no en los combates.
@@ -275,14 +275,15 @@ Son los primeros juegos de 3DS y los más nuevos en ss-link. Lo que aún falta:
 
 - Combatir uno contra otro.
 - Luchar en pareja contra los salvajes y en la Liga Pokémon.
-- La revancha.
 - La música a su velocidad normal cuando aceleras el juego.
 
 Lo que cambia:
 
-- Tus amigos se ven como el chico o la chica de serie del juego, no con la ropa que han elegido, y siempre a pie.
+- Ves a tus amigos con la ropa, el peinado y el tono de piel que llevan. Tardan un par de segundos en aparecer, mientras el juego carga su ropa. Cuando sois muchos en un mismo sitio y al juego le falta memoria, algunos se ven como el chico o la chica de serie.
+- Tus amigos van siempre a pie, aunque vayan en bici, en patines o montados en un Pokémon.
 - En los combates en pareja cada uno lleva su equipo entero y puede megaevolucionar a un Pokémon. Si uno se va a la mitad, los dos volvéis a justo antes del combate.
 - Cuando un personaje lucharía a tu lado, tu pareja ocupa su sitio. Los combates triples, rotatorios y aéreos son los de siempre.
+- Corelia no ofrece la revancha: cuando la vences, se va de su gimnasio y no vuelve.
 - No se comparten Corelia en lo alto de la Torre Maestra, el último combate con Lysson ni nada desde la Liga.
 - Tras Lem hay que entrar en la Torre Prisma y volver a salir, y tras los gimnasios de Ciudad Romantis, Ciudad Fluxus y Ciudad Fractal, en el gimnasio.
 - La dificultad da más Pokémon a tu rival, a tus amigos, a los científicos del Team Flare, a Lysson, a Corelia, a Amaro y a Lem. Los demás conservan su equipo.
@@ -292,6 +293,8 @@ Lo que cambia:
 **En Ciudad Luminalia, guarda bajo techo.** El juego original tiene un fallo: si guardas en algunas calles de la ciudad, puede quedarse atascado al continuar. Si te pasa, ss-link se da cuenta a los 10 segundos, más o menos, y te ofrece **Recuperar partida**: sigues dentro de un edificio de la misma calle, con todo lo demás como estaba. Tu partida original se queda al lado, con un nombre que acaba en `.sav.reparada.bak`.
 
 ### Pokémon Esmeralda
+
+**Todavía no está en la app instalada**: de momento, solo en la versión de desarrollo.
 
 Es el primer juego de Game Boy Advance y acaba de llegar. Lo que funciona:
 

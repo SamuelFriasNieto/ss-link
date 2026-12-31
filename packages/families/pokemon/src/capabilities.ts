@@ -62,6 +62,11 @@ export interface Actor {
   facing: Facing;
   look: ActorLook;
   pace: ActorPace;
+  /**
+   * La ropa que lleva, en los juegos en que se elige: 16 bytes en hexadecimal, como los guarda el juego (ADR 0029). La
+   * escribe otro jugador: el motor que la dibuja comprueba lo que dice, y quien no la entiende usa `look`.
+   */
+  outfit?: string;
   /** El Pokémon que le sigue, solo mientras el juego lo enseña (ADR 0049). Un motor que no sabe dibujarlo lo ignora. */
   follower?: Follower;
   /**

@@ -3,6 +3,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { formatFiles } from '../harness/format.mjs';
 
 const ID = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 const pascal = (id) =>
@@ -63,7 +64,7 @@ function files(id, { desktop }) {
 }
 
 /** La lista de la columna en `features.ts`, hasta la sala, que va la última. */
-const COLUMN_LIST = /(export const COLUMN: readonly string\[\] = \[[^\]]*?)('room'\])/;
+const COLUMN_LIST = /(export const COLUMN: readonly string\[\] = \[[^\]]*?)('room',?\s*\])/;
 
 function register(root, id) {
   const Name = pascal(id);
@@ -107,6 +108,8 @@ export function scaffoldFeature(root, id, { desktop }) {
     created.push(`packages/features/${id}/${rel}`);
   }
   register(root, id);
+  const formatted = formatFiles(root, [...created, 'apps/desktop/src/plugins.ts', 'apps/desktop/src/renderer/features.ts']);
+  if (!formatted.ok) throw new Error(`Está creada, pero no se ha podido formatear:\n${formatted.output}`);
   return created;
 }
 
@@ -115,6 +118,6 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const root = fileURLToPath(new URL('../..', import.meta.url));
   for (const f of scaffoldFeature(root, id, { desktop: process.argv.includes('--desktop') })) console.log(f);
   console.log(
-    'Registrada en apps/desktop/src/plugins.ts y renderer/features.ts (en la columna, justo antes de la sala). Ponle nombre en cada idioma en apps/desktop/src/texts (`features` y `panels`). Ejecuta "pnpm install" y luego "pnpm lint && pnpm typecheck && pnpm test".',
+    'Registrada en apps/desktop/src/plugins.ts y renderer/features.ts (en la columna, justo antes de la sala). Ponle nombre en cada idioma en apps/desktop/src/texts (`features` y `panels`). Ejecuta "pnpm install" y luego "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test".',
   );
 }

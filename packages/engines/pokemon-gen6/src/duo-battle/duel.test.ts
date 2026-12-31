@@ -15,6 +15,13 @@ const run = (frames: number) => {
     flying = [...a.frame(now), ...b.frame(now)];
   }
 };
+/** Lo mismo, dejando que llegue lo que se lee de la ROM. */
+const settle = async (frames = 60) => {
+  for (let i = 0; i < frames; i++) {
+    run(1);
+    await Promise.resolve();
+  }
+};
 const ready = async (game: FakeDuo) => {
   game.duel.expect(true);
   for (let i = 0; i < 8; i++) await Promise.resolve();
@@ -114,11 +121,13 @@ describe('juntos', () => {
     expect([reached(syncPacket(0, 2)), reached(syncPacket(1, 2), syncPacket(0, 3)), reached(syncPacket(1, 3))]).toEqual([1, 2, 3]);
   });
 
-  test('al ganar, cada uno cobra y se queda con lo suyo', () => {
+  test('al ganar, cada uno cobra y se queda con lo suyo', async () => {
     together(3, 4);
-    a.endBattle(1, [mon({ pid: 1, level: 11, exp: 1400 }), mon({ pid: 2, level: 5 })]);
-    b.endBattle(1, [mon({ pid: 3, level: 8, exp: 600 })]);
-    run(20);
+    a.defeat({ slot: 0, exp: 400 });
+    b.defeat({ slot: 0, exp: 88 });
+    a.endBattle(1);
+    b.endBattle(1);
+    await settle();
     expect(a.duel.outcome()).toEqual({
       result: 'won',
       trainers: [3, 4],
@@ -130,6 +139,104 @@ describe('juntos', () => {
     expect(b.duel.outcome()).toMatchObject({ result: 'won', prize: 500, levels: [], exp: [{ exp: 88 }] });
     expect([a.paid, b.paid, a.team()[0].level]).toEqual([[500], [500], 11]);
     expect([a.duel.phase(), b.duel.phase(), a.clean(), b.clean()]).toEqual(['idle', 'idle', true, true]);
+  });
+
+  // Los dos hacen la cuenta entera del combate. Si cada uno diera la experiencia a los suyos, dejarían de coincidir y la del
+  // compañero se pararía: se quedaba sin lo de los demás rivales y sin sus movimientos.
+  test('la experiencia no se da en mitad del combate: se apunta, sumada por Pokémon, y al acabar la cobra cada uno', async () => {
+    const { hp, spe, spd } = a.team()[1].evs!;
+    together(3, 4);
+    expect([a.defeat({ slot: 1, exp: 10, evs: [1, 0, 0, 2, 0, 0] }, { slot: 0, exp: 30 }), b.defeat({ slot: 0, exp: 40 })]).toEqual([0, 0]);
+    expect([a.defeat({ slot: 0, exp: 5 }, { slot: 1, exp: 7, evs: [0, 0, 0, 1, 0, 3] }), b.defeat({ slot: 0, exp: 60 })]).toEqual([0, 0]);
+    a.endBattle(1);
+    b.endBattle(1);
+    await settle();
+    expect(a.duel.outcome()?.exp).toEqual([
+      { name: 'Fénix', exp: 35 },
+      { name: 'Fénix', exp: 17 },
+    ]);
+    expect(b.duel.outcome()?.exp).toEqual([{ name: 'Fénix', exp: 100 }]);
+    expect(a.team()[1].evs).toMatchObject({ hp: hp + 1, spe: spe + 3, spd: spd + 3 });
+  });
+
+  test('lo de un combate no pasa al siguiente', async () => {
+    for (const exp of [40, 50]) {
+      together(3, 4);
+      b.defeat({ slot: 0, exp });
+      a.endBattle(1);
+      b.endBattle(1);
+      await settle();
+      expect(b.duel.outcome()?.exp).toEqual([{ name: 'Fénix', exp }]);
+    }
+  });
+
+  test('al perder, lo ganado hasta entonces también se cobra', async () => {
+    together(3, 4);
+    b.defeat({ slot: 0, exp: 40 });
+    a.endBattle(0);
+    b.endBattle(0);
+    await settle();
+    expect(b.duel.outcome()).toMatchObject({ result: 'lost', exp: [{ exp: 40 }] });
+  });
+
+  test('el compañero aprende lo de cada nivel que sube, y sube sus PS lo que suben los máximos', async () => {
+    together(3, 4);
+    b.defeat({ slot: 0, exp: 1000 - 512 });
+    a.endBattle(1);
+    b.endBattle(1, [mon({ pid: 3, level: 8, hp: 12, moves: [33] })]);
+    await settle();
+    const [now] = b.team();
+    expect([now.level, now.moves.map((m) => m.id), b.duel.moves()]).toEqual([10, [33, 510, 154], []]);
+    expect([now.hp, now.maxHp]).toEqual([12 + 2, 30]);
+  });
+
+  test('a un debilitado no le vuelven los PS', async () => {
+    together(3, 4);
+    a.defeat({ slot: 1, exp: 100 });
+    a.endBattle(1, [mon({ pid: 1, level: 10 }), mon({ pid: 2, level: 5, hp: 0 })]);
+    b.endBattle(1);
+    await settle();
+    expect(a.team()[1]).toMatchObject({ level: 6, hp: 0 });
+  });
+
+  test('sin hueco, el jugador dice cuál olvida, con el mapa libre', async () => {
+    together(3, 4);
+    b.defeat({ slot: 0, exp: 1000 - 512 });
+    a.endBattle(1);
+    b.endBattle(1, [mon({ pid: 3, level: 8, moves: [1, 2, 3, 4] })]);
+    await settle();
+    expect(b.duel.moves()).toEqual([
+      { pid: 3, name: 'Fénix', move: 510, knows: [1, 2, 3, 4] },
+      { pid: 3, name: 'Fénix', move: 154, knows: [1, 2, 3, 4] },
+    ]);
+    b.duel.learn(3, 510, 2);
+    run(10);
+    expect(b.duel.moves()).toEqual([{ pid: 3, name: 'Fénix', move: 154, knows: [1, 2, 510, 4] }]);
+    b.duel.learn(3, 154, null);
+    run(10);
+    expect([b.duel.moves(), b.team()[0].moves.map((m) => m.id)]).toEqual([[], [1, 2, 510, 4]]);
+  });
+
+  test('uno que ya se sabe no se vuelve a aprender', async () => {
+    together(3, 4);
+    b.defeat({ slot: 0, exp: 729 - 512 });
+    a.endBattle(1);
+    b.endBattle(1, [mon({ pid: 3, level: 8, moves: [510, 33] })]);
+    await settle();
+    expect([b.team()[0].moves.map((m) => m.id), b.duel.moves()]).toEqual([[510, 33], []]);
+  });
+
+  test('cada uno con su tope: se queda justo en ese nivel, y quien ya está no gana nada', async () => {
+    a.cap = 10;
+    b.cap = 9;
+    together(3, 4);
+    for (const g of [a, b]) g.defeat({ slot: 0, exp: 5000 });
+    a.endBattle(1);
+    b.endBattle(1);
+    await settle();
+    expect(a.duel.outcome()?.exp).toBeUndefined();
+    expect(b.duel.outcome()?.exp).toEqual([{ name: 'Fénix', exp: 729 - 512, level: 9 }]);
+    expect(b.team()[0].level).toBe(9);
   });
 
   test('nadie cobra hasta que los dos saben cómo ha acabado', () => {
@@ -495,8 +602,9 @@ describe('los dos ante el mismo miembro de la Liga (ADR 0057)', () => {
       [63, 63],
     ]);
     expect(b.heard).toEqual(a.heard);
+    b.defeat({ slot: 0, exp: 88 });
     a.endBattle(1);
-    b.endBattle(1, [mon({ pid: 3, level: 8, exp: 600 })]);
+    b.endBattle(1);
     run(20);
     expect(b.duel.outcome()).toMatchObject({ result: 'won', trainers: [MALVA], prize: 500, exp: [{ exp: 88 }] });
     expect([b.paid, b.clean(), b.duel.phase()]).toEqual([[500], true, 'idle']);
