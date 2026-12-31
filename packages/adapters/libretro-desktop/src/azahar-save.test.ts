@@ -64,6 +64,19 @@ test('al arrancar quita la partida que dejó otra ROM del mismo juego, y no toca
   expect([...readFileSync(join(dataOf('00055d00'), '00000001', 'main'))]).toEqual([5]);
 });
 
+const mac = process.platform === 'darwin';
+test.runIf(mac)('crea la carpeta donde guarda el núcleo: sin ella, guardaría en la de la cuenta y la app no vería la partida', () => {
+  const saves = join(dir, 'datos de la app', 'saves');
+  new AzaharSave(saves).start(rom(Y));
+  expect(readdirSync(saves)).toEqual(['Azahar']);
+});
+
+test.skipIf(mac)('en Windows no la crea: a quien empezó sin ella le escondería su única partida, que está en la de la cuenta', () => {
+  const saves = join(dir, 'datos de la app', 'saves');
+  new AzaharSave(saves).start(rom(Y));
+  expect(existsSync(saves)).toBe(false);
+});
+
 test('lo que guarda el juego se entrega cuando el archivo lleva un rato sin cambiar', () => {
   const save = started();
   save.write(Uint8Array.of(1, 1));

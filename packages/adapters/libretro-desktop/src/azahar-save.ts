@@ -49,12 +49,18 @@ export class AzaharSave implements GameSave {
   /** `saveDir`: la carpeta de partidas que se le da al núcleo. */
   constructor(private readonly saveDir: string) {}
 
-  /** Falla si no puede quitar la partida que hubiera: el juego seguiría la de otra ROM. */
+  /** Falla si no puede crear la carpeta o quitar la partida que hubiera: el juego guardaría donde la app no mira, o seguiría la de otra ROM. */
   start(romPath: string): void {
+    const folder = join(this.saveDir, 'Azahar');
+    // El núcleo crea esta carpeta, pero no la de partidas, que falta hasta que se guarda una partida o se abre un juego de DS.
+    // Si no puede, guarda sin avisar en la que Azahar tiene en la cuenta, y la app no ve la partida. En un Mac se crea desde la
+    // primera versión. En Windows aún no: quien empezó así tiene allí su única partida, y el juego dejaría de verla. Antes hay que
+    // traérsela y contar con sus estados, que guardan en la carpeta vieja (ADR 0074).
+    if (process.platform === 'darwin') mkdirSync(folder, { recursive: true });
     const titleId = titleIdOf(romPath);
     if (!titleId) return;
     const zeros = '0'.repeat(32);
-    const title = join(this.saveDir, 'Azahar', 'sdmc', 'Nintendo 3DS', zeros, zeros, 'title', titleId.slice(0, 8), titleId.slice(8));
+    const title = join(folder, 'sdmc', 'Nintendo 3DS', zeros, zeros, 'title', titleId.slice(0, 8), titleId.slice(8));
     rmSync(join(title, 'data'), { recursive: true, force: true, maxRetries: 5 });
     this.file = join(title, 'data', '00000001', 'main');
   }
