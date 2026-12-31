@@ -158,6 +158,7 @@ HeartGold, SoulSilver, Platinum, Diamond and Pearl can trade with each other, an
 - You can't trade your last Pokémon able to battle, one holding Mail or the Spiky-eared Pichu.
 - Each game only takes what it knows. For example, Diamond and Pearl don't have the Griseous Orb or the new forms of Rotom, Giratina and Shaymin, and only HeartGold and SoulSilver have Apricorns.
 - You can't trade in the Underground.
+- In Black and White, you can't trade if you started a new game and the cartridge still has another save: the game won't save over it.
 - Save states are locked while the trade lasts.
 
 It isn't available in the other games yet.

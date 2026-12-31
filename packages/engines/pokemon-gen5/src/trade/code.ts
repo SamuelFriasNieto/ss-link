@@ -59,7 +59,8 @@ export interface TradeCode extends Record<keyof typeof EVENT_CALLS | keyof typeo
 
 /** Todas, o null si falta alguna, si hay más de una que podría ser o si no llama a nada donde debe. */
 export function findTradeCode(fixed: Overlay, overlay: Overlay): TradeCode | null {
-  const [main, map] = [fixed, overlay].map(({ base, code }) => new CodeFinder(new MemoryView({ name: 'code', base, size: code.length }, code)));
+  const [mainView, mapView] = [fixed, overlay].map(({ base, code }) => new MemoryView({ name: 'code', base, size: code.length }, code));
+  const [main, map] = [new CodeFinder(mainView), new CodeFinder(mapView)];
   const tradeEvent = map.only(fingerprint(TRADE_EVENT));
   const create = map.only(fingerprint(CREATE_TRADE));
   if (tradeEvent === null || create === null) return null;
@@ -68,9 +69,9 @@ export function findTradeCode(fixed: Overlay, overlay: Overlay): TradeCode | nul
   const found = [...calls(tradeEvent, EVENT_CALLS), ...calls(create, CREATE_CALLS), ...prints];
   const evolution = map.pointerAt(tradeEvent + EVOLUTION.functions);
   const literal = map.literalAt(tradeEvent + EVOLUTION.overlay);
-  if (evolution === null || literal === null || found.some(([, at]) => at === null || !inRam(at))) return null;
+  const evolutionOverlay = literal === null ? null : mapView.u32(literal);
+  if (evolution === null || evolutionOverlay === null || found.some(([, at]) => at === null || !inRam(at))) return null;
   const { getMon, ...rest } = Object.fromEntries(found) as Record<keyof TradeCode | 'getMon', number>;
-  const evolutionOverlay = new DataView(overlay.code.buffer, overlay.code.byteOffset, overlay.code.length).getUint32(literal - overlay.base, true);
   return { ...rest, tradeEvent, setMon: getMon + SET_MON, evolution, evolutionOverlay };
 }
 

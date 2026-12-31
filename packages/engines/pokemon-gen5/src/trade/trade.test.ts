@@ -281,6 +281,12 @@ describe('encontrar las funciones del intercambio', () => {
       expect(findTradeCode(main, overlay)).toBeNull();
     }
   });
+  test('ni si una de sus constantes cae fuera del trozo', () => {
+    const { main, overlay, half } = rom();
+    half(AT.tradeEvent + 0x116, 0x4aff);
+    const code = overlay.code.slice(0, AT.tradeEvent + 0x400 - overlay.base);
+    expect(findTradeCode(main, { ...overlay, code })).toBeNull();
+  });
 });
 
 describe('un intercambio', () => {

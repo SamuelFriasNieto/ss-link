@@ -39,6 +39,12 @@ describe.each(formats)('un Pokémon que se queda en la partida: $name', ({ isSou
   });
 });
 
+test('una naturaleza que no existe, en la 5.ª generación', () => {
+  const nature = (value: number) => isSoundPk5(rawPk5(mon, { edit: (data) => data.setUint8(0x41, value) }));
+  expect(nature(24)).toBe(true);
+  expect(nature(25)).toBe(false);
+});
+
 test('un movimiento que no existe en la 5.ª generación', () => {
   expect(isSoundPk5(rawPk5({ ...mon, moves: [{ id: 560, pp: 5 }] }))).toBe(false);
 });
