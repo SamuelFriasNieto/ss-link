@@ -40,6 +40,8 @@ interface Offer {
 
 interface Session {
   peer: string;
+  /** Cuando sale de la sala ya no se le puede preguntar. */
+  name: string;
   route: TradeRoute;
   until: number;
   step: 'outgoing' | 'incoming' | 'choosing' | 'preparing' | 'trading';
@@ -140,15 +142,16 @@ export class Trades {
     this.announce(id, peer, this.status());
   }
 
-  /** Por qué no se le puede pedir, o null. */
-  reason(id: string): string | null {
+  /** Por qué no se le puede pedir, o null. `asked`: por qué no se le puede decir que sí, si lo pide él. */
+  reason(id: string, asked = false): string | null {
     const { reasons } = this.t;
-    if (this.current) return reasons.pending;
+    if (this.current) return reasons.trading;
     const hello = this.known.get(id)?.hello;
     const mine = this.status();
     if (hello?.status.rules !== mine.rules || hello.status.format !== mine.format) return reasons.incompatible;
     if (mine.busy) return mine.busy;
     if (!mine.trainer) return reasons.notStarted;
+    if (asked && hello.status.trainer) return null; // si pide, está libre: el aviso de que lo está puede llegar después
     if (hello.status.busy || !hello.status.trainer)
       return hello.status.busy && isMine(hello.lang, this.deps.locale) ? `${this.deps.name(id)}: ${hello.status.busy}` : reasons.busy(this.deps.name(id));
     return null;
@@ -187,6 +190,7 @@ export class Trades {
     const now = this.deps.now();
     return (this.current = {
       peer,
+      name: this.deps.name(peer),
       route,
       step,
       until: now + ASK_MS,
@@ -335,7 +339,7 @@ export class Trades {
     if (!s) return;
     if (s.step === 'trading') return void (s.gone = true); // lo acordado se acaba
     if (s.step === 'preparing') this.deps.game.cancel();
-    if (s.step !== 'incoming') this.deps.tell(this.t.news.left(this.deps.name(s.peer)));
+    if (s.step !== 'incoming') this.deps.tell(this.t.news.left(s.name));
     this.current = null;
   }
 
@@ -404,7 +408,7 @@ export class Trades {
       else this.send(this.begin(id, route, 'choosing'), { t: 'accept' });
       return;
     }
-    if (this.reason(id) !== null) return this.send({ peer: id, route }, { t: 'busy' });
+    if (this.reason(id, true) !== null) return this.send({ peer: id, route }, { t: 'busy' });
     this.begin(id, route, 'incoming');
   }
 

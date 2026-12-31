@@ -203,7 +203,6 @@ export const fr: Texts = {
       busy: (name) => `${name} ne peut pas échanger pour le moment`,
     },
     reasons: {
-      pending: 'Il y a déjà un échange',
       incompatible: 'Son jeu ne peut pas échanger avec le vôtre',
       notStarted: "Vous n'avez pas encore commencé la partie",
       busy: (name) => `${name} ne peut pas échanger pour le moment`,

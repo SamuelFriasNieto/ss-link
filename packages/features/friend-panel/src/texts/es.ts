@@ -222,7 +222,6 @@ export const es = {
       busy: (name: string) => `Ahora mismo, ${name} no puede intercambiar`,
     },
     reasons: {
-      pending: 'Ya hay un intercambio',
       incompatible: 'Su juego no puede intercambiar con el tuyo',
       notStarted: 'Aún no has empezado la partida',
       busy: (name: string) => `Ahora mismo, ${name} no puede intercambiar`,

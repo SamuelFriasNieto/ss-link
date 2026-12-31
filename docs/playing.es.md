@@ -67,6 +67,7 @@ En la columna de la derecha del juego sale cada persona, con dónde está y su e
 
 - **Seguir**: una flecha encima del juego te lleva hasta ella.
 - **Retar**: [combatís uno contra otro](#combate-contra-un-amigo).
+- **Intercambiar**: [os cambiáis un Pokémon](#intercambiar-pokémon) (HeartGold y SoulSilver).
 - **Historia en pareja**: [hacéis la historia juntos](#haced-la-historia-juntos).
 
 Debajo está el chat. Funciona juegue cada uno a lo que juegue.
@@ -88,7 +89,7 @@ Vuestros juegos pueden estar en idiomas distintos. Quienes juegan a HeartGold, S
 
 Cuando un amigo está en tu mapa, anda por tu juego como un personaje más. En la calle lo ves hasta a 20 casillas. Puedes atravesarlo.
 
-- **Habla con él** con la A para abrir un menú en el que puedes retarlo. En Esmeralda el menú se abre, pero todavía no se puede retar.
+- **Habla con él** con la A para abrir un menú en el que puedes retarlo o intercambiar. En Esmeralda el menú se abre, pero todavía no se puede retar.
 - **Manda un emote** con las teclas `1` a `8` o el stick derecho del mando: sale un bocadillo sobre tu personaje durante 2 segundos.
 - **Síguelo** para saber siempre dónde está. Una etiqueta te dice a qué distancia, con una flecha de su color. Puedes seguir a varios a la vez.
 
@@ -148,6 +149,16 @@ Cada uno gana su propia Liga, pero podéis hacerla codo con codo. Si los dos hab
 Pulsa a un amigo en la sala y luego **Retar**, o háblale en el mapa con la A. Eliges si es individual o doble, si da experiencia y si apostáis dinero.
 
 En Esmeralda todavía no se puede, y tampoco en el Subsuelo de Diamante, Perla y Platino.
+
+## Intercambiar Pokémon
+
+En HeartGold y SoulSilver, pulsa a un amigo en la sala y luego **Intercambiar**, o háblale en el mapa con la A. Cada uno elige un Pokémon de su equipo, y ves el del otro antes de decir que sí. Cuando los dos habéis pulsado **Aceptar el cambio**, sale la escena de intercambio del propio juego, y los Pokémon que evolucionan así, evolucionan.
+
+- **El juego guarda solo**, antes y después de la escena, así que un intercambio no se puede deshacer. El primer guardado tarda unos segundos con el mapa quieto: no cierres la app.
+- No puedes dar tu último Pokémon capaz de luchar, uno que lleve una carta ni el Pichu de la oreja picuda.
+- Los estados de guardado se bloquean mientras dura.
+
+En los demás juegos todavía no se puede.
 
 ## Lo que te cuenta la app mientras juegas
 

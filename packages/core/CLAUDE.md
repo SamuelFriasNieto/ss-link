@@ -10,6 +10,7 @@ Ofrece:
 - `InputState.stick` es el joystick de la consola que lo declara en `SystemPlugin.stick` (ADR 0076).
 - `peerHello`: el anuncio de juego de una sesión (`PeerHello`), con la familia del motor y su `wireVersion`. Lo llama quien aloja la sesión, no `startSession`.
 - `parseRoomPeer`, `parsePeerHello`, `cleanName`, `isRoomId`, `ROOM_LIMITS` (`room.ts`): validan lo que dicen de sí mismos los jugadores de una sala. Quien implementa `NETWORK` solo entrega jugadores validados.
+- `STATE_LOCK` (`state-lock.ts`, ADR 0082): hay algo en marcha con otro jugador, y la app no toca los estados ni la partida.
 - `WIDE_VIEW` (`video.ts`, ADR 0064), `SAVE_REPAIR` (`save-repair.ts`, ADR 0077) y `SAVE_CHECK` (`save-check.ts`, ADR 0081): las capacidades del núcleo, porque las usa la app. La primera, enseñar más mundo a los lados: la app la llama antes de cada fotograma. La segunda, saber si el juego se ha atascado al cargar la partida y dar una copia que sí carga. La tercera, si un archivo es una partida de este juego.
 - `EventBus` y `CoreEvents`. `frame` es «el juego ha avanzado», a ritmo normal aunque vaya acelerado (ADR 0021): úsalo para lo que toca hacer cada cierto tiempo, no para contar fotogramas emulados.
 - Tipos de plugin (`SystemPlugin`, `FamilyPlugin`, `EnginePlugin`, `FeaturePlugin`, `Plugins`) y `identifyRom` / `startSession` (aísla los fallos de cada plugin; `requires` = capacidades, `requiresPorts` = puertos).

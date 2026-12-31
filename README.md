@@ -8,6 +8,7 @@
 
 - **See each other on the map.** Join the same room with a code, up to eight players, and your friends walk around in your game.
 - **Battle together.** When a trainer challenges your partner, you can jump in and fight the battle as a team. You can also battle each other.
+- **Trade Pokémon.** In HeartGold and SoulSilver, with the game's own trade scene, evolutions included.
 - **Share the story.** The badges your partner wins arrive in your save too.
 - **The guide is built in.** Which wild Pokémon and items are nearby, what each Pokémon will learn, and who you are up against.
 - **Plus what you expect from a good emulator:** speed from 0.5× to 5×, save states, controller support, widescreen and eight themes.

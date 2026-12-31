@@ -198,7 +198,6 @@ export const en: Texts = {
       busy: (name) => `${name} can't trade right now`,
     },
     reasons: {
-      pending: 'There is already a trade',
       incompatible: "Their game can't trade with yours",
       notStarted: "You haven't started your game yet",
       busy: (name) => `${name} can't trade right now`,

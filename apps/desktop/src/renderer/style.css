@@ -2471,12 +2471,16 @@ button.person-name:focus-visible::after {
   font-size: 13px;
 }
 
-.trade-party {
+#side .trade-party {
   display: grid;
   gap: 4px;
   padding: 0;
   margin: 0;
   list-style: none;
+}
+
+.trade-party li {
+  margin: 0;
 }
 
 .trade-party button {
@@ -2491,6 +2495,11 @@ button.person-name:focus-visible::after {
 
 .trade-party button[aria-pressed='true'] {
   outline: 2px solid var(--accent);
+}
+
+/* Sin motivo debajo, una sola línea. */
+.trade-party button:not(:has(small)) .mon-sprite {
+  grid-row: 1;
 }
 
 .trade-party small {

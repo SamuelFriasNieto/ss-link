@@ -67,6 +67,7 @@ In the column to the right of the game you'll see each person, with where they a
 
 - **Follow**: an arrow over the game takes you to them.
 - **Challenge**: you [battle against each other](#battle-against-a-friend).
+- **Trade**: you [trade a Pokémon](#trade-pokémon) (HeartGold and SoulSilver).
 - **Story together**: you [play the story together](#play-the-story-together).
 
 The chat is below. It works whatever game each of you is playing.
@@ -88,7 +89,7 @@ Your games can be in different languages. HeartGold, SoulSilver, Platinum, Diamo
 
 When a friend is on your map, they walk around in your game like any other character. Outdoors, you see them up to 20 tiles away. You can walk through them.
 
-- **Talk to them** with A to open a menu where you can challenge them. In Emerald the menu opens, but you can't challenge them yet.
+- **Talk to them** with A to open a menu where you can challenge them or trade. In Emerald the menu opens, but you can't challenge them yet.
 - **Send an emote** with keys `1` to `8` or the right stick of the controller: a bubble appears over your character for 2 seconds.
 - **Follow** them to always know where they are. A label tells you how far away they are, with an arrow in their color. You can follow several people at once.
 
@@ -148,6 +149,16 @@ Each of you wins your own League, but you can fight it side by side. If you both
 Click a friend in the room and then **Challenge**, or talk to them on the map with A. You choose a single or a double battle, whether it gives Exp. Points, and whether you bet money.
 
 It isn't available in Emerald yet, and you can't battle in the Underground of Diamond, Pearl and Platinum.
+
+## Trade Pokémon
+
+In HeartGold and SoulSilver, click a friend in the room and then **Trade**, or talk to them on the map with A. Each of you chooses a Pokémon from your party, and you see the other's before saying yes. When you've both clicked **Accept trade**, you watch the game's own trade scene, and Pokémon that evolve when traded do.
+
+- **The game saves by itself**, before and after the scene, so a trade can't be undone. The first save takes a few seconds with the map still: don't close the app.
+- You can't trade your last Pokémon able to battle, one holding Mail or the Spiky-eared Pichu.
+- Save states are locked while the trade lasts.
+
+It isn't available in the other games yet.
 
 ## What the app tells you while you play
 

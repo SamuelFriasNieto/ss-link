@@ -199,7 +199,6 @@ export const ptBR: Texts = {
       busy: (name) => `${name} não pode trocar agora`,
     },
     reasons: {
-      pending: 'Já existe uma troca',
       incompatible: 'O jogo dessa pessoa não pode trocar com o seu',
       notStarted: 'Você ainda não começou o jogo',
       busy: (name) => `${name} não pode trocar agora`,

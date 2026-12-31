@@ -59,6 +59,8 @@ let queue: { from: string; to: string; msg: TradeMsg }[] = [];
 /** Los mensajes que se pierden. */
 let lost: (m: { from: string; to: string; msg: TradeMsg }) => boolean = () => false;
 let sides: Side[] = [];
+/** Los que han salido de la sala: ya no se sabe su nombre. */
+const away = new Set<string>();
 
 function player(id: string, species: number[], number: number): Side {
   const { g, game } = fakeGame(species, number);
@@ -66,7 +68,7 @@ function player(id: string, species: number[], number: number): Side {
   side.trades = new Trades({
     locale: 'es',
     game,
-    name: (x) => x.toUpperCase(),
+    name: (x) => (away.has(x) ? '?' : x.toUpperCase()),
     // Como por la red: en JSON, y pasando la validación.
     send: (to, msg) => void queue.push({ from: id, to, msg: JSON.parse(JSON.stringify(msg)) as TradeMsg }),
     elsewhere: () => side.elsewhere,
@@ -135,7 +137,7 @@ describe('pedirlo', () => {
     deliver();
     expect([panel(ana).step, panel(ben).step]).toEqual(['outgoing', 'incoming']);
     expect([panel(ana).peer, panel(ben).peer]).toEqual(['ben', 'ana']);
-    expect(ana.trades.reason('eva')).toBe('Ya hay un intercambio');
+    expect(ana.trades.reason('eva')).toBe('En un intercambio');
     pass();
     expect(eva.trades.reason('ana')).toBe('ANA: En un intercambio');
     ben.trades.answer(token(ben), true);
@@ -182,6 +184,16 @@ describe('pedirlo', () => {
       [21, 11],
       [20, 10],
     ]);
+  });
+
+  test('quien pide está libre, aunque aún no haya llegado su aviso', () => {
+    ana.g.busy = 'Hablando';
+    pass();
+    expect(ben.trades.reason('ana')).toBe('ANA: Hablando');
+    ana.g.busy = null;
+    ana.trades.ask('ben');
+    deliver();
+    expect(panel(ben).step).toBe('incoming');
   });
 
   test('por qué no se puede', () => {
@@ -276,7 +288,9 @@ describe('elegir y aceptar', () => {
     deliver();
     expect([ben.trades.open, ben.news]).toEqual([false, ['ANA ha dejado el intercambio']]);
     start();
+    away.add('ben');
     ana.trades.peers([]);
+    away.clear();
     expect([ana.trades.open, ana.news.at(-1)]).toEqual([false, 'BEN ha dejado el intercambio']);
   });
 

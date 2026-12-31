@@ -307,6 +307,16 @@ pnpm --filter @ss-link/tools rematch -- "ruta/a/la.rom.nds" copia.sav --lideres 
 
 En X e Y (`tools/rematch/xy.ts`) la copia es del archivo `main` y tiene que estar en la Ruta 2, como las fijas. Trae al entrenador delante del jugador, y hay dos casos más: `primera`, que hasta vencerlo no pregunta, y `guardar`, que guarda antes y después, compara las dos partidas y abre la segunda en otro proceso.
 
+## Comprobar los intercambios
+
+`tools/trade` para el mapa, cambia un Pokémon por uno que llega «de otro jugador», ve la escena y abre otra vez la partida guardada, con el motor de la app (ADR 0082). Casos: `evoluciona`, `piedra`, `objeto`, `huevo`, `seguidos`, `cierre` (la app se cierra a media escena) y `cancelar`. Van de tres en tres y tardan alrededor de un minuto.
+
+```bash
+pnpm --filter @ss-link/tools trade -- "ruta/a/la.rom.nds" copia.sav [--casos evoluciona,cierre] [--capturas carpeta]
+```
+
+El acuerdo entre los dos jugadores no pasa por aquí: lo prueban los tests del panel de amigos y `app open --two`.
+
 ## Comprobar los iconos de los Pokémon
 
 Los iconos de los equipos salen de la ROM de cada jugador (ADR 0035). `tools/sprites` los saca todos en hojas PNG, para mirarlos, y compara unos cuantos (dieciocho en la 4.ª generación, veinticuatro en Blanco y Negro), píxel a píxel, con el menú de equipo del juego, con formas y huevos. Cuáles y cómo se abre el menú lo dice cada motor (`iconTest`, en su `testing`). Las hojas llevan dibujos del juego: no las subas al repositorio.
