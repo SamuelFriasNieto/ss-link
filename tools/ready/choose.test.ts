@@ -205,6 +205,13 @@ describe('las pruebas que tocan', () => {
     expect(tests('tools/rematch/cli.ts')).toEqual(expect.arrayContaining(['IPGS:revancha', 'IRBS:revancha', 'EK2A:revancha-xy', 'EKJA:revancha-xy']));
   });
 
+  test('los intercambios, en HeartGold y SoulSilver', () => {
+    const got = ['IPGS:intercambio', 'IPGS:intercambio-mas'];
+    for (const file of [gen4 + 'trade/code.ts', 'tools/trade/cli.ts']) expect(tests(file), file).toEqual(got);
+    for (const file of ['trade.ts', 'gen4/pk4.ts']) expect(tests('packages/families/pokemon/src/' + file), file).toEqual(expect.arrayContaining(got));
+    expect(tests('packages/features/friend-panel/src/logic/trade/trades.ts')).toContain('IPGS:intercambio');
+  });
+
   test('los textos de la 5.ª, que también usa la 6.ª, en las dos', () => {
     for (const file of ['msg.ts', 'text5.ts'])
       expect(tests('packages/families/pokemon/src/gen5/' + file)).toEqual(expect.arrayContaining(['IRBS:names', 'EK2A:n3ds']));

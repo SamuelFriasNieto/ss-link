@@ -100,7 +100,7 @@ export const BOX = {
   data: 2,
   /** Lo que pide la app. */
   order: 3,
-  /** Cuántos fotogramas más se espera parado: la app lo repone. A cero, la tarea se va sola. */
+  /** Cuántas vueltas del mapa más se espera parado: la app lo repone. A cero, la tarea se va sola. */
   left: 4,
   egg: 5,
   /** Cómo han acabado los dos guardados: 1, mal; 2, bien. */

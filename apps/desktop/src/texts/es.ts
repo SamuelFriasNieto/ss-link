@@ -503,6 +503,8 @@ export const es = {
     stateBackupFailed: (why: string) =>
       `no se pudo hacer la copia de seguridad de antes del estado (${why}); la partida guardada no se ha tocado. ` +
       'Libera espacio o cierra el programa que tenga abierto el .sav.estado.bak; se reintenta en unos segundos',
+    /** Con `STATE_LOCK`: ni estados, ni importar, ni cambiar de juego. */
+    locked: 'Espera a que acabe el intercambio',
     duoBattle: 'No puedes cambiar de juego durante un combate en pareja.',
     /** Por qué no se ha reparado la partida. */
     repair: {

@@ -26,7 +26,7 @@ import { AT, BLOCK_SIZE, BOX, BOX_WORDS, findSaveGame, findTradeCode, FROM_END, 
 const PARTY = { capacity: 6, count: 4, mons: 8 };
 /** Con lo que se queda un Pokémon recién llegado. */
 const NEW_FRIENDSHIP = 70;
-/** Cuántos fotogramas aguanta el juego parado sin que la app pregunte: unos cinco segundos. */
+/** Cuántas vueltas del mapa (30 por segundo) aguanta el juego parado sin que la app pregunte: unos diez segundos. */
 const PATIENCE = 300;
 /** Cuántas preguntas se espera a que el juego empiece la tarea pedida. */
 const START_TRIES = 60;

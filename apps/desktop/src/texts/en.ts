@@ -463,6 +463,8 @@ export const en: Texts = {
     stateBackupFailed: (why) =>
       `the backup from before the state couldn't be made (${why}); your save hasn't been touched. ` +
       'Free up some space or close the program that has the .sav.estado.bak open; it will try again in a few seconds',
+    /** Con `STATE_LOCK`: ni estados, ni importar, ni cambiar de juego. */
+    locked: 'Wait for the trade to finish',
     duoBattle: "You can't change games during a battle with your partner.",
     repair: {
       notStuck: "The game isn't stuck any more: there's no need to change your save",

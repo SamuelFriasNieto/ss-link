@@ -477,6 +477,8 @@ export const fr: Texts = {
     stateBackupFailed: (why) =>
       `le backup d'avant le chargement de l'état n'a pas pu être fait (${why}) ; votre sauvegarde n'a pas été touchée. ` +
       "Libérez de l'espace ou fermez le programme qui garde le .sav.estado.bak ouvert ; nouvelle tentative dans quelques secondes",
+    /** Con `STATE_LOCK`: ni estados, ni importar, ni cambiar de juego. */
+    locked: "Attendez la fin de l'échange",
     duoBattle: 'Vous ne pouvez pas changer de jeu pendant un combat à deux.',
     repair: {
       notStuck: "Le jeu n'est plus bloqué : inutile de modifier votre sauvegarde",

@@ -1,5 +1,5 @@
 // Exportar e importar la partida guardada (ADR 0081).
-import { type EnginePlugin, SAVE_CHECK } from '@ss-link/core';
+import { type EnginePlugin, SAVE_CHECK, STATE_LOCK } from '@ss-link/core';
 import { gen4Engine } from '@ss-link/engine-pokemon-gen4';
 import { DUO_BATTLE } from '@ss-link/family-pokemon';
 import { expect, test, vi } from 'vitest';
@@ -10,11 +10,17 @@ const mine = new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]);
 const other = new Uint8Array([9, 9, 9, 9, 9, 9, 9, 9]);
 
 /** `accepts`: lo que dice el motor del archivo; sin él, un juego sin motor. */
-async function start({ accepts = (() => true) as ((save: Uint8Array) => boolean) | null, saved = mine as Uint8Array | null, duo = 'none' } = {}) {
+async function start({
+  accepts = (() => true) as ((save: Uint8Array) => boolean) | null,
+  saved = mine as Uint8Array | null,
+  duo = 'none',
+  locked = false,
+} = {}) {
   const engine: EnginePlugin = {
     ...gen4Engine,
     activate(ctx) {
       const provided = [ctx.capabilities.provide(DUO_BATTLE, { phase: () => duo } as never, 'engine')];
+      if (locked) provided.push(ctx.capabilities.provide(STATE_LOCK, { locked }, 'engine'));
       if (accepts) provided.push(ctx.capabilities.provide(SAVE_CHECK, { accepts }, 'engine'));
       return { dispose: () => provided.forEach((p) => p.dispose()) };
     },
@@ -153,4 +159,12 @@ test('lo que manda la ventana se valida: ni una acción desconocida ni algo que 
   await s.host.handle({ t: 'save-file', action: 'delete' } as never);
   await s.host.handle({ t: 'save-file', action: 'check', data: 'x' } as never);
   expect(s.answers()).toEqual([]);
+});
+
+test('con el candado puesto no se importa (ADR 0082)', async () => {
+  const s = await start({ locked: true });
+  await s.check(other);
+  await s.importSave();
+  expect(s.answers()).toEqual([failed('Espera a que acabe'), failed('Espera a que acabe')]);
+  expect(s.storage.puts).toEqual([]);
 });

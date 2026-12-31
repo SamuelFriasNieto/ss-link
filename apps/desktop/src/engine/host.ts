@@ -10,6 +10,7 @@ import {
   PortRegistry,
   ROM,
   SAVE_CHECK,
+  STATE_LOCK,
   SAVE_REPAIR,
   STORAGE,
   startSession,
@@ -473,6 +474,7 @@ export class EngineHost {
    */
   private checkSave(file: Uint8Array): void {
     this.toImport = null;
+    if (this.locked()) return this.saveFileFailed(this.t.locked);
     if (this.inDuoBattle()) return this.saveFileFailed(this.t.saveFile.inDuo);
     const data = rawSave(file);
     const current = this.deps.emulator.saveRam();
@@ -486,6 +488,7 @@ export class EngineHost {
 
   /** Cambia el `.sav` del disco por el archivo aceptado, con el de antes en su propia copia. Como al reparar, el juego se queda parado. */
   private async importSave(): Promise<void> {
+    if (this.locked()) return this.saveFileFailed(this.t.locked);
     if (this.inDuoBattle()) return this.saveFileFailed(this.t.saveFile.inDuo);
     const data = this.toImport;
     if (!data) return this.saveFileFailed(this.t.saveFile.chooseAgain);
@@ -515,7 +518,14 @@ export class EngineHost {
     return !!duel && !isUnavailable(duel) && ['challenged', 'joining', 'fighting'].includes(duel.phase());
   }
 
+  /** El juego está haciendo algo a la vez que el de otro jugador (ADR 0082): volver atrás desharía solo este lado. */
+  private locked(): boolean {
+    const lock = this.session?.ctx.capabilities.get(STATE_LOCK);
+    return !!lock && !isUnavailable(lock) && lock.locked;
+  }
+
   private async saveState(slot: number): Promise<void> {
+    if (this.locked()) return this.stateDone(false, this.t.locked);
     // Un estado así no se podría cargar: el otro juego del combate no estaría (ADR 0038).
     if (this.inDuoBattle()) return this.stateDone(false, this.t.states.saveInDuo);
     const data = this.deps.emulator.saveState(); // entre dos tandas de fotogramas: nunca a mitad de una
@@ -546,6 +556,7 @@ export class EngineHost {
     await this.withSaveWritten(
       (why) => this.t.states.notLoaded(slot, why),
       () => {
+        if (this.locked()) return this.stateDone(false, this.t.locked);
         const before = this.deps.emulator.saveState();
         if (!before) return this.stateDone(false, this.t.states.cannotLoad);
         // Cargar en mitad de un combate en pareja es irse de él, y no se puede volver: el otro ya no estaría.
@@ -568,6 +579,7 @@ export class EngineHost {
     await this.withSaveWritten(
       (why) => this.t.states.notUndone(why),
       () => {
+        if (this.locked()) return this.stateDone(false, this.t.locked);
         if (!this.restore(before)) return this.stateDone(false, this.t.states.undoRejected);
         this.undo = null;
         this.deps.post({ t: 'states', ...this.states() });
@@ -859,6 +871,7 @@ export class EngineHost {
   /** Al cambiar, congela los fotogramas pero conserva el bucle hasta confirmar la escritura. */
   async stop(changing = false): Promise<void> {
     const checkBattle = () => {
+      if (changing && this.locked()) throw Error(this.t.locked);
       if (changing && this.inDuoBattle()) throw Error(this.t.duoBattle);
     };
     checkBattle();

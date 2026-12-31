@@ -473,6 +473,8 @@ export const ptBR: Texts = {
     stateBackupFailed: (why) =>
       `não foi possível fazer o backup de antes do estado (${why}); seu save não foi tocado. ` +
       'Libere espaço ou feche o programa que está com o .sav.estado.bak aberto; ele vai tentar de novo em alguns segundos',
+    /** Con `STATE_LOCK`: ni estados, ni importar, ni cambiar de juego. */
+    locked: 'Espere a troca terminar',
     duoBattle: 'Você não pode trocar de jogo durante uma batalha com sua dupla.',
     repair: {
       notStuck: 'O jogo não está mais travado: não é preciso alterar seu save',
