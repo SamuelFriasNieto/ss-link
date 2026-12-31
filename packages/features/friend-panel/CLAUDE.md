@@ -31,6 +31,14 @@ Funcionalidad "Panel de amigos" (capa `feature`: depende de `core` y `family-pok
 - La interfaz pregunta con un diálogo (`.modal`, como la ventana Controles): la petición de otro, y confirmar antes de pedir la pareja y antes de deshacerla. Quien pide y quien recibe leen lo mismo: qué se comparte y que no se puede deshacer (#517). Quien pide puede quitar la suya («No volver a mostrar», en `localStorage`) y recuperarla en Ajustes → Partida; la de quien recibe sale siempre. Al cerrarse, el foco vuelve a donde estaba. Con él abierto, las teclas que se pulsan no llegan al juego (se paran al pulsar, no al soltar, para que no se quede ninguna pegada).
 - Los nombres del juego (ADR 0042): la lógica los manda al activarse y contesta `{ t: 'names' }` con `serveNames` sobre `GAME_TEXT` (los del equipo de un amigo salen de **tu** ROM, no viajan por la sala).
 
+## Intercambios (ADR 0082)
+
+- `src/logic/trade/`: `Trades` pone de acuerdo a los dos por el canal **`friend-panel.trade`** (`wire.ts`) y se lo pide al motor por `TRADE`. Una sola cosa a la vez con alguien: con un intercambio abierto no se reta, y al revés. Sin `TRADE` no hay botón, y el menú de hablar lo dice (`dialog.noTrades`).
+- Se dice que sí a dos ofertas concretas (`Deal`: vuelta y número de cada oferta). Si una cambia, o el Pokémon cambia por dentro, el sí no vale. Si uno de los dos no puede hacerlo, se suelta y **siempre se lo dice al otro** (`unprepared`).
+- **No quites `Peer.started`, `QUIET_MS` ni el `prepared` que va antes del `cancel`**: son lo que evita que uno lo haga y el otro no. `trades.test.ts` conecta juegos de mentira y pierde mensajes a propósito.
+- La ventana (`ui/TradeDialog.tsx`) desaparece en `trading`: con un diálogo abierto las teclas no llegan al juego, y la escena las necesita.
+- Desde el menú de hablar, la petición espera a que el mapa se suelte (`wanted`).
+
 ## Retos (ADR 0058 y 0059)
 
 - El botón de cada tarjeta usa `PLAYER_BATTLE`. Si también hay `FRIEND_INTERACTION`, A abre «Combate». Al pasar a las opciones se suelta la pausa del mapa. Con `FRIEND_INTERACTION` y sin `PLAYER_BATTLE` (sin acceso a la ROM, por ejemplo), A abre el mismo menú con «Combate» apagado y el motivo del motor (`dialog.reason`). Los dos caminos usan el mismo diálogo y recuerdan la última apuesta, EXP y doble en la ventana.

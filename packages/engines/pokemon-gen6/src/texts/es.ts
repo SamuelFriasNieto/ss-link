@@ -48,11 +48,13 @@ export interface Texts {
   readingWild: string;
   noItems: string;
   readingItems: string;
-  notYet: string;
   noInstantText: string;
   noExp: string;
   noExpRoom: string;
   noDuo: string;
+  noVersus: string;
+  battleBusy: string;
+  unknownBattle: string;
   noneAble: string;
   /** A quién se espera con cada número de medallas (ADR 0056). */
   leaders: Record<'viola' | 'grant' | 'korrina' | 'ramos' | 'clemont' | 'valerie' | 'olympia' | 'wulfric' | 'diantha', string>;
@@ -73,11 +75,13 @@ export const es: Texts = {
   readingWild: 'Leyendo los salvajes del mapa',
   noItems: 'No se pueden leer los objetos de este mapa',
   readingItems: 'Leyendo los objetos del mapa',
-  notYet: 'Todavía no se puede en Pokémon X e Y',
   noInstantText: 'Esta versión del juego no permite el texto instantáneo',
   noExp: 'Esta versión del juego no permite cambiar la experiencia',
   noExpRoom: 'No queda sitio en la memoria del juego para cambiar la experiencia',
   noDuo: 'Esta versión del juego no permite los combates en pareja',
+  noVersus: 'Esta versión del juego no permite combatir entre jugadores',
+  battleBusy: 'No se puede combatir ahora',
+  unknownBattle: 'Esta clase de combate aún no se sabe leer',
   noneAble: 'No te queda ningún Pokémon que pueda luchar',
   leaders: {
     viola: 'Violeta',

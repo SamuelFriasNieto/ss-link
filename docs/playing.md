@@ -67,6 +67,7 @@ In the column to the right of the game you'll see each person, with where they a
 
 - **Follow**: an arrow over the game takes you to them.
 - **Challenge**: you [battle against each other](#battle-against-a-friend).
+- **Trade**: you [trade a Pokémon](#trade-pokémon) (HeartGold, SoulSilver, Platinum, Diamond and Pearl).
 - **Story together**: you [play the story together](#play-the-story-together).
 
 The chat is below. It works whatever game each of you is playing.
@@ -79,7 +80,7 @@ The chat is below. It works whatever game each of you is playing.
 | Platinum | Platinum, Diamond or Pearl | Platinum |
 | Diamond or Pearl | Diamond, Pearl or Platinum | Diamond or Pearl |
 | Black or White | Black or White | Black or White |
-| X or Y | X or Y | X or Y (you can't battle against each other yet) |
+| X or Y | X or Y | X or Y |
 | Emerald | Emerald | Nobody yet |
 
 Your games can be in different languages. HeartGold, SoulSilver, Platinum, Diamond and Pearl players also see each other's team and location, even if they can't meet on the map. With any other mix, you share the room and the chat.
@@ -88,7 +89,7 @@ Your games can be in different languages. HeartGold, SoulSilver, Platinum, Diamo
 
 When a friend is on your map, they walk around in your game like any other character. Outdoors, you see them up to 20 tiles away. You can walk through them.
 
-- **Talk to them** with A to open a menu where you can challenge them. In Emerald the menu opens, but you can't challenge them yet.
+- **Talk to them** with A to open a menu where you can challenge them or trade. In Emerald the menu opens, but you can't challenge them yet.
 - **Send an emote** with keys `1` to `8` or the right stick of the controller: a bubble appears over your character for 2 seconds.
 - **Follow** them to always know where they are. A label tells you how far away they are, with an arrow in their color. You can follow several people at once.
 
@@ -137,17 +138,29 @@ If the connection drops, wait: you have 20 seconds to come back. If the one who 
 
 If your partner is within 8 tiles of you when a wild Pokémon appears, they join automatically and you fight two. You can catch them. Turn it off with **Join my partner's wild battles**, in the room.
 
-You fight alone if you have a Repel on, and with special Pokémon, such as roaming ones. It isn't available in X and Y yet.
+You fight alone if you have a Repel on, and with special Pokémon, such as roaming ones.
 
 ### The Pokémon League together
 
-Each of you wins your own League, but you can fight it side by side. If you both talk to the same member of the Elite Four, you battle together and it counts in both saves. The app tells you when your partner is waiting for you. It isn't available in X and Y yet.
+Each of you wins your own League, but you can fight it side by side. If you both talk to the same member of the Elite Four, you battle together and it counts in both saves. The app tells you when your partner is waiting for you.
 
 ## Battle against a friend
 
 Click a friend in the room and then **Challenge**, or talk to them on the map with A. You choose a single or a double battle, whether it gives Exp. Points, and whether you bet money.
 
-It isn't available in X, Y and Emerald yet, and you can't battle in the Underground of Diamond, Pearl and Platinum.
+It isn't available in Emerald yet, and you can't battle in the Underground of Diamond, Pearl and Platinum.
+
+## Trade Pokémon
+
+HeartGold, SoulSilver, Platinum, Diamond and Pearl can trade with each other, in any language. Click a friend in the room and then **Trade**, or talk to them on the map with A. Each of you chooses a Pokémon from your party, and you see the other's before saying yes. When you've both clicked **Accept trade**, you watch the game's own trade scene, and Pokémon that evolve when traded do.
+
+- **The game saves by itself**, before and after the scene, so a trade can't be undone. The first save takes a few seconds with the map still: don't close the app.
+- You can't trade your last Pokémon able to battle, one holding Mail or the Spiky-eared Pichu.
+- Each game only takes what it knows. For example, Diamond and Pearl don't have the Griseous Orb or the new forms of Rotom, Giratina and Shaymin, and only HeartGold and SoulSilver have Apricorns.
+- You can't trade in the Underground.
+- Save states are locked while the trade lasts.
+
+It isn't available in the other games yet.
 
 ## What the app tells you while you play
 
@@ -230,6 +243,8 @@ Save states don't replace saving inside the game. Loading one doesn't touch your
 
 ### Recover an earlier save
 
+The same menu has **Export save file**, to keep a copy of your save or take it to another emulator, and **Import save file**, to continue one from somewhere else. It accepts `.sav` files, DeSmuME's `.dsv` and the 3DS `main` file. The app checks that it belongs to the game, asks you, and opens the game again with it. Your previous save is always kept, one copy per import, ending in `.sav.antes-de-importar-<date>.bak`: to go back to it, import that copy.
+
 Your saves are in `%APPDATA%\ss-link\saves\`. The first time you save in each session, the app keeps a copy of the previous one, ending in `.sav.bak`. If you save after loading a save state, the one you had is kept too, ending in `.sav.estado.bak`. There's only one of each.
 
 To go back to that copy:
@@ -273,7 +288,7 @@ Windows hides the ends of file names. To see them, turn on **View → Show → F
 
 ### Pokémon X and Y
 
-They are the first 3DS games, and the newest in ss-link. You still can't battle against each other.
+They are the first 3DS games. Everything in this guide works in them.
 
 What's different:
 
@@ -282,6 +297,7 @@ What's different:
 - Your friends are always on foot, even when they ride a bike, skates or a Pokémon.
 - In battles with your partner, you each bring your whole team, and you can each Mega Evolve one Pokémon. If one of you leaves halfway, you both go back to just before the battle.
 - When a character would fight at your side, your partner takes their place. Triple, rotation and Sky Battles are the game's usual ones.
+- When you battle against each other with Exp. Points, both of you keep what you earned, even if you lose or someone leaves halfway.
 - Korrina doesn't offer a rematch: once you beat her, she leaves her Gym for good.
 - Not shared: Korrina at the top of the Tower of Mastery, the last battle with Lysandre, or anything from the League onwards.
 - After Clemont you have to go into Prism Tower and come back out, and after the Gyms in Laverre, Anistar and Snowbelle City, into the Gym.

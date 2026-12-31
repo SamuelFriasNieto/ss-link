@@ -35,6 +35,15 @@ export const ptBR: Texts = {
   noBattleData: 'Não é possível ler os dados de batalha da ROM',
   accompanied: 'Você não pode batalhar em dupla enquanto alguém viaja com você',
   underground: 'Você não pode batalhar no Underground',
+  tradeBusy: 'Não é possível trocar agora',
+  noTrade: 'Esta versão do jogo não permite trocas',
+  tradeLast: 'É o último que pode batalhar',
+  tradeBroken: 'Os dados dele não são válidos',
+  tradeMail: 'Tire a carta dele antes',
+  tradePichu: 'Este Pichu não pode ser trocado',
+  tradeUnderground: 'Você não pode trocar no Underground',
+  tradeItem: 'Ele segura um item que não existe neste jogo',
+  tradeForm: 'Este jogo não conhece essa forma',
   // Estos juegos no salieron en portugués: los nombres propios van en inglés, como en la ROM.
   leaders: {
     falkner: 'Falkner',

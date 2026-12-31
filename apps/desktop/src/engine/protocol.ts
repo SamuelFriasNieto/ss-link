@@ -46,6 +46,12 @@ export type FromWindow =
   | { t: 'state'; action: 'undo' }
   /** Reparar la partida con la que el juego se ha atascado (ADR 0077). Se contesta con `repaired`; después hay que volver a abrir el juego. */
   | { t: 'repair' }
+  /**
+   * La partida guardada (ADR 0081): darla para exportarla, mirar si un archivo sirve para este juego, o cambiarla por el
+   * último que se ha dado por bueno. Tras importar hay que volver a abrir el juego.
+   */
+  | { t: 'save-file'; action: 'export' | 'import' }
+  | { t: 'save-file'; action: 'check'; data: Uint8Array }
   /** La hora del juego: fija en una franja del día, o null para seguir a la del PC (ADR 0026). */
   | { t: 'clock'; time: DayTime | null }
   /** Enseñar más mundo a los lados (ADR 0064), o null para la imagen de siempre. */
@@ -67,6 +73,7 @@ const windowOrders: Record<FromWindow['t'], true> = {
   playback: true,
   state: true,
   repair: true,
+  'save-file': true,
   clock: true,
   wide: true,
   drive: true,
@@ -130,6 +137,14 @@ export type FromEngine =
   /** La partida reparada está en el disco, o por qué no. Tras un `ok`, este juego ya no avanza ni guarda. */
   | { t: 'repaired'; ok: true }
   | { t: 'repaired'; ok: false; text: string }
+  /** La partida, para que la ventana la entregue donde diga el jugador. */
+  | { t: 'save-exported'; data: Uint8Array }
+  /** El archivo sirve. `known`: lo ha reconocido el motor; si no, solo se ha mirado el tamaño. */
+  | { t: 'save-checked'; known: boolean }
+  /** La partida importada está en el disco. Este juego ya no avanza ni guarda. */
+  | { t: 'save-imported' }
+  /** Por qué no se ha podido exportar, aceptar o importar. La partida está como estaba. */
+  | { t: 'save-failed'; text: string }
   | { t: 'plugin'; id: string; msg: unknown }
   | NetSend
   /** `saving`: no se ha podido guardar la partida. Se reintenta solo, y el siguiente `saved` dice que ya está. */

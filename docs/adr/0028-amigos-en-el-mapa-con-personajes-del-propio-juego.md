@@ -90,7 +90,7 @@ El usuario quiere ver a los demás jugadores de la sala andando por su mapa, y q
 - **Diamante y Platino se ven entre ellos:** comparten mundo, y los mapas 0 a 558 son el mismo sitio en los dos salvo el 454 y el 464, que Platino usa para otra cosa. Esos dos están en `hiddenMaps` de Diamante: allí no se ve a nadie, tampoco entre dos Diamante.
 - `tools/overworld` repite esa comprobación con el juego real. Hay que pasarla al tocar `overworld/` o al subir de versión del núcleo.
 - Cuesta 0,17 ms por fotograma con siete amigos.
-- **Es la única parte de la app que ejecuta código en el juego.** `GameCaller` solo lo usan los motores: si otra cosa lo necesita (intercambios, combates), será por una capacidad del motor, con su ADR.
+- **Es la única parte de la app que ejecuta código en el juego.** `GameCaller` solo lo usan los motores: si otra cosa lo necesita, será por una capacidad del motor, con su ADR (los combates, 0038; los intercambios, 0082).
 - Al hablar con alguien, los amigos desaparecen un momento.
 - Un personaje del juego con un número del 232 al 238 se borraría. No se conoce ninguno.
 - Los estados de guardado pueden llevar dentro nuestro código y algún amigo. Al cargarlos, se limpia el amigo y se actualiza el código.

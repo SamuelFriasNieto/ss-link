@@ -269,6 +269,9 @@ export function fromWire(w: WirePokemon): Uint8Array {
   return raw;
 }
 
+/** El Pokémon que lleva dentro, para enseñarlo, o null si no lo es. */
+export const monOfWire = (w: WirePokemon): PartyMon | null => FORMATS[w.format].decode(fromWire(w));
+
 /** La presencia en el mapa solo se muestra si los dos jugadores están en el mismo mundo. */
 export function sameWorld(a: WirePosition, b: WirePosition): boolean {
   return a.world === b.world;
@@ -288,10 +291,15 @@ export function parseWireRun(x: unknown): WireRun | null {
   if (!isObj(x)) return null;
   const { story, name, trainerId } = x;
   if (typeof story !== 'string' || !STORY_ID.test(story) || !isInt(trainerId, 0, 0xffffffff)) return null;
-  if (typeof name !== 'string' || name.length > TRAINER_NAME_MAX * 2) return null;
+  if (typeof name !== 'string') return null;
+  return isTrainerName(name) ? { story, name, trainerId } : null;
+}
+
+/** Un nombre de entrenador que se puede enseñar. */
+export function isTrainerName(name: string): boolean {
+  if (name.length > TRAINER_NAME_MAX * 2) return false;
   const chars = Array.from(name).length;
-  if (chars < 1 || chars > TRAINER_NAME_MAX || withoutHidden(name) !== name) return null;
-  return { story, name, trainerId };
+  return chars >= 1 && chars <= TRAINER_NAME_MAX && withoutHidden(name) === name;
 }
 
 export const sameRun = (a: StoryRun, b: StoryRun) => a.story === b.story && a.name === b.name && a.trainerId === b.trainerId;

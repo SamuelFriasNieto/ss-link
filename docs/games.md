@@ -27,7 +27,7 @@ You and your friends can play in different languages. To know which games can me
 
 Each cartridge has several languages, and it works in whichever you chose when you started your save. We've only tested **European** cartridges, in **version 1.0** and without updates. Others may not work.
 
-They are the newest games in ss-link, and [some things are still missing](playing.md#pokémon-x-and-y). They also need:
+They do [almost everything the others do](playing.md#pokémon-x-and-y). They also need:
 
 - A graphics card, or integrated graphics, with **Vulkan 1.1** and up-to-date drivers. If yours doesn't have it, the app tells you when you open the game.
 - A processor with SSE4.2, which almost every PC since 2011 has.

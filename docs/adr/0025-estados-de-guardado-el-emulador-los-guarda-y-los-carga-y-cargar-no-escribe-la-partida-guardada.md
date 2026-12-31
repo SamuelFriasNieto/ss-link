@@ -44,4 +44,4 @@ El usuario quiere guardado rápido: 4 huecos de estados y deshacer la última ca
 - En la 3DS el estado no lleva la partida guardada, sino la ruta de su archivo (ADR 0074). Cargarlo no la toca, y el siguiente guardado del juego la escribe entera.
 - Cualquier adaptador nuevo del emulador (la web, ADR 0007) tiene que implementar `saveState` y `loadState`, o devolver null y false.
 - Los plugins no reciben aviso de una carga: leen la memoria en cada `frame`. Si alguno llegara a guardar datos del juego entre lecturas, necesitará un evento nuevo, con su ADR.
-- Cuando existan intercambios o combates por la sala, habrá que decidir si los estados se bloquean mientras duran.
+- Mientras dura un intercambio, los estados se bloquean (`STATE_LOCK`, ADR 0082).

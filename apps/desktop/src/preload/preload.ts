@@ -3,6 +3,7 @@ import type { Locale } from '@ss-link/core';
 import { contextBridge, ipcRenderer } from 'electron';
 import type { Failure } from '../failure';
 import type { LanguageState } from '../locale';
+import type { PickedSave } from '../main/save-files';
 
 export interface RomRow {
   id: string;
@@ -25,8 +26,17 @@ export interface LibraryApi {
   path(id: string): Promise<string>;
 }
 
+/** La partida que se lleva o trae el jugador (ADR 0081): la ruta la elige él en una ventana de Windows. */
+export interface SaveFileApi {
+  /** Guarda una copia donde diga. False si lo cancela. */
+  store(data: Uint8Array): Promise<boolean>;
+  /** El archivo que elija, o null si lo cancela. */
+  pick(): Promise<PickedSave | null>;
+}
+
 export interface SslinkApi {
   library: LibraryApi;
+  saveFile: SaveFileApi;
   /** El idioma al abrir la ventana (ADR 0075). */
   language: LanguageState;
   /** Elige el idioma (null: como el sistema), y lo recuerda. */
@@ -58,6 +68,10 @@ const api: SslinkApi = {
     accept: (id) => ipcRenderer.invoke('accept-rom', id),
     remove: (id) => ipcRenderer.invoke('remove-rom', id),
     path: (id) => ipcRenderer.invoke('library-path', id),
+  },
+  saveFile: {
+    store: (data) => ipcRenderer.invoke('store-save', data),
+    pick: () => ipcRenderer.invoke('pick-save'),
   },
   language: ipcRenderer.sendSync('language'),
   setLanguage: (choice) => ipcRenderer.invoke('set-language', choice),

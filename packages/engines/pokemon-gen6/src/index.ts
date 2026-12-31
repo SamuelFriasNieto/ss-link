@@ -1,4 +1,4 @@
-import { EMULATOR, type EnginePlugin, isUnavailable, MEMORY, ROM, SAVE_REPAIR, unavailable, WIDE_VIEW } from '@ss-link/core';
+import { EMULATOR, type EnginePlugin, isUnavailable, MEMORY, ROM, SAVE_CHECK, SAVE_REPAIR, unavailable, WIDE_VIEW } from '@ss-link/core';
 import {
   BATTLE,
   DUO_BATTLE,
@@ -26,7 +26,7 @@ import { battleReader } from './battle';
 import { Duel } from './duo-battle/duel';
 import { battleRule, loadTrainers } from './duo-battle/trainers';
 import { GameExp } from './exp/exp';
-import { games } from './game';
+import { games, saveFile } from './game';
 import { ENGINE_ID, identifyGen6 } from './identify';
 import { mapItems } from './items/map-items';
 import { instantText } from './instant-text';
@@ -38,6 +38,7 @@ import { partyCare } from './party-care';
 import { partyReader, pokedex, positionReader, readLanguage, started, whereIs } from './readers';
 import { GameRematch } from './rematch/rematch';
 import { gameRepel } from './repel';
+import { hasBlocks } from './save-file';
 import { repairSave, stuckWatch } from './save-repair';
 import { spriteReader } from './sprites';
 import { createStory } from './story/story';
@@ -50,9 +51,6 @@ export { identifyGen6 } from './identify';
 export { type GameVersion, loadVersions } from './versions';
 
 const versions = loadVersions();
-
-/** Lo que aún no hace este motor. */
-const NOT_YET = [PLAYER_BATTLE];
 
 /** Motor Pokémon (6.ª generación): X e Y. Cambian el juego los amigos en el mapa y, si se piden, los combates y la historia en pareja, la cura, el repelente, el texto instantáneo, la revancha, el reparto de la experiencia y el tope de nivel. */
 export const gen6Engine: EnginePlugin = {
@@ -99,6 +97,7 @@ export const gen6Engine: EnginePlugin = {
     const rematch = 'unavailable' in rom ? rom : 'version' in game ? new GameRematch(game, { end, field, rule: battleRule(rom) }) : game;
     const provided = [
       ctx.capabilities.provide(DUO_BATTLE, duel, 'engine'),
+      ctx.capabilities.provide(PLAYER_BATTLE, 'player' in duel ? duel.player : duel, 'engine'),
       ctx.capabilities.provide(EXP_SHARE, exp, 'engine'),
       ctx.capabilities.provide(LEVEL_CAP, exp, 'engine'),
       ctx.capabilities.provide(BATTLE, battle, 'engine'),
@@ -113,6 +112,7 @@ export const gen6Engine: EnginePlugin = {
       ctx.capabilities.provide(WILD_ENCOUNTERS, 'unavailable' in rom ? rom : 'version' in game ? wildEncounters(game, rom) : game, 'engine'),
       ctx.capabilities.provide(MAP_ITEMS, 'unavailable' in rom ? rom : 'version' in game ? mapItems(game, rom) : game, 'engine'),
       ctx.capabilities.provide(SPRITES, 'unavailable' in rom ? rom : spriteReader(rom), 'engine'),
+      ctx.capabilities.provide(SAVE_CHECK, { accepts: (save) => hasBlocks(save, [saveFile.place, saveFile.characters]) }, 'engine'),
       ctx.capabilities.provide(SAVE_REPAIR, 'version' in game ? { about: t.lumioseStuck, stuck: watch.stuck, repair: repairSave } : game, 'engine'),
       ctx.capabilities.provide(PARTY_CARE, 'unavailable' in rom ? rom : 'version' in game ? partyCare(game, () => map, rom, fighting) : game, 'engine'),
       ctx.capabilities.provide(REPEL, repel, 'engine'),
@@ -123,7 +123,6 @@ export const gen6Engine: EnginePlugin = {
       ctx.capabilities.provide(WIDE_VIEW, unavailable(t.alreadyWide), 'engine'),
       ctx.events.on('frame', watch.look),
       language,
-      ...NOT_YET.map((key) => ctx.capabilities.provide<unknown>(key, unavailable(t.notYet), 'engine')),
     ];
     return {
       dispose: () => {

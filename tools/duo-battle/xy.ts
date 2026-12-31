@@ -1,4 +1,4 @@
-// Los combates en pareja de Pokémon X e Y (ADR 0038) con dos juegos de verdad, cada uno en su proceso, y el motor de la app. Aquí
+// Los combates en pareja de Pokémon X e Y (ADR 0038), y los de un jugador contra otro (ADR 0058, `xy-versus.ts`), con dos juegos de verdad, cada uno en su proceso, y el motor de la app. Aquí
 // se hace de jugadores y de sala: los paquetes de los dos llegan a los dos en el mismo orden.
 // Uso (desde la raíz): pnpm --filter @ss-link/tools duo-xy -- <rom> <copia del main> [<otra rom> <su copia>] <carpeta-salida> [--casos=ganar,perder…] [--cada=600]
 // La primera es quien reta. Sin la otra, los dos lados llevan el mismo juego. Las partidas: en la Ruta 2, sin nada delante. El equipo se prepara en la memoria.
@@ -9,6 +9,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { State, Step, Team } from './xy-game';
 import { check, failed, Game } from './xy-player';
+import { VERSUS_CASES, versus } from './xy-versus';
 import { LEAGUE_ROOM_CASES, throughTheRoom, WILD_ROOM_CASES, wildThroughTheRoom } from './xy-room';
 
 const from = process.env.INIT_CWD ?? process.cwd();
@@ -177,7 +178,7 @@ const CASES: Record<string, Case> = {
   'salvaje-corte': { trainers: [], wild: 'met', leaves: 1, taps: [[WHIP], [WHIP]], result: 'void' },
   escena: { trainers: [], scene: { map: 262, tile: 2, vars: [[16509, 1]] }, weaken: true, result: 'won' },
 };
-const ROOM_CASES = [...LEAGUE_ROOM_CASES, ...WILD_ROOM_CASES];
+const ROOM_CASES = [...LEAGUE_ROOM_CASES, ...WILD_ROOM_CASES, ...VERSUS_CASES];
 const wanted = option('casos', [...Object.keys(CASES), ...ROOM_CASES].join()).split(',');
 if (!outDir || wanted.some((c) => !CASES[c] && !ROOM_CASES.includes(c))) {
   console.error(
@@ -217,7 +218,8 @@ async function play(title: string): Promise<void> {
         await a.ask({ op: 'drop' });
         const [free] = await each((g) => g.ask<Step>({ op: 'step', frames: 200, keys: [], packets: [] }));
         check(free.phase === 'idle' && !free.busy, `${title}: anulado, A sigue libre en el mapa`);
-        check(JSON.stringify(await a.state()) === JSON.stringify(before[0]), `${title}: y no le ha cambiado nada`);
+        // Ha andado por la hierba: la casilla sí cambia.
+        check(JSON.stringify({ ...(await a.state()), at: before[0].at }) === JSON.stringify(before[0]), `${title}: y no le ha cambiado nada`);
       }
       check(await b.ask<boolean>({ op: 'wildReady' }), `${title}: B puede unirse ya`);
       check(await a.ask<boolean>({ op: 'grass' }), `${title}: sale un salvaje`);
@@ -460,7 +462,13 @@ function firstInBox(file: Uint8Array): number | null {
 async function main() {
   for (const title of wanted) {
     const began = Date.now();
-    const room = LEAGUE_ROOM_CASES.includes(title) ? throughTheRoom : WILD_ROOM_CASES.includes(title) ? wildThroughTheRoom : null;
+    const room = LEAGUE_ROOM_CASES.includes(title)
+      ? throughTheRoom
+      : WILD_ROOM_CASES.includes(title)
+        ? wildThroughTheRoom
+        : VERSUS_CASES.includes(title)
+          ? versus
+          : null;
     await (room ? room(title, { a: [romA, savA], b: [romB, savB], outDir }) : play(title)).catch((e: Error) => check(false, `${title}: ${e.message}`));
     console.log(`  ${title}: ${Math.round((Date.now() - began) / 1000)} s`);
   }

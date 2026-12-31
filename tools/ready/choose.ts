@@ -35,6 +35,9 @@ const EMERALD_ENGINE = EMERALD.flatMap((code) => on(code, 'equipo-gba'));
 /** La ropa de los amigos en X e Y. */
 const OUTFITS = [...on(Y, 'ropa-xy', 'ropa-mas-xy'), ...on(X, 'ropa-xy', 'ropa-mas-xy')];
 
+/** Los intercambios: todo en HG/SS, en dos partes para que corran a la vez, y lo principal en los juegos de Sinnoh, que tienen otras funciones. */
+const TRADES = [...on(HG, 'intercambio', 'intercambio-mas'), ...on(PT, 'intercambio'), ...on(DP, 'intercambio')];
+
 /** Lo principal de cada juego, para lo que lo toca todo. */
 const GENERAL = {
   [HG]: on(HG, 'ganar', 'salvaje', 'sala', 'overworld', 'story', 'saves', 'names'),
@@ -110,6 +113,9 @@ const RULES: Rule[] = [
         'dificultad-xy',
         'liga-xy',
         'sala-liga-xy',
+        'reto-xy',
+        'reto-mas-xy',
+        'sala-reto-xy',
       ),
       ...on(
         X,
@@ -122,6 +128,9 @@ const RULES: Rule[] = [
         'dificultad-xy',
         'liga-xy',
         'sala-liga-xy',
+        'reto-xy',
+        'reto-mas-xy',
+        'sala-reto-xy',
       ),
     ],
   },
@@ -146,6 +155,7 @@ const RULES: Rule[] = [
   { files: /^tools\/names\//, tests: on(HG, 'names') },
   { files: /^tools\/overworld\//, tests: [...on(HG, 'overworld'), ...on(Y, 'overworld-xy')] },
   { files: /^tools\/rematch\//, tests: [...on(HG, 'revancha', 'revancha-mas'), ...on(BW, 'revancha'), ...on(Y, 'revancha-xy'), ...on(X, 'revancha-xy')] },
+  { files: /^tools\/trade\//, tests: TRADES },
   { files: /^tools\/sprites\//, tests: [...on(HG, 'sprites'), ...on(Y, 'n3ds'), ...EMERALD_ENGINE] },
   { files: /^tools\/n3ds\//, tests: on(Y, 'n3ds') },
   { files: /^tools\/states\//, tests: on(HG, 'states') },
@@ -169,6 +179,7 @@ const RULES: Rule[] = [
     tests: [...on(HG, 'revancha', 'revancha-mas'), ...on(PT, 'revancha', 'revancha-mas'), ...on(DP, 'revancha', 'revancha-mas')],
     look: LOOK.leaders,
   },
+  { files: at(GEN4_SRC, 'trade/'), tests: TRADES },
   { files: at(GEN4_SRC, 'games/hgss/'), tests: [...GENERAL[HG], ...on(HG, 'liga', 'Hard')], look: LOOK.addresses },
   { files: at(GEN4_SRC, 'games/pt/'), tests: [...GENERAL[PT], ...on(PT, 'liga')], look: LOOK.addresses },
   { files: at(GEN4_SRC, 'games/dp/'), tests: GENERAL[DP], look: LOOK.addresses },
@@ -223,7 +234,8 @@ const RULES: Rule[] = [
   // Lo que comparten.
   { files: /^packages\/families\/pokemon\/src\/ui\//, look: LOOK.app },
   { files: /^packages\/families\/pokemon\/src\/wire\//, tests: [...on(HG, 'sala', 'sala-salvaje'), ...on(BW, 'sala')] },
-  { files: /^packages\/families\/pokemon\/src\/gen4\//, tests: GEN4 },
+  { files: /^packages\/families\/pokemon\/src\/trade\./, tests: TRADES },
+  { files: /^packages\/families\/pokemon\/src\/gen4\//, tests: [...GEN4, ...TRADES] },
   { files: /^packages\/families\/pokemon\/src\/gen5\/(msg|text5)\./, tests: [...GENERAL[BW], ...on(Y, 'n3ds')] },
   { files: /^packages\/families\/pokemon\/src\/gen5\//, tests: GENERAL[BW] },
   { files: /^packages\/families\/pokemon\/src\/(party-care|repel)\./, tests: [...WIDE, ...on(Y, 'aids-xy'), ...on(X, 'aids-xy')], look: LOOK.app },
@@ -234,6 +246,7 @@ const RULES: Rule[] = [
   },
   { files: /^packages\/families\/pokemon\/src\/exp\./, tests: [...on(HG, 'reparto', 'ganar'), ...on(BW, 'reparto'), ...on(Y, 'reparto-xy', 'tope-xy')] },
   { files: /^packages\/features\/[^/]+\/src\/(ui|desktop)\//, look: LOOK.app },
+  { files: /^packages\/features\/friend-panel\/src\/logic\/trade\//, tests: TRADES, look: LOOK.app },
   {
     files: /^packages\/features\/friend-panel\//,
     tests: [...on(HG, 'sala', 'sala-corte', 'sala-salvaje', 'sala-liga', 'solo-app'), ...on(BW, 'sala')],

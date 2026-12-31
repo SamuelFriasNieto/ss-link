@@ -195,6 +195,8 @@ export const program = {
     outfit: { at: 0x30, size: 16 },
     /** En `misc`: un bit por medalla. */
     badges: 0x0c,
+    /** En `misc`: el dinero, de 32 bits. */
+    money: 0x08,
     /** En `events`: primero las variables, de 16 bits, y detrás las marcas (las de `mapItems.flags`). */
     vars: { first: 16384 },
     flags: 0x2f0,

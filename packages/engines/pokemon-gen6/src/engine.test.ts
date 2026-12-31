@@ -334,18 +334,20 @@ describe('la historia (ADR 0030)', () => {
   });
 });
 
-describe('lo que aún no hay', () => {
-  test('se dice, en el idioma de la app', () => {
-    expect(open().capabilities.get(PLAYER_BATTLE)).toEqual(absent('Pokémon X e Y'));
-    expect(open(undefined, undefined, 'en').capabilities.get(PLAYER_BATTLE)).toEqual(absent('Pokémon X and Y'));
+describe('los combates entre jugadores (ADR 0058)', () => {
+  test('X e Y son el mismo juego, y con uno de DS no se cruzan', () => {
+    const player = open(undefined, undefined, 'es', new Uint8Array(0x200)).capabilities.get(PLAYER_BATTLE);
+    expect(!isUnavailable(player) && player.status()).toMatchObject({ rules: 'xy', format: 'pk6' });
   });
+});
 
+describe('lo que no hace falta', () => {
   test('la panorámica no hace falta: ya se ven a lo ancho', () => {
     expect(open().capabilities.get(WIDE_VIEW)).toEqual(absent('ya se ven en panorámica'));
   });
 
   test('curar, el repelente, el texto instantáneo y la revancha se ofrecen con la ROM; sin ella, se dice', () => {
-    for (const key of [PARTY_CARE, REPEL, INSTANT_TEXT, REMATCH]) {
+    for (const key of [PARTY_CARE, PLAYER_BATTLE, REPEL, INSTANT_TEXT, REMATCH]) {
       expect(open(undefined, undefined, 'es', new Uint8Array(0x200)).capabilities.get<unknown>(key), key.id).not.toHaveProperty('unavailable');
       expect(open().capabilities.get<unknown>(key), key.id).toEqual(absent('ROM'));
     }
@@ -486,6 +488,12 @@ describe('combate en curso', () => {
     expect(read()).toMatchObject({ player: { active: [0], mons: [{ hp: 7 }] } });
     game.put(setup + 0x48, [1, 2, 0]);
     expect(read()).toMatchObject({ player: { active: [0], mons: [{ hp: 15 }] } });
+  });
+
+  test('contra otro jugador no se enseña su equipo', () => {
+    const { game, read } = fight(1, 2, true);
+    game.put(setup, [3]);
+    expect(read()).toEqual({ unavailable: true, reason: 'Esta clase de combate aún no se sabe leer' });
   });
 
   test('el orden del equipo se conserva al sustituir al derrotado, aunque se repita la especie', () => {

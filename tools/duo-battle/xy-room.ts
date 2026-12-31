@@ -35,10 +35,10 @@ const EVERY = 1200;
 /** El mapa que dice un juego que no está en ninguno. */
 const NOWHERE = -1;
 
-type Side = [rom: string, sav: string];
+export type Side = [rom: string, sav: string];
 
 /** Los dos juegos con su panel de amigos y la sala, y lo que se hace con ellos. */
-function inTheRoom(title: string, games: [Game, Game]) {
+export function inTheRoom(title: string, games: [Game, Game]) {
   const [a, b] = games;
   const each = <T>(f: (g: Game, i: number) => Promise<T>) => Promise.all(games.map(f));
   const shots = (name: string) => each((g) => g.ask({ op: 'shot', name: `${title}-${name}-${g.name}` }));
@@ -80,7 +80,7 @@ function inTheRoom(title: string, games: [Game, Game]) {
     await until(async () => (await duo(a))?.partner?.settings?.trainers === null, 'con los niveles del juego');
     for (let i = 0; i < 60; i++) await step();
   };
-  return { each, shots, seen, click, step, until, duo, pairUp, frames: () => f };
+  return { each, shots, friend, seen, click, step, until, duo, pairUp, frames: () => f };
 }
 
 export async function throughTheRoom(title: string, { a: sideA, b: sideB, outDir }: { a: Side; b: Side; outDir: string }): Promise<void> {

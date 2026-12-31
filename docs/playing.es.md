@@ -67,6 +67,7 @@ En la columna de la derecha del juego sale cada persona, con dónde está y su e
 
 - **Seguir**: una flecha encima del juego te lleva hasta ella.
 - **Retar**: [combatís uno contra otro](#combate-contra-un-amigo).
+- **Intercambiar**: [os cambiáis un Pokémon](#intercambiar-pokémon) (HeartGold, SoulSilver, Platino, Diamante y Perla).
 - **Historia en pareja**: [hacéis la historia juntos](#haced-la-historia-juntos).
 
 Debajo está el chat. Funciona juegue cada uno a lo que juegue.
@@ -79,7 +80,7 @@ Debajo está el chat. Funciona juegue cada uno a lo que juegue.
 | Platino | Platino, Diamante o Perla | Platino |
 | Diamante o Perla | Diamante, Perla o Platino | Diamante o Perla |
 | Negro o Blanco | Negro o Blanco | Negro o Blanco |
-| X o Y | X o Y | X o Y (aún no podéis combatir uno contra otro) |
+| X o Y | X o Y | X o Y |
 | Esmeralda | Esmeralda | Nadie todavía |
 
 Vuestros juegos pueden estar en idiomas distintos. Quienes juegan a HeartGold, SoulSilver, Platino, Diamante y Perla ven también el equipo de los demás y dónde están, aunque no puedan encontrarse en el mapa. Con cualquier otra mezcla compartís la sala y el chat.
@@ -88,7 +89,7 @@ Vuestros juegos pueden estar en idiomas distintos. Quienes juegan a HeartGold, S
 
 Cuando un amigo está en tu mapa, anda por tu juego como un personaje más. En la calle lo ves hasta a 20 casillas. Puedes atravesarlo.
 
-- **Habla con él** con la A para abrir un menú en el que puedes retarlo. En Esmeralda el menú se abre, pero todavía no se puede retar.
+- **Habla con él** con la A para abrir un menú en el que puedes retarlo o intercambiar. En Esmeralda el menú se abre, pero todavía no se puede retar.
 - **Manda un emote** con las teclas `1` a `8` o el stick derecho del mando: sale un bocadillo sobre tu personaje durante 2 segundos.
 - **Síguelo** para saber siempre dónde está. Una etiqueta te dice a qué distancia, con una flecha de su color. Puedes seguir a varios a la vez.
 
@@ -137,17 +138,29 @@ Si se corta la conexión, espera: tenéis 20 segundos para volver. Si se va quie
 
 Si tu pareja está a 8 casillas o menos cuando aparece un Pokémon salvaje, se une sola y lucháis contra dos. Los podéis capturar. Se quita con **Unirme a los salvajes de mi pareja**, en la sala.
 
-Luchas a solas si llevas un repelente puesto y con los Pokémon especiales, como los errantes. En X e Y todavía no se puede.
+Luchas a solas si llevas un repelente puesto y con los Pokémon especiales, como los errantes.
 
 ### La Liga Pokémon en pareja
 
-Cada uno gana su propia Liga, pero podéis hacerla codo con codo. Si los dos habláis con el mismo miembro del Alto Mando, combatís juntos y cuenta en las dos partidas. La app te avisa cuando tu pareja te está esperando. En X e Y todavía no se puede.
+Cada uno gana su propia Liga, pero podéis hacerla codo con codo. Si los dos habláis con el mismo miembro del Alto Mando, combatís juntos y cuenta en las dos partidas. La app te avisa cuando tu pareja te está esperando.
 
 ## Combate contra un amigo
 
 Pulsa a un amigo en la sala y luego **Retar**, o háblale en el mapa con la A. Eliges si es individual o doble, si da experiencia y si apostáis dinero.
 
-En X, Y y Esmeralda todavía no se puede, y tampoco en el Subsuelo de Diamante, Perla y Platino.
+En Esmeralda todavía no se puede, y tampoco en el Subsuelo de Diamante, Perla y Platino.
+
+## Intercambiar Pokémon
+
+HeartGold, SoulSilver, Platino, Diamante y Perla se pueden cambiar Pokémon entre sí, en cualquier idioma. Pulsa a un amigo en la sala y luego **Intercambiar**, o háblale en el mapa con la A. Cada uno elige un Pokémon de su equipo, y ves el del otro antes de decir que sí. Cuando los dos habéis pulsado **Aceptar el cambio**, sale la escena de intercambio del propio juego, y los Pokémon que evolucionan así, evolucionan.
+
+- **El juego guarda solo**, antes y después de la escena, así que un intercambio no se puede deshacer. El primer guardado tarda unos segundos con el mapa quieto: no cierres la app.
+- No puedes dar tu último Pokémon capaz de luchar, uno que lleve una carta ni el Pichu de la oreja picuda.
+- Cada juego solo acepta lo que conoce. Por ejemplo, Diamante y Perla no tienen la Griseosfera ni las formas nuevas de Rotom, Giratina y Shaymin, y solo HeartGold y SoulSilver tienen bonguris.
+- En el Subsuelo no se puede intercambiar.
+- Los estados de guardado se bloquean mientras dura.
+
+En los demás juegos todavía no se puede.
 
 ## Lo que te cuenta la app mientras juegas
 
@@ -273,7 +286,7 @@ Windows esconde el final de los nombres. Para verlo, activa **Ver → Mostrar �
 
 ### Pokémon X e Y
 
-Son los primeros juegos de 3DS y los más nuevos en ss-link. Aún falta combatir uno contra otro.
+Son los primeros juegos de 3DS. Tienen todo lo de esta guía.
 
 Lo que cambia:
 
@@ -282,6 +295,7 @@ Lo que cambia:
 - Tus amigos van siempre a pie, aunque vayan en bici, en patines o montados en un Pokémon.
 - En los combates en pareja cada uno lleva su equipo entero y puede megaevolucionar a un Pokémon. Si uno se va a la mitad, los dos volvéis a justo antes del combate.
 - Cuando un personaje lucharía a tu lado, tu pareja ocupa su sitio. Los combates triples, rotatorios y aéreos son los de siempre.
+- Cuando combatís uno contra otro con experiencia, cada uno se queda la que ha ganado, aunque pierda o alguien se vaya a la mitad.
 - Corelia no ofrece la revancha: cuando la vences, se va de su gimnasio y no vuelve.
 - No se comparten Corelia en lo alto de la Torre Maestra, el último combate con Lysson ni nada desde la Liga.
 - Tras Lem hay que entrar en la Torre Prisma y volver a salir, y tras los gimnasios de Ciudad Romantis, Ciudad Fluxus y Ciudad Fractal, en el gimnasio.

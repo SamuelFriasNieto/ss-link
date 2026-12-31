@@ -2,6 +2,7 @@
 import { app, autoUpdater, BrowserWindow, dialog, ipcMain, nativeImage, MessageChannelMain, screen, shell, utilityProcess } from 'electron';
 import { execFile } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFile, stat, writeFile } from 'node:fs/promises';
 import { dirname, extname, join, resolve } from 'node:path';
 import { userInfo } from 'node:os';
 import { promisify } from 'node:util';
@@ -18,6 +19,7 @@ import { plugins, romExtensions } from '../plugins';
 import { desktopLibrary } from './library-file';
 import { LibrarySession } from './rom-library';
 import { RomAccess } from './rom-access';
+import { SaveFiles } from './save-files';
 import { Reports } from './reports';
 import { pickRoomsUrl } from './rooms-url';
 import type { EngineConfig } from '../engine/process';
@@ -217,6 +219,37 @@ function run(): void {
     lastDay: () => readConfig().usageDay,
     remember: (usageDay) => writeConfig({ ...readConfig(), usageDay }),
   });
+  /** El nombre de la partida del juego abierto. */
+  let playingSave: string | null = null;
+  const saveFiles = new SaveFiles({
+    askWhere: async (suggested) => {
+      const res = await dialog.showSaveDialog(win, {
+        title: t().saveFile.export,
+        defaultPath: suggested,
+        filters: [{ name: t().saveFile.file, extensions: ['sav'] }],
+      });
+      return res.canceled || !res.filePath ? null : res.filePath;
+    },
+    askWhich: async () => {
+      const res = await dialog.showOpenDialog(win, {
+        title: t().saveFile.import,
+        filters: [
+          { name: t().saveFile.file, extensions: ['sav', 'dsv', 'bak'] },
+          { name: t().saveFile.anyFile, extensions: ['*'] }, // la de 3DS se llama `main`, sin extensión
+        ],
+        properties: ['openFile'],
+      });
+      return res.canceled ? null : (res.filePaths[0] ?? null);
+    },
+    size: async (path) => (await stat(path)).size,
+    read: async (path) => new Uint8Array(await readFile(path)),
+    write: (path, data) => writeFile(path, data),
+    playing: () => playingSave,
+    backups: join(app.getPath('userData'), 'saves'),
+    tooBig: () => t().saveFile.tooBig,
+  });
+  ipcMain.handle('store-save', (_, data: unknown) => saveFiles.store(data));
+  ipcMain.handle('pick-save', () => saveFiles.pick());
   const roms = new RomAccess({
     locale,
     rememberLastRom: (lastRom) => writeConfig({ ...readConfig(), lastRom }),
@@ -225,6 +258,7 @@ function run(): void {
       const cli = romPath === autoload;
       autoload = undefined;
       const { id, save, sha1, game, verified } = await session.load(resolve(romPath), cli);
+      playingSave = save;
       reports.game = game ?? 'unknown';
       if (game && !verified) reports.problem('unverified_version');
       await supervisor.load(romPath, { save, sha1 });

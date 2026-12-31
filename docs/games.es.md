@@ -27,7 +27,7 @@ Tú y tus amigos podéis jugar en idiomas distintos. Para saber qué juegos se e
 
 Cada cartucho lleva varios idiomas, y funciona en el que elegiste al empezar la partida. Solo hemos probado los cartuchos **europeos**, en la **versión 1.0** y sin actualizaciones. Puede que otros no funcionen.
 
-Son los juegos más nuevos en ss-link, y [aún faltan algunas cosas](playing.es.md#pokémon-x-e-y). Además necesitan:
+Hacen [casi todo lo que hacen los demás](playing.es.md#pokémon-x-e-y). Además necesitan:
 
 - Una tarjeta gráfica, o gráficos integrados, con **Vulkan 1.1** y los controladores al día. Si la tuya no lo tiene, la app te lo dice al abrir el juego.
 - Un procesador con SSE4.2, que tienen casi todos los PC desde 2011.

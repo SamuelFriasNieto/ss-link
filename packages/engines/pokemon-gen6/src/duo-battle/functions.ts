@@ -55,6 +55,8 @@ export const GAME = {
   againstTwo: fingerprint('e92d4ff0 e24dd00c e1a04000 e1a08001 e1a09002'),
   /** `(preparación, gestor, equipo, sitio, regla, música, montón)`: contra salvajes. Se queda una copia del equipo. */
   againstWild: fingerprint('e92d5ff0 e1a04000 e1a06001 e1b0a002 e1a0b003'),
+  /** `(preparación, gestor, sitio, regla, red, 1, puesto, montón)`: contra otra consola, en el puesto 0 o en el 1. */
+  fillVersus: fingerprint('e92d5fff e1a06000 e28d0038 e1a0a001 e1a0b003'),
   /** `(1)`: el momento del día, de 0 a 4, por el reloj de la consola. */
   hour: fingerprint('e92d4010 e24dd008 e1a04000 e1a0000d eb...... e1a0000d eb...... e1a0000d eb...... e3540004'),
   /** `(Pokémon)`: lo deja vacío. */
@@ -154,4 +156,27 @@ export function oneFoePieces(battle: MemoryView, decides: boolean): MemoryPiece[
     return address === null ? null : { address: address + at, bytes: Uint8Array.from(ours.flatMap((w) => [...word(w)])) };
   });
   return found.every((piece) => piece !== null) ? found : null;
+}
+
+/**
+ * En `DllBattle`, lo que hay que cambiar para que un combate entre jugadores calcule la experiencia: que siga aunque enfrente no haya
+ * salvajes ni un entrenador; y en el puesto 1, a quiénes reparte. El juego lo hace por los que caen del segundo bando (del 12 en
+ * adelante), que en ese puesto son los suyos.
+ */
+export const VERSUS_EXP = {
+  foe: { print: fingerprint('e3520000 13520001 05d120b3 03520000 1a......'), at: 4 * WORD },
+  side: { print: fingerprint('e5d07019 e357000c 3a...... e5949008'), at: 2 * WORD },
+};
+const NOP = 0xe320_f000;
+/** De `blo` a `bhs`: la condición va en los cuatro bits de arriba. */
+const OTHER_SIDE = 0x1000_0000;
+
+/** Esos cambios, para un `DllBattle` cargado, o null si no es el que se conoce. */
+export function versusExpPieces(battle: MemoryView, side: 0 | 1): MemoryPiece[] | null {
+  const finder = new ArmFinder(battle);
+  const [foe, mine] = [finder.only(VERSUS_EXP.foe.print), finder.only(VERSUS_EXP.side.print)];
+  if (foe === null || mine === null) return null;
+  const pieces = [{ address: foe + VERSUS_EXP.foe.at, bytes: word(NOP) }];
+  const less = mine + VERSUS_EXP.side.at;
+  return side === 0 ? pieces : [...pieces, { address: less, bytes: word(battle.u32(less)! - OTHER_SIDE) }];
 }

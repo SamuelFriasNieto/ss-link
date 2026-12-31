@@ -5,7 +5,7 @@ import { rawPk6 } from '@ss-link/family-pokemon/testing';
 import type { Fingerprint } from '@ss-link/system-3ds';
 import { runArm } from '@ss-link/system-3ds/testing';
 import { Duel } from '../duo-battle/duel';
-import { DELIVER, EVENT_CLASS, GAME, NET, NET_FUNCTIONS, type NetFunction, ONE_FOE, ROLL, type RollQuestion } from '../duo-battle/functions';
+import { DELIVER, EVENT_CLASS, GAME, NET, NET_FUNCTIONS, type NetFunction, ONE_FOE, ROLL, type RollQuestion, VERSUS_EXP } from '../duo-battle/functions';
 import { boxAt, EVENT, type Field, NEW_MON, POWER_LEVEL, SETUP } from '../duo-battle/program';
 import { program } from '../game';
 import { readField } from '../overworld/field';
@@ -34,6 +34,8 @@ const DELIVER_AT = BATTLE_CODE + 0x400;
 const [FIGHTERS, GAINS] = [0x0a30_0000, 0x0a30_2000];
 /** Lo que pregunta la cuenta de una captura, cada pregunta con su salto indirecto; y las funciones del juego que contestan. */
 const [ROLL_CODE, ROLL_LINKS, BATTLE_SIZE] = [BATTLE_CODE + 0x500, BATTLE_CODE + 0x600, 0x700];
+/** En un combate entre jugadores: lo que deja sin experiencia, y de quién son los que la dan. */
+const EXP_AT = { foe: BATTLE_CODE + 0x440, side: BATTLE_CODE + 0x460 };
 const QUESTIONS = Object.keys(ROLL) as RollQuestion[];
 const ANSWERS = 0x0042_a000;
 /** Los Poderes O de la partida. */
@@ -99,6 +101,10 @@ export class FakeDuo extends FakeMap {
   /** Lo que ha cobrado o pagado en cada combate, y las veces que el propio evento le ha llevado al Centro Pokémon. */
   readonly paid: number[] = [];
   wentHome = 0;
+  /** Las veces que ha acabado una derrota entre consolas: el juego no sabe seguir en el mapa. */
+  stranded = 0;
+  /** Contra quién, cómo y por cuánto dice el combate que ha acabado cuando el juego mira quién evoluciona. */
+  readonly closed: [foe: number, result: number, money: number][] = [];
   /** Los equipos y las órdenes que le han llegado por la conexión: de quién, qué. */
   readonly heard: [from: number, data: number[]][] = [];
   /** Por dónde va el combate: lo pone la prueba para acabarlo. */
@@ -138,6 +144,7 @@ export class FakeDuo extends FakeMap {
     this.put(BUFFER, new Uint8Array(0x1000));
     Object.values(ONE_FOE).forEach(({ print }, i) => print.forEach(({ value }, j) => this.w32(BATTLE_CODE + i * 0x100 + j * 4, value)));
 
+    for (const name of ['foe', 'side'] as const) VERSUS_EXP[name].print.forEach(({ value }, j) => this.w32(EXP_AT[name] + j * 4, value));
     DELIVER.forEach(({ value }, i) => this.w32(DELIVER_AT + i * 4, value));
     for (const at of [FIGHTERS, FIGHTERS + 0x1000, GAINS, POWERS]) this.put(at, new Uint8Array(0x1000));
     QUESTIONS.forEach((name, i) => {
@@ -162,6 +169,7 @@ export class FakeDuo extends FakeMap {
       return where;
     });
     calls.set(GAME_AT.againstWild, (r) => this.againstWild(this.raws(r[2]), this.r32(r[13])));
+    calls.set(GAME_AT.fillVersus, (r) => this.againstPlayer(r[3], this.r32(r[13]), this.r32(r[13] + 4), this.r32(r[13] + 8)));
     calls.set(GAME_AT.hour, () => this.hour);
     QUESTIONS.forEach((name, i) => calls.set(ANSWERS + i * 0x10, ([where]) => (name === 'power' ? this.bytes(where + POWER_LEVEL, 1)[0] : 99)));
     calls.set(GAME_AT.newProfile, ([where]) => where);
@@ -303,6 +311,23 @@ export class FakeDuo extends FakeMap {
     this.fill(1, mons);
     for (let i = mons.length; i < program.partySize; i++) this.put(this.r32(this.r32(PARTIES + 0x100 + i * 4) + 4), DIRTY.subarray(0, 232));
   }
+  /** El combate entre dos consolas: el equipo del otro llega por la conexión. */
+  private againstPlayer(rule: number, net: number, kind: number, seat: number): void {
+    this.put(SETUP_AT, [3, rule]);
+    this.w32(SETUP_AT + SETUP.net, net);
+    this.put(SETUP_AT + SETUP.linked, [kind, 0, seat]);
+    this.fill(0, this.raws(this.r32(this.r32(this.r32(version.gamePointer) + program.running) + program.party)));
+    this.fill(1, []);
+  }
+  /** Vuelve a la pantalla de título. */
+  title = () => this.w32(this.r32(version.gamePointer) + program.running, 0);
+  money(value?: number): number {
+    const where = GAME_DATA + program.story.blocks.misc.memory + program.story.money;
+    if (value !== undefined) this.w32(where, value);
+    return this.r32(where);
+  }
+  versusExp = (name: 'foe' | 'side') => this.r32(EXP_AT[name] + VERSUS_EXP[name].at);
+
   private newEvent(): number {
     this.put(EVENT_AT, new Uint8Array(0x1000));
     this.w32(EVENT_AT, CLASS);
@@ -391,16 +416,20 @@ export class FakeDuo extends FakeMap {
       if (this.result === 0) this.w32(SETUP_AT + SETUP.money, -80);
       return go(EVENT.end);
     }
+    const foe = this.bytes(SETUP_AT, 1)[0];
     if (step === EVENT.end) {
+      this.closed.push([foe, this.bytes(SETUP_AT + SETUP.result, 1)[0], this.r32(SETUP_AT + SETUP.money)]);
+      if (foe === 3) return go(5);
       this.paid.push(this.r32(SETUP_AT + SETUP.money) | 0);
       return go(5);
     }
     if (step === 5) {
       const [result, slot] = this.bytes(SETUP_AT + SETUP.result, 2);
+      if (foe === 3 && (result === 0 || result === 2)) this.stranded++;
       if (result === 0 && this.bytes(event + EVENT.goesHome, 1)[0]) this.wentHome++;
       // Lo capturado es uno del equipo salvaje.
       const caught = result === 5 ? [pokemon(this.game, this.r32(SETUP_AT + SETUP.parties + 4) + slot * 4)!] : [];
-      this.party([...this.raws(PARTIES), ...caught].slice(0, program.partySize));
+      if (foe !== 3) this.party([...this.raws(PARTIES), ...caught].slice(0, program.partySize));
       this.modules('DllField');
       return go(FINISHED);
     }
@@ -443,7 +472,7 @@ export class FakeDuo extends FakeMap {
     gains.forEach(({ slot, exp, evs = [0, 0, 0, 0, 0, 0] }, i) => {
       const fighter = FIGHTERS + 0x100 + i * 0x200;
       this.w32(FIGHTERS + i * 4, fighter);
-      this.put(fighter + 0x19, [seat * 3 + slot]); // de seis en seis: los del compañero, desde el 6
+      this.put(fighter + 0x19, [(seat === 1 ? 12 : seat * 3) + slot]); // de seis en seis: los del compañero, desde el 6; los de enfrente, desde el 12
       this.w32(GAINS + i * 20, exp);
       evs.forEach((n, k) => this.w16(GAINS + i * 20 + 4 + k * 2, n));
     });
@@ -456,7 +485,7 @@ export class FakeDuo extends FakeMap {
   }
 
   /** El combate acaba así, y su equipo, así. Con salvajes: 3, se ha huido; 5, se ha capturado el `caught` del equipo salvaje. */
-  endBattle(result: 0 | 1 | 3 | 5, mons?: readonly Uint8Array[], caught = 0): void {
+  endBattle(result: 0 | 1 | 2 | 3 | 4 | 5, mons?: readonly Uint8Array[], caught = 0): void {
     if (mons) this.fill(0, mons);
     this.result = result;
     this.caughtSlot = result === 5 ? caught : 6;
@@ -490,5 +519,9 @@ export class FakeDuo extends FakeMap {
     this.now += 33;
     this.tick();
     return this.duel.exchange(received);
+  }
+  /** Un fotograma de un reto: la app pregunta a las dos capacidades. */
+  versus(received: readonly DuoPacket[] = []): DuoPacket[] {
+    return [...this.frame(), ...this.duel.player.exchange(received)];
   }
 }

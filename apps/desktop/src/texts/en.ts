@@ -163,6 +163,25 @@ export const en: Texts = {
     undoHint: 'Go back to where you were before the last load',
     keys: 'F1–F4 load · Left Shift+F1–F4 save',
   },
+  saveFile: {
+    heading: 'Save file',
+    hint: 'What you save inside the game (.sav), not the save states',
+    export: 'Export save file',
+    import: 'Import save file',
+    file: 'Save file',
+    anyFile: 'All files',
+    tooBig: "That isn't a save file: it's too big",
+    exported: 'Save file exported',
+    imported: 'Save file imported: the game is opening again',
+    title: 'Replace your save file?',
+    detail: (name) => `${name} will replace your save of this game, and the game will open again.`,
+    backup: 'A copy of yours is kept first, with the date, and you can go back to it by importing it from this same menu. It is in',
+    unknown: "We don't know this game: we have only checked that the file has the right size.",
+    inRoom: "You're in a room: you'll stay in it, but you'll play with the progress of the new save.",
+    states: 'Your save states still hold the older save: if you load one and then save in the game, you go back to it.',
+    confirm: 'Import and open',
+    working: 'Importing…',
+  },
   options: {
     title: 'Options',
     goesAt: (speed) => `at ${speed}`,
@@ -444,11 +463,23 @@ export const en: Texts = {
     stateBackupFailed: (why) =>
       `the backup from before the state couldn't be made (${why}); your save hasn't been touched. ` +
       'Free up some space or close the program that has the .sav.estado.bak open; it will try again in a few seconds',
+    /** Con `STATE_LOCK`: ni estados, ni importar, ni cambiar de juego. */
+    locked: 'Wait for the trade to finish',
     duoBattle: "You can't change games during a battle with your partner.",
     repair: {
       notStuck: "The game isn't stuck any more: there's no need to change your save",
       unknown: "This save can't be repaired: it hasn't been touched",
       failed: (why) => `Couldn't recover your save (${why}). Free up some space or close the program that has it open, and try again`,
+    },
+    saveFile: {
+      nothing: "You haven't saved in the game yet: there is no save file to export",
+      notExported: (why) => `The save file couldn't be exported (${why})`,
+      notThisGame: "That save file isn't from this game, or it is damaged. Nothing has been changed",
+      inDuo: "You can't import a save file during a battle with your partner",
+      saveFirst: "We don't know this game and it has no save to compare with yet: save once inside the game and import it again",
+      chooseAgain: 'Choose the save file again',
+      notImported: (why) =>
+        `The save file couldn't be imported (${why}). Yours is as it was. Free up some space or close the program that has it open, and try again`,
     },
     states: {
       saveInDuo: "You can't save a state in the middle of a battle with your partner",

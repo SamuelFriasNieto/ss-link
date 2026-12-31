@@ -31,7 +31,7 @@ function room() {
       game,
       name: (id) => id.toUpperCase(),
       now: () => now,
-      duoBusy: () => duo.busy,
+      elsewhere: () => (duo.busy ? 'En combate en pareja' : null),
       send: (to, msg) => mail.push({ from: id, to, msg: structuredClone(msg) }),
     });
     players.set(id, panel);

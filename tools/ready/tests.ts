@@ -44,6 +44,10 @@ const TOOLS: Record<string, (rom: string, sav: string, out: string) => [cli: str
   'dificultad-xy': (rom, sav, out) => ['duo-battle/xy.ts', rom, sav, out, '--casos=jefe-hard,lider-harder,niveles,solo-hard,solo-niveles'],
   'liga-xy': (rom, sav, out) => ['duo-battle/xy.ts', rom, sav, out, '--casos=liga,liga-veterano,liga-corte'],
   'sala-liga-xy': (rom, sav, out) => ['duo-battle/xy.ts', rom, sav, out, '--casos=sala-liga,sala-liga-desde-aqui'],
+  // Un jugador contra otro (ADR 0058).
+  'reto-xy': (rom, sav, out) => ['duo-battle/xy.ts', rom, sav, out, '--casos=individual,doble-exp,corte1-exp'],
+  'reto-mas-xy': (rom, sav, out) => ['duo-battle/xy.ts', rom, sav, out, '--casos=individual-exp,doble,corte1,huir'],
+  'sala-reto-xy': (rom, sav, out) => ['duo-battle/xy.ts', rom, sav, out, '--casos=sala-reto-exp,sala-reto-hablando'],
   names: (rom) => ['names/cli.ts', rom],
   overworld: (rom, sav) => ['overworld/cli.ts', rom, sav, '--dialogo', '--interaccion'],
   'overworld-xy': (rom, sav, out) => ['overworld/cli.ts', rom, sav, out],
@@ -55,6 +59,9 @@ const TOOLS: Record<string, (rom: string, sav: string, out: string) => [cli: str
   'revancha-mas': (rom, sav) => ['rematch/cli.ts', rom, sav, '--casos', 'perder,estado,pareja,hermanos'],
   'revancha-xy': (rom, sav, out) => ['rematch/cli.ts', rom, sav, '--casos', 'primera,ganar,no,sin-app,guardar', '--capturas', out],
   'revancha-mas-xy': (rom, sav, out) => ['rematch/cli.ts', rom, sav, '--casos', 'perder,estado,pareja,hermanos', '--capturas', out],
+  // En dos partes, para que corran a la vez.
+  intercambio: (rom, sav, out) => ['trade/cli.ts', rom, sav, '--casos', 'evoluciona,cierre,cancelar', '--capturas', out],
+  'intercambio-mas': (rom, sav, out) => ['trade/cli.ts', rom, sav, '--casos', 'objeto,piedra,huevo,seguidos', '--capturas', out],
   saves: (rom, sav) => ['story/saves.ts', rom, sav],
   'story-xy': (rom, sav, out) => ['story/cli.ts', rom, sav, '--capturas', out],
   sprites: (rom, sav, out) => ['sprites/cli.ts', rom, sav, out],

@@ -56,5 +56,5 @@ La familia ya tenía `WirePokemon` (el PK4 completo, en base64) y `WirePosition`
 ## Consecuencias
 
 - Cambia la capacidad `POSITION`: quien la implemente debe dar `world`.
-- Los intercambios necesitarán más adelante su propio cambio de `PARTY`, o una capacidad nueva con los bytes originales.
+- Los intercambios no usan este formato: llevan los bytes originales por su capacidad y su canal (ADR 0082).
 - Si dos juegos comparten mundo, sus números de mapa tienen que significar lo mismo.

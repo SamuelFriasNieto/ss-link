@@ -2,7 +2,7 @@ import { MemoryView } from '@ss-link/core';
 import { expect, test } from 'vitest';
 import { ADDRESSES, FakeDuo, mon } from '../test/fake-duo';
 import { BLOCK } from '../test/fake-map';
-import { findDuoCode, oneFoePieces, ROLL, rollLinks } from './functions';
+import { findDuoCode, oneFoePieces, ROLL, rollLinks, VERSUS_EXP, versusExpPieces } from './functions';
 
 const program = (game: FakeDuo) => game.memory.read('main', { address: 0x0010_0000, length: BLOCK - 0x0010_0000 })!;
 const view = (words: number[]) => new MemoryView({ name: 'main', base: 0x70_0000, size: words.length * 4 }, new Uint8Array(Uint32Array.from(words).buffer));
@@ -45,4 +45,16 @@ test('de un combate que no es el que se conoce no se cambia nada', () => {
   expect(oneFoePieces(view(seats), false)).toEqual([{ address: 0x70_0000, bytes: Uint8Array.of(0x01, 0x30, 0xa0, 0xe3) }]);
   expect(oneFoePieces(view(seats), true)).toBeNull();
   expect(oneFoePieces(view([1, 2, 3, 4]), false)).toBeNull();
+});
+
+test('entre jugadores, la experiencia: que se calcule y, en el puesto 1, que mire a los del otro bando', () => {
+  const { foe, side } = VERSUS_EXP;
+  const code = [...foe.print, ...side.print].map(({ value }) => value);
+  const [skip, less] = [0x70_0000 + foe.at, 0x70_0000 + foe.print.length * 4 + side.at];
+  const nop = { address: skip, bytes: Uint8Array.of(0, 0xf0, 0x20, 0xe3) };
+  expect(versusExpPieces(view(code), 0)).toEqual([nop]);
+  const pieces = versusExpPieces(view(code), 1)!;
+  expect([pieces[0], pieces[1].address, pieces[1].bytes[3]]).toEqual([nop, less, 0x2a]);
+  expect(versusExpPieces(view(code.slice(1)), 0)).toBeNull();
+  expect(versusExpPieces(view(code.slice(0, 6)), 1)).toBeNull();
 });

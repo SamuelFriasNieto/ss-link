@@ -136,6 +136,7 @@ export { savesTest, storyTest } from './testing/story-test';
 
 /** Las demás herramientas lo usan para combatir, con lo que falta. */
 export const setTeam = battles;
+export const fillTeam = battles;
 
 const mon = (species: number, over: Partial<PartyMon> = {}) => ({ generation: 5 as const, species, ...over });
 const FEMALE = 0x12000010;

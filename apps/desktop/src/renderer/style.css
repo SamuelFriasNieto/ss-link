@@ -2449,10 +2449,61 @@ button.person-name:focus-visible::after {
   font-size: 13px;
 }
 
+.modal code {
+  overflow-wrap: anywhere;
+}
+
 .modal .actions {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
+}
+
+/* Un intercambio: lo que da cada uno. */
+.trade-sides {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.trade-sides h3 {
+  margin: 0 0 8px;
+  font-size: 13px;
+}
+
+#side .trade-party {
+  display: grid;
+  gap: 4px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.trade-party li {
+  margin: 0;
+}
+
+.trade-party button {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  gap: 2px 8px;
+  align-items: center;
+  width: 100%;
+  padding: 4px 8px;
+  text-align: left;
+}
+
+.trade-party button[aria-pressed='true'] {
+  outline: 2px solid var(--accent);
+}
+
+/* Sin motivo debajo, una sola línea. */
+.trade-party button:not(:has(small)) .mon-sprite {
+  grid-row: 1;
+}
+
+.trade-party small {
+  grid-column: 2 / -1;
 }
 
 /* Ajustes: las secciones a la izquierda. Mide lo mismo en todas, para que la ventana no salte al cambiar. */
