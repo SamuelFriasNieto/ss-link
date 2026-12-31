@@ -273,10 +273,7 @@ Windows esconde el final de los nombres. Para verlo, activa **Ver → Mostrar �
 
 ### Pokémon X e Y
 
-Son los primeros juegos de 3DS y los más nuevos en ss-link. Lo que aún falta:
-
-- Combatir uno contra otro.
-- La música a su velocidad normal cuando aceleras el juego.
+Son los primeros juegos de 3DS y los más nuevos en ss-link. Aún falta combatir uno contra otro.
 
 Lo que cambia:
 

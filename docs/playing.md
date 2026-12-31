@@ -273,10 +273,7 @@ Windows hides the ends of file names. To see them, turn on **View → Show → F
 
 ### Pokémon X and Y
 
-They are the first 3DS games, and the newest in ss-link. What's still missing:
-
-- Battling against each other.
-- Music at its normal speed when you speed up the game.
+They are the first 3DS games, and the newest in ss-link. You still can't battle against each other.
 
 What's different:
 
