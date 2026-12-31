@@ -464,6 +464,7 @@ export const commandProgram = battle;
 export const allowTestTeam = team;
 export const setTeam = team;
 export const fillTeam = team;
+export const tradeTest = { ausente: 'Pokémon X e Y aún no intercambian Pokémon' };
 export const monField = team;
 export const arriveAt = map;
 export const createOverworld = map;

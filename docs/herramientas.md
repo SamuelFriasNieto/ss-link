@@ -309,7 +309,7 @@ En X e Y (`tools/rematch/xy.ts`) la copia es del archivo `main` y tiene que esta
 
 ## Comprobar los intercambios
 
-`tools/trade` para el mapa, cambia un Pokémon por uno que llega «de otro jugador», ve la escena y abre otra vez la partida guardada, con el motor de la app (ADR 0082). Casos: `evoluciona`, `piedra`, `objeto`, `huevo`, `seguidos`, `cierre` (la app se cierra a media escena) y `cancelar`. Van de tres en tres y tardan alrededor de un minuto. Si la partida solo tiene un Pokémon, le pone otro en memoria: el último que puede luchar no se cambia.
+`tools/trade` para el mapa, cambia un Pokémon por uno que llega «de otro jugador», ve la escena y abre otra vez la partida guardada, con el motor de la app (ADR 0082). Casos: `evoluciona`, `piedra`, `objeto`, `huevo`, `seguidos`, `cierre` (la app se cierra a media escena), `cancelar` y, en Blanco y Negro, `mutuo` (Shelmet por Karrablast). Van de tres en tres y tardan alrededor de un minuto. Si la partida solo tiene un Pokémon, le pone otro en memoria: el último que puede luchar no se cambia.
 
 ```bash
 pnpm --filter @ss-link/tools trade -- "ruta/a/la.rom.nds" copia.sav [--casos evoluciona,cierre] [--capturas carpeta]

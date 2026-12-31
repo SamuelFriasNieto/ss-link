@@ -3,7 +3,8 @@
 // en el .sav, pero dale una copia.
 // Uso (desde la raíz): pnpm --filter @ss-link/tools trade -- <rom> <copia.sav> [--casos evoluciona,piedra,…] [--capturas <carpeta>]
 // Casos: evoluciona (Graveler), piedra (con Piedra Eterna, no), objeto (Onix con Revestimiento Metálico, que se gasta),
-// huevo, seguidos (dos), cierre (la app se cierra en mitad de la escena), cancelar. Cada uno, en su proceso, de tres en tres.
+// huevo, seguidos (dos), cierre (la app se cierra en mitad de la escena), cancelar y, en Blanco y Negro, mutuo (Shelmet por
+// Karrablast, que solo evolucionan cambiándose entre sí). Cada uno, en su proceso, de tres en tres.
 import { JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
 import {
   CapabilityRegistry,
@@ -18,20 +19,20 @@ import {
   STATE_LOCK,
   type VideoFrame,
 } from '@ss-link/core';
-import { OVERWORLD, PARTY, POSITION, toWire, TRADE, type TradeState } from '@ss-link/family-pokemon';
-import { partyMon, rawPk4 } from '@ss-link/family-pokemon/testing';
+import { fromWire, OVERWORLD, PARTY, POSITION, toWire, TRADE, type TradeState } from '@ss-link/family-pokemon';
+import { partyMon, rawPk4, rawPk5 } from '@ss-link/family-pokemon/testing';
 import { ndsSystem } from '@ss-link/system-nds';
 import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { plugins } from '../../apps/desktop/src/plugins';
-import { testing } from '../engines';
+import { testing, type TradeTest } from '../engines';
 import { exitCode, UnavailableTest } from '../game';
 import { png } from '../headless/png';
 import { toTheMap } from '../story/save-game';
 
-const CASES = ['evoluciona', 'piedra', 'objeto', 'huevo', 'seguidos', 'cierre', 'cancelar'];
+const CASES = ['evoluciona', 'piedra', 'objeto', 'huevo', 'seguidos', 'cierre', 'cancelar', 'mutuo'];
 const AT_ONCE = 3;
 const from = process.env.INIT_CWD ?? process.cwd();
 const args = process.argv.slice(2).filter((a) => a !== '--');
@@ -55,19 +56,21 @@ const EXP_AT = 0x10;
 const IVS_AT = 0x38;
 const NICKNAMED = 0x80000000;
 const TACKLE = 33;
-const gift = (species: number, { item = 0, exp = 21760, egg = false, pid = 0x12345678 } = {}) =>
+const rawOf = ({ format }: TradeTest) => (format === 'pk5' ? rawPk5 : rawPk4);
+const giftOf = (kind: TradeTest, species: number, { item = 0, exp = 21760, egg = false, pid = 0x12345678 } = {}) =>
   toWire(
-    rawPk4(partyMon({ pid, species, nickname: 'AMIGO', level: 30, hp: 60, maxHp: 60, item, egg, moves: [{ id: TACKLE, pp: 35 }] }), {
+    rawOf(kind)(partyMon({ pid, species, nickname: 'AMIGO', level: 30, hp: 60, maxHp: 60, item, egg, moves: [{ id: TACKLE, pp: 35 }] }), {
       edit(data) {
         data.setUint32(EXP_AT, exp, true);
         data.setUint32(IVS_AT, (data.getUint32(IVS_AT, true) | NICKNAMED) >>> 0, true); // si no, al evolucionar cambia de nombre
       },
     }),
+    kind.format,
   );
 /** Para las partidas con un solo Pokémon. */
-const TEAM: [Uint8Array, Uint8Array] = [
-  rawPk4(partyMon({ pid: 0x34567890, species: 387, nickname: 'PRUEBA', level: 14, hp: 40, maxHp: 40, moves: [{ id: TACKLE, pp: 35 }] })),
-  rawPk4(partyMon({ pid: 0x45678901, species: 19, nickname: 'PRUEBA', level: 14, hp: 40, maxHp: 40, moves: [{ id: TACKLE, pp: 35 }] })),
+const teamOf = (kind: TradeTest): [Uint8Array, Uint8Array] => [
+  rawOf(kind)(partyMon({ pid: 0x34567890, species: 387, nickname: 'PRUEBA', level: 14, hp: 40, maxHp: 40, moves: [{ id: TACKLE, pp: 35 }] })),
+  rawOf(kind)(partyMon({ pid: 0x45678901, species: 19, nickname: 'PRUEBA', level: 14, hp: 40, maxHp: 40, moves: [{ id: TACKLE, pp: 35 }] })),
 ];
 const PARTNER = { name: 'Eco', id: 12345, female: true };
 
@@ -81,10 +84,13 @@ async function runCase(name: string): Promise<number> {
   const id = await identifyRom(romBytes(rom), romPath, plugins);
   if (!id?.match) throw new Error('Ningún motor reconoce la ROM');
   const match = id.match;
-  const { testData, fillTeam, dataForMatch } = testing(match, 'testData', 'fillTeam', 'dataForMatch');
-  const data = testData(match);
+  const { testData, tradeTest } = testing(match, 'testData', 'tradeTest');
+  const [data, kind] = [testData(match), tradeTest(match)];
+  const gift = (species: number, more?: Parameters<typeof giftOf>[2]) => giftOf(kind, species, more);
+  const mates = name === 'mutuo' ? kind.mates : undefined;
+  if (name === 'mutuo' && !mates) throw new UnavailableTest('en este juego nadie evoluciona según por quién se cambie');
 
-  const open = async (sav: Uint8Array) => {
+  const open = async (sav: Uint8Array, first = false) => {
     const work = mkdtempSync(join(tmpdir(), 'sslink-intercambio-'));
     const emu = new LibretroEmulator(resolve(__dirname, '..', '..', 'cores', 'melondsds_libretro.dll'), { system: work, save: work }, ndsSystem.memoryMap);
     let image: VideoFrame | null = null;
@@ -108,7 +114,8 @@ async function runCase(name: string): Promise<number> {
     if (isUnavailable(partyCap) || isUnavailable(positionCap) || isUnavailable(lock) || isUnavailable(world))
       throw new Error('Falta el equipo, la posición o el candado');
     toTheMap(emu, data.toTheMap);
-    fillTeam(emu, dataForMatch(match).saveLayout, TEAM); // el último que puede luchar no se cambia
+    // Ya cambiado, el equipo se queda como está.
+    kind.prepare(emu, teamOf(kind), first && mates ? fromWire(gift(mates[0], { pid: 0x56789012 })) : undefined);
     const run = (frames: number, key?: keyof typeof JOYPAD, each: () => void = () => undefined) => {
       emu.setInput({ buttons: key ? 1 << JOYPAD[key] : 0, pointer: { x: 0, y: 0, pressed: false } });
       for (let i = 0; i < frames; i++) {
@@ -180,10 +187,11 @@ async function runCase(name: string): Promise<number> {
     evoluciona: { gift: gift(GRAVELER), species: GOLEM, item: 0 },
     piedra: { gift: gift(GRAVELER, { item: EVERSTONE }), species: GRAVELER, item: EVERSTONE },
     objeto: { gift: gift(ONIX, { item: METAL_COAT, exp: 27000 }), species: STEELIX, item: 0 },
+    ...(mates && { mutuo: { gift: gift(mates[1]), species: mates[2], item: 0 } }),
     huevo: { gift: gift(TOGEPI, { egg: true, exp: 0 }), species: TOGEPI, item: 0 },
   }[name] ?? { gift: gift(GRAVELER), species: GOLEM, item: 0 };
 
-  const game = await open(new Uint8Array(readFileSync(savPath)));
+  const game = await open(new Uint8Array(readFileSync(savPath)), true);
   const before = game.team();
   const saved = game.emu.saveRam()!.slice();
   const changed = () => game.emu.saveRam()!.some((b, i) => b !== saved[i]);
