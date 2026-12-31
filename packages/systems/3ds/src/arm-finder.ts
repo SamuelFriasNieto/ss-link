@@ -57,10 +57,20 @@ export class ArmFinder {
    * destino de verdad.
    */
   callAt(address: number): number | null {
+    const link = this.linkAt(address);
+    return link === null ? this.jumpAt(address) : this.view.u32(link);
+  }
+
+  /** Dónde está la dirección a la que va ese salto, si pasa por uno indirecto: cambiándola, la pieza llama a otra función. Si no, null. */
+  linkAt(address: number): number | null {
+    const to = this.jumpAt(address);
+    return to !== null && this.view.u32(to) === INDIRECT_JUMP ? to + 4 : null;
+  }
+
+  private jumpAt(address: number): number | null {
     const word = this.view.u32(address);
     if (word === null || ((word >>> 25) & 7) !== 0b101 || word >>> 28 === NOT_CONDITIONAL) return null;
-    const to = address + 8 + ((word << 8) >> 6);
-    return this.view.u32(to) === INDIRECT_JUMP ? this.view.u32(to + 4) : to;
+    return address + 8 + ((word << 8) >> 6);
   }
 
   /** Dónde está la constante que lee el `ldr rX, [pc, …]` de `address`, o null si ahí no hay uno. */

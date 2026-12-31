@@ -118,6 +118,6 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const root = fileURLToPath(new URL('../..', import.meta.url));
   for (const f of scaffoldFeature(root, id, { desktop: process.argv.includes('--desktop') })) console.log(f);
   console.log(
-    'Registrada en apps/desktop/src/plugins.ts y renderer/features.ts (en la columna, justo antes de la sala). Ponle nombre en cada idioma en apps/desktop/src/texts (`features` y `panels`). Ejecuta "pnpm install" y luego "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test".',
+    'Registrada en apps/desktop/src/plugins.ts y renderer/features.ts (en la columna, justo antes de la sala). Ponle nombre en cada idioma en apps/desktop/src/texts (`features` y `panels`). Ejecuta "pnpm install", "pnpm architecture" (pone al día el mapa: mete tools/architecture/snapshot.txt en el commit) y luego "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test".',
   );
 }

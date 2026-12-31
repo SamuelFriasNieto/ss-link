@@ -40,6 +40,10 @@ Los salvajes en pareja (#53, #61, #74) son un combate doble de los dos de la par
   En Blanco y Negro, que ya usaban de `0xF0` a `0xF2` para lo suyo (ADR 0057):
   - `0xF3`: el salvaje que ha capturado el compañero (220 bytes), antes del final del combate.
   - `0xF4`: una Ball que ha lanzado el compañero (su objeto, 2 bytes). Su juego la gasta al recibirlo, y no por su cuenta.
+
+  En X e Y, donde `0xF0` y `0xF1` ya son el saludo y el final (ADR 0038):
+  - `0xF2`: lo que decide las capturas en el juego del retado (52 bytes), justo antes del saludo: la hora, el tiempo y el terreno, las marcas del encuentro, el Poder O de captura, cuántas especies tiene y si tiene ya las dos que han salido.
+  - `0xF3`: el salvaje que ha capturado el compañero (260 bytes), antes del final del combate.
 - Van en la misma fila que los del juego: los ordena el retado, se confirman y se repiten tras un corte como los demás, y nunca llegan al juego (`takeIn` los salta).
 - `isSafe` los comprueba como a los del juego: tamaño exacto, que vengan del retado, un objeto posible y, el Pokémon, que se descifre entero.
 - El blanco de cada Ball no viaja: lo elige cada uno en el menú de blanco del propio juego, que el retado manda como cualquier otro menú del combate.
@@ -70,4 +74,10 @@ Los salvajes en pareja (#53, #61, #74) son un combate doble de los dos de la par
   - Son a solas la hierba oscura, que ya trae dos, y los salvajes de un guion.
   - Lo del compañero lo acaba su propio juego, como si lo hubiera capturado él: el mote, la Pokédex y la caja si no le cabe.
   - El juego del compañero lleva detrás una copia del combate que puede separarse de la del retado, que es la que se ve. En ella un turno puede no jugarse, y la Ball no se gastaba: por eso lo dice el retado (`0xF4`).
-- `tools/duo-battle` lo prueba con los casos `salvaje`, `salvaje-huir`, `salvaje-perder`, `salvaje-capturar`, `salvaje-capturar-lleno`, `sala-salvaje`, `sala-salvaje-lejos`, `sala-salvaje-repelente` y `sala-salvaje-radar` (solo en Platino y Diamante); y, en Blanco y Negro, además, `salvaje-capturar-b`, `salvaje-capturar-segundo`, `salvaje-anular`, `salvaje-corte` y `salvaje-corte-a`.
+- **En X e Y** el juego también deja capturar en un combate doble, pero solo cuando queda un salvaje: se respeta, y capturarlo acaba el combate para los dos.
+  - El segundo salvaje sale del mismo grupo de la tabla del mapa que el primero, sin objeto y con el dueño del primero. Los dos van en el mismo equipo de enfrente: el juego busca lo capturado solo en ese.
+  - Son a solas las hordas, los que están al acecho (arbustos, sombras, cubos de basura), el Safari Amistad, los de un guion y los que llevan una marca propia, como los del Pokéradar.
+  - Las dos consolas hacen la misma cuenta de la captura, con el mismo azar, pero parte de lo que cuenta es de cada partida: la Pokédex, la hora y el Poder O. Si no coincidiera, en una se escaparía lo que en la otra se captura. Por eso el compañero usa todo lo del retado (`0xF2`): cuatro funciones que `DllBattle` solo llama desde esa cuenta contestan por él mientras dura el combate.
+  - Cada juego gasta su propia Ball, sin que se le diga. Quién la ha lanzado va en los turnos que manda el retado.
+  - Lo del compañero lo acaba su propio juego, como en Blanco y Negro.
+- `tools/duo-battle` lo prueba con los casos `salvaje`, `salvaje-huir`, `salvaje-perder`, `salvaje-capturar`, `salvaje-capturar-lleno`, `sala-salvaje`, `sala-salvaje-lejos`, `sala-salvaje-repelente` y `sala-salvaje-radar` (solo en Platino y Diamante); y, en Blanco y Negro, además, `salvaje-capturar-b`, `salvaje-capturar-segundo`, `salvaje-anular`, `salvaje-corte` y `salvaje-corte-a`. En X e Y, `duo-xy`: `salvaje`, `salvaje-huir`, `salvaje-huir-b`, `salvaje-perder`, `salvaje-capturar`, `salvaje-capturar-b`, `salvaje-capturar-lleno`, `salvaje-anular`, `salvaje-corte`, `sala-salvaje`, `sala-salvaje-lejos` y `sala-salvaje-repelente`.

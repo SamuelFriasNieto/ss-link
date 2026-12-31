@@ -169,6 +169,23 @@ export function moneyXY(memory: Memory): number {
   return raw ? new DataView(raw.slice().buffer).getUint32(0, true) : 0;
 }
 
+/** El primer objeto de la mochila pasa a ser otro. */
+export function firstItemXY(memory: Memory, item: number): boolean {
+  const game = gameOf(memory);
+  const at = started(game);
+  const data = typeof at === 'number' && follow(game, at + program.gameData);
+  const { blocks, pockets } = program.story;
+  return !!data && memory.write(game.region, data + blocks.bag.memory + pockets.items.at, Uint8Array.of(item & 0xff, item >> 8));
+}
+
+/** Los pasos que le quedan a un Repelente. */
+export function repelStepsXY(memory: Memory, steps: number): boolean {
+  const game = gameOf(memory);
+  const at = started(game);
+  const data = typeof at === 'number' && follow(game, at + program.gameData);
+  return !!data && memory.write(game.region, data + program.repel, Uint8Array.of(steps));
+}
+
 /** Cambia el número de entrenador de la partida en marcha, y el de los suyos: dos copias de la misma pasan a ser de dos jugadores. */
 export function trainerIdXY(memory: Memory, id: number): boolean {
   const game = gameOf(memory);

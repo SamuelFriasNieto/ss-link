@@ -53,6 +53,10 @@ export const GAME = {
   emptySetup: fingerprint('e92d41f0 e3a04000 e1a05000 e1a08004'),
   /** `(preparación, gestor, entrenador, otro, sitio, regla, montón)`: contra los dos. */
   againstTwo: fingerprint('e92d4ff0 e24dd00c e1a04000 e1a08001 e1a09002'),
+  /** `(preparación, gestor, equipo, sitio, regla, música, montón)`: contra salvajes. Se queda una copia del equipo. */
+  againstWild: fingerprint('e92d5ff0 e1a04000 e1a06001 e1b0a002 e1a0b003'),
+  /** `(1)`: el momento del día, de 0 a 4, por el reloj de la consola. */
+  hour: fingerprint('e92d4010 e24dd008 e1a04000 e1a0000d eb...... e1a0000d eb...... e1a0000d eb...... e3540004'),
   /** `(Pokémon)`: lo deja vacío. */
   clearMon: fingerprint('e590000c e1a00000 e92d4010 e1a04000 e5900008'),
   /** `(Pokémon, cuántos)`: le sube esos niveles, hasta el 100, y rehace sus estadísticas. */
@@ -105,6 +109,28 @@ export const GAIN_ROW = 20;
 export const findDeliver = (battle: MemoryView): number | null => new ArmFinder(battle).only(DELIVER);
 
 const WORD = 4;
+/**
+ * En `DllBattle`, lo que la cuenta de una captura pregunta a la partida de esa consola, con qué instrucción (`call`) lo llama: cuántas
+ * especies tiene, si tiene la de ese salvaje, qué Poder O lleva puesto y qué momento del día es. Solo se usan para eso.
+ */
+export const ROLL = {
+  caught: { print: fingerprint('e3a01000 eb...... e3500f96 83a00a01'), call: 1 },
+  had: { print: fingerprint('e1d310bc e3a02000 eb...... e3500000 e320f000'), call: 2 },
+  power: { print: fingerprint('eeb70bc0 eb...... eeb40aea eef1fa10'), call: 1 },
+  hour: { print: fingerprint('e2804004 e3a00001 eb...... e5d41007'), call: 2 },
+};
+export type RollQuestion = keyof typeof ROLL;
+
+/** Dónde está la dirección de cada una, para que contesten las nuestras, o null si no es el que se conoce. */
+export function rollLinks(battle: MemoryView): Record<RollQuestion, number> | null {
+  const finder = new ArmFinder(battle);
+  const found = Object.entries(ROLL).map(([name, { print, call }]) => {
+    const site = finder.only(print);
+    return [name, site === null ? null : finder.linkAt(site + call * WORD)] as const;
+  });
+  return found.every(([, link]) => link !== null) ? (Object.fromEntries(found) as Record<RollQuestion, number>) : null;
+}
+
 const word = (value: number) => new Uint8Array(Uint32Array.of(value >>> 0).buffer);
 /**
  * Contra un entrenador solo, en `DllBattle`: el cuarto sitio del campo es de quien lleva el segundo, y no de un cuarto

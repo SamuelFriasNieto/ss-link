@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
+import { debt } from '../architecture/notes.json';
 import { ALL, choose, WIDE } from './choose';
 import { exists, fromScratch, systemOf } from './tests';
 
@@ -86,7 +87,9 @@ describe('las pruebas que tocan', () => {
 
   test('los combates en pareja de Kalos se comprueban en X y en Y, en partes que corren a la vez', () => {
     const both = ['EK2A', 'EKJA'].flatMap((code) =>
-      ['pareja-xy', 'pareja-mas-xy', 'pareja-historia-xy', 'dificultad-xy', 'liga-xy', 'sala-liga-xy'].map((name) => `${code}:${name}`),
+      ['pareja-xy', 'pareja-mas-xy', 'pareja-historia-xy', 'salvaje-xy', 'salvaje-mas-xy', 'sala-salvaje-xy', 'dificultad-xy', 'liga-xy', 'sala-liga-xy'].map(
+        (name) => `${code}:${name}`,
+      ),
     );
     for (const file of [
       'packages/engines/pokemon-gen6/src/duo-battle/duel.ts',
@@ -242,8 +245,12 @@ describe('lo que no cambia el juego no lo prueba', () => {
     'tools/ready/choose.ts',
     '.github/workflows/ci.yml',
     'tools/release/next.mjs',
+    'tools/architecture/snapshot.txt',
+    'tools/architecture/notes.json',
+    'tools/architecture/graph.mjs',
+    'tools/architecture/page/style.css',
   ])('%s', (file) => {
-    expect(choose([file])).toEqual({ tests: [], look: [] });
+    expect(choose([file], [])).toEqual({ tests: [], look: [] });
   });
 });
 
@@ -281,8 +288,27 @@ test('ningún archivo de código del motor, la consola o el emulador se queda si
   expect(files.length).toBeGreaterThan(200);
   expect(
     files.filter((f) => {
-      const got = choose([f]);
+      const got = choose([f], []); // sin notas: que una cite el archivo no quiere decir que haya regla
       return !got.tests.length && !got.look.length;
     }),
   ).toEqual([]);
+});
+
+describe('las notas del mapa de la arquitectura', () => {
+  const notes = [
+    { what: 'El sonido', sources: ['docs/adr/0023-sonido.md', 'apps/desktop/src/engine/sound.ts'] },
+    { what: 'La red', sources: ['https://example.com/red', 'docs/adr/0023-sonido.md'] },
+  ];
+
+  test('si cambia un archivo que citan, hay que mirar si siguen valiendo', () => {
+    expect(choose(['docs/adr/0023-sonido.md'], notes).look).toEqual([
+      'Cambia algo que cita el mapa de la arquitectura: mira si sigue valiendo lo que dice de «El sonido», «La red» (tools/architecture/notes.json).',
+    ]);
+    expect(choose(['docs/adr/0024-otro.md'], notes).look).toEqual([]);
+  });
+
+  test('sin decirle cuáles, son las del repositorio', () => {
+    const [{ what, sources }] = debt;
+    expect(choose(sources).look.join()).toContain(`«${what}»`);
+  });
 });

@@ -150,6 +150,15 @@ pnpm ready --only IPGS:tope,CPUS:sala     # solo esas pruebas con el juego, sin 
 - **«Lo instalado no es lo que dice pnpm-lock.yaml»**: haz `pnpm install`. Sin eso se darían por buenas las dependencias viejas.
 - **No edites archivos mientras corren las comprobaciones**: se puede dar por bueno algo que no se ha probado. Con `--force` se vuelve a probar, y la CI lo corre siempre entero.
 
+## El mapa de la arquitectura
+
+`pnpm architecture --open` lee el código, hace una página interactiva y la abre: los paquetes por capas y quién usa a quién, qué capacidades y puertos da y pide cada uno, y los formatos de red. Funciona sin internet y basta con `pnpm install`. Es interno: la página se queda en `tools/architecture/dist/`, que git no guarda, y no se publica.
+
+- **La foto** (`tools/architecture/snapshot.txt`) sí va en git: una línea por cada relación. Si cambias la arquitectura, un test falla hasta que lances `pnpm architecture` y la metas en el commit. Así el PR enseña qué cambia.
+- **Las notas** (`tools/architecture/notes.json`) son lo que el código no puede contar: lo medido y lo pendiente, con fecha y fuente. `pnpm ready` avisa si cambias un archivo que cita alguna.
+
+Cómo se mantiene y qué hacer si falla está en [`tools/architecture/CLAUDE.md`](../tools/architecture/CLAUDE.md).
+
 ## Comprobar Pokémon Esmeralda
 
 `tools/emerald` juega sola desde una partida nueva hasta la Ruta 102, sin ventana: elige a Torchic, gana al rival y consigue la Pokédex. Compara con la memoria del juego la posición que lee el motor, y comprueba que en el equipo esté Torchic, que la Pokédex lo dé por visto y capturado, y que los `usedAt` de los datos sean los de esa ROM. La posición la mira en todos los fotogramas: si alguna vez se leyera el bloque de la partida mientras el juego lo cambia de sitio, saldría un salto. Antes de jugar mira lo que el motor saca de la ROM: que estén todos los nombres, los sitios del camino, las listas por nivel y los iconos (en `iconos.png`, que lleva dibujos del juego: no la subas al repositorio). Al final pone otros equipos en la memoria y busca sus iconos, píxel a píxel, en el menú de equipo. Tarda alrededor de un minuto.
@@ -209,12 +218,14 @@ pnpm --filter @ss-link/tools exp-xy -- "ruta/a/la.rom.3ds" copia-de-main salida 
 `tools/duo-battle/xy.ts` abre dos juegos, cada uno en su proceso, con el motor de la app, y lleva los paquetes de uno a otro (ADR 0038). El primero es quien reta. Prepara los equipos en la memoria, crea el combate con la función del juego y comprueba el resultado, lo que cobra y gana cada uno, dónde acaba y que se puede guardar, con la lista de lo que cambia en la partida. Las partidas tienen que estar en la hierba de la Ruta 2, con el mapa libre. Con una sola ROM, los dos lados llevan el mismo juego. Cada caso tarda medio minuto, y se pueden correr varios a la vez en procesos distintos.
 
 ```bash
-pnpm --filter @ss-link/tools duo-xy -- "rom X.3ds" copia-de-main ["rom Y.3ds" otra-copia] salida [--casos=ganar,aprende-lleno,aprende-hueco,evoluciona,tope-pareja,perder,relevo,uno,uno-prestado,solo,se-va-a,se-va-b,acompanante,mega,escena,jefe-hard,lider-harder,niveles,solo-hard,solo-niveles,liga,liga-veterano,liga-perder,liga-solo,liga-corte,sala-liga,sala-liga-veterano,sala-liga-espera,sala-liga-desde-aqui,sala-liga-fuera,sala-liga-fuera-perder,sala-liga-campeona]
+pnpm --filter @ss-link/tools duo-xy -- "rom X.3ds" copia-de-main ["rom Y.3ds" otra-copia] salida [--casos=ganar,aprende-lleno,aprende-hueco,evoluciona,tope-pareja,perder,relevo,uno,uno-prestado,solo,se-va-a,se-va-b,acompanante,mega,escena,jefe-hard,lider-harder,niveles,solo-hard,solo-niveles,liga,liga-veterano,liga-perder,liga-solo,liga-corte,sala-liga,sala-liga-veterano,sala-liga-espera,sala-liga-desde-aqui,sala-liga-fuera,sala-liga-fuera-perder,sala-liga-campeona,salvaje,salvaje-huir,salvaje-huir-b,salvaje-perder,salvaje-capturar,salvaje-capturar-b,salvaje-capturar-ultra,salvaje-capturar-lleno,salvaje-anular,salvaje-corte,sala-salvaje,sala-salvaje-lejos,sala-salvaje-repelente]
 ```
 
 En los `aprende` y en `evoluciona`, el primero de cada jugador sube de nivel al ganar: los dos tienen que ganar lo mismo, y quien no tiene hueco responde a la app qué movimiento olvida.
 
 Los casos `liga` (ADR 0057) llevan a los dos ante Malva, cada uno en su sala, y tardan cerca de un minuto. Los `sala-liga` (`xy-room.ts`) son lo mismo con el panel de amigos de la app y una sala local. `sala-liga-campeona` vence a Dianta y sigue hasta los créditos, la vuelta al mapa y la partida guardada, abierta otra vez: varios minutos.
+
+Los `salvaje` (ADR 0050) andan por la hierba hasta el primer encuentro. En los `-capturar`, quien no captura no gasta Balls ni gana Pokédex, y las dos partidas se guardan y se abren otra vez; en `-capturar-lleno`, lo de B va a la caja. Las partidas necesitan alguna Poké Ball, la primera de la mochila.
 
 ## Comprobar la partida guardada
 

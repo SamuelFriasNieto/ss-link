@@ -1,8 +1,10 @@
-import type { DuoPacket } from '@ss-link/family-pokemon';
+import { type DuoPacket, editPartyPk6, isEmptyPk6 } from '@ss-link/family-pokemon';
+import { lz11 } from '@ss-link/system-3ds';
 import { beforeEach, describe, expect, test } from 'vitest';
-import { FakeDuo, mon, MOVES } from '../test/fake-duo';
+import { FakeDuo, mon, MOVES, RANDOM_PID } from '../test/fake-duo';
+import { mapFile } from '../test/fake-rom';
 import { PATIENCE, PHASE, PLACES, SETUP } from './program';
-import { OURS, syncPacket } from './wire';
+import { caughtPacket, OURS, syncPacket } from './wire';
 
 let a: FakeDuo;
 let b: FakeDuo;
@@ -26,6 +28,11 @@ const ready = async (game: FakeDuo) => {
   game.duel.expect(true);
   for (let i = 0; i < 8; i++) await Promise.resolve();
   for (let i = 0; i < 8; i++) game.frame();
+};
+const decrypted = (raw: Uint8Array): Uint8Array => {
+  let data = new Uint8Array(0);
+  editPartyPk6(raw, (view) => void (data = new Uint8Array(view.buffer, view.byteOffset, view.byteLength).slice()));
+  return data;
 };
 /** B acepta el reto de A y los dos llegan al combate. */
 const together = (first: number, second?: number, options?: Parameters<FakeDuo['challenge']>[2]) => {
@@ -653,6 +660,239 @@ describe('los dos ante el mismo miembro de la Liga (ADR 0057)', () => {
     b.duel.fightBeside(a.duel.challenge()!);
     run(3);
     expect([b.duel.outcome()?.result, b.duel.phase(), b.setupByte(SETUP.linked)]).toEqual(['void', 'busy', 0]);
+  });
+});
+
+describe('los salvajes en pareja (ADR 0050)', () => {
+  const [ROUTE, BUNNELBY, PIDGEY] = [259, 659, 16];
+  const GRASS = { grass: { kind: 1, slots: [...Array<[number, number]>(11).fill([BUNNELBY, 3]), [PIDGEY, 4, 4, 1] as [number, number, number, number]] } };
+  const first = mon({ pid: 900, level: 3, species: BUNNELBY });
+  const second = { species: PIDGEY, level: 4 };
+
+  beforeEach(() => {
+    for (const g of [a, b]) {
+      g.zone(ROUTE, lz11(mapFile(GRASS))!);
+      g.owns();
+      g.random = 0.999;
+      g.duel.expect(true, true);
+    }
+    run(2);
+  });
+  const met = (options?: Parameters<FakeDuo['encounter']>[1]) => {
+    a.encounter([first], options);
+    run(1);
+  };
+  const paired = (options?: Parameters<FakeDuo['encounter']>[1]) => {
+    met(options);
+    b.duel.join(a.duel.challenge()!);
+    a.duel.fightTogether();
+    run(90);
+  };
+  const end = async (result: 0 | 1 | 3 | 5, caught?: number) => {
+    a.endBattle(result, undefined, caught);
+    b.endBattle(result === 5 ? 1 : result);
+    await settle();
+  };
+
+  test('el encuentro espera, con las especies de los dos, y a solas sigue', () => {
+    met();
+    expect([a.duel.phase(), a.duel.challenge()]).toEqual([
+      'challenged',
+      { trainers: [], names: [], wild: { species: [BUNNELBY, PIDGEY], transition: 0, music: 0 } },
+    ]);
+    a.duel.fightAlone();
+    for (let i = 0; i < 4; i++) a.frame();
+    expect([a.duel.phase(), a.side(1).map((m) => m.species), a.setupByte(SETUP.linked)]).toEqual(['busy', [BUNNELBY], 0]);
+  });
+
+  test.each([
+    ['una horda', [first, first, first, first, first], {}],
+    ['los de un guion', [first], { fixed: true }],
+    ['los que llevan una marca suya, como los del Pokéradar', [first], { marks: 0x80 }],
+    ['los que no son de la tabla del mapa', [mon({ pid: 1, level: 30, species: 150 })], {}],
+  ])('a solas: %s', (_, mons, options) => {
+    a.encounter(mons, options);
+    for (let i = 0; i < 4; i++) a.frame();
+    expect([a.duel.challenge(), a.duel.phase()]).toEqual([null, 'busy']);
+  });
+
+  test('sin la pareja cerca, a solas', () => {
+    a.duel.expect(true);
+    met();
+    expect(a.duel.challenge()).toBeNull();
+  });
+
+  test('en un mapa sin tabla, a solas', () => {
+    a.zone(3, lz11(mapFile())!);
+    met();
+    expect(a.duel.challenge()).toBeNull();
+  });
+
+  test('los ajustes a solas no son para los salvajes', () => {
+    a.duel.soloSettings({ difficulty: 'Harder', bosses: 50, trainers: 50 });
+    met();
+    a.duel.fightAlone();
+    const phases = [a.duel.phase(), ...Array.from({ length: 4 }, () => (a.frame(), a.duel.phase()))];
+    expect([phases.includes('fighting'), a.setupByte(SETUP.linked), a.side(1).map((m) => m.level), a.created]).toEqual([false, 0, [3], 0]);
+  });
+
+  test('puede unirse ya con el mapa libre, alguien que luche y sin Repelente', () => {
+    expect(b.duel.wildReady()).toBe(true);
+    b.event(true);
+    expect(b.duel.wildReady()).toBe(false);
+    b.event(false);
+    b.repelSteps(100);
+    expect(b.duel.wildReady()).toBe(false);
+    b.repelSteps(0);
+    b.noWild = true;
+    expect(b.duel.wildReady()).toBe(false);
+    b.noWild = false;
+    b.party([mon({ pid: 3, level: 8, hp: 0 })]);
+    b.now += 1000;
+    b.frame();
+    expect(b.duel.wildReady()).toBe(false);
+  });
+
+  test('unos salvajes que no existen no se aceptan', () => {
+    for (const species of [[BUNNELBY], [BUNNELBY, 722], [0, BUNNELBY], [BUNNELBY, PIDGEY, PIDGEY]])
+      b.duel.join({ trainers: [], names: [], wild: { species, transition: 0, music: 0 } });
+    b.duel.join({ trainers: [3], names: [], wild: { species: [BUNNELBY, PIDGEY], transition: 0, music: 0 } });
+    expect(b.duel.phase()).toBe('idle');
+  });
+
+  test('los dos llegan al mismo combate, con los dos salvajes en el mismo equipo de enfrente', () => {
+    paired();
+    expect([a.duel.phase(), b.duel.phase(), a.heard.length, b.heard]).toEqual(['fighting', 'fighting', 2, a.heard]);
+    for (const [i, g] of [a, b].entries()) {
+      expect([SETUP.foe, SETUP.rule, SETUP.linked, SETUP.mode, SETUP.seat].map(g.setupByte)).toEqual([0, 1, 1, 2, i * 2]);
+      expect([g.side(1).map((m) => m.species), g.side(3)]).toEqual([[BUNNELBY, PIDGEY], []]);
+      // El juego del compañero los recibe: un hueco a medio vaciar haría que no los aceptara.
+      expect([...g.slots(1).slice(2), ...g.slots(3)].every(isEmptyPk6)).toBe(true);
+    }
+  });
+
+  test('el segundo es de la tabla, con su forma, y nace como los del juego: al azar, y de quien se lo ha encontrado', () => {
+    paired();
+    expect(a.side(1)[1]).toMatchObject({ ...second, form: 1, pid: RANDOM_PID });
+    const owner = (raw: Uint8Array) => new DataView(raw.buffer, raw.byteOffset).getUint32(0x0c, true);
+    const [one, two] = a.slots(1).map(decrypted);
+    expect([owner(two), a.created]).toEqual([owner(one), 0]);
+  });
+
+  test('la cuenta de una captura sale igual en los dos: el compañero lleva todo lo del retado', () => {
+    a.owns(PIDGEY, 1, 2);
+    a.hour = 3;
+    b.owns(BUNNELBY);
+    paired({ sure: 1, power: 7, marks: 0x4000 | 0x40 });
+    expect([b.roll(BUNNELBY), b.roll(PIDGEY)]).toEqual([
+      { caught: 3, had: 0, power: 7, hour: 3 },
+      { caught: 3, had: 1, power: 7, hour: 3 },
+    ]);
+    expect(b.setupByte(SETUP.sure)).toBe(1);
+    // La hora, el tiempo, el terreno y el escenario; las marcas, sin la de que ese jugador no había visto nunca al primero.
+    expect(Array.from({ length: 64 }, (_, i) => b.setupByte(SETUP.situation + i))).toEqual(Array.from({ length: 64 }, (_, i) => i + 1));
+    expect(b.setup(SETUP.marks)).toBe(0x4000);
+    // El retado no cambia nada suyo.
+    expect(a.roll(BUNNELBY)).toEqual({ caught: 99, had: 99, power: 7, hour: 99 });
+  });
+
+  test.each([
+    ['ganar', 1],
+    ['huir', 3],
+  ] as const)('al %s, cada uno se queda con su experiencia, sin premio ni capturas', async (_, result) => {
+    paired();
+    a.defeat({ slot: 0, exp: 40 });
+    b.defeat({ slot: 0, exp: 30 });
+    await end(result);
+    expect(a.duel.outcome()).toEqual({ result: 'won', trainers: [], names: [], prize: 0, levels: [], exp: [{ name: 'Fénix', exp: 40 }] });
+    expect(b.duel.outcome()).toMatchObject({ result: 'won', prize: 0, exp: [{ exp: 30 }] });
+    expect([a, b].map((g) => [g.team().length, g.duel.phase(), g.clean(), g.wentHome])).toEqual([
+      [2, 'idle', true, 0],
+      [1, 'idle', true, 0],
+    ]);
+  });
+
+  test('al perder, los dos van a curarse', async () => {
+    paired();
+    a.endBattle(0);
+    b.endBattle(1);
+    await settle();
+    expect([a, b].map((g) => [g.duel.outcome()?.result, g.wentHome])).toEqual([
+      ['lost', 1],
+      ['lost', 1],
+    ]);
+  });
+
+  test('lo que captura el retado es suyo, y el compañero no se lleva nada', async () => {
+    paired();
+    a.throwBall(0);
+    await end(5, 1);
+    expect([a.duel.outcome()?.caught, b.duel.outcome()?.caught]).toEqual([['Fénix'], undefined]);
+    expect([a.team().map((m) => m.species), b.team().length]).toEqual([[653, 653, PIDGEY], 1]);
+  });
+
+  test('lo que captura el compañero entra en su partida, y no en la del retado', async () => {
+    paired();
+    // Primero falla el retado: cuenta quien ha lanzado la última.
+    a.throwBall(0);
+    a.throwBall(2);
+    run(3);
+    await end(5, 1);
+    expect([a.duel.outcome(), b.duel.outcome()].map((o) => [o?.result, o?.caught])).toEqual([
+      ['won', undefined],
+      ['won', ['Fénix']],
+    ]);
+    expect([a.team().length, b.team().map((m) => m.species)]).toEqual([2, [653, PIDGEY]]);
+    expect(b.team()[1]).toEqual(a.side(1)[1]);
+  });
+
+  test('uno que no era de ese combate no entra en la partida', async () => {
+    paired();
+    b.duel.exchange([caughtPacket(mon({ pid: 5, level: 5, species: 150 }))]);
+    await end(1);
+    expect([b.duel.outcome()?.caught, b.team().length]).toEqual([undefined, 1]);
+  });
+
+  test('si los dos encuentran los suyos a la vez, los de uno se anulan sin combate y entra en los del otro', () => {
+    met();
+    b.encounter([first]);
+    run(1);
+    const theirs = a.duel.challenge()!;
+    b.duel.drop();
+    expect([b.duel.phase(), b.duel.challenge()]).toEqual(['idle', null]);
+    b.duel.join(theirs);
+    a.duel.fightTogether();
+    run(90);
+    expect([a.duel.phase(), b.duel.phase(), b.setupByte(SETUP.seat)]).toEqual(['fighting', 'fighting', 2]);
+  });
+
+  test('anular no toca un combate que no es de salvajes', () => {
+    a.challenge(3);
+    run(1);
+    a.duel.drop();
+    expect(a.duel.phase()).toBe('challenged');
+  });
+
+  test('si el compañero se va a mitad, el retado vuelve a tener su salvaje, solo', () => {
+    paired();
+    a.duel.partnerGone();
+    b.duel.partnerGone();
+    for (let i = 0; i < 4; i++) [a, b].forEach((g) => g.frame());
+    expect([a.duel.outcome()?.result, a.duel.phase(), a.side(1).map((m) => m.species), a.setupByte(SETUP.linked)]).toEqual(['void', 'busy', [BUNNELBY], 0]);
+    expect([b.duel.phase(), b.currentEvent, b.clean()]).toEqual(['idle', 0, true]);
+  });
+
+  test('un saludo sin lo que decide las capturas no vale', () => {
+    met();
+    b.duel.join(a.duel.challenge()!);
+    for (let i = 0; i < 90; i++) b.frame(i === 40 ? [{ from: 0, type: OURS.hello, data: new Uint8Array(24) }] : []);
+    expect(b.duel.outcome()?.result).toBe('void');
+  });
+
+  test('con un DllBattle en el que no se sabe cómo se captura, el compañero lo deja', () => {
+    b.otherRoll();
+    paired();
+    expect(b.duel.outcome()?.result).toBe('void');
   });
 });
 

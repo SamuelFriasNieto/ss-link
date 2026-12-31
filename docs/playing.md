@@ -274,11 +274,11 @@ Windows hides the ends of file names. To see them, turn on **View → Show → F
 They are the first 3DS games, and the newest in ss-link. What's still missing:
 
 - Battling against each other.
-- Fighting wild Pokémon and the Pokémon League with your partner.
 - Music at its normal speed when you speed up the game.
 
 What's different:
 
+- With wild Pokémon, you can only throw a Ball when one is left, and catching it ends the battle for both. In hordes, with the ones that ambush you and in the Friend Safari, you each fight your own.
 - You see your friends in the clothes, hairstyle and skin tone they're wearing. They take a couple of seconds to appear, while the game loads their clothes. When there are many of you in one place and the game runs out of memory, some look like the game's default boy or girl instead.
 - Your friends are always on foot, even when they ride a bike, skates or a Pokémon.
 - In battles with your partner, you each bring your whole team, and you can each Mega Evolve one Pokémon. If one of you leaves halfway, you both go back to just before the battle.

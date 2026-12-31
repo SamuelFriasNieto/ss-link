@@ -11,6 +11,7 @@ import {
   type DuoSettings,
   EXP_SHARE,
   LEVEL_CAP,
+  POKEDEX,
   REPEL,
 } from '@ss-link/family-pokemon';
 import { n3dsSystem, programTails } from '@ss-link/system-3ds';
@@ -24,8 +25,10 @@ import {
   duoReadyXY,
   editTeamXY,
   fillTeamXY,
+  firstItemXY,
   moneyXY,
   progressXY,
+  repelStepsXY,
   scenesXY,
   trainerIdXY,
   weakenFoesXY,
@@ -43,8 +46,17 @@ export type Team = 'strong' | 'tackle' | 'one-weak' | 'lone' | 'mega' | keyof ty
 export type WirePacket = [from: number, type: number, data: string];
 export type Order =
   | { op: 'boot'; team: Team; size: number; share?: number; cap?: number; veteran?: number }
-  | { op: 'expect'; partner: boolean }
+  /** `wild`: y puede unirse ya a unos salvajes. */
+  | { op: 'expect'; partner: boolean; wild?: boolean }
   | { op: 'challenge'; trainers: number[]; ally?: number }
+  /** Pasea por la hierba hasta que sale un salvaje. */
+  | { op: 'grass' }
+  /** Si puede unirse ya a unos salvajes, y anular los que esperan. */
+  | { op: 'wildReady' | 'drop' }
+  /** El primer objeto de la mochila. */
+  | { op: 'item'; id: number }
+  /** Los pasos que le quedan a un Repelente. */
+  | { op: 'repel'; steps: number }
   /** Va a un mapa y pisa la casilla de un guion, con la historia en ese momento. */
   | { op: 'scene'; map: number; tile: number; vars: [number, number][] }
   /** Las dos mitades de `scene`: llegar al mapa, y pisar la casilla. */
@@ -98,6 +110,8 @@ export interface State {
   team: { species: number; level: number; hp: number; maxHp: number; exp: number; moves: number[] }[];
   money: number;
   map: number;
+  /** Las especies que tiene en la Pokédex. */
+  caught: number[];
 }
 
 const [romPath, savPath, shots] = process.argv.slice(2);
@@ -137,6 +151,12 @@ async function main() {
     for (const { from, type, data } of duel.exchange(received.splice(0))) out.push([from, type, Buffer.from(data).toString('base64')]);
     outcome ??= duel.outcome();
   });
+  const caught = () => {
+    const dex = cap.get(POKEDEX);
+    const all = isUnavailable(dex) ? dex : dex.caught();
+    if (isUnavailable(all)) throw new Error(all.reason);
+    return [...all];
+  };
   const exps = () => {
     const all: number[] = [];
     editTeamXY(emu, (m) => void all.push(m.exp()));
@@ -159,6 +179,7 @@ async function main() {
     const stop = onFrame(() => void (isUnavailable(repel) || repel.apply('all')));
     await what();
     stop();
+    if (!isUnavailable(repel)) repel.apply('off');
   };
   const travel = (map: number, vars: [number, number][]) =>
     quietly(async () => {
@@ -211,10 +232,21 @@ async function main() {
         return null;
       }
       case 'expect':
-        duel.expect(o.partner);
+        duel.expect(o.partner, o.wild);
         return ready();
       case 'challenge':
         return challengeXY(emu, end, o.trainers, run, o.ally);
+      case 'grass':
+        for (let i = 0; i < 120 && duel.phase() === 'idle'; i++) await press(i % 2 ? 'LEFT' : 'RIGHT', 35, 38);
+        return duel.phase() !== 'idle';
+      case 'wildReady':
+        return duel.wildReady!();
+      case 'drop':
+        return duel.drop!();
+      case 'item':
+        return firstItemXY(emu, o.id);
+      case 'repel':
+        return repelStepsXY(emu, o.steps);
       case 'travel':
         return travel(o.map, o.vars ?? []);
       case 'tread':
@@ -289,6 +321,7 @@ async function main() {
           team: party().map(({ species, level, hp, maxHp, moves }, i) => ({ species, level, hp, maxHp, exp: exps()[i], moves: moves.map(({ id }) => id) })),
           money: moneyXY(emu),
           map: at().mapId,
+          caught: caught(),
         } satisfies State;
       case 'saveState':
         return void (state = emu.saveState());

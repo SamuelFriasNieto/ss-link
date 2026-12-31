@@ -274,11 +274,11 @@ Windows esconde el final de los nombres. Para verlo, activa **Ver → Mostrar �
 Son los primeros juegos de 3DS y los más nuevos en ss-link. Lo que aún falta:
 
 - Combatir uno contra otro.
-- Luchar en pareja contra los salvajes y en la Liga Pokémon.
 - La música a su velocidad normal cuando aceleras el juego.
 
 Lo que cambia:
 
+- Con los salvajes, solo se puede lanzar una Ball cuando queda uno, y capturarlo acaba el combate para los dos. En las hordas, con los que están al acecho y en el Safari Amistad, cada uno lucha con los suyos.
 - Ves a tus amigos con la ropa, el peinado y el tono de piel que llevan. Tardan un par de segundos en aparecer, mientras el juego carga su ropa. Cuando sois muchos en un mismo sitio y al juego le falta memoria, algunos se ven como el chico o la chica de serie.
 - Tus amigos van siempre a pie, aunque vayan en bici, en patines o montados en un Pokémon.
 - En los combates en pareja cada uno lleva su equipo entero y puede megaevolucionar a un Pokémon. Si uno se va a la mitad, los dos volvéis a justo antes del combate.

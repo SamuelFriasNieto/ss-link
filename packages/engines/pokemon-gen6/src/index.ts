@@ -81,6 +81,7 @@ export const gen6Engine: EnginePlugin = {
     const exp = 'version' in game ? new GameExp(game) : game;
     const end = () => map && map.block;
     const field = () => ('version' in game && typeof started(game) === 'number' ? readField(game) : null);
+    const repel = 'unavailable' in rom ? rom : 'version' in game ? gameRepel(game, ctx.locale, rom) : game;
     const moves = 'unavailable' in rom ? rom : learnsets(rom, language);
     const duel =
       'unavailable' in rom
@@ -92,6 +93,7 @@ export const gen6Engine: EnginePlugin = {
               trainers: () => loadTrainers(rom),
               cap: () => ('cap' in exp ? exp.cap() : null),
               learns: (species, form) => ('of' in moves ? moves.of(species, form) : Promise.resolve(null)),
+              noWild: () => 'blocksAll' in repel && repel.blocksAll(),
             })
           : game;
     const rematch = 'unavailable' in rom ? rom : 'version' in game ? new GameRematch(game, { end, field, rule: battleRule(rom) }) : game;
@@ -113,7 +115,7 @@ export const gen6Engine: EnginePlugin = {
       ctx.capabilities.provide(SPRITES, 'unavailable' in rom ? rom : spriteReader(rom), 'engine'),
       ctx.capabilities.provide(SAVE_REPAIR, 'version' in game ? { about: t.lumioseStuck, stuck: watch.stuck, repair: repairSave } : game, 'engine'),
       ctx.capabilities.provide(PARTY_CARE, 'unavailable' in rom ? rom : 'version' in game ? partyCare(game, () => map, rom, fighting) : game, 'engine'),
-      ctx.capabilities.provide(REPEL, 'unavailable' in rom ? rom : 'version' in game ? gameRepel(game, ctx.locale, rom) : game, 'engine'),
+      ctx.capabilities.provide(REPEL, repel, 'engine'),
       ctx.capabilities.provide(INSTANT_TEXT, 'unavailable' in rom ? rom : 'version' in game ? instantText(game, end) : game, 'engine'),
       ctx.capabilities.provide(REMATCH, rematch, 'engine'),
       ctx.capabilities.provide(STORY, 'version' in game ? createStory(game, () => ctx.ports.get(EMULATOR)?.saveRam() ?? null) : game, 'engine'),
