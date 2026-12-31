@@ -41,6 +41,9 @@ export const fr: Texts = {
   tradeBroken: 'Ses données ne sont pas valides',
   tradeMail: "Retirez-lui d'abord sa lettre",
   tradePichu: 'Ce Pichu ne peut pas être échangé',
+  tradeUnderground: "Impossible d'échanger dans le Souterrain",
+  tradeItem: "Il tient un objet qui n'existe pas dans ce jeu",
+  tradeForm: 'Ce jeu ne connaît pas cette forme',
   leaders: {
     falkner: 'Albert',
     bugsy: 'Hector',

@@ -41,6 +41,9 @@ export const en: Texts = {
   tradeBroken: 'Its data is not valid',
   tradeMail: 'Take its mail first',
   tradePichu: "This Pichu can't be traded",
+  tradeUnderground: "You can't trade in the Underground",
+  tradeItem: "It's holding an item this game doesn't have",
+  tradeForm: "This game doesn't know that form",
   leaders: {
     falkner: 'Falkner',
     bugsy: 'Bugsy',

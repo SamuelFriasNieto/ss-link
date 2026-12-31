@@ -2,9 +2,10 @@
 // intercambio por conexión en su paso de la escena, con los dos Pokémon ya puestos, y vuelve. Así la escena, la evolución
 // y la partida guardada son las del juego. Las funciones se buscan por su huella; los nombres, de github.com/pret/pokeheartgold.
 import type { MemoryView } from '@ss-link/core';
-import { assemble, CodeFinder, fingerprint, inRam, type Overlay } from '@ss-link/system-nds';
+import { assemble, CodeFinder, inRam, type Overlay } from '@ss-link/system-nds';
 import { MemoryView as View } from '@ss-link/core';
 import { PRINTS } from '../duo-battle/functions';
+import { findAlternative } from '../patterns';
 import type { TradeProgram } from '../game';
 
 /** Las que hacen falta. */
@@ -37,21 +38,51 @@ export interface TradeCode {
 
 /**
  * `calls`: qué función llama el salto que hay a tantos bytes del principio. Las tres primeras son largas, y casi todo lo que
- * hace falta sale de ellas.
+ * hace falta sale de ellas. Donde hay dos huellas, la segunda es la de Platino, Diamante y Perla.
  */
-const FROM: { print: string; calls: Partial<Record<keyof TradeCode, number>>; self?: keyof TradeCode }[] = [
+type Calls = Partial<Record<keyof TradeCode, number>>;
+const FROM: { self?: keyof TradeCode; prints: { print: string; reads: Calls }[] }[] = [
   {
     // Task_NPCTrade
-    print: 'b570 b082 1c05 .... .... 1c06 1c28 .... .... 1c04 6860 2806',
-    calls: { getField: 0x06, fadeOut: 0x5e, leaveMap: 0x6c, restoreMap: 0x88, fadeIn: 0x96 },
+    prints: [
+      {
+        print: 'b570 b082 1c05 .... .... 1c06 1c28 .... .... 1c04 6860 2806',
+        reads: { getField: 0x06, fadeOut: 0x5e, leaveMap: 0x6c, restoreMap: 0x88, fadeIn: 0x96 },
+      },
+    ],
   },
-  { print: 'b5f8 1c07 1c0d 1c18 212c 1c16 9300 .... .... 2100 222c 1c04', calls: { alloc: 0x0e, call: 0x3a } }, // CallTask_NPCTrade
-  { self: 'wireless', print: 'b5f0 b08b 1c06 .... .... 1c05 1c30 .... .... 1c04 6820 2807', calls: { initArgs: 0x52, getMon: 0x18c, copyMon: 0x194 } },
-  { self: 'pokedex', print: 'b5f8 1c0e 1c05 1c30 214c 2200 .... .... 2800 d11e 1c30 2105', calls: {} },
-  { self: 'memo', print: 'b5f8 1c04 1c0f 1c1d 9e06 2a07 d900 .... 1892', calls: {} },
-  { self: 'removeCapsule', print: 'b518 b087 1c04 2000 a900 7008 a900 3101 2218 .... .... 1c20 21a2 aa00', calls: {} },
-  { self: 'createFieldTask', print: PRINTS.createFieldTask[0].print, calls: {} },
-  { self: 'setMon', print: PRINTS.setMon[0].print, calls: {} },
+  { prints: [{ print: 'b5f8 1c07 1c0d 1c18 212c 1c16 9300 .... .... 2100 222c 1c04', reads: { alloc: 0x0e, call: 0x3a } }] }, // CallTask_NPCTrade
+  {
+    self: 'wireless',
+    prints: [
+      { print: 'b5f0 b08b 1c06 .... .... 1c05 1c30 .... .... 1c04 6820 2807', reads: { initArgs: 0x52, getMon: 0x18c, copyMon: 0x194 } },
+      { print: 'b5f0 b08d 1c06 .... .... 1c05 1c30 .... .... 1c04 6820 2807', reads: { initArgs: 0x52, getMon: 0x198, copyMon: 0x1a0 } },
+    ],
+  },
+  {
+    self: 'pokedex',
+    prints: [
+      { print: 'b5f8 1c0e 1c05 1c30 214c 2200 .... .... 2800 d11e 1c30 2105', reads: {} },
+      { print: 'b5f8 1c0c 1c05 1c20 214c 2200 .... .... 2800 d11d 1c28 .... .... 1c06 1c28 .... .... 1c07 1c20 2105', reads: {} },
+    ],
+  },
+  {
+    self: 'memo',
+    prints: [
+      { print: 'b5f8 1c04 1c0f 1c1d 9e06 2a07 d900 .... 1892', reads: {} },
+      { print: 'b5f8 1c04 1c0f 1c1d 9e06 2a06 d900 .... 1892 447a', reads: {} },
+    ],
+  },
+  {
+    // La segunda, solo de Diamante y Perla: sus datos de un Pokémon van uno menos.
+    self: 'removeCapsule',
+    prints: [
+      { print: 'b518 b087 1c04 2000 a900 7008 a900 3101 2218 .... .... 1c20 21a2 aa00', reads: {} },
+      { print: 'b518 b087 1c04 2000 a900 7008 a900 3101 2218 .... .... 1c20 21a1 aa00', reads: {} },
+    ],
+  },
+  { self: 'createFieldTask', prints: [{ print: PRINTS.createFieldTask[0].print, reads: {} }] },
+  { self: 'setMon', prints: [{ print: PRINTS.setMon[0].print, reads: {} }] },
 ];
 /** En `initArgs`, dónde llama a `SaveArray_Party_Get`. */
 const PARTY_CALL = 0x10;
@@ -60,11 +91,12 @@ const PARTY_CALL = 0x10;
 export function findTradeCode(view: MemoryView): TradeCode | null {
   const code = new CodeFinder(view);
   const found: Partial<TradeCode> = {};
-  for (const { print, calls, self } of FROM) {
-    const at = code.only(fingerprint(print));
-    if (at === null) return null;
+  for (const { prints, self } of FROM) {
+    const which = findAlternative(code, prints);
+    if (!which) return null;
+    const { at, reads } = which;
     if (self) found[self] = at;
-    for (const [name, offset] of Object.entries(calls)) {
+    for (const [name, offset] of Object.entries(reads)) {
       const to = code.callAt(at + offset);
       if (to === null || !inRam(to)) return null;
       found[name as keyof TradeCode] = to;
@@ -74,13 +106,17 @@ export function findTradeCode(view: MemoryView): TradeCode | null {
   return getParty === null || !inRam(getParty) ? null : { ...(found as Omit<TradeCode, 'getParty'>), getParty };
 }
 
-const SAVE = fingerprint('b510 1c04 .... .... 68e0 .... .... 2802 d101 2001 bd10 2000 bd10');
+/** La segunda, la de Diamante y Perla. */
+const SAVE = [
+  { print: 'b510 1c04 .... .... 68e0 .... .... 2802 d101 2001 bd10 2000 bd10', reads: null },
+  { print: 'b510 1c04 .... .... 1c20 2104 2200 .... .... 6ba0', reads: null },
+];
 const SAVE_HEAD = 4;
 
-/** `Field_SaveGameNormal`, en el trozo del mapa, y sus primeros bytes, que dicen si está cargado. */
+/** `Field_SaveGameNormal`, en uno de los trozos del mapa (`trade.overlay`), y sus primeros bytes, que dicen si está cargado. */
 export function findSaveGame({ base, code }: Overlay): { at: number; head: Uint8Array } | null {
-  const at = new CodeFinder(new View({ name: 'overlay', base, size: code.length }, code)).only(SAVE);
-  return at === null ? null : { at, head: code.slice(at - base, at - base + SAVE_HEAD) };
+  const at = findAlternative(new CodeFinder(new View({ name: 'overlay', base, size: code.length }, code)), SAVE)?.at;
+  return at === undefined ? null : { at, head: code.slice(at - base, at - base + SAVE_HEAD) };
 }
 
 /**

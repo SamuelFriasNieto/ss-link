@@ -64,5 +64,5 @@
   "version": {"hg": 7, "ss": 8},
   "repel": {"part": 21, "offset": 101, "at": 26804},
   "cartridgeSize": 63016,
-  "trade": {"size": 128, "args": 4, "agreed": 40, "slot": 44, "profile": 56, "mine": 60, "received": 64, "scene": 4, "after": 2, "finish": 3, "gender": 24}
+  "trade": {"size": 128, "args": 4, "agreed": 40, "slot": 44, "profile": 56, "mine": 60, "received": 64, "scene": 4, "after": 2, "finish": 3, "gender": 24, "overlay": 1, "lastItem": 536}
 }

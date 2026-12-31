@@ -10,7 +10,7 @@ export interface TradeTrainer {
 }
 
 export interface TradeStatus {
-  /** Juegos que pueden cambiar entre sí, con el mismo formato de Pokémon. */
+  /** Juegos que pueden cambiar entre sí, con el mismo formato de Pokémon. No es el de los combates: puede juntar varios programas. */
   rules: string;
   format: WirePokemon['format'];
   /** Quién eres en tu partida, o null si aún no se puede leer. */

@@ -41,6 +41,9 @@ export const ptBR: Texts = {
   tradeBroken: 'Os dados dele não são válidos',
   tradeMail: 'Tire a carta dele antes',
   tradePichu: 'Este Pichu não pode ser trocado',
+  tradeUnderground: 'Você não pode trocar no Underground',
+  tradeItem: 'Ele segura um item que não existe neste jogo',
+  tradeForm: 'Este jogo não conhece essa forma',
   // Estos juegos no salieron en portugués: los nombres propios van en inglés, como en la ROM.
   leaders: {
     falkner: 'Falkner',

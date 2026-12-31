@@ -463,6 +463,7 @@ export const rematchTest = { ausente: 'La revancha de Pokémon X e Y la comprueb
 export const commandProgram = battle;
 export const allowTestTeam = team;
 export const setTeam = team;
+export const fillTeam = team;
 export const monField = team;
 export const arriveAt = map;
 export const createOverworld = map;

@@ -39,6 +39,9 @@ export const es = {
   tradeBroken: 'Sus datos no son válidos',
   tradeMail: 'Quítale antes la carta',
   tradePichu: 'Este Pichu no se puede intercambiar',
+  tradeUnderground: 'No se puede intercambiar en el Subsuelo',
+  tradeItem: 'Lleva un objeto que no existe en este juego',
+  tradeForm: 'Este juego no conoce esa forma',
   /** Los del tope de nivel: a quién se espera con cada número de medallas. */
   leaders: {
     falkner: 'Pegaso',

@@ -64,6 +64,11 @@ const gift = (species: number, { item = 0, exp = 21760, egg = false, pid = 0x123
       },
     }),
   );
+/** Para las partidas con un solo Pokémon. */
+const TEAM: [Uint8Array, Uint8Array] = [
+  rawPk4(partyMon({ pid: 0x34567890, species: 387, nickname: 'PRUEBA', level: 14, hp: 40, maxHp: 40, moves: [{ id: TACKLE, pp: 35 }] })),
+  rawPk4(partyMon({ pid: 0x45678901, species: 19, nickname: 'PRUEBA', level: 14, hp: 40, maxHp: 40, moves: [{ id: TACKLE, pp: 35 }] })),
+];
 const PARTNER = { name: 'Eco', id: 12345, female: true };
 
 async function runCase(name: string): Promise<number> {
@@ -76,7 +81,8 @@ async function runCase(name: string): Promise<number> {
   const id = await identifyRom(romBytes(rom), romPath, plugins);
   if (!id?.match) throw new Error('Ningún motor reconoce la ROM');
   const match = id.match;
-  const data = testing(match, 'testData').testData(match);
+  const { testData, fillTeam, dataForMatch } = testing(match, 'testData', 'fillTeam', 'dataForMatch');
+  const data = testData(match);
 
   const open = async (sav: Uint8Array) => {
     const work = mkdtempSync(join(tmpdir(), 'sslink-intercambio-'));
@@ -102,6 +108,7 @@ async function runCase(name: string): Promise<number> {
     if (isUnavailable(partyCap) || isUnavailable(positionCap) || isUnavailable(lock) || isUnavailable(world))
       throw new Error('Falta el equipo, la posición o el candado');
     toTheMap(emu, data.toTheMap);
+    fillTeam(emu, dataForMatch(match).saveLayout, TEAM); // el último que puede luchar no se cambia
     const run = (frames: number, key?: keyof typeof JOYPAD, each: () => void = () => undefined) => {
       emu.setInput({ buttons: key ? 1 << JOYPAD[key] : 0, pointer: { x: 0, y: 0, pressed: false } });
       for (let i = 0; i < frames; i++) {

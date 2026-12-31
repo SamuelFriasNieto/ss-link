@@ -365,7 +365,7 @@ export const gen4Engine: EnginePlugin = {
     const duel = provideBattles();
     // Los intercambios (ADR 0082): los hace el juego, y mientras tanto no se puede volver a un estado.
     const trade =
-      inBattle && fieldCode && hasTrade(game)
+      inBattle && romFile && fieldCode && hasTrade(game)
         ? new GameTrade({
             program: game,
             texts: t,
@@ -374,7 +374,7 @@ export const gen4Engine: EnginePlugin = {
             field: () => inBattle.watch.read(),
             caller: inBattle.caller,
             save: inBattle.save,
-            fieldCode,
+            saveCode: () => (game.trade.overlay === game.fieldOverlay ? fieldCode() : openOverlay(romFile, game.trade.overlay)),
             occupied: () => !!duel && duel.phase() !== 'idle',
           })
         : null;

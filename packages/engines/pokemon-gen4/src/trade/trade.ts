@@ -32,6 +32,10 @@ const PATIENCE = 300;
 const START_TRIES = 60;
 /** Las cartas: lo escrito viaja en otra parte del Pokémon que no se puede comprobar. */
 const MAIL = { from: 137, to: 148 };
+/** Números sin objeto en toda la generación. */
+const NO_ITEM = { from: 113, to: 134 };
+/** Los cinco juegos de la generación se cambian entre sí, como en las consolas: cada uno rechaza lo que no conoce. */
+const RULES = 'gen4';
 /** El Pichu de la oreja picuda: el juego tampoco deja cambiarlo. */
 const SPIKY_PICHU = { species: 172, form: 1 };
 
@@ -48,8 +52,8 @@ export interface GameTradeDeps {
   caller: GameCaller;
   /** Dónde están el equipo y la ficha del jugador en la partida. */
   save(): { party: number; profile: number } | null;
-  /** El trozo del mapa de esta ROM. */
-  fieldCode(): Promise<Overlay | null>;
+  /** El trozo de esta ROM con la función de guardar (`trade.overlay`). */
+  saveCode(): Promise<Overlay | null>;
   /** Un combate en pareja o un reto en marcha o esperando. */
   occupied(): boolean;
 }
@@ -66,7 +70,7 @@ export class GameTrade implements Trade, StateLock {
   private last: { pid: number; wire: WirePokemon }[] = [];
 
   constructor(private readonly deps: GameTradeDeps) {
-    deps.fieldCode().then(
+    deps.saveCode().then(
       (overlay) => (this.saveGame = overlay && findSaveGame(overlay)),
       () => (this.saveGame = null),
     );
@@ -77,12 +81,13 @@ export class GameTrade implements Trade, StateLock {
   }
 
   status(): TradeStatus {
-    return { rules: this.deps.program.rules, format: 'pk4', trainer: this.trainer(), busy: this.busy() };
+    return { rules: RULES, format: 'pk4', trainer: this.trainer(), busy: this.busy() };
   }
 
   private busy(): string | null {
     const { texts: t } = this.deps;
     const field = this.deps.field();
+    if (field && this.deps.program.undergroundMaps?.includes(field.map)) return t.tradeUnderground; // allí el juego ya usa la conexión
     if (!field || field.busy || this.locked || this.deps.occupied()) return t.tradeBusy;
     if (this.code === undefined) {
       const view = this.deps.memory.read(this.deps.region, CODE_PART);
@@ -90,7 +95,7 @@ export class GameTrade implements Trade, StateLock {
     }
     if (this.code === null || this.saveGame === null) return t.noTrade;
     const { saveGame } = this;
-    // El trozo del mapa se lee de la ROM al empezar, y tiene que estar cargado.
+    // El trozo con la función de guardar se lee de la ROM al empezar, y tiene que estar cargado.
     return this.code && saveGame && same(this.read(saveGame.at, saveGame.head.length) ?? new Uint8Array(), saveGame.head) ? null : t.tradeBusy;
   }
 
@@ -136,6 +141,9 @@ export class GameTrade implements Trade, StateLock {
     const mon = isSoundPk4(raw) ? decodePartyPk4(raw) : null;
     if (!mon) return t.tradeBroken;
     if (mon.item >= MAIL.from && mon.item <= MAIL.to) return t.tradeMail;
+    const { trade, tradeMissing } = this.deps.program;
+    if (mon.item > trade.lastItem || (mon.item >= NO_ITEM.from && mon.item <= NO_ITEM.to) || tradeMissing?.items.includes(mon.item)) return t.tradeItem;
+    if (mon.form && tradeMissing?.forms.includes(mon.species)) return t.tradeForm;
     return mon.species === SPIKY_PICHU.species && mon.form === SPIKY_PICHU.form ? t.tradePichu : null;
   }
 

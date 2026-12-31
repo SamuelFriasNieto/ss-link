@@ -67,7 +67,7 @@ En la columna de la derecha del juego sale cada persona, con dónde está y su e
 
 - **Seguir**: una flecha encima del juego te lleva hasta ella.
 - **Retar**: [combatís uno contra otro](#combate-contra-un-amigo).
-- **Intercambiar**: [os cambiáis un Pokémon](#intercambiar-pokémon) (HeartGold y SoulSilver).
+- **Intercambiar**: [os cambiáis un Pokémon](#intercambiar-pokémon) (HeartGold, SoulSilver, Platino, Diamante y Perla).
 - **Historia en pareja**: [hacéis la historia juntos](#haced-la-historia-juntos).
 
 Debajo está el chat. Funciona juegue cada uno a lo que juegue.
@@ -152,10 +152,12 @@ En Esmeralda todavía no se puede, y tampoco en el Subsuelo de Diamante, Perla y
 
 ## Intercambiar Pokémon
 
-En HeartGold y SoulSilver, pulsa a un amigo en la sala y luego **Intercambiar**, o háblale en el mapa con la A. Cada uno elige un Pokémon de su equipo, y ves el del otro antes de decir que sí. Cuando los dos habéis pulsado **Aceptar el cambio**, sale la escena de intercambio del propio juego, y los Pokémon que evolucionan así, evolucionan.
+HeartGold, SoulSilver, Platino, Diamante y Perla se pueden cambiar Pokémon entre sí, en cualquier idioma. Pulsa a un amigo en la sala y luego **Intercambiar**, o háblale en el mapa con la A. Cada uno elige un Pokémon de su equipo, y ves el del otro antes de decir que sí. Cuando los dos habéis pulsado **Aceptar el cambio**, sale la escena de intercambio del propio juego, y los Pokémon que evolucionan así, evolucionan.
 
 - **El juego guarda solo**, antes y después de la escena, así que un intercambio no se puede deshacer. El primer guardado tarda unos segundos con el mapa quieto: no cierres la app.
 - No puedes dar tu último Pokémon capaz de luchar, uno que lleve una carta ni el Pichu de la oreja picuda.
+- Cada juego solo acepta lo que conoce. Por ejemplo, Diamante y Perla no tienen la Griseosfera ni las formas nuevas de Rotom, Giratina y Shaymin, y solo HeartGold y SoulSilver tienen bonguris.
+- En el Subsuelo no se puede intercambiar.
 - Los estados de guardado se bloquean mientras dura.
 
 En los demás juegos todavía no se puede.

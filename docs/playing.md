@@ -67,7 +67,7 @@ In the column to the right of the game you'll see each person, with where they a
 
 - **Follow**: an arrow over the game takes you to them.
 - **Challenge**: you [battle against each other](#battle-against-a-friend).
-- **Trade**: you [trade a Pokémon](#trade-pokémon) (HeartGold and SoulSilver).
+- **Trade**: you [trade a Pokémon](#trade-pokémon) (HeartGold, SoulSilver, Platinum, Diamond and Pearl).
 - **Story together**: you [play the story together](#play-the-story-together).
 
 The chat is below. It works whatever game each of you is playing.
@@ -152,10 +152,12 @@ It isn't available in Emerald yet, and you can't battle in the Underground of Di
 
 ## Trade Pokémon
 
-In HeartGold and SoulSilver, click a friend in the room and then **Trade**, or talk to them on the map with A. Each of you chooses a Pokémon from your party, and you see the other's before saying yes. When you've both clicked **Accept trade**, you watch the game's own trade scene, and Pokémon that evolve when traded do.
+HeartGold, SoulSilver, Platinum, Diamond and Pearl can trade with each other, in any language. Click a friend in the room and then **Trade**, or talk to them on the map with A. Each of you chooses a Pokémon from your party, and you see the other's before saying yes. When you've both clicked **Accept trade**, you watch the game's own trade scene, and Pokémon that evolve when traded do.
 
 - **The game saves by itself**, before and after the scene, so a trade can't be undone. The first save takes a few seconds with the map still: don't close the app.
 - You can't trade your last Pokémon able to battle, one holding Mail or the Spiky-eared Pichu.
+- Each game only takes what it knows. For example, Diamond and Pearl don't have the Griseous Orb or the new forms of Rotom, Giratina and Shaymin, and only HeartGold and SoulSilver have Apricorns.
+- You can't trade in the Underground.
 - Save states are locked while the trade lasts.
 
 It isn't available in the other games yet.

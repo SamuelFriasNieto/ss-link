@@ -32,8 +32,8 @@ const EMERALD_ENGINE = EMERALD.flatMap((code) => on(code, 'equipo-gba'));
 /** La ropa de los amigos en X e Y. */
 const OUTFITS = [...on(Y, 'ropa-xy', 'ropa-mas-xy'), ...on(X, 'ropa-xy', 'ropa-mas-xy')];
 
-/** Los intercambios, en dos partes, para que corran a la vez. */
-const TRADES = on(HG, 'intercambio', 'intercambio-mas');
+/** Los intercambios: todo en HG/SS, en dos partes para que corran a la vez, y lo principal en los juegos de Sinnoh, que tienen otras funciones. */
+const TRADES = [...on(HG, 'intercambio', 'intercambio-mas'), ...on(PT, 'intercambio'), ...on(DP, 'intercambio')];
 
 /** Lo principal de cada juego, para lo que lo toca todo. */
 const GENERAL = {

@@ -5,7 +5,7 @@ import { callTo, fingerprint, type GameCall, type Overlay } from '@ss-link/syste
 import { runThumb } from '@ss-link/system-nds/testing';
 import { describe, expect, test } from 'vitest';
 import { PRINTS } from '../duo-battle/functions';
-import { game as program, hasTrade } from '../game';
+import { dataFor, hasTrade, type TradeProgram } from '../game';
 import type { Field } from '../overworld/field';
 import { texts } from '../texts';
 import { findSaveGame, findTradeCode, FROM_END } from './code';
@@ -15,6 +15,43 @@ const BASE = 0x02000000;
 const FREE = { from: 0x023c00f8, to: 0x023e0000 };
 const [FIELD, SAVE, TASK, HEAP, STACK] = [0x022a0000, 0x0227c000, 0x022b0000, 0x022c0000, 0x027e3000];
 const [PARTY, PROFILE] = [SAVE + 0xa0, SAVE + 0x74];
+
+const programOf = (id: string): TradeProgram => {
+  const data = dataFor(id);
+  if (!hasTrade(data)) throw new Error('sin intercambios: ' + id);
+  return data;
+};
+const HGSS = 'heart-gold';
+/** Lo que es distinto en el código de cada juego: la huella de unas funciones, y dónde llaman a las demás. */
+const CODE = {
+  hgss: {
+    wireless: 'b5f0 b08b 1c06 .... .... 1c05 1c30 .... .... 1c04 6820 2807',
+    getMon: 0x18c,
+    copyMon: 0x194,
+    pokedex: 'b5f8 1c0e 1c05 1c30 214c 2200 .... .... 2800 d11e 1c30 2105',
+    memo: 'b5f8 1c04 1c0f 1c1d 9e06 2a07 d900 .... 1892',
+    capsule: 'b518 b087 1c04 2000 a900 7008 a900 3101 2218 .... .... 1c20 21a2 aa00',
+    save: 'b510 1c04 .... .... 68e0 .... .... 2802 d101 2001 bd10 2000 bd10',
+  },
+  pt: {
+    wireless: 'b5f0 b08d 1c06 .... .... 1c05 1c30 .... .... 1c04 6820 2807',
+    getMon: 0x198,
+    copyMon: 0x1a0,
+    pokedex: 'b5f8 1c0c 1c05 1c20 214c 2200 .... .... 2800 d11d 1c28 .... .... 1c06 1c28 .... .... 1c07 1c20 2105',
+    memo: 'b5f8 1c04 1c0f 1c1d 9e06 2a06 d900 .... 1892 447a',
+    capsule: 'b518 b087 1c04 2000 a900 7008 a900 3101 2218 .... .... 1c20 21a2 aa00',
+    save: 'b510 1c04 .... .... 68e0 .... .... 2802 d101 2001 bd10 2000 bd10',
+  },
+  dp: {
+    wireless: 'b5f0 b08d 1c06 .... .... 1c05 1c30 .... .... 1c04 6820 2807',
+    getMon: 0x198,
+    copyMon: 0x1a0,
+    pokedex: 'b5f8 1c0c 1c05 1c20 214c 2200 .... .... 2800 d11d 1c28 .... .... 1c06 1c28 .... .... 1c07 1c20 2105',
+    memo: 'b5f8 1c04 1c0f 1c1d 9e06 2a06 d900 .... 1892 447a',
+    capsule: 'b518 b087 1c04 2000 a900 7008 a900 3101 2218 .... .... 1c20 21a1 aa00',
+    save: 'b510 1c04 .... .... 1c20 2104 2200 .... .... 6ba0',
+  },
+};
 const OVERLAY = 0x021e5800;
 const SAVE_GAME = OVERLAY + 0x40;
 const MON = 236;
@@ -48,7 +85,9 @@ const friend = { name: 'Eco', id: 77, female: true };
 
 const raw = (mon: PartyMon, o?: Parameters<typeof rawPk4>[1]) => rawPk4(mon, o);
 
-function world(mons: Uint8Array[] = [raw(graveler), raw(rattata)]) {
+function world(mons: Uint8Array[] = [raw(graveler), raw(rattata)], id = HGSS) {
+  const program = programOf(id);
+  const own = CODE[program.storyId as keyof typeof CODE];
   const ram = new Uint8Array(0x400000);
   const dv = new DataView(ram.buffer);
   const stack = new Map<number, number>();
@@ -71,20 +110,18 @@ function world(mons: Uint8Array[] = [raw(graveler), raw(rattata)]) {
   code(CALL_NPC, 'b5f8 1c07 1c0d 1c18 212c 1c16 9300 .... .... 2100 222c 1c04');
   jump(CALL_NPC + 0x0e, AT.alloc);
   jump(CALL_NPC + 0x3a, AT.call);
-  code(AT.wireless, 'b5f0 b08b 1c06 .... .... 1c05 1c30 .... .... 1c04 6820 2807');
+  code(AT.wireless, own.wireless);
   jump(AT.wireless + 0x52, AT.initArgs);
-  jump(AT.wireless + 0x18c, AT.getMon);
-  jump(AT.wireless + 0x194, AT.copyMon);
+  jump(AT.wireless + own.getMon, AT.getMon);
+  jump(AT.wireless + own.copyMon, AT.copyMon);
   jump(AT.initArgs + 0x10, AT.getParty);
-  code(AT.pokedex, 'b5f8 1c0e 1c05 1c30 214c 2200 .... .... 2800 d11e 1c30 2105');
-  code(AT.memo, 'b5f8 1c04 1c0f 1c1d 9e06 2a07 d900 .... 1892');
-  code(AT.removeCapsule, 'b518 b087 1c04 2000 a900 7008 a900 3101 2218 .... .... 1c20 21a2 aa00');
+  code(AT.pokedex, own.pokedex);
+  code(AT.memo, own.memo);
+  code(AT.removeCapsule, own.capsule);
   code(AT.createFieldTask, PRINTS.createFieldTask[0].print);
   code(AT.setMon, PRINTS.setMon[0].print);
   const overlay: Overlay = { base: OVERLAY, code: new Uint8Array(0x100) };
-  fingerprint('b510 1c04 .... .... 68e0 .... .... 2802 d101 2001 bd10 2000 bd10').forEach((h, i) =>
-    new DataView(overlay.code.buffer).setUint16(0x40 + i * 2, h ?? 0, true),
-  );
+  fingerprint(own.save).forEach((h, i) => new DataView(overlay.code.buffer).setUint16(0x40 + i * 2, h ?? 0, true));
   put(OVERLAY, overlay.code);
 
   w(program.freeFrom, FREE.from);
@@ -111,7 +148,7 @@ function world(mons: Uint8Array[] = [raw(graveler), raw(rattata)]) {
   const log: string[] = [];
   /** Las tareas del mapa, una llamada desde otra: corre la última. */
   const tasks: { func: number; env: number }[] = [];
-  const state = { call: null as GameCall | null, saves: [1, 1], occupied: false, inMap: true, blockTask: false };
+  const state = { call: null as GameCall | null, saves: [1, 1], occupied: false, inMap: true, blockTask: false, map: 60 };
   const speciesAt = (at: number) => decodePartyPk4(ram.slice(at - BASE, at - BASE + MON))?.species;
   const calls = new Map<number, (a: Uint32Array) => number | void>([
     [AT.getField, () => FIELD],
@@ -172,14 +209,14 @@ function world(mons: Uint8Array[] = [raw(graveler), raw(rattata)]) {
   };
   const caller = { start: (_task: number, call: GameCall) => ((state.call = call), true), running: () => state.call !== null };
   const trade = new GameTrade({
-    program: hasTrade(program) ? program : (null as never),
+    program,
     texts: texts.es,
     memory,
     region: 'main',
-    field: () => (state.inMap ? ({ at: FIELD, busy: tasks.length > 0, playerTask: TASK } as Field) : null),
+    field: () => (state.inMap ? ({ at: FIELD, map: state.map, busy: tasks.length > 0, playerTask: TASK } as Field) : null),
     caller: caller as never,
     save: () => ({ party: PARTY, profile: PROFILE }),
-    fieldCode: async () => overlay,
+    saveCode: async () => overlay,
     occupied: () => state.occupied,
   });
   const ready = async () => (await Promise.resolve(), await Promise.resolve(), trade);
@@ -196,8 +233,8 @@ const prepared = async (w: ReturnType<typeof world>, slot = 0, received = incomi
 };
 
 describe('encontrar las funciones del intercambio', () => {
-  test('por su huella, sin direcciones escritas', () => {
-    const w = world();
+  test.each([HGSS, 'platinum', 'diamond', 'pearl'])('por su huella, sin direcciones escritas: %s', (id) => {
+    const w = world(undefined, id);
     expect(findTradeCode(w.memory.read('main')!)).toEqual(AT);
   });
   test('si una no está, o no llama a nada donde debe, no hay intercambios', async () => {
@@ -214,8 +251,8 @@ describe('encontrar las funciones del intercambio', () => {
 });
 
 describe('un intercambio', () => {
-  test('para el mapa sin tocar nada, y con la orden guarda, enseña la escena, guarda y vuelve', async () => {
-    const w = world();
+  test.each([HGSS, 'platinum', 'diamond'])('para el mapa sin tocar nada, y con la orden guarda, enseña la escena, guarda y vuelve: %s', async (id) => {
+    const w = world(undefined, id);
     expect(await prepared(w)).toBe(true);
     expect(w.trade.locked).toBe(true);
     for (let i = 0; i < 1000; i++) {
@@ -320,12 +357,20 @@ describe('cuándo no se puede', () => {
     const w = world();
     expect(w.trade.status().busy).toBe(texts.es.tradeBusy); // aún leyendo la ROM
     await w.ready();
-    expect(w.trade.status()).toEqual({ rules: 'hgss', format: 'pk4', trainer: { name: 'Lira', id: 1234, female: true }, busy: null });
+    expect(w.trade.status()).toEqual({ rules: 'gen4', format: 'pk4', trainer: { name: 'Lira', id: 1234, female: true }, busy: null });
     w.state.occupied = true;
     expect(w.trade.status().busy).toBe(texts.es.tradeBusy);
     w.state.occupied = false;
     w.state.inMap = false;
     expect(w.trade.status().busy).toBe(texts.es.tradeBusy);
+  });
+  test('en el Subsuelo de Sinnoh, donde el juego ya usa la conexión', async () => {
+    const w = world(undefined, 'platinum');
+    const t = await w.ready();
+    expect(t.status().busy).toBeNull();
+    w.state.map = 2;
+    expect(t.status().busy).toBe(texts.es.tradeUnderground);
+    expect(await prepared(w)).toBe(false);
   });
   test('con el sitio ocupado por otra cosa', async () => {
     const w = world();
@@ -359,6 +404,30 @@ describe('qué se puede dar y recibir', () => {
     expect(why({}, { language: 0 })).toBe(t.tradeBroken);
     expect(trade.refuses({ protocol: 1, format: 'pk4', data: 'AAAA' })).toBe(t.tradeBroken);
     expect(trade.refuses({ ...toWire(raw(rattata)), format: 'pk5' })).toBe(t.tradeBroken);
+  });
+  test('ni lo que no existe en este juego: cada uno tiene los suyos', async () => {
+    const [ORB, SECRET_KEY, SPORT_BALL, UNUSED] = [112, 467, 499, 120];
+    const why = async (id: string, mon: Partial<PartyMon>) => (await world(undefined, id).ready()).refuses(toWire(raw({ ...rattata, ...mon })));
+    for (const id of [HGSS, 'platinum', 'diamond', 'pearl']) {
+      expect(await why(id, { item: 229 }), id).toBeNull();
+      expect(await why(id, { item: UNUSED }), id).toBe(t.tradeItem);
+      expect(await why(id, { item: 600 }), id).toBe(t.tradeItem);
+      for (const species of [479, 487, 492]) expect(await why(id, { species }), id).toBeNull();
+    }
+    expect([await why(HGSS, { item: SPORT_BALL }), await why('platinum', { item: SPORT_BALL })]).toEqual([null, t.tradeItem]);
+    expect([await why('platinum', { item: SECRET_KEY }), await why('diamond', { item: SECRET_KEY })]).toEqual([null, t.tradeItem]);
+    expect([await why('platinum', { item: ORB }), await why('diamond', { item: ORB }), await why('pearl', { item: ORB })]).toEqual([
+      null,
+      t.tradeItem,
+      t.tradeItem,
+    ]);
+    // Rotom, Giratina y Shaymin cambian de forma desde Platino.
+    for (const species of [479, 487, 492]) {
+      expect(await why(HGSS, { species, form: 1 })).toBeNull();
+      expect(await why('platinum', { species, form: 1 })).toBeNull();
+      expect(await why('diamond', { species, form: 1 })).toBe(t.tradeForm);
+    }
+    expect(await why('diamond', { species: 201, form: 5 })).toBeNull(); // Unown
   });
   test('el que el juego tiene a medio descifrar sigue como estaba', async () => {
     const w = world();
