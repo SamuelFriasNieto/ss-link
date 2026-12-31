@@ -38,5 +38,6 @@ export * from './sprites';
 export * from './story';
 export * from './trainer-teams';
 export * from './types';
+export { addressesOf, wordsOf, type Words } from './words';
 export * from './wire';
 export * from './player-battle';

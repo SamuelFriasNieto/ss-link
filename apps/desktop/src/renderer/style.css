@@ -238,7 +238,9 @@
     .error,
     [role='alert'],
     .choices label,
-    .mon-fields label
+    .mon-fields label,
+    .cross span,
+    .sheet
   ),
 [data-theme='high-contrast'] #side section:not(section section) {
   border: 1px solid var(--border);
@@ -309,7 +311,7 @@
 
 body {
   margin: 0;
-  height: 100vh;
+  height: 100dvh; /* en un móvil, sin lo que tapan sus barras */
   display: flex;
   flex-direction: column;
   background: var(--bg);
@@ -427,7 +429,7 @@ body {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 10px;
-  width: 340px;
+  width: min(340px, 100vw - 24px);
   max-height: -webkit-fill-available;
   padding: 16px;
   overflow: auto;
@@ -586,6 +588,7 @@ button {
   font: inherit;
   font-weight: 800;
   cursor: pointer;
+  user-select: none; /* con el dedo encima un rato, el móvil seleccionaría su texto */
 }
 
 /* En la columna, más pequeños: hay varios en poco sitio. `:where` deja que cada panel los cambie. */
@@ -638,6 +641,7 @@ main > :first-child {
   position: relative;
   overflow: hidden;
   outline: none;
+  touch-action: none; /* los dedos son para el juego: ni desplazan ni amplían la página */
 }
 
 #game > .muted {
@@ -740,6 +744,211 @@ main > :first-child {
   color: #ffb4b4;
 }
 
+/*
+ * Los botones en pantalla (`TouchPad.tsx`), en el sitio que les deja `roomBesidePad`: `PAD.below` de alto (8 + 32 + 8 +
+ * 132 + 6) o `PAD.side` a cada lado (24 + 132 + 6). Lo de en medio deja pasar el dedo a la pantalla táctil.
+ *
+ * Separados del borde (`--edge`): ahí el móvil cree que toca la mano que lo sujeta, y no entrega el toque hasta que se suelta.
+ * Medido en un móvil de Xiaomi: a menos de 33 píxeles, los toques duran de 2 a 13 ms, y el personaje se gira en vez de andar.
+ */
+.touch-pad {
+  position: absolute;
+  inset: auto 0 0;
+  --edge: clamp(6px, 50% - 136px, 36px); /* en un móvil muy estrecho, lo que quepa */
+  display: grid;
+  grid-template: 32px 132px / 132px minmax(0, 1fr) 132px;
+  grid-template-areas:
+    'top top top'
+    'cross . face';
+  gap: 8px 4px;
+  padding: 8px var(--edge) 6px;
+  -webkit-tap-highlight-color: transparent; /* si no, Android pinta un cuadrado azul encima del botón redondo */
+  pointer-events: none;
+  user-select: none;
+}
+
+.touch-pad.sides {
+  inset: 0;
+  grid-template: 40px minmax(132px, 1fr) 36px / 132px minmax(0, 1fr) 132px;
+  grid-template-areas:
+    'l . r'
+    'cross . face'
+    'select . start';
+  gap: 8px 0;
+  --edge: 24px;
+  padding: 6px var(--edge);
+}
+
+/* Con borde: en los temas claros, el color de un botón casi no se distingue del fondo. */
+.touch-pad button,
+.cross span {
+  border: 1px solid var(--muted);
+}
+
+.touch-pad button {
+  padding: 0;
+  font-size: 13px;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.touch-pad button:hover {
+  background: var(--control); /* tras un toque, el móvil deja puesto el `:hover` */
+}
+
+.touch-pad :is(button, span).on {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.touch-pad.sides .l {
+  grid-area: l;
+}
+
+.touch-pad.sides .r {
+  grid-area: r;
+}
+
+.touch-pad :is(.start, .select) {
+  height: 36px;
+  color: var(--muted);
+}
+
+/* En vertical, los cuatro en la fila de arriba: L, Select, Start y R. */
+.touch-pad.below :is(.l, .r, .start, .select) {
+  grid-area: top;
+  height: 32px;
+}
+
+.touch-pad.below :is(.l, .r) {
+  width: calc((100% - 152px) / 2);
+}
+
+.touch-pad.below .r {
+  justify-self: end;
+}
+
+.touch-pad.below :is(.start, .select) {
+  justify-self: center;
+  width: 64px;
+}
+
+.touch-pad.below .select {
+  translate: -36px;
+}
+
+.touch-pad.below .start {
+  translate: 36px;
+}
+
+.touch-pad.sides .start {
+  grid-area: start;
+}
+
+.touch-pad.sides .select {
+  grid-area: select;
+}
+
+.cross,
+.face {
+  display: grid;
+  align-self: center;
+  width: 132px;
+  height: 132px;
+}
+
+.cross {
+  grid-area: cross;
+  grid-template: repeat(3, 1fr) / repeat(3, 1fr);
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.cross span {
+  display: grid;
+  place-items: center;
+  background: var(--control);
+  color: var(--muted);
+}
+
+/* La flecha de cada dirección. No es una letra: Android pinta algunas flechas como emojis. */
+.cross span::before {
+  content: '';
+  width: 12px;
+  height: 10px;
+  background: currentColor;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+
+.cross .down::before {
+  rotate: 180deg;
+}
+
+.cross .left::before {
+  justify-self: start;
+  margin-left: 16px;
+  rotate: -90deg;
+}
+
+.cross .right::before {
+  rotate: 90deg;
+}
+
+.cross .up {
+  grid-area: 1 / 2;
+  border-radius: var(--radius-tile) var(--radius-tile) 0 0;
+}
+
+/* También el centro de la cruz. */
+.cross .left {
+  grid-area: 2 / 1 / 3 / 3;
+  border-radius: var(--radius-tile) 0 0 var(--radius-tile);
+}
+
+.cross .right {
+  grid-area: 2 / 3;
+  border-radius: 0 var(--radius-tile) var(--radius-tile) 0;
+}
+
+.cross .down {
+  grid-area: 3 / 2;
+  border-radius: 0 0 var(--radius-tile) var(--radius-tile);
+}
+
+.face {
+  position: relative;
+  grid-area: face;
+}
+
+/* En rombo, como en la consola: cada uno, centrado en su lado. */
+.touch-pad .face button {
+  position: absolute;
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  font-size: 16px;
+}
+
+.face .x {
+  top: 0;
+  left: 41px;
+}
+
+.face .y {
+  top: 41px;
+  left: 0;
+}
+
+.face .a {
+  top: 41px;
+  right: 0;
+}
+
+.face .b {
+  bottom: 0;
+  left: 41px;
+}
+
 @keyframes notice-in {
   from {
     opacity: 0;
@@ -779,6 +988,59 @@ main > :first-child {
 
 #side.collapsed .modal-backdrop {
   visibility: visible;
+}
+
+/*
+ * Una ventana pequeña, la de un móvil (`NARROW` y `SHORT`, en media.ts): todo el sitio es para el juego, y la columna se
+ * abre encima. En vertical, los iconos van arriba y la columna tapa la mitad de abajo; en horizontal, junto a su tira.
+ * Con los botones en pantalla (`fingers`, una tableta) también se abre encima: a su lado, los alejaría del pulgar.
+ */
+main.narrow {
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+  gap: 6px;
+  padding: 0;
+}
+
+main.short {
+  gap: 0 6px;
+  padding: 6px;
+}
+
+.narrow > #game {
+  grid-row: 2;
+}
+
+.narrow > .toolbar {
+  grid-row: 1;
+  width: auto;
+  padding: 6px 8px 0;
+}
+
+:is(.narrow, .short, .fingers) > #side {
+  position: absolute;
+}
+
+#side.sheet {
+  background: var(--bg);
+  box-shadow: var(--shadow);
+}
+
+.narrow > #side.sheet {
+  inset: auto 0 0;
+  width: auto;
+  height: 56%;
+  padding: 10px;
+  border-radius: var(--radius-panel) var(--radius-panel) 0 0;
+}
+
+.short > #side.sheet {
+  inset: 0 56px 0 auto;
+  padding: 6px;
+}
+
+.fingers > #side.sheet {
+  inset: 0 68px 0 auto; /* los 44 de la tira y sus 12 a cada lado */
+  padding: 12px;
 }
 
 /* Un panel oculto en Ajustes → Aspecto: como la columna oculta, sigue montado y sus diálogos salen. */
@@ -2610,6 +2872,36 @@ button.person-name:focus-visible::after {
 
   .settings > header {
     padding-inline: 20px;
+  }
+}
+
+/* En un móvil en vertical (`NARROW`, en media.ts), las secciones van arriba, en una fila que se desplaza. */
+@media (max-width: 560px) {
+  .modal.settings {
+    grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr);
+    height: calc(100dvh - 32px);
+  }
+
+  .settings nav {
+    grid-row: 2;
+    padding: 6px 12px;
+    overflow-x: auto;
+  }
+
+  .settings nav h2 {
+    display: none;
+  }
+
+  .settings .tabs {
+    flex-direction: row;
+  }
+
+  .settings > header {
+    grid-row: 1;
+  }
+
+  .settings .panel {
+    padding-top: 16px;
   }
 }
 

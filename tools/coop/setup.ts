@@ -54,6 +54,9 @@ export function romOf(player: 'A' | 'B', options: CoopOptions, last: string | nu
   return (player === 'B' ? options.romB : undefined) ?? options.rom ?? last;
 }
 
+/** Dónde deja sus archivos la ventana (WebView2, solo en Windows). */
+export const webview = (dataDir: string) => join(dataDir, 'webview', 'EBWebView');
+
 /** Dónde guarda la app la partida de una ROM. */
 export const saveFile = (dataDir: string, rom: string) => join(dataDir, 'saves', `${basename(rom, extname(rom))}.sav`);
 
@@ -71,8 +74,8 @@ export interface PlayerSetup {
  * `new`: no hay ninguna, y el juego empieza de cero.
  */
 export function preparePlayer({ dataDir, rom, source, reset }: PlayerSetup): 'copied' | 'kept' | 'new' {
-  // Chromium tiene este archivo en la carpeta de datos mientras la app está abierta, y Windows lo borra al cerrarse.
-  if (existsSync(join(dataDir, 'lockfile'))) throw new Error(`Ya hay una copia de la app abierta con ${dataDir}: ciérrala antes`);
+  // WebView2 tiene este archivo en su carpeta mientras la app está abierta, y Windows lo borra al cerrarse.
+  if (existsSync(join(webview(dataDir), 'lockfile'))) throw new Error(`Ya hay una copia de la app abierta con ${dataDir}: ciérrala antes`);
   const target = saveFile(dataDir, rom);
   const exists = existsSync(target);
   if (exists && !reset) return 'kept';

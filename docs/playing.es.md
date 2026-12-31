@@ -45,7 +45,9 @@ El juego arranca y se juega como en la consola. Estos son los botones principale
 | B | `Z` | Abajo (A / ✕) |
 | X | `S` | Arriba (Y / △) |
 | Start | `Enter` | Start |
-| Pantalla táctil | Ratón | — |
+| Pantalla táctil | Ratón o dedo | — |
+
+Si usas la app con los dedos, los botones de la consola salen en la pantalla, junto al juego. Puedes ponerlos o quitarlos en **Ajustes → Controles**.
 
 **Guarda dentro del juego, desde su propio menú, antes de cerrar la app.** Esa es tu partida, como en la consola.
 
@@ -193,7 +195,7 @@ Estos son los de fábrica. Se cambian en **Ajustes → Controles**: pulsa una ca
 | L / R | `Q` / `W` | LB / RB |
 | Start | `Enter` | Start |
 | Select | `Mayús` derecha | Back |
-| Pantalla táctil | Ratón en la pantalla de abajo | — |
+| Pantalla táctil | Ratón o dedo en la pantalla de abajo | — |
 | Botón deslizante (X e Y) | `I` `J` `K` `L` | Stick izquierdo |
 | Emotes | `1` a `8` | Stick derecho |
 | Frenar / acelerar | `,` / `.` | LT / RT |

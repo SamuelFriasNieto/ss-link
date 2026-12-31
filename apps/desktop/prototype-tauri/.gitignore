@@ -1,0 +1,7 @@
+# Nada de lo que genera el prototipo se versiona.
+dist-*/
+src-tauri/target/
+src-tauri/gen/
+src-tauri/binaries/
+src-tauri/icons/
+src-tauri/resources/

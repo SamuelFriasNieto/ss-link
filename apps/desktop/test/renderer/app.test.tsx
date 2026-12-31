@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { SslinkApi } from '../../src/preload/preload';
 import { App } from '../../src/renderer/App';
+import { FINGERS, NARROW, SHORT } from '../../src/renderer/media';
 import { engineArrives, sessionOf, stubBrowser } from './fake-engine';
 
 let crashed: (code: number) => void = () => {};
@@ -565,6 +566,94 @@ test('la columna se oculta y se vuelve a mostrar; oculta sigue montada, para que
   expect(JSON.parse(window.localStorage.getItem('sslink.player')!).column).toBe(false);
   fireEvent.click(screen.getByRole('button', { name: 'Mostrar la columna' }));
   expect(side.classList.contains('collapsed')).toBe(false);
+});
+
+describe.each([
+  ['estrecha: un móvil en vertical', NARROW, 'narrow'],
+  ['baja: un móvil en horizontal', SHORT, 'short no-column'],
+  ['grande que se toca con el dedo: una tableta, con los botones de la derecha en el borde', FINGERS, 'fingers no-column'],
+])('una ventana %s', (_, mine, layout) => {
+  beforeEach(() => void vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === mine, addEventListener() {}, removeEventListener() {} })));
+
+  test('la columna no le quita sitio al juego: se abre encima con su icono, que también la cierra', async () => {
+    render(<App />);
+    await screen.findByText(/Servidor de salas sin configurar/);
+    engineArrives().engine(sessionOf());
+    const side = document.querySelector('#side') as HTMLElement;
+    expect(document.querySelector('main')!.className).toBe(layout);
+    expect(side.className).toBe('collapsed');
+    fireEvent.click(screen.getByRole('button', { name: 'Mostrar la columna' }));
+    expect(side.className).toBe('sheet');
+    expect(document.querySelector('main')!.className).toBe(layout);
+    fireEvent.click(screen.getByRole('button', { name: 'Ocultar la columna' }));
+    expect(side.className).toBe('collapsed');
+    // Es de este momento: lo elegido para una ventana grande no cambia.
+    expect(JSON.parse(window.localStorage.getItem('sslink.player')!).column).toBe(true);
+  });
+
+  test('al volver a los juegos se cierra: el siguiente empieza sin nada encima', async () => {
+    render(<App />);
+    await screen.findByText(/Servidor de salas sin configurar/);
+    engineArrives().engine(sessionOf());
+    fireEvent.click(screen.getByRole('button', { name: 'Mostrar la columna' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Volver a los juegos' }));
+    await act(async () => fireEvent.click(screen.getByText('Volver al selector')));
+    engineArrives().engine(sessionOf());
+    expect(document.querySelector('#side')!.className).toBe('collapsed');
+  });
+});
+
+test('en una tableta sin los botones en pantalla, la columna sigue junto al juego', async () => {
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === FINGERS, addEventListener() {}, removeEventListener() {} }));
+  window.localStorage.setItem('sslink.player', JSON.stringify({ touchPad: 'off' }));
+  render(<App />);
+  await screen.findByText(/Servidor de salas sin configurar/);
+  engineArrives().engine(sessionOf());
+  expect(document.querySelector('main')!.className).toBe('');
+  expect(document.querySelector('#side')!.className).toBe('');
+});
+
+describe('lo que escriben los demás, sobre el juego', () => {
+  const says = (text: string) =>
+    act(() => FakeWebSocket.last!.onmessage?.({ data: JSON.stringify({ t: 'msg', from: 'p1', ch: 'app.chat', msg: { v: 1, text } }) }));
+  const notices = () => Array.from(document.querySelectorAll('#game .notice'), (e) => e.textContent);
+  const stored = (settings: object) => window.localStorage.setItem('sslink.player', JSON.stringify(settings));
+
+  test('con la columna oculta sale como notificación; lo tuyo, no', async () => {
+    stored({ column: false });
+    await withAna();
+    says('¿vienes?');
+    fireEvent.change(screen.getByLabelText('Mensaje'), { target: { value: 'voy' } });
+    fireEvent.keyDown(screen.getByLabelText('Mensaje'), { key: 'Enter' });
+    expect(notices()).toEqual(['Ana: ¿vienes?']);
+  });
+
+  test('con la columna a la vista no se repite, salvo a pantalla completa, que la tapa', async () => {
+    await withAna();
+    says('hola');
+    expect(notices()).toEqual([]);
+    Object.defineProperty(document, 'fullscreenElement', { configurable: true, value: document.getElementById('game') });
+    try {
+      says('¿estás?');
+      expect(notices()).toEqual(['Ana: ¿estás?']);
+    } finally {
+      Reflect.deleteProperty(document, 'fullscreenElement');
+    }
+  });
+
+  test.each(['chat', 'room'])('si se ha quitado de la columna (%s), tampoco sale aquí', async (hidden) => {
+    stored({ column: false, hiddenPanels: [hidden] });
+    await withAna();
+    says('hola');
+    expect(notices()).toEqual([]);
+  });
+
+  test('uno largo no tapa el juego: sale el principio, y entero en el chat', async () => {
+    stored({ column: false });
+    await withAna();
+    says('a'.repeat(400));
+    expect(notices()).toEqual([`Ana: ${'a'.repeat(120)}…`]);
+  });
 });
 
 test('sin amigos en el mapa disponibles, ni lienzo encima del juego ni emotes', async () => {

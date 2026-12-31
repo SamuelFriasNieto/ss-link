@@ -56,6 +56,7 @@ const LOOK = {
   challenge: 'Si cambian los combates entre jugadores: `tools/duo-battle/reto.ts`.',
   sound: 'Si cambia el sonido acelerado: `pnpm --filter @ss-link/tools sound`, y escúchalo.',
   diamond: 'Si cambia lo que se lee del combate en Diamante o Perla: `battle`, con otra partida. Con la fija, el primer rival no cae a tiempo.',
+  motor: 'Compila antes el motor (`pnpm --filter @ss-link/desktop motor`) y pasa `test/tauri/motor.test.ts` (apps/desktop/CLAUDE.md).',
   core: 'Descarga antes el núcleo nuevo (`pnpm fetch-core`): estas pruebas usan el que haya en cores/.',
   addresses: 'Si cambian direcciones o huellas, pasa todos los casos de `duo-battle` en esa versión (docs/herramientas.md, «Cuánto se prueba»).',
 };
@@ -76,6 +77,8 @@ const RULES: Rule[] = [
   { files: /^tools\/core\/.*\.test\./ },
   { files: /^tools\/core\/mgba\//, tests: [...GBA, ...GBA_SOUND], look: LOOK.core },
   { files: /^(tools\/core\/|scripts\/fetch-core)/, tests: [...WIDE, ...on(HG, 'states'), ...GBA], look: LOOK.core },
+  // El emulador en Rust, lo que da a los plugins y lo que mete en él a las herramientas.
+  { files: /^(apps\/desktop\/prototype-tauri\/(src-tauri|quickjs)|tools\/rust)\//, tests: [...WIDE, ...on(HG, 'states', 'battle'), ...GBA], look: LOOK.motor },
   { files: /^tools\/((adr|app|chains|coop|harness|layers|ready|release|scaffold|scan)\b|[^/]+\.json$|vitest)/ },
 
   { files: /^(tools\/battle\/xy|packages\/engines\/pokemon-gen6\/src\/battle)\./, tests: [...on(Y, 'battle-xy'), ...on(X, 'battle-xy')] },

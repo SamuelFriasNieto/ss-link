@@ -69,7 +69,21 @@ describe('versiones', () => {
       language: 'es',
       saveBlockPointer: 0x021118c0,
       saveBlock: { party: 0xa0, location: 0x1244 },
-      battlePointer: null,
+      battlePointer: 0x021d1150,
+    });
+  });
+
+  test('SoulSilver Europa (inglés) está en los datos, con los mismos punteros que HeartGold Europa', () => {
+    expect(loadVersions()).toContainEqual({
+      id: 'soul-silver-en',
+      gameId: 'soul-silver',
+      label: 'Pokémon SoulSilver (Europa, inglés)',
+      sha1: '27a25c23aa1c0ecabe48a30a004b96c9dbc97730',
+      gameCode: 'IPGE',
+      language: 'en',
+      saveBlockPointer: 0x02111880,
+      saveBlock: { party: 0xa0, location: 0x1244 },
+      battlePointer: 0x021d1110,
     });
   });
 
@@ -176,7 +190,7 @@ describe('identifyGen4', () => {
   });
 
   test('por prefijo: SoulSilver o HeartGold de otra región, sin datos', () => {
-    expect(identifyGen4(rom('otra', 'IPGE'), v)).toMatchObject({ level: 'prefix', versionId: null });
+    expect(identifyGen4(rom('otra', 'IPGF'), v)).toMatchObject({ level: 'prefix', versionId: null });
     expect(identifyGen4(rom('otra', 'IPKJ'), v)).toMatchObject({ level: 'prefix', versionId: null });
   });
 
@@ -271,7 +285,7 @@ function activate(
 
 const exact: EngineMatch = { engineId: 'pokemon-gen4', gameId: 'soul-silver', level: 'exact', versionId: 'soul-silver-es', label: 'SS ES' };
 const code: EngineMatch = { ...exact, level: 'code' };
-const prefix: EngineMatch = { engineId: 'pokemon-gen4', gameId: 'soul-silver', level: 'prefix', versionId: null, label: 'SoulSilver (IPGE)' };
+const prefix: EngineMatch = { engineId: 'pokemon-gen4', gameId: 'soul-silver', level: 'prefix', versionId: null, label: 'SoulSilver (IPGF)' };
 
 describe('capacidades del motor', () => {
   test('con la versión exacta lee posición y equipo por el puntero al bloque de partida', () => {
@@ -362,7 +376,7 @@ describe('la historia de la partida (ADR 0030)', () => {
   test('sin datos de la versión también, encontrando sola la partida', () => {
     const view = realLikeRam({ pointer: false });
     new DataView(view.raw.buffer).setUint32(0x0210f6e0 - MAIN.base, 0x0227c2d8, true);
-    const story = activate(prefix, withProfile(view), 'IPGE').get(STORY);
+    const story = activate(prefix, withProfile(view), 'IPGF').get(STORY);
     expect(!isUnavailable(story) && story.run()).toMatchObject({ name: 'LIRA' });
   });
 
@@ -413,7 +427,7 @@ describe('la Pokédex de la partida (ADR 0061)', () => {
   test('sin datos de la versión también, encontrando sola la partida', () => {
     const view = realLikeRam({ pointer: false });
     new DataView(view.raw.buffer).setUint32(0x0210f6e0 - MAIN.base, 0x0227c2d8, true);
-    expect(read(withDex(view), prefix, 'IPGE')).toEqual({ caught: [152], seen: [16, 152] });
+    expect(read(withDex(view), prefix, 'IPGF')).toEqual({ caught: [152], seen: [16, 152] });
   });
 
   test('sin bloque de partida, no disponible', () => {
@@ -672,7 +686,7 @@ describe('versión sin datos (otro idioma o región)', () => {
   }
 
   const position = (view: MemoryView) => {
-    const pos = activate(prefix, view, 'IPGE').get(POSITION);
+    const pos = activate(prefix, view, 'IPGF').get(POSITION);
     if (isUnavailable(pos)) throw new Error(pos.reason);
     return pos;
   };
@@ -762,7 +776,7 @@ describe('versión sin datos (otro idioma o región)', () => {
   });
 
   const partyOf = (view: MemoryView) => {
-    const party = activate(prefix, view, 'IPGE').get(PARTY);
+    const party = activate(prefix, view, 'IPGF').get(PARTY);
     if (isUnavailable(party)) throw new Error(party.reason);
     return party;
   };
@@ -851,8 +865,9 @@ describe('BATTLE', () => {
     expect(!isUnavailable(battle) && battle.read()).toMatchObject({ source: 'engine' });
   });
 
-  test('una versión sin battlePointer (SoulSilver ES) también ofrece BATTLE, buscando', () => {
-    expect(isUnavailable(activate(exact, realLikeRam()).get(BATTLE))).toBe(false);
+  test('una región sin datos también ofrece BATTLE, buscando', () => {
+    const battle = battleOf({ ...hg, level: 'prefix', versionId: null, label: 'HeartGold (IPKJ)' }, hgInBattle(0x021d1150));
+    expect(!isUnavailable(battle) && battle.read()).toMatchObject({ source: 'scan', foes: [{ mons: [{ species: 163 }] }] });
   });
 });
 

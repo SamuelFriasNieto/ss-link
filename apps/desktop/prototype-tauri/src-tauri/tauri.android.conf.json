@@ -1,0 +1,4 @@
+{
+  "build": { "frontendDist": "../dist-android" },
+  "bundle": { "externalBin": [], "resources": [], "icon": ["icons/icon.png"], "android": { "minSdkVersion": 26 } }
+}

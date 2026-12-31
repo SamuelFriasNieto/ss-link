@@ -1,5 +1,6 @@
 // El arranque del proceso principal, en orden (ADR 0016). No usa Electron: se lo pasa main.ts.
 import { join } from 'node:path';
+import { option } from './option';
 import type { ShortcutAction } from './shortcuts';
 
 const SQUIRREL = ['install', 'updated', 'obsolete', 'uninstall'] as const;
@@ -9,9 +10,6 @@ export type SquirrelEvent = (typeof SQUIRREL)[number];
 export function squirrelEvent(argv: readonly string[]): SquirrelEvent | null {
   return SQUIRREL.find((e) => argv[1] === `--squirrel-${e}`) ?? null;
 }
-
-/** El valor de `--nombre=valor`. */
-export const option = (argv: readonly string[], name: string): string | undefined => argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
 
 export interface StartupDeps {
   argv: readonly string[];

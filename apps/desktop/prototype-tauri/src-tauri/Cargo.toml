@@ -1,0 +1,66 @@
+[package]
+name = "ss-link-prototype"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[build-dependencies]
+tauri-build = { version = "2", optional = true }
+
+[dependencies]
+tauri = { version = "=2.13.1", features = [], optional = true }
+serde_json = "1"
+rquickjs = { version = "=0.15.0", features = ["array-buffer"] }
+libloading = "0.9"
+tungstenite = "0.30"
+sha1 = "0.10"
+sha2 = "0.10"
+url = "2"
+lz4_flex = "0.11"
+crc32fast = "1"
+getrandom = "0.3"
+
+# Elegir un archivo y descargar las carátulas. En Android, los juegos los pone GamesActivity.kt.
+[target.'cfg(not(target_os = "android"))'.dependencies]
+rfd = { version = "0.15", optional = true }
+ureq = { version = "3", optional = true }
+
+# No trae hecha la unión con QuickJS para Android: la genera con el libclang del NDK.
+[target.'cfg(target_os = "android")'.dependencies]
+rquickjs = { version = "=0.15.0", features = ["array-buffer", "bindgen"] }
+jni = "0.21" # la de Tauri
+
+[[bin]]
+name = "ss-link-prototype"
+path = "src/main.rs"
+required-features = ["window"]
+
+# Solo el motor, sin ventana: para medirlo en un móvil con adb.
+[[bin]]
+name = "motor"
+path = "src/motor.rs"
+
+# La app de Android (android/build.mjs). En otro sistema queda vacía.
+[lib]
+name = "ss_link_prototype_lib"
+crate-type = ["cdylib"]
+
+[features]
+default = ["window", "custom-protocol"]
+window = ["dep:tauri", "dep:tauri-build", "dep:rfd", "dep:ureq"]
+custom-protocol = ["tauri/custom-protocol"]
+
+[profile.release]
+lto = true
+codegen-units = 1
+opt-level = 3
+strip = true
+panic = "abort"
+
+# Para pasar los tests (pruebas.mjs): casi igual de rápido, y se compila en segundos.
+[profile.pruebas]
+inherits = "release"
+lto = false
+codegen-units = 16
+incremental = true
+strip = false

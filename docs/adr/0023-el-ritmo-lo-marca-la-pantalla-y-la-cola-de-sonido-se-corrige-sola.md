@@ -17,7 +17,7 @@ Los dos primeros se resuelven dejando que el refresco de la pantalla mueva el em
 
 - **El ritmo lo marca la pantalla.** La ventana avisa al motor en cada refresco, con su hora (`refresh`), y el motor avanza lo que ha pasado desde el anterior según esa hora. Da igual que el aviso llegue unos milisegundos antes o después. Si a un refresco le toca casi un número entero de fotogramas, se redondea.
 - **El bucle por tiempo queda de repuesto**, para cuando no hay refrescos: la ventana minimizada o atascada. Lo que avance mientras tanto no lo vuelven a contar los refrescos siguientes, y si el motor se atasca y le llegan varios refrescos juntos, cada uno trae solo su parte.
-- **Las imágenes esperan al refresco** en una cola de dos (`FrameQueue`), y sale una en cada uno. Si una llega tarde, la siguiente no la pisa.
+- **Las imágenes esperan al refresco** en una cola de dos (`FrameQueue`; de tres donde se toca con el dedo, porque el procesador de un móvil tarda a veces casi dos refrescos), y sale una en cada uno. Si una llega tarde, la siguiente no la pisa.
 - **Si el PC no llega a la velocidad elegida, baja a una que mantenga, de medio en medio (ADR 0027):** a 3,3× los refrescos de 3 fotogramas y los de 4 irían sin orden; a 3,5× se alternan.
 - **La cola de sonido mantiene una reserva de 70 ms** (`SoundQueue`), acelerando o frenando el sonido un 1,5 % como mucho. Corre en el hilo del sonido (`AudioWorklet`), así que lo que haga la ventana no lo corta.
 - **Las ondas cuadradas se tocan como una muestra de 32 pasos** en vez de 8. El temporizador necesita la cuarta parte, y los graves llegan a 40 Hz incluso a 5×.

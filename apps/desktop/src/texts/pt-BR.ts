@@ -23,6 +23,7 @@ export const ptBR: Texts = {
     'pearl-en': 'Pokémon Pearl (Europa, inglês)',
     'platinum-en': 'Pokémon Platinum (Europa, inglês)',
     'platinum-es': 'Pokémon Platinum (Espanha)',
+    'soul-silver-en': 'Pokémon SoulSilver (Europa, inglês)',
     'soul-silver-es': 'Pokémon SoulSilver (Espanha)',
     'black-es': 'Pokémon Black (Espanha)',
     'white-en': 'Pokémon White (EUA e Europa, inglês)',
@@ -253,6 +254,7 @@ export const ptBR: Texts = {
   controls: {
     pad: (name) => `Controle: ${name}`,
     noPad: 'Nenhum controle encontrado: conecte-o e aperte um botão',
+    touchPad: { label: 'Botões na tela', cross: 'Direcional', modes: { auto: 'Em telas sensíveis ao toque', on: 'Sempre', off: 'Nunca' } },
     columns: { button: 'Botão', keyboard: 'Teclado', gamepad: 'Controle' },
     shortcuts: 'Atalhos',
     leftStick: 'Analógico esquerdo',

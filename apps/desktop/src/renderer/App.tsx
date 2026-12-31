@@ -15,7 +15,7 @@ import { VideoTab } from './VideoTab';
 import { EngineClient } from './engine-client';
 import { COLUMN, features as featureUis, IN_ROOM, IN_SETTINGS, IN_HERE, OVER_GAME } from './features';
 import { DialogPad } from './dialog-pad';
-import { FrameQueue } from './frame-queue';
+import { FrameQueue, TOUCH_WAITING } from './frame-queue';
 import { gameWarnings } from './game-warning';
 import { GamepadReader } from './gamepad';
 import { GameView } from './GameView';
@@ -39,7 +39,9 @@ import { romError } from './rom-error';
 import { Selector } from './Selector';
 import { SettingsWindow } from './SettingsWindow';
 import { listenShortcuts, type ShortcutListener } from './shortcuts';
+import { FINGERS, NARROW, SHORT, useMedia } from './media';
 import { ThemeTab } from './ThemeTab';
+import { TouchPadSetting } from './TouchPad';
 import { times, Toolbar } from './Toolbar';
 import { UpdateBar } from './UpdateBar';
 
@@ -59,6 +61,9 @@ const FEATURES = [
 ];
 /** Los amigos en el mapa: los emotes de las teclas 1 a 8 y el motivo de su aviso son suyos (ADR 0048). */
 const FRIENDS_ON_MAP = 'friends-on-map';
+
+/** Lo que sale de un mensaje del chat sobre el juego, en caracteres: uno largo lo taparía. Entero está en el chat. */
+const CHAT_NOTICE_CHARS = 120;
 
 export function App() {
   const [language, setLanguage] = useState(window.sslink.language);
@@ -105,6 +110,20 @@ export function App() {
   const playing = useRef<string | null>(null);
   const [realSpeed, setRealSpeed] = useState<number | null>(null);
   const { notices, notify, clear: clearNotices } = useNotices();
+  const fingers = useMedia(FINGERS);
+  const touchPad = settings.touchPad === 'on' || (settings.touchPad === 'auto' && fingers);
+  const narrow = useMedia(NARROW);
+  const short = useMedia(SHORT);
+  /**
+   * La columna se abre encima del juego, y solo cuando se pide: en una ventana pequeña no cabe a su lado, y con los
+   * botones en pantalla alejaría los de la derecha del borde, donde está el pulgar.
+   */
+  const over = narrow || short || touchPad;
+  const [sheet, setSheet] = useState(false);
+  useEffect(() => {
+    if (home) setSheet(false); // el siguiente juego empieza sin nada encima
+  }, [home]);
+  const column = over ? sheet : settings.column;
   // La sala es de la app, no del juego (ADR 0013): existe sin ROM y sobrevive a los cambios de ROM.
   const [room, setRoom] = useState<{ client: RoomClient | null; version: string } | null>(null);
   // Teclado y mando: qué hace cada tecla y cada botón (se recuerda). Se cambia en la ventana Ajustes.
@@ -116,8 +135,19 @@ export function App() {
   const modal = settingsOpen || !!changing || !!stuck;
   const [padName, setPadName] = useState<string | null>(null);
   /** Para quien lee fuera de React (el bucle del mando, los atajos): siempre al día. */
-  const live = useRef({ t, locale, controls, settingsOpen, shownWide, filter: settings.filter, resolution: settings.resolution });
-  live.current = { t, locale, controls, settingsOpen: modal, shownWide, filter: settings.filter, resolution: settings.resolution };
+  const now = {
+    t,
+    locale,
+    controls,
+    settingsOpen: modal,
+    shownWide,
+    filter: settings.filter,
+    resolution: settings.resolution,
+    column,
+    hidden: settings.hiddenPanels,
+  };
+  const live = useRef(now);
+  live.current = now;
   const inputNow = useRef<Input | null>(null);
   const padPress = useRef(new Set<(button: number) => void>());
   const shortcutKeys = useRef<ShortcutListener | null>(null);
@@ -165,7 +195,7 @@ export function App() {
     if (!client) return;
     const sound = (audio.current = new Audio());
     const ack = () => client.send({ t: 'frame-ack' });
-    const images = new FrameQueue<Extract<FromEngine, { t: 'frame' }>>(ack);
+    const images = new FrameQueue<Extract<FromEngine, { t: 'frame' }>>(ack, window.matchMedia?.(FINGERS).matches ? TOUCH_WAITING : undefined);
     const camera = new Camera(() => {
       const main = mainScreen(screens.current);
       const canvas = canvases.current[main];
@@ -346,13 +376,19 @@ export function App() {
     if (!room?.client) return;
     const c = new RoomChat(room.client);
     setChat(c);
-    // Quién entra y quién sale, también sobre el juego: con la columna oculta, el chat no se ve.
+    // Quién entra y quién sale, también sobre el juego. Lo que escriben los demás, solo si el chat no está a la vista, y
+    // nunca si se ha quitado en Ajustes → Aspecto.
     let seen = 0;
     const sub = c.onChange(() => {
       for (const line of c.lines) {
         if (line.id <= seen) continue;
         seen = line.id;
-        if (line.kind !== 'msg') notify(live.current.t.app[line.kind](line.name));
+        const { t, column, hidden } = live.current;
+        if (line.kind !== 'msg') notify(t.app[line.kind](line.name));
+        else if (!line.mine && (!column || document.fullscreenElement) && !hidden.includes('room') && !hidden.includes('chat')) {
+          const text = Array.from(line.text);
+          notify(`${line.name}: ${text.length > CHAT_NOTICE_CHARS ? `${text.slice(0, CHAT_NOTICE_CHARS).join('')}…` : line.text}`);
+        }
       }
     });
     return () => {
@@ -441,7 +477,10 @@ export function App() {
           {error}
         </p>
       )}
-      <main inert={modal} className={home ? 'home' : settings.column ? undefined : 'no-column'}>
+      <main
+        inert={modal}
+        className={home ? 'home' : narrow ? 'narrow' : short ? 'short no-column' : touchPad ? 'fingers no-column' : column ? undefined : 'no-column'}
+      >
         {home ? (
           <Selector locale={locale} api={window.sslink.library} play={load} />
         ) : (
@@ -455,6 +494,7 @@ export function App() {
             filter={settings.filter}
             notices={notices}
             error={error}
+            touchPad={touchPad ? { locale, withoutXY: !!session?.withoutXY, onButtons: (buttons) => inputNow.current?.setTouchButtons(buttons) } : null}
             box={game}
             canvases={canvases}
             filtered={filtered}
@@ -474,8 +514,9 @@ export function App() {
           }
           home={home && (room?.client ? <HomeRoom locale={locale} room={room.client} open={roomForm} onOpen={setRoomForm} /> : <></>)}
           onPick={requestGame}
-          settings={settings}
-          onChange={change}
+          settings={{ ...settings, column }}
+          columnOver={over}
+          onChange={(patch) => (over && patch.column !== undefined ? setSheet(patch.column) : change(patch))}
           realSpeed={realSpeed}
           twoScreens={session?.screens.length !== 1}
           onFullscreen={() => void game.current?.requestFullscreen()}
@@ -485,7 +526,7 @@ export function App() {
           onSettings={() => setSettingsOpen(true)}
         />
         {/* Ocultos, la columna y sus paneles siguen montados: sus diálogos (la pregunta de pareja) tienen que salir igual. */}
-        <aside id="side" className={home ? (roomForm ? 'popup' : 'collapsed') : settings.column ? undefined : 'collapsed'}>
+        <aside id="side" className={home ? (roomForm ? 'popup' : 'collapsed') : !column ? 'collapsed' : over ? 'sheet' : undefined}>
           {warnings.length > 0 && (
             <section className="game-warning">
               {warnings.map((w) => (
@@ -622,7 +663,7 @@ export function App() {
                   />
                   <h3>{t.look.theme}</h3>
                   <ThemeTab locale={locale} theme={settings.theme} onPick={(theme) => change({ theme })} />
-                  <LayoutTab locale={locale} settings={settings} onChange={change} />
+                  <LayoutTab locale={locale} settings={settings} columnOver={over} onChange={change} />
                 </>
               ),
             },
@@ -647,18 +688,21 @@ export function App() {
               id: 'controls',
               label: t.settings.tabs.controls,
               content: (
-                <ControlsTab
-                  locale={locale}
-                  controls={controls}
-                  onChange={setControls}
-                  padName={padName}
-                  stick={!!session?.stick}
-                  useless={[...(session?.withoutXY ? (['x', 'y'] as const) : []), ...(session?.screens.length === 1 ? (['swap'] as const) : [])]}
-                  onPadPress={(cb) => {
-                    padPress.current.add(cb);
-                    return { dispose: () => padPress.current.delete(cb) };
-                  }}
-                />
+                <>
+                  <TouchPadSetting locale={locale} mode={settings.touchPad} onPick={(mode) => change({ touchPad: mode })} />
+                  <ControlsTab
+                    locale={locale}
+                    controls={controls}
+                    onChange={setControls}
+                    padName={padName}
+                    stick={!!session?.stick}
+                    useless={[...(session?.withoutXY ? (['x', 'y'] as const) : []), ...(session?.screens.length === 1 ? (['swap'] as const) : [])]}
+                    onPadPress={(cb) => {
+                      padPress.current.add(cb);
+                      return { dispose: () => padPress.current.delete(cb) };
+                    }}
+                  />
+                </>
               ),
             },
             {

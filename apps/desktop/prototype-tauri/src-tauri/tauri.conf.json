@@ -1,0 +1,13 @@
+{
+  "productName": "ss-link-prototype",
+  "version": "0.0.1",
+  "identifier": "dev.sslink.prototype",
+  "build": { "frontendDist": "../dist-web" },
+  "app": { "windows": [], "security": { "csp": null } },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "icon": ["icons/icon.ico"],
+    "resources": { "../../../../cores/*": "cores/" }
+  }
+}

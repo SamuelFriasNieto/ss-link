@@ -19,6 +19,8 @@ export interface ToolbarProps {
   /** Volver a la portada. */
   onPick(): void;
   settings: Settings;
+  /** La columna se abre encima del juego (una ventana pequeña, o con los botones en pantalla): su icono está siempre, y también la cierra. */
+  columnOver?: boolean;
   onChange(patch: Partial<Settings>): void;
   /** A qué velocidad va de verdad el juego, si se sabe. */
   realSpeed: number | null;
@@ -47,14 +49,14 @@ export function Toolbar(p: ToolbarProps) {
   return (
     <header className="toolbar" ref={toGame.ref}>
       {p.home}
-      {!p.home && !s.column && (
+      {!p.home && (p.columnOver || !s.column) && (
         <button
           type="button"
-          aria-label={t.showColumn}
-          title={t.showColumn}
+          aria-label={s.column ? texts[locale].options.hideColumn : t.showColumn}
+          title={s.column ? texts[locale].options.hideColumn : t.showColumn}
           onClick={() => {
-            toGame.ref.current?.querySelector<HTMLElement>('.options > button')?.focus(); // este icono desaparece
-            onChange({ column: true });
+            if (!p.columnOver) toGame.ref.current?.querySelector<HTMLElement>('.options > button')?.focus(); // este icono desaparece
+            onChange({ column: !s.column });
           }}
         >
           <ColumnIcon />

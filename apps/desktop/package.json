@@ -10,7 +10,8 @@
     "build": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON build.mjs",
     "start": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON build.mjs && electron .",
     "installer": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/installer.mjs",
-    "typecheck": "tsc --noEmit",
+    "motor": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON prototype-tauri/build.mjs && cargo build --release --no-default-features --bin motor --manifest-path prototype-tauri/src-tauri/Cargo.toml",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p prototype-tauri",
     "test": "vitest run"
   },
   "dependencies": {
@@ -55,6 +56,7 @@
     "esbuild": "^0.28.2",
     "jsdom": "^29.1.1",
     "typescript": "^7.1.2",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "ws": "^8.23.2"
   }
 }

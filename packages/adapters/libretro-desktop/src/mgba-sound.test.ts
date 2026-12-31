@@ -53,6 +53,8 @@ test.skipIf(!existsSync(DLL))('el sonido del chip va tantas veces más despacio 
   const dir = mkdtempSync(join(tmpdir(), 'sslink-gba-'));
   const emu = openEmulator({ id: 'gba', memoryMap: [MAIN] }, CORES, { system: dir, save: dir });
   let left: number[] = [];
+  // Sin pasar la lista como argumentos: son decenas de miles, y QuickJS no admite tantos.
+  const [lowest, highest] = [Math.min, Math.max].map((pick) => () => left.reduce((a, b) => pick(a, b)));
   emu.onAudio((s) => {
     for (let i = 0; i < s.length; i += 2) left.push(s[i]);
   });
@@ -65,7 +67,7 @@ test.skipIf(!existsSync(DLL))('el sonido del chip va tantas veces más despacio 
       for (let i = 0; i < 5; i++) emu.runFrame();
       left = [];
       for (let i = 0; i < 60; i++) emu.runFrame();
-      const middle = (Math.min(...left) + Math.max(...left)) / 2;
+      const middle = (lowest() + highest()) / 2;
       return left.filter((v, i) => i > 0 && v > middle && left[i - 1] <= middle).length / (60 / fps);
     };
     for (const [asked, slower] of [
@@ -91,7 +93,7 @@ test.skipIf(!existsSync(DLL))('el sonido del chip va tantas veces más despacio 
       for (let i = 1; i <= 100; i++) {
         left = [];
         emu.runFrame();
-        if (Math.max(...left) - Math.min(...left) > 100) frames = i;
+        if (highest() - lowest() > 100) frames = i;
       }
       return frames;
     };

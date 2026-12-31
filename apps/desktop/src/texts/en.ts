@@ -23,6 +23,7 @@ export const en: Texts = {
     'pearl-en': 'Pokémon Pearl (Europe, English)',
     'platinum-en': 'Pokémon Platinum (Europe, English)',
     'platinum-es': 'Pokémon Platinum (Spain)',
+    'soul-silver-en': 'Pokémon SoulSilver (Europe, English)',
     'soul-silver-es': 'Pokémon SoulSilver (Spain)',
     'black-es': 'Pokémon Black (Spain)',
     'white-en': 'Pokémon White (USA and Europe, English)',
@@ -243,6 +244,7 @@ export const en: Texts = {
   controls: {
     pad: (name) => `Controller: ${name}`,
     noPad: 'No controller found: connect one and press a button',
+    touchPad: { label: 'On-screen buttons', cross: 'D-pad', modes: { auto: 'On touch screens', on: 'Always', off: 'Never' } },
     columns: { button: 'Button', keyboard: 'Keyboard', gamepad: 'Controller' },
     shortcuts: 'Shortcuts',
     leftStick: 'Left stick',

@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import type { InputState } from '@ss-link/core';
-import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { assign, DEFAULT_CONTROLS } from '../../src/renderer/controls';
 import { Input, JOYPAD } from '../../src/renderer/input';
+import { MIN_PRESS_MS } from '../../src/renderer/min-press';
 import { STICK_AT_REST } from '../../src/renderer/stick';
 
 // Las pantallas de DS: la táctil es la mitad de abajo de la imagen.
@@ -56,9 +57,14 @@ describe('teclado', () => {
   });
 });
 
-describe('pantalla táctil con el ratón', () => {
-  const mouse = (type: string, clientX: number, clientY: number, on: EventTarget = canvas) =>
-    on.dispatchEvent(new MouseEvent(type, { clientX, clientY, button: 0, bubbles: true }));
+describe('pantalla táctil, con el ratón o con el dedo', () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+  const touch = (type: string, clientX: number, clientY: number, on: EventTarget = canvas, pointerId = 1) =>
+    on.dispatchEvent(new PointerEvent(type, { clientX, clientY, pointerId, button: type === 'pointermove' ? -1 : 0, bubbles: true }));
+  /** Con el ratón ya pulsado, otro botón que cambia no llega como pointerdown ni pointerup, sino dentro de un pointermove. */
+  const chord = (button: number, buttons: number, on: EventTarget = canvas) =>
+    on.dispatchEvent(new PointerEvent('pointermove', { clientX: 200, clientY: 200, pointerId: 1, button, buttons, bubbles: true }));
   /** El píxel de la imagen completa que recibe el emulador. */
   const pixel = () => {
     const { x, y } = input.state.pointer;
@@ -66,43 +72,95 @@ describe('pantalla táctil con el ratón', () => {
   };
 
   test('el centro del lienzo es el centro de la pantalla de abajo', () => {
-    mouse('mousedown', 100 + 256, 50 + 192);
+    touch('pointerdown', 100 + 256, 50 + 192);
     expect(input.state.pointer.pressed).toBe(true);
     expect(pixel()).toEqual([128, 192 + 96]);
   });
 
   test('la esquina de arriba a la izquierda es la primera fila de la pantalla táctil, no la de arriba', () => {
-    mouse('mousedown', 100, 50);
+    touch('pointerdown', 100, 50);
     expect(pixel()).toEqual([0, 192]);
   });
 
   test('arrastrar fuera del lienzo lo deja en el borde', () => {
-    mouse('mousedown', 356, 242);
-    mouse('mousemove', 5000, -300, window);
+    touch('pointerdown', 356, 242);
+    touch('pointermove', 5000, -300, window);
     expect(pixel()).toEqual([255, 192]);
-    mouse('mousemove', -5000, 9000, window);
+    touch('pointermove', -5000, 9000, window);
     expect(pixel()).toEqual([0, 383]);
   });
 
   test('mover el ratón sin pulsar no avisa de nada', () => {
-    mouse('mousemove', 200, 200, window);
+    touch('pointermove', 200, 200, window);
     expect(changes).toEqual([]);
   });
 
   test('soltar el botón, también fuera del lienzo', () => {
-    mouse('mousedown', 200, 200);
-    mouse('mouseup', 5000, 200, window);
+    touch('pointerdown', 200, 200);
+    vi.advanceTimersByTime(MIN_PRESS_MS);
+    touch('pointerup', 5000, 200, window);
+    expect(input.state.pointer.pressed).toBe(false);
+  });
+
+  test('un toque más corto que un fotograma dura lo bastante para que el juego lo vea', () => {
+    touch('pointerdown', 200, 200);
+    touch('pointerup', 200, 200, window);
+    expect(input.state.pointer.pressed).toBe(true);
+    vi.advanceTimersByTime(MIN_PRESS_MS);
+    expect(input.state.pointer.pressed).toBe(false);
+  });
+
+  test('dos toques rápidos: el final del primero no corta el segundo', () => {
+    touch('pointerdown', 200, 200);
+    touch('pointerup', 200, 200, window);
+    vi.advanceTimersByTime(MIN_PRESS_MS - 10);
+    touch('pointerdown', 356, 242);
+    vi.advanceTimersByTime(MIN_PRESS_MS);
+    expect(input.state.pointer.pressed).toBe(true);
+    expect(pixel()).toEqual([128, 192 + 96]);
+  });
+
+  test('otro dedo, el de un botón en pantalla, ni mueve ni levanta el lápiz', () => {
+    touch('pointerdown', 356, 242);
+    vi.advanceTimersByTime(MIN_PRESS_MS);
+    touch('pointerdown', 100, 50, canvas, 2);
+    touch('pointermove', 100, 50, window, 2);
+    touch('pointerup', 100, 50, window, 2);
+    expect(input.state.pointer.pressed).toBe(true);
+    expect(pixel()).toEqual([128, 192 + 96]);
+  });
+
+  test('soltar el botón izquierdo del ratón levanta el lápiz aunque siga pulsado el derecho', () => {
+    touch('pointerdown', 200, 200);
+    vi.advanceTimersByTime(MIN_PRESS_MS);
+    chord(2, 3);
+    expect(input.state.pointer.pressed).toBe(true);
+    chord(0, 2, window);
+    expect(input.state.pointer.pressed).toBe(false);
+  });
+
+  test('el botón izquierdo del ratón vale aunque ya estuviera pulsado el derecho', () => {
+    canvas.dispatchEvent(new PointerEvent('pointerdown', { clientX: 200, clientY: 200, pointerId: 1, button: 2, buttons: 2, bubbles: true }));
+    expect(input.state.pointer.pressed).toBe(false);
+    chord(0, 3);
+    expect(input.state.pointer.pressed).toBe(true);
+  });
+
+  test('si el sistema se queda con el gesto, el lápiz se levanta', () => {
+    touch('pointerdown', 200, 200);
+    vi.advanceTimersByTime(MIN_PRESS_MS);
+    touch('pointercancel', 0, 0, window);
     expect(input.state.pointer.pressed).toBe(false);
   });
 
   test('al quitar el lienzo (otra ROM) deja de escucharlo y se levanta el lápiz', () => {
     const other = new Input(window, (s) => changes.push(s));
-    const touch = other.touch(canvas, TOUCH, FRAME);
-    mouse('mousedown', 200, 200);
+    const attached = other.touch(canvas, TOUCH, FRAME);
+    touch('pointerdown', 200, 200);
     expect(other.state.pointer.pressed).toBe(true);
-    touch.dispose();
+    attached.dispose();
     expect(other.state.pointer.pressed).toBe(false);
-    mouse('mousedown', 200, 200);
+    touch('pointerdown', 200, 200);
     expect(other.state.pointer.pressed).toBe(false);
     other.dispose();
   });
@@ -266,5 +324,48 @@ describe('una consola con joystick (3DS)', () => {
     input.setStick(false);
     expect(input.state).not.toHaveProperty('stick');
     expect(input.state.buttons).toBe(1 << JOYPAD.RIGHT);
+  });
+});
+
+describe('botones en pantalla', () => {
+  const [A, B] = [1 << JOYPAD.A, 1 << JOYPAD.B];
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  test('se suman al teclado y al mando', () => {
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowUp' }));
+    input.setTouchButtons(A);
+    expect(input.state.buttons).toBe((1 << JOYPAD.UP) | A);
+  });
+
+  test('uno pulsado muy poco tiempo también lo ve el juego', () => {
+    input.setTouchButtons(A);
+    input.setTouchButtons(0);
+    expect(pressed(JOYPAD.A)).toBe(1);
+    vi.advanceTimersByTime(MIN_PRESS_MS);
+    expect(pressed(JOYPAD.A)).toBe(0);
+  });
+
+  test('soltar uno no suelta el otro, y lo mantenido se suelta al momento', () => {
+    input.setTouchButtons(A | B);
+    vi.advanceTimersByTime(MIN_PRESS_MS);
+    input.setTouchButtons(B);
+    expect(input.state.buttons).toBe(B);
+  });
+
+  test('al pasar deprisa de una dirección a la contraria, el juego nunca ve las dos a la vez', () => {
+    input.setTouchButtons(1 << JOYPAD.LEFT);
+    input.setTouchButtons(1 << JOYPAD.RIGHT);
+    expect(input.state.buttons).toBe(1 << JOYPAD.RIGHT);
+    vi.advanceTimersByTime(MIN_PRESS_MS);
+    expect(input.state.buttons).toBe(1 << JOYPAD.RIGHT);
+  });
+
+  test('con la ventana Ajustes abierta no llegan al juego, ni al cerrarla los de antes', () => {
+    input.setTouchButtons(A);
+    input.setSuspended(true);
+    expect(input.state.buttons).toBe(0);
+    input.setSuspended(false);
+    expect(input.state.buttons).toBe(0);
   });
 });

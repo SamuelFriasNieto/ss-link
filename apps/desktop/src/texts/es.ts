@@ -23,6 +23,7 @@ export const es = {
     'pearl-en': 'Pokémon Perla (Europa, inglés)',
     'platinum-en': 'Pokémon Platinum (Europa, inglés)',
     'platinum-es': 'Pokémon Edición Platino (España)',
+    'soul-silver-en': 'Pokémon SoulSilver (Europa, inglés)',
     'soul-silver-es': 'Pokémon Edición Plata SoulSilver (España)',
     'black-es': 'Pokémon Edición Negra (España)',
     'white-en': 'Pokémon White (EE. UU. y Europa, inglés)',
@@ -269,6 +270,8 @@ export const es = {
   controls: {
     pad: (name: string) => `Mando: ${name}`,
     noPad: 'No hay ningún mando: conéctalo y pulsa un botón',
+    /** Los botones para jugar con el dedo. */
+    touchPad: { label: 'Botones en pantalla', cross: 'Cruceta', modes: { auto: 'En pantallas táctiles', on: 'Siempre', off: 'Nunca' } },
     columns: { button: 'Botón', keyboard: 'Teclado', gamepad: 'Mando' },
     shortcuts: 'Atajos',
     leftStick: 'Stick izquierdo',

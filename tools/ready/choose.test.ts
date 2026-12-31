@@ -221,6 +221,13 @@ test('la partida fija de Diamante no llega a tumbar al primer rival en `battle`:
   expect(look.join()).toContain('Diamante');
 });
 
+test('el motor de Rust, lo que le da a los plugins y su lanzador son el emulador: todas las consolas', () => {
+  for (const file of ['src-tauri/src/engine.rs', 'src-tauri/Cargo.toml', 'quickjs/node.ts'].map((f) => `apps/desktop/prototype-tauri/${f}`))
+    expect(tests(file)).toEqual(expect.arrayContaining([...WIDE, 'IPGS:states', 'IPGS:battle', 'BPES:gba']));
+  expect(tests('tools/rust/launch.ts')).toEqual(expect.arrayContaining([...WIDE, 'IPGS:states', 'IPGS:battle', 'BPES:gba']));
+  expect(tests('apps/desktop/prototype-tauri/shell.ts')).toEqual([]);
+});
+
 test('todas las pruebas de las reglas existen', () => {
   expect(ALL.length).toBeGreaterThan(50);
   expect(ALL.filter((id) => !exists(id))).toEqual([]);

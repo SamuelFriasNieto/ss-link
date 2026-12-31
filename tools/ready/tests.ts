@@ -1,11 +1,15 @@
 // Cómo se lanza cada prueba de `choose.ts`.
 import { join } from 'node:path';
 import { isCase } from '../duo-battle/cases';
+import { LAUNCHER } from '../rust/inside';
 
 export interface Launch {
   cli: string;
   args: string[];
 }
+
+/** Las que van en Node: solo leen la ROM, o reparten el trabajo y abren ellas los juegos en el motor de Rust. */
+const IN_NODE = ['duo-battle/cli.ts', 'duo-battle/xy.ts', 'names/cli.ts', 'sound/cli.ts', 'wild/cli.ts'];
 
 /** Las herramientas que valen tal cual para probar un cambio: acaban solas y dicen si algo ha ido mal. */
 const TOOLS: Record<string, (rom: string, sav: string, out: string) => [cli: string, ...args: string[]]> = {
@@ -72,5 +76,6 @@ export const exists = (id: string): boolean => Object.hasOwn(TOOLS, nameOf(id)) 
 export function launch(id: string, rom: string, sav: string, out: string): Launch {
   const name = nameOf(id);
   const [cli, ...args] = Object.hasOwn(TOOLS, name) ? TOOLS[name](rom, sav, out) : ['duo-battle/cli.ts', rom, sav, '--casos', name];
-  return { cli: join(__dirname, '..', cli), args };
+  const tool = join(__dirname, '..', cli);
+  return IN_NODE.includes(cli) ? { cli: tool, args } : { cli: LAUNCHER, args: [tool, ...args] };
 }
