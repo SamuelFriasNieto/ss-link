@@ -42,6 +42,10 @@ const TOOLS: Record<string, (rom: string, sav: string, out: string) => [cli: str
   'dificultad-xy': (rom, sav, out) => ['duo-battle/xy.ts', rom, sav, out, '--casos=jefe-hard,lider-harder,niveles,solo-hard,solo-niveles'],
   'liga-xy': (rom, sav, out) => ['duo-battle/xy.ts', rom, sav, out, '--casos=liga,liga-veterano,liga-corte'],
   'sala-liga-xy': (rom, sav, out) => ['duo-battle/xy.ts', rom, sav, out, '--casos=sala-liga,sala-liga-desde-aqui'],
+  // Un jugador contra otro (ADR 0058).
+  'reto-xy': (rom, sav, out) => ['duo-battle/xy.ts', rom, sav, out, '--casos=individual,doble-exp,corte1-exp'],
+  'reto-mas-xy': (rom, sav, out) => ['duo-battle/xy.ts', rom, sav, out, '--casos=individual-exp,doble,corte1,huir'],
+  'sala-reto-xy': (rom, sav, out) => ['duo-battle/xy.ts', rom, sav, out, '--casos=sala-reto-exp,sala-reto-hablando'],
   names: (rom) => ['names/cli.ts', rom],
   overworld: (rom, sav) => ['overworld/cli.ts', rom, sav, '--dialogo', '--interaccion'],
   'overworld-xy': (rom, sav, out) => ['overworld/cli.ts', rom, sav, out],

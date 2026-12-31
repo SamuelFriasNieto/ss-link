@@ -79,7 +79,7 @@ Debajo está el chat. Funciona juegue cada uno a lo que juegue.
 | Platino | Platino, Diamante o Perla | Platino |
 | Diamante o Perla | Diamante, Perla o Platino | Diamante o Perla |
 | Negro o Blanco | Negro o Blanco | Negro o Blanco |
-| X o Y | X o Y | X o Y (aún no podéis combatir uno contra otro) |
+| X o Y | X o Y | X o Y |
 | Esmeralda | Esmeralda | Nadie todavía |
 
 Vuestros juegos pueden estar en idiomas distintos. Quienes juegan a HeartGold, SoulSilver, Platino, Diamante y Perla ven también el equipo de los demás y dónde están, aunque no puedan encontrarse en el mapa. Con cualquier otra mezcla compartís la sala y el chat.
@@ -147,7 +147,7 @@ Cada uno gana su propia Liga, pero podéis hacerla codo con codo. Si los dos hab
 
 Pulsa a un amigo en la sala y luego **Retar**, o háblale en el mapa con la A. Eliges si es individual o doble, si da experiencia y si apostáis dinero.
 
-En X, Y y Esmeralda todavía no se puede, y tampoco en el Subsuelo de Diamante, Perla y Platino.
+En Esmeralda todavía no se puede, y tampoco en el Subsuelo de Diamante, Perla y Platino.
 
 ## Lo que te cuenta la app mientras juegas
 
@@ -275,7 +275,6 @@ Windows esconde el final de los nombres. Para verlo, activa **Ver → Mostrar �
 
 Son los primeros juegos de 3DS y los más nuevos en ss-link. Lo que aún falta:
 
-- Combatir uno contra otro.
 - La música a su velocidad normal cuando aceleras el juego.
 
 Lo que cambia:
@@ -285,6 +284,7 @@ Lo que cambia:
 - Tus amigos van siempre a pie, aunque vayan en bici, en patines o montados en un Pokémon.
 - En los combates en pareja cada uno lleva su equipo entero y puede megaevolucionar a un Pokémon. Si uno se va a la mitad, los dos volvéis a justo antes del combate.
 - Cuando un personaje lucharía a tu lado, tu pareja ocupa su sitio. Los combates triples, rotatorios y aéreos son los de siempre.
+- Cuando combatís uno contra otro con experiencia, cada uno se queda la que ha ganado, aunque pierda o alguien se vaya a la mitad.
 - Corelia no ofrece la revancha: cuando la vences, se va de su gimnasio y no vuelve.
 - No se comparten Corelia en lo alto de la Torre Maestra, el último combate con Lysson ni nada desde la Liga.
 - Tras Lem hay que entrar en la Torre Prisma y volver a salir, y tras los gimnasios de Ciudad Romantis, Ciudad Fluxus y Ciudad Fractal, en el gimnasio.

@@ -12,11 +12,13 @@ export const ptBR: Texts = {
   readingWild: 'Lendo os Pokémon selvagens do mapa',
   noItems: 'Não é possível ler os itens deste mapa',
   readingItems: 'Lendo os itens do mapa',
-  notYet: 'Isso ainda não é possível em Pokémon X e Y',
   noInstantText: 'Esta versão do jogo não permite o texto instantâneo',
   noExp: 'Esta versão do jogo não permite alterar a experiência',
   noExpRoom: 'Não há espaço na memória do jogo para alterar a experiência',
   noDuo: 'Esta versão do jogo não permite batalhas em dupla',
+  noVersus: 'Esta versão do jogo não permite batalhas entre jogadores',
+  battleBusy: 'Não é possível batalhar agora',
+  unknownBattle: 'Ainda não é possível ler este tipo de batalha',
   noneAble: 'Você não tem mais nenhum Pokémon que possa batalhar',
   // Estos juegos no salieron en portugués: los nombres propios van en inglés, como en la ROM.
   leaders: {

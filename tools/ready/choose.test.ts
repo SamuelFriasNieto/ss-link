@@ -87,15 +87,27 @@ describe('las pruebas que tocan', () => {
 
   test('los combates en pareja de Kalos se comprueban en X y en Y, en partes que corren a la vez', () => {
     const both = ['EK2A', 'EKJA'].flatMap((code) =>
-      ['pareja-xy', 'pareja-mas-xy', 'pareja-historia-xy', 'salvaje-xy', 'salvaje-mas-xy', 'sala-salvaje-xy', 'dificultad-xy', 'liga-xy', 'sala-liga-xy'].map(
-        (name) => `${code}:${name}`,
-      ),
+      [
+        'pareja-xy',
+        'pareja-mas-xy',
+        'pareja-historia-xy',
+        'salvaje-xy',
+        'salvaje-mas-xy',
+        'sala-salvaje-xy',
+        'dificultad-xy',
+        'liga-xy',
+        'sala-liga-xy',
+        'reto-xy',
+        'reto-mas-xy',
+        'sala-reto-xy',
+      ].map((name) => `${code}:${name}`),
     );
     for (const file of [
       'packages/engines/pokemon-gen6/src/duo-battle/duel.ts',
       'tools/duo-battle/xy.ts',
       'tools/duo-battle/xy-game.ts',
       'tools/duo-battle/xy-room.ts',
+      'tools/duo-battle/xy-versus.ts',
     ])
       expect(tests(file), file).toEqual(both);
     expect(tests('packages/systems/3ds/src/own-memory.ts')).toEqual(expect.arrayContaining(['EK2A:pareja-xy', 'EKJA:pareja-xy']));

@@ -67,6 +67,10 @@ Motor Pokémon (6.ª generación): X e Y (capa `engine`: depende de `core`, `fam
   - Con quién se habla lo dice el guion en marcha (`program.scripts`): 3000 más el número del entrenador, o 5000 si es el segundo de una pareja, los dos en el archivo común 55. Los líderes, en `leaders.ts`, por su guion y su medalla: su marca no la pone el juego. Corelia no está: no vuelve a su gimnasio.
   - No hay guion que siga, así que `goesHome` lleva al mapa o al Centro Pokémon. Lo que el guion hace al vencer no se pasa: ni medalla, ni MT, ni marca.
   - Si el combate es doble lo dice el byte 2 de la ficha del entrenador (`battleRule`). El guion mira si llevas dos que puedan luchar; aquí se mira antes de preguntar.
+- `PLAYER_BATTLE` (`player` en `duo-battle/duel.ts`, ADR 0058): los retos entre jugadores, con lo de los combates en pareja. Los prepara `fillVersus`, que deja en 3 la clase del rival.
+  - Con esa clase, `EventBattleReturn` no copia el equipo, no da dinero ni mira quién evoluciona. Con experiencia se le pone la de entrenador antes de soltarlo, sin premio y con el resultado de huir, que el guion no toma por una derrota.
+  - `DllBattle` tampoco calcula la experiencia. `versusExpPieces` se la hace calcular y, en el puesto 1, le hace repartir por los que caen del primer bando: el juego cuenta los suyos del 0 al 11 y los de enfrente desde el 12, y en ese puesto están al revés.
+  - `BATTLE` no lo lee: enseñaría el equipo del otro jugador.
 - `INSTANT_TEXT` (`instant-text.ts`, ADR 0068): dos órdenes del programa, buscadas en la memoria la primera vez (son cuatro megas). Vale para los bocadillos, los menús y los combates; los carteles ya salían de golpe.
 - `WIDE_VIEW` no se da: la pantalla ya es ancha (ADR 0064).
 - `script.ts`: abre los guiones, que son programas de Pawn (AMX) con las celdas comprimidas: funciones, llamadas con sus datos y qué funciones corre cada número de guion. No los ejecuta. Lo que un guion pide al juego va por un número (`NATIVE`) sin nombre en la ROM. Lo que es solo de X o de Y va detrás de preguntar por el juego: `GameVersion.number`.
@@ -77,6 +81,6 @@ Motor Pokémon (6.ª generación): X e Y (capa `engine`: depende de `core`, `fam
   - De qué juego es lo dice la ROM, no la partida: el byte `0x14004` del archivo es el juego en que se empezó.
   - El archivo no lleva copia de respaldo (`save-file.ts`): si no cuadra la suma de un bloque que se lee, no hay nada guardado.
   - `story/save-diff.ts` lleva los sitios escritos aparte a propósito, para no repetir los errores del motor. En `ALWAYS`, lo que cambia en cada guardado sin dar nada.
-- Con el juego real, `pnpm --filter @ss-link/tools n3ds` comprueba todo esto menos el mapa, que es de `tools overworld`, la historia, de `tools story` y `story-scenes`, y la cura, el repelente y el texto, que son de `tools aids-xy`, la experiencia, de `tools exp-xy`, los combates en pareja, de `tools duo-xy`, y la revancha, de `tools rematch`; y `pnpm ready` lo pasa solo.
+- Con el juego real, `pnpm --filter @ss-link/tools n3ds` comprueba todo esto menos el mapa, que es de `tools overworld`, la historia, de `tools story` y `story-scenes`, y la cura, el repelente y el texto, que son de `tools aids-xy`, la experiencia, de `tools exp-xy`, los combates en pareja y entre jugadores, de `tools duo-xy`, y la revancha, de `tools rematch`; y `pnpm ready` lo pasa solo.
 - Lo demás está declarado como ausente (`NOT_YET`, en `index.ts`). Al hacer una capacidad, sácala de ahí.
 - Fuentes: [RE-DEX](https://github.com/Recoi1/RE-DEX) (MIT), `docs/re/x-field-move-models.md`, para el jugador. El equipo en vivo y las rutas desde direcciones fijas se encontraron con el juego (#412): andando, cruzando puertas, con combates, una captura y un reinicio en Y, y casi todo repetido en X.

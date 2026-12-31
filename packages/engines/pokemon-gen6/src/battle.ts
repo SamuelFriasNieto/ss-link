@@ -82,7 +82,8 @@ export function battleReader(game: Game): BattleReader {
       if (!context || follow(game, context + layout.owner) !== context - layout.header) return invalid;
       const setup = follow(game, context - layout.setup);
       const header = setup && bytes(game, setup, SETUP.seat + 1);
-      if (!setup || !header || header[0] > 1) return invalid;
+      if (!setup || !header) return invalid;
+      if (header[0] > 1) return unavailable(game.texts.unknownBattle); // contra otro jugador, enseñaría su equipo
       const trainer = header[0] === 1;
       const format = header[1];
       const width = layout.active[format];

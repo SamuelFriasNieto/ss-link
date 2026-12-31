@@ -79,7 +79,7 @@ The chat is below. It works whatever game each of you is playing.
 | Platinum | Platinum, Diamond or Pearl | Platinum |
 | Diamond or Pearl | Diamond, Pearl or Platinum | Diamond or Pearl |
 | Black or White | Black or White | Black or White |
-| X or Y | X or Y | X or Y (you can't battle against each other yet) |
+| X or Y | X or Y | X or Y |
 | Emerald | Emerald | Nobody yet |
 
 Your games can be in different languages. HeartGold, SoulSilver, Platinum, Diamond and Pearl players also see each other's team and location, even if they can't meet on the map. With any other mix, you share the room and the chat.
@@ -147,7 +147,7 @@ Each of you wins your own League, but you can fight it side by side. If you both
 
 Click a friend in the room and then **Challenge**, or talk to them on the map with A. You choose a single or a double battle, whether it gives Exp. Points, and whether you bet money.
 
-It isn't available in X, Y and Emerald yet, and you can't battle in the Underground of Diamond, Pearl and Platinum.
+It isn't available in Emerald yet, and you can't battle in the Underground of Diamond, Pearl and Platinum.
 
 ## What the app tells you while you play
 
@@ -275,7 +275,6 @@ Windows hides the ends of file names. To see them, turn on **View → Show → F
 
 They are the first 3DS games, and the newest in ss-link. What's still missing:
 
-- Battling against each other.
 - Music at its normal speed when you speed up the game.
 
 What's different:
@@ -285,6 +284,7 @@ What's different:
 - Your friends are always on foot, even when they ride a bike, skates or a Pokémon.
 - In battles with your partner, you each bring your whole team, and you can each Mega Evolve one Pokémon. If one of you leaves halfway, you both go back to just before the battle.
 - When a character would fight at your side, your partner takes their place. Triple, rotation and Sky Battles are the game's usual ones.
+- When you battle against each other with Exp. Points, both of you keep what you earned, even if you lose or someone leaves halfway.
 - Korrina doesn't offer a rematch: once you beat her, she leaves her Gym for good.
 - Not shared: Korrina at the top of the Tower of Mastery, the last battle with Lysandre, or anything from the League onwards.
 - After Clemont you have to go into Prism Tower and come back out, and after the Gyms in Laverre, Anistar and Snowbelle City, into the Gym.

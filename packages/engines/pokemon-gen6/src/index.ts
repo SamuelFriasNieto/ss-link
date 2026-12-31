@@ -51,9 +51,6 @@ export { type GameVersion, loadVersions } from './versions';
 
 const versions = loadVersions();
 
-/** Lo que aún no hace este motor. */
-const NOT_YET = [PLAYER_BATTLE];
-
 /** Motor Pokémon (6.ª generación): X e Y. Cambian el juego los amigos en el mapa y, si se piden, los combates y la historia en pareja, la cura, el repelente, el texto instantáneo, la revancha, el reparto de la experiencia y el tope de nivel. */
 export const gen6Engine: EnginePlugin = {
   kind: 'engine',
@@ -99,6 +96,7 @@ export const gen6Engine: EnginePlugin = {
     const rematch = 'unavailable' in rom ? rom : 'version' in game ? new GameRematch(game, { end, field, rule: battleRule(rom) }) : game;
     const provided = [
       ctx.capabilities.provide(DUO_BATTLE, duel, 'engine'),
+      ctx.capabilities.provide(PLAYER_BATTLE, 'player' in duel ? duel.player : duel, 'engine'),
       ctx.capabilities.provide(EXP_SHARE, exp, 'engine'),
       ctx.capabilities.provide(LEVEL_CAP, exp, 'engine'),
       ctx.capabilities.provide(BATTLE, battle, 'engine'),
@@ -123,7 +121,6 @@ export const gen6Engine: EnginePlugin = {
       ctx.capabilities.provide(WIDE_VIEW, unavailable(t.alreadyWide), 'engine'),
       ctx.events.on('frame', watch.look),
       language,
-      ...NOT_YET.map((key) => ctx.capabilities.provide<unknown>(key, unavailable(t.notYet), 'engine')),
     ];
     return {
       dispose: () => {

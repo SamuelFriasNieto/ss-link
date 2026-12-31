@@ -5,13 +5,16 @@ import {
   caughtPacket,
   endPacket,
   fillIn,
+  fitsVersus,
   HEADER,
   helloPacket,
   isSafe,
   readOut,
+  readScore,
   readSync,
   readWild,
   SCENE_SIZE,
+  scorePacket,
   SITUATION_SIZE,
   syncPacket,
   targetOf,
@@ -75,6 +78,28 @@ describe('lo que llega del otro', () => {
     expect([1, 148, 0, 1025].map((size) => isSafe(packet(0x18, new Uint8Array(size), 1)))).toEqual([true, true, false, false]);
     expect(isSafe(packet(0x11, new Uint8Array(4)))).toBe(false);
     expect([0x07, 0x17, 0x27].map(targetOf)).toEqual([null, 0, 1]);
+  });
+
+  test('en un reto entre jugadores, lo mismo sin rivales ni salvajes, y cómo ha quedado el lado 1', () => {
+    const scores = (['won', 'lost', 'draw'] as const).map(scorePacket);
+    expect(scores.map((p) => [fitsVersus(p), isSafe(p), readScore(p.data)])).toEqual([
+      [true, false, 'won'],
+      [true, false, 'lost'],
+      [true, false, 'draw'],
+    ]);
+    expect([{ ...scores[0], from: 1 }, packet(0xf4, Uint8Array.of(3)), packet(0xf4, new Uint8Array(2))].map(fitsVersus)).toEqual([false, false, false]);
+    expect([endPacket(true), packet(4, party(1, 4)), packet(6, new Uint8Array(192)), caughtPacket(rawPk6())].map(fitsVersus)).toEqual([
+      false,
+      false,
+      false,
+      false,
+    ]);
+    expect([syncPacket(1, 3), helloPacket(1, new Uint8Array(SCENE_SIZE)), packet(3, party(2), 1), packet(0x18, new Uint8Array(4), 1)].map(fitsVersus)).toEqual([
+      true,
+      true,
+      true,
+      true,
+    ]);
   });
 
   test('lo de ss-link', () => {

@@ -160,12 +160,14 @@ export function expShareItemXY(memory: Memory, on: boolean): boolean {
   return !!config && memory.write(game.region, config + 0x8c, Uint8Array.of(Number(on)));
 }
 
-/** El dinero de la partida en marcha. */
-export function moneyXY(memory: Memory): number {
+/** El dinero de la partida en marcha. Con `value`, pasa a ser ese. */
+export function moneyXY(memory: Memory, value?: number): number {
   const game = gameOf(memory);
   const at = started(game);
   const data = typeof at === 'number' && follow(game, at + program.gameData);
-  const raw = data && bytes(game, data + program.story.blocks.misc.memory + 8, 4);
+  const where = data && data + program.story.blocks.misc.memory + program.story.money;
+  if (where && value !== undefined) memory.write(game.region, where, new Uint8Array(Uint32Array.of(value).buffer));
+  const raw = where && bytes(game, where, 4);
   return raw ? new DataView(raw.slice().buffer).getUint32(0, true) : 0;
 }
 
