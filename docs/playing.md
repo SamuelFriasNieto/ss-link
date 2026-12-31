@@ -137,11 +137,11 @@ If the connection drops, wait: you have 20 seconds to come back. If the one who 
 
 If your partner is within 8 tiles of you when a wild Pokémon appears, they join automatically and you fight two. You can catch them. Turn it off with **Join my partner's wild battles**, in the room.
 
-You fight alone if you have a Repel on, and with special Pokémon, such as roaming ones. It isn't available in X and Y yet.
+You fight alone if you have a Repel on, and with special Pokémon, such as roaming ones.
 
 ### The Pokémon League together
 
-Each of you wins your own League, but you can fight it side by side. If you both talk to the same member of the Elite Four, you battle together and it counts in both saves. The app tells you when your partner is waiting for you. It isn't available in X and Y yet.
+Each of you wins your own League, but you can fight it side by side. If you both talk to the same member of the Elite Four, you battle together and it counts in both saves. The app tells you when your partner is waiting for you.
 
 ## Battle against a friend
 
@@ -275,9 +275,7 @@ Windows hides the ends of file names. To see them, turn on **View → Show → F
 
 ### Pokémon X and Y
 
-They are the first 3DS games, and the newest in ss-link. What's still missing:
-
-- Music at its normal speed when you speed up the game.
+They are the first 3DS games. Everything in this guide works in them except **Music and effects at 1×**: when you speed up the game, the sound speeds up too.
 
 What's different:
 

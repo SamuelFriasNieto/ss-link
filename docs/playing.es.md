@@ -137,11 +137,11 @@ Si se corta la conexión, espera: tenéis 20 segundos para volver. Si se va quie
 
 Si tu pareja está a 8 casillas o menos cuando aparece un Pokémon salvaje, se une sola y lucháis contra dos. Los podéis capturar. Se quita con **Unirme a los salvajes de mi pareja**, en la sala.
 
-Luchas a solas si llevas un repelente puesto y con los Pokémon especiales, como los errantes. En X e Y todavía no se puede.
+Luchas a solas si llevas un repelente puesto y con los Pokémon especiales, como los errantes.
 
 ### La Liga Pokémon en pareja
 
-Cada uno gana su propia Liga, pero podéis hacerla codo con codo. Si los dos habláis con el mismo miembro del Alto Mando, combatís juntos y cuenta en las dos partidas. La app te avisa cuando tu pareja te está esperando. En X e Y todavía no se puede.
+Cada uno gana su propia Liga, pero podéis hacerla codo con codo. Si los dos habláis con el mismo miembro del Alto Mando, combatís juntos y cuenta en las dos partidas. La app te avisa cuando tu pareja te está esperando.
 
 ## Combate contra un amigo
 
@@ -273,9 +273,7 @@ Windows esconde el final de los nombres. Para verlo, activa **Ver → Mostrar �
 
 ### Pokémon X e Y
 
-Son los primeros juegos de 3DS y los más nuevos en ss-link. Lo que aún falta:
-
-- La música a su velocidad normal cuando aceleras el juego.
+Son los primeros juegos de 3DS. Tienen todo lo de esta guía menos **Música y efectos a 1×**: cuando aceleras el juego, el sonido también se acelera.
 
 Lo que cambia:
 
