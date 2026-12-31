@@ -1,7 +1,24 @@
 import { type DuoPacket, emptyPk6, PK6_PARTY_SIZE } from '@ss-link/family-pokemon';
 import { rawPk6 } from '@ss-link/family-pokemon/testing';
 import { describe, expect, test } from 'vitest';
-import { endPacket, fillIn, HEADER, helloPacket, isSafe, readOut, readSync, SCENE_SIZE, syncPacket, targetOf, TO_ALL } from './wire';
+import {
+  caughtPacket,
+  endPacket,
+  fillIn,
+  HEADER,
+  helloPacket,
+  isSafe,
+  readOut,
+  readSync,
+  readWild,
+  SCENE_SIZE,
+  SITUATION_SIZE,
+  syncPacket,
+  targetOf,
+  throwerIn,
+  TO_ALL,
+  wildPacket,
+} from './wire';
 
 const packet = (type: number, data: Uint8Array, from = 0): DuoPacket => ({ from, type, data });
 /** Un equipo con ese número de Pokémon, detrás de `before` bytes. */
@@ -65,6 +82,63 @@ describe('lo que llega del otro', () => {
       [syncPacket(1, 3), helloPacket(1, new Uint8Array(SCENE_SIZE)), helloPacket(0, new Uint8Array(3)), packet(0x40, new Uint8Array(3))].map(isSafe),
     ).toEqual([true, true, false, false]);
     expect(readSync(syncPacket(1, 70_000).data)).toBe(70_000);
+  });
+});
+
+describe('los salvajes (ADR 0050)', () => {
+  const met = {
+    situation: Uint8Array.from({ length: SITUATION_SIZE }, (_, i) => i),
+    marks: 0x8000_0020,
+    sure: true,
+    power: 5,
+    hour: 3,
+    caught: 612,
+    had: [false, true] as [boolean, boolean],
+  };
+
+  test('lo que decide una captura en el juego del retado va y vuelve entero', () => {
+    const packet = wildPacket(met);
+    expect([isSafe(packet), readWild(packet.data)]).toEqual([true, met]);
+  });
+
+  test('solo lo manda el retado, y con números que el juego admite', () => {
+    const odds = (change: Partial<typeof met>) => isSafe(wildPacket({ ...met, ...change }));
+    expect([odds({ power: 0x40 }), odds({ power: 0x41 }), odds({ hour: 5 }), odds({ caught: 721 }), odds({ caught: 722 })]).toEqual([
+      true,
+      false,
+      false,
+      true,
+      false,
+    ]);
+    const { data } = wildPacket(met);
+    expect([packet(0xf2, data, 1), packet(0xf2, data.slice(1)), packet(0xf2, data.with(44, 2)), packet(0xf2, data.with(47, 4))].map(isSafe)).toEqual([
+      false,
+      false,
+      false,
+      false,
+    ]);
+  });
+
+  test('lo capturado, entero y del retado', () => {
+    expect([caughtPacket(rawPk6()), { ...caughtPacket(rawPk6()), from: 1 }, caughtPacket(emptyPk6()), packet(0xf3, rawPk6().slice(1))].map(isSafe)).toEqual([
+      true,
+      false,
+      false,
+      false,
+    ]);
+  });
+
+  test('quién ha lanzado la última Ball, en lo que el juego manda ver', () => {
+    const bytes = (hex: string) => Uint8Array.from(hex.match(/../g)!, (b) => parseInt(b, 16));
+    // Los dos, de un combate de verdad.
+    const [mine, theirs] = [0, 2].map((seat) => `6900220000000${seat}00000004ffff0000004f008c2100000004005009001b0600`);
+    expect([`08002000${mine}`, `08002000${theirs}`, `08004000${mine}${theirs}`].map((turn) => throwerIn(bytes(turn)))).toEqual([0, 2, 2]);
+    expect(['03002000', `03002000${mine}`, `08002000${mine.replace('4f008c', '4f008d')}`, '08'].map((turn) => throwerIn(bytes(turn)))).toEqual([
+      null,
+      null,
+      null,
+      null,
+    ]);
   });
 });
 

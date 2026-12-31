@@ -1,4 +1,3 @@
-import type { Repel } from '@ss-link/family-pokemon';
 import { lz11 } from '@ss-link/system-3ds';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { gameRepel } from './repel';
@@ -29,7 +28,7 @@ const RATES = [1, 2, 0, 0, 4, 1, 1, 1, 0, 0, 5];
 
 let game: FakeMap;
 let rom: ReturnType<typeof fakeRom>;
-let repel: Repel;
+let repel: ReturnType<typeof gameRepel>;
 const start = () => (repel = gameRepel({ memory: game.memory, region: 'main', version: loadVersions()[0], texts: texts.es }, 'es', rom.reader));
 const rates = () => [...game.bytes(game.wildTable, 11)];
 const steps = () => game.bytes(STEPS, 1)[0];
@@ -47,8 +46,10 @@ describe('todos', () => {
     expect(repel.apply('all')).toBe(true);
     expect(rates()).toEqual([0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 5]);
     expect(steps()).toBe(0);
+    expect(repel.blocksAll()).toBe(true);
     repel.apply('off');
     expect(rates()).toEqual(RATES);
+    expect(repel.blocksAll()).toBe(false);
   });
 
   test('los de un estado guardado con él puesto salen de la ROM', async () => {
