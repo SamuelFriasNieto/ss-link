@@ -82,5 +82,4 @@ Motor Pokémon (6.ª generación): X e Y (capa `engine`: depende de `core`, `fam
   - El archivo no lleva copia de respaldo (`save-file.ts`): si no cuadra la suma de un bloque que se lee, no hay nada guardado.
   - `story/save-diff.ts` lleva los sitios escritos aparte a propósito, para no repetir los errores del motor. En `ALWAYS`, lo que cambia en cada guardado sin dar nada.
 - Con el juego real, `pnpm --filter @ss-link/tools n3ds` comprueba todo esto menos el mapa, que es de `tools overworld`, la historia, de `tools story` y `story-scenes`, y la cura, el repelente y el texto, que son de `tools aids-xy`, la experiencia, de `tools exp-xy`, los combates en pareja y entre jugadores, de `tools duo-xy`, y la revancha, de `tools rematch`; y `pnpm ready` lo pasa solo.
-- Lo demás está declarado como ausente (`NOT_YET`, en `index.ts`). Al hacer una capacidad, sácala de ahí.
 - Fuentes: [RE-DEX](https://github.com/Recoi1/RE-DEX) (MIT), `docs/re/x-field-move-models.md`, para el jugador. El equipo en vivo y las rutas desde direcciones fijas se encontraron con el juego (#412): andando, cruzando puertas, con combates, una captura y un reinicio en Y, y casi todo repetido en X.

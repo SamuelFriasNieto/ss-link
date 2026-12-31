@@ -137,6 +137,14 @@ describe('antes de empezar', () => {
     run(3);
     expect([a.duel.phase(), player(a).outcome(), a.money()]).toEqual(['idle', null, 1000]);
   });
+
+  test('si se suelta ya preparada, el reto acaba en empate: la sala ya cuenta con él', () => {
+    prepare({ wager: 300 });
+    a.setBox('phase', PHASE.idle);
+    run(3);
+    player(a).start();
+    expect([a.duel.phase(), player(a).outcome(), a.money()]).toEqual(['idle', 'draw', 1000]);
+  });
 });
 
 describe('el combate', () => {

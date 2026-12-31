@@ -1,10 +1,12 @@
-// Los combates entre jugadores (ADR 0058) usan lo mismo: `player`. Un combate en pareja en X e Y, contra entrenadores (ADR 0038) o contra dos salvajes (ADR 0050): pone el código en el juego, retiene el combate, lo convierte en uno de
-// dos consolas contra dos rivales y, al acabar, deja que cada juego cierre el suyo. Los pasos van en guiones (generadores) que avanzan
+// Un combate en pareja en X e Y, contra entrenadores (ADR 0038) o contra dos salvajes (ADR 0050): pone el código en el juego, retiene
+// el combate, lo convierte en uno de // dos consolas contra dos rivales y, al acabar, deja que cada juego cierre el suyo. Los pasos van en guiones (generadores) que avanzan
 // un poco en cada fotograma: cada llamada a una función del juego tarda al menos uno en volver.
 //
 // Los dos juegos hacen la cuenta entera del combate, y tienen que hacer la misma: la experiencia se apunta en vez de darla (`gains`),
 // y cada juego la reparte a los suyos al acabar (`pay`), con su reparto y su tope (`exp/`). El premio lo lleva el propio juego. Lo que
 // no sabe el del compañero es que han perdido, ni qué ha capturado: se le dice.
+//
+// Los combates entre jugadores (ADR 0058, `player`) usan el mismo mapa retenido y la misma conexión.
 import { type MemoryPiece, type MemoryView, type Unavailable, unavailable } from '@ss-link/core';
 import {
   type BattleResult,
@@ -299,7 +301,10 @@ export class Duel implements DuoBattle {
     reserve: () => {
       if (this.player.status().busy !== null) return null;
       const before = this.team()!;
-      const team = this.slots(this.liveParty()!).map((slot) => toWire(pokemon(this.game, slot)!, 'pk6'));
+      const team = this.slots(this.liveParty()!).flatMap((slot) => {
+        const raw = pokemon(this.game, slot);
+        return raw ? [toWire(raw, 'pk6')] : [];
+      });
       if (team.length !== before.length || !team.every((mon) => parseWirePokemon(mon))) return null;
       this.versusResult = null;
       this.contest = {
@@ -816,7 +821,7 @@ export class Duel implements DuoBattle {
    * se había llegado a ese momento, no hay nada que deshacer.
    */
   private giveUp(): void {
-    if (this.contest) return this.rollback(this.contest.result ?? (this.contest.started ? 'draw' : null));
+    if (this.contest) return this.rollback(this.contest.result ?? (this.contest.prepared ? 'draw' : null));
     if (this.wayBack && !this.wayBack.back()) {
       this.lost = true; // se vuelve a probar en el siguiente fotograma
       return;
