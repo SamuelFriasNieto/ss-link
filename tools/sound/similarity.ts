@@ -50,19 +50,23 @@ function notes(mono: Float64Array, rate: number): Float64Array[] {
   return rows;
 }
 
-/** De 0 (nada que ver) a 1 (iguales): el mejor parecido de los primeros 10 s de `sample` con cualquier tramo de `reference`. */
+/**
+ * De 0 (nada que ver) a 1 (iguales): el mejor parecido de los últimos 10 s de `sample` con cualquier tramo de `reference`.
+ * Los últimos, para que valga aunque `sample` empiece antes: lo que sobra al principio puede no estar en `reference`.
+ */
 export function similarity(reference: Float64Array, sample: Float64Array, rate: number): number {
   const ref = notes(reference, rate);
-  const got = notes(sample, rate);
-  const length = Math.min(got.length, Math.floor((10 * rate) / HOP), ref.length);
+  const all = notes(sample, rate);
+  const length = Math.min(all.length, Math.floor((10 * rate) / HOP), ref.length);
+  const got = all.slice(all.length - length);
   const flat = (rows: Float64Array[]) => {
-    const all = new Float64Array(rows.length * BANDS);
-    rows.forEach((row, i) => all.set(row, i * BANDS));
-    return all;
+    const joined = new Float64Array(rows.length * BANDS);
+    rows.forEach((row, i) => joined.set(row, i * BANDS));
+    return joined;
   };
-  const [a, b] = [flat(ref), flat(got.slice(0, length))];
+  const [a, b] = [flat(ref), flat(got)];
   const energy = (row: Float64Array) => row.reduce((sum, v) => sum + v * v, 0);
-  const own = got.slice(0, length).reduce((sum, row) => sum + energy(row), 0);
+  const own = got.reduce((sum, row) => sum + energy(row), 0);
   /** La energía de los tramos de `reference`, que va corriendo: sale lo de una punta y entra lo de la otra. */
   let window = ref.slice(0, length).reduce((sum, row) => sum + energy(row), 0);
   let best = 0;

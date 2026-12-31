@@ -14,6 +14,12 @@ test('una melodía se parece a sí misma, aunque la otra grabación empiece ante
   expect(similarity(reference, tune(SONG, 0.25), RATE)).toBeGreaterThan(0.95);
 });
 
+// Una consola no tarda siempre lo mismo en arrancar: la 3DS baila hasta un segundo.
+test('también si es la referencia la que empieza un poco después', () => {
+  const song = Array.from({ length: 80 }, (_, i) => SONG[(i * 7 + (i >> 4)) % SONG.length] + (i >> 4) * 13);
+  expect(similarity(tune(song.slice(8), 0.25), tune(song.slice(0, 60), 0.25), RATE)).toBeGreaterThan(0.95);
+});
+
 test('se parece bastante menos a la misma más rápida, o más aguda', () => {
   const reference = tune([...SONG, ...SONG], 0.25);
   expect(similarity(reference, tune([...SONG, ...SONG, ...SONG], 0.1), RATE)).toBeLessThan(0.75);
