@@ -38,6 +38,7 @@ export {
   onlyHordesXY,
   progressXY,
   rematchXY,
+  repelStepsXY,
   savedOnStreet,
   type SaveChange,
   scenesXY,

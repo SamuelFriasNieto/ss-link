@@ -86,7 +86,9 @@ describe('las pruebas que tocan', () => {
 
   test('los combates en pareja de Kalos se comprueban en X y en Y, en partes que corren a la vez', () => {
     const both = ['EK2A', 'EKJA'].flatMap((code) =>
-      ['pareja-xy', 'pareja-mas-xy', 'pareja-historia-xy', 'dificultad-xy', 'liga-xy', 'sala-liga-xy'].map((name) => `${code}:${name}`),
+      ['pareja-xy', 'pareja-mas-xy', 'pareja-historia-xy', 'salvaje-xy', 'salvaje-mas-xy', 'sala-salvaje-xy', 'dificultad-xy', 'liga-xy', 'sala-liga-xy'].map(
+        (name) => `${code}:${name}`,
+      ),
     );
     for (const file of [
       'packages/engines/pokemon-gen6/src/duo-battle/duel.ts',

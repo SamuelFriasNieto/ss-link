@@ -93,8 +93,30 @@ const RULES: Rule[] = [
   {
     files: /^(tools\/duo-battle\/xy|packages\/engines\/pokemon-gen6\/src\/duo-battle\/)/,
     tests: [
-      ...on(Y, 'pareja-xy', 'pareja-mas-xy', 'pareja-historia-xy', 'dificultad-xy', 'liga-xy', 'sala-liga-xy'),
-      ...on(X, 'pareja-xy', 'pareja-mas-xy', 'pareja-historia-xy', 'dificultad-xy', 'liga-xy', 'sala-liga-xy'),
+      ...on(
+        Y,
+        'pareja-xy',
+        'pareja-mas-xy',
+        'pareja-historia-xy',
+        'salvaje-xy',
+        'salvaje-mas-xy',
+        'sala-salvaje-xy',
+        'dificultad-xy',
+        'liga-xy',
+        'sala-liga-xy',
+      ),
+      ...on(
+        X,
+        'pareja-xy',
+        'pareja-mas-xy',
+        'pareja-historia-xy',
+        'salvaje-xy',
+        'salvaje-mas-xy',
+        'sala-salvaje-xy',
+        'dificultad-xy',
+        'liga-xy',
+        'sala-liga-xy',
+      ),
     ],
   },
 
