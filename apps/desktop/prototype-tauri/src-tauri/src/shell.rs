@@ -3,7 +3,7 @@
 use crate::engine::{engine_script, launch, Engine, Inbox, Start};
 use serde_json::{json, Value};
 use std::collections::HashMap;
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, Lines, Write};
 use std::net::{TcpListener, TcpStream};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicUsize, Ordering::SeqCst};
@@ -99,6 +99,17 @@ fn inside(id: u64, me: &Inbox, orders: Receiver<String>) -> i32 {
     0
 }
 
+/// Lo primero que dice un motor: la clave, que si no es la suya no es él, y su puerto. Para eso tiene `limit`; después puede callar.
+fn meet(socket: TcpStream, key: &str, limit: Duration) -> std::io::Result<Option<(String, Lines<BufReader<TcpStream>>)>> {
+    socket.set_read_timeout(Some(limit))?;
+    let mut reader = BufReader::new(socket);
+    let (mut said, mut hello) = (String::new(), String::new());
+    if reader.read_line(&mut said).is_err() || said.trim_end() != key { return Ok(None) }
+    if reader.read_line(&mut hello)? == 0 { return Err(std::io::Error::other("no ha dicho su puerto")) }
+    reader.get_ref().set_read_timeout(None)?; // en el mismo del que se lee: en Windows, quitarlo en una copia no lo quita aquí
+    Ok(Some((hello.trim_end().into(), reader.lines())))
+}
+
 fn apart(id: u64, me: &Inbox, orders: Receiver<String>) -> std::io::Result<i32> {
     let door = TcpListener::bind("127.0.0.1:0")?;
     let mut key = [0u8; 16];
@@ -110,14 +121,12 @@ fn apart(id: u64, me: &Inbox, orders: Receiver<String>) -> std::io::Result<i32> 
     let mut child = command.arg("--engine").env(PARENT, format!("{}:{key}", door.local_addr()?.port())).stdin(Stdio::null()).stdout(Stdio::null()).spawn()?;
     let asked = Instant::now();
     door.set_nonblocking(true)?;
-    let (mut lines, mut to) = loop {
+    let ((hello, lines), mut to) = loop {
         if let Ok((socket, _)) = door.accept() {
             socket.set_nonblocking(false)?;
             socket.set_nodelay(true)?;
-            socket.set_read_timeout(Some(PATIENCE))?;
             let to = socket.try_clone()?;
-            let mut lines = BufReader::new(socket).lines();
-            if lines.next().is_some_and(|l| l.is_ok_and(|l| l == key)) { break (lines, to) }
+            if let Some(met) = meet(socket, &key, PATIENCE)? { break (met, to) }
         }
         if let Some(status) = child.try_wait()? { return Ok(status.code().unwrap_or(-1)) }
         if asked.elapsed() > PATIENCE {
@@ -126,9 +135,7 @@ fn apart(id: u64, me: &Inbox, orders: Receiver<String>) -> std::io::Result<i32> 
         }
         std::thread::sleep(Duration::from_millis(5));
     };
-    let hello = lines.next().ok_or_else(|| std::io::Error::other("no ha dicho su puerto"))??;
     me.tell(format!(r#"{{"t":"hello","id":{id},"hello":{hello}}}"#));
-    to.set_read_timeout(None)?;
     let child = Arc::new(Mutex::new(child));
     let told = child.clone();
     std::thread::spawn(move || {
@@ -205,6 +212,23 @@ mod tests {
         let from = Instant::now();
         assert_ne!(leaves(&child, Duration::from_millis(50)).unwrap(), 0);
         assert!(from.elapsed() < Duration::from_secs(5));
+    }
+
+    #[test]
+    fn un_motor_callado_no_se_da_por_cerrado() {
+        const LIMIT: Duration = Duration::from_millis(100);
+        let door = TcpListener::bind("127.0.0.1:0").unwrap();
+        let at = door.local_addr().unwrap();
+        let engine = std::thread::spawn(move || {
+            let mut socket = TcpStream::connect(at).unwrap();
+            writeln!(socket, "clave\nhola").unwrap();
+            std::thread::sleep(LIMIT * 5);
+            writeln!(socket, "sigo").unwrap();
+        });
+        let (hello, mut lines) = meet(door.accept().unwrap().0, "clave", LIMIT).unwrap().unwrap();
+        assert_eq!(hello, "hola");
+        assert_eq!(lines.next().unwrap().unwrap(), "sigo");
+        engine.join().unwrap();
     }
 
     #[test]

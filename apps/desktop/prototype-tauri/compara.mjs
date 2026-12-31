@@ -43,7 +43,7 @@ const fixed = {
   setup(b) {
     b.onResolve({ filter: /\/stamp$/ }, () => ({ path: join(here, 'compara/dentro.ts') }));
     // La DS lee la hora del PC por su cuenta: aquí, una fija que avanza con el juego.
-    b.onLoad({ filter: /core-clock\.ts$/ }, ({ path }) => {
+    b.onLoad({ filter: /src[\\/]core-clock\.ts$/ }, ({ path }) => {
       const code = readFileSync(path, 'utf8');
       const changed = code.replace(
         "{ melonds_start_time_mode: 'sync' }",
