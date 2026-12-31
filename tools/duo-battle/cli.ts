@@ -196,14 +196,20 @@ const toGrass = () => required(data.grass).walk ?? 'DOWN';
 const fromGrass = () => (toGrass() === 'UP' ? 'DOWN' : 'UP');
 /** A una Chikorita le falta un punto para el nivel 17, en el que quiere aprender Reflejo y además evoluciona. */
 const CHIKORITA = { almost: 3119, level: 17, evolved: 153, move: 'Reflejo' };
+/** Los que van de ruta en ruta en la 4.ª y la 5.ª generación. */
+const ROAMERS = new Set([144, 145, 146, 243, 244, 245, 380, 381, 481, 488, 641, 642]);
 /**
  * A, de un lado a otro por la hierba hasta que `ok`. Si se cruza con un errante (por la mañana, Raikou y Entei suelen estar en la
  * ruta de la partida fija), ese combate es a solas (ADR 0050): huye y sigue andando.
  */
 async function walkInGrass(room: Room, tries: number, ok: () => boolean): Promise<void> {
   for (let i = 0; i < tries && !ok(); i++) {
-    if (room.a.phase === 'busy') await room.tap(data.buttons?.flee ?? [128, 170]);
-    else await room.step(16, { keys: [i % 8 < 4 ? 'LEFT' : 'RIGHT'] }, {});
+    if (room.a.phase === 'busy') {
+      const species = (await room.a.ask<Sides | null>({ op: 'battle' }))?.foes?.[0]?.mons[0]?.species;
+      if (species !== undefined && !ROAMERS.has(species)) return check(false, `el ${species}, que no es un errante, espera a la pareja`);
+      await room.step(6, { touch: data.buttons?.flee ?? [128, 170] }, {});
+      await room.step(26);
+    } else await room.step(16, { keys: [i % 8 < 4 ? 'LEFT' : 'RIGHT'] }, {});
   }
 }
 

@@ -135,7 +135,7 @@ pnpm ready --only IPGS:tope,CPUS:sala     # solo esas pruebas con el juego, sin 
 - **Qué se prueba con cada archivo** está en `tools/ready/choose.ts`. El código que ninguna regla conoce pasa las pruebas generales. Si añades una parte nueva al motor, o un caso que la cubra, pon ahí su regla. Una prueba solo entra si pasa en `main`.
 - **Las partidas son fijas**: `.pruebas/fijas/<código del juego>.sav`, en el clon principal, que no va al repositorio (`IPGS`, `CPUS`, `ADAS`, `IRBS` y, de 3DS, `EK2A` y `EKJA`, que son su archivo `main`). No uses la que estás jugando: cambia cada día, y con ella el resultado. Vale cualquiera pasada la introducción con la que pasen las pruebas.
 - **Las ROMs** se buscan por el código de su cabecera en `.pruebas/roms`, en Descargas y en la carpeta que diga `SS_LINK_ROMS`.
-- **La GBA** no usa partida fija: `gba` empieza una nueva y falla si no llega a Villa Raíz, `partida-gba` guarda en ella, cierra y la vuelve a abrir, `estados-gba` guarda y carga estados (también uno dañado) y `hora-gba` cambia la hora desde la app y mira la que lee el juego. Las tres últimas están en `tools/gba-save`. `equipo-gba` juega hasta la Ruta 102 («Comprobar Pokémon Esmeralda»).
+- **La GBA** no usa partida fija: `gba` empieza una nueva y falla si no llega a Villa Raíz, `partida-gba` guarda en ella, cierra y la vuelve a abrir, `estados-gba` guarda y carga estados (también uno dañado) y `hora-gba` cambia la hora desde la app y mira la que lee el juego. Las tres últimas están en `tools/gba-save`. `equipo-gba` e `historia-gba` juegan hasta la Ruta 102 («Comprobar Pokémon Esmeralda»): la segunda comprueba la historia y la revancha, y la primera, lo demás.
 - Si a un juego le falta la ROM o la partida, lo dice como «SIN PROBAR» y sigue con lo demás.
 - Si fallan los tipos, los tests o el build, no prueba los juegos: el código va a cambiar.
 
@@ -186,7 +186,7 @@ cd tools && pnpm exec tsx emerald/care.ts "ruta/a/la.rom.gba" salida [curar | re
 Para el juego entero:
 
 ```bash
-pnpm --filter @ss-link/tools emerald -- "ruta/a/la.rom.gba" salida
+pnpm --filter @ss-link/tools emerald -- "ruta/a/la.rom.gba" salida [equipo|historia]   # sin decir la parte, todo
 ```
 
 Deja en la carpeta tres partidas de prueba para esa versión: `inicial.sav`, recién elegido el inicial; `hierba.sav`, en la hierba de la Ruta 102; y `entrenador.sav`, a la vista de un entrenador que aún no te ha visto. `items.ts` deja otra, `objetos.sav`, en la Ruta 104, con uno de cada clase cogido. Las capturas `ficha-*.png` son para comparar a ojo la naturaleza, la habilidad, los stats y los movimientos con lo que imprime. Para llegar a otro sitio, `player.ts` sabe andar hasta una casilla, cruzar puertas y rutas, hablar, combatir y guardar.

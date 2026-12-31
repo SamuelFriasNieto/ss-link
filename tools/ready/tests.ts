@@ -16,7 +16,9 @@ const TOOLS: Record<string, (rom: string, sav: string, out: string) => [cli: str
   // Guarda, cierra y vuelve a abrir, con el motor de la app y desde una partida nueva.
   'partida-gba': (rom, _sav, out) => ['gba-save/cli.ts', rom, out],
   // Hasta la Ruta 102 desde una partida nueva, con lo que lee el motor comprobado en cada fotograma.
-  'equipo-gba': (rom, _sav, out) => ['emerald/cli.ts', rom, out],
+  'equipo-gba': (rom, _sav, out) => ['emerald/cli.ts', rom, out, 'equipo'],
+  // El mismo camino, y después la historia y la revancha. Aparte, para que corra a la vez: juntas no caben en el tiempo de una prueba.
+  'historia-gba': (rom, _sav, out) => ['emerald/cli.ts', rom, out, 'historia'],
   'estados-gba': (rom, _sav, out) => ['gba-save/states.ts', rom, out, 'estados'],
   'hora-gba': (rom, _sav, out) => ['gba-save/states.ts', rom, out, 'hora'],
   // La música del título, acelerada: tiene que parecerse a la de siempre.
