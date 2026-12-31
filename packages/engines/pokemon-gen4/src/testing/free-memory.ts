@@ -12,7 +12,7 @@ import { texts } from '../texts';
 const GET_ID = 0x47706880; // ldr r0, [r0, #8]; bx lr
 
 /** Un byte distinto en cada sitio y nunca 0: se nota tanto lo que se escribe como lo que se pone a cero. */
-const markAt = (address: number) => ((address * 167 + (address >> 8)) & 0xff) || 1;
+const markAt = (address: number) => (address * 167 + (address >> 8)) & 0xff || 1;
 
 export function freeProbe(memory: Memory, region: string, program: MapProgram, frame: () => void) {
   const caller = new GameCaller(memory, region, program);
@@ -52,7 +52,11 @@ export function freeProbe(memory: Memory, region: string, program: MapProgram, f
       const free = freeMemory(u32, program);
       if (!free) throw new Error('El juego no declara memoria libre');
       const [from, to] = [(free.from + 3) & ~3, (free.to - CALLER_SIZE) & ~3];
-      memory.write(region, from, Uint8Array.from({ length: to - from }, (_, i) => markAt(from + i)));
+      memory.write(
+        region,
+        from,
+        Uint8Array.from({ length: to - from }, (_, i) => markAt(from + i)),
+      );
       const changed = () => {
         const now = memory.read(region, { address: from, length: to - from })!.raw;
         const out: [number, number][] = [];

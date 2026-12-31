@@ -28,15 +28,29 @@ describe('el intérprete de ARM', () => {
   });
 
   test.each([
-    ['eq', [2, 2]], ['ne', [1, 2]], ['hs', [2, 1]], ['hs', [2, 2]], ['lo', [1, 2]], ['hi', [2, 1]], ['ls', [2, 2]],
-    ['ge', [1, 0xffffffff]], ['lt', [0x80000000, 1]], ['gt', [1, 0x80000000]], ['le', [0xffffffff, 1]], ['mi', [1, 2]], ['pl', [2, 1]],
+    ['eq', [2, 2]],
+    ['ne', [1, 2]],
+    ['hs', [2, 1]],
+    ['hs', [2, 2]],
+    ['lo', [1, 2]],
+    ['hi', [2, 1]],
+    ['ls', [2, 2]],
+    ['ge', [1, 0xffffffff]],
+    ['lt', [0x80000000, 1]],
+    ['gt', [1, 0x80000000]],
+    ['le', [0xffffffff, 1]],
+    ['mi', [1, 2]],
+    ['pl', [2, 1]],
   ])('la condición %s se cumple con %j, y la contraria no', (condition, args) => {
     const other = { eq: 'ne', ne: 'eq', hs: 'lo', lo: 'hs', hi: 'ls', ls: 'hi', ge: 'lt', lt: 'ge', gt: 'le', le: 'gt', mi: 'pl', pl: 'mi' }[condition];
     expect(run(`cmp r0, r1\nmov r0, #0\nmov${condition} r0, #1\nmov${other} r0, #2\nbx lr`, args).r0).toBe(1);
   });
 
   test('lee y escribe palabras, medias palabras y bytes', () => {
-    const { r0, memory } = run('ldr r1, =data\nstr r0, [r1]\nldrb r2, [r1, #1]\nstrb r2, [r1, #4]\nldrh r3, [r1, #2]\nstrh r3, [r1, #6]\nmov r2, #4\nldr r0, [r1, r2]\nbx lr', [0x11223344]);
+    const { r0, memory } = run(
+      'ldr r1, =data\nstr r0, [r1]\nldrb r2, [r1, #1]\nstrb r2, [r1, #4]\nldrh r3, [r1, #2]\nstrh r3, [r1, #6]\nmov r2, #4\nldr r0, [r1, r2]\nbx lr',
+      [0x11223344],
+    );
     expect([r0, memory.u32(DATA)]).toEqual([0x11220033, 0x11223344]);
   });
 
@@ -46,7 +60,11 @@ describe('el intérprete de ARM', () => {
     expect(run('push {r4, lr}\nmov r4, r1\nbl game\nadd r0, r0, r4\npop {r4, pc}', [1, 2], { 0x15f860: game }).r0).toBe(9);
     expect(run('push {r4, lr}\nldr r3, =game\nblx r3\nmov r0, r1\npop {r4, pc}', [], { 0x15f860: game }).r0).toBe(0xbad00001);
     expect(run('b game', [3, 4], { 0x15f860: game }).r0).toBe(7); // vuelve ella
-    expect(got).toEqual([[1, 2], [expect.any(Number), expect.any(Number)], [3, 4]]);
+    expect(got).toEqual([
+      [1, 2],
+      [expect.any(Number), expect.any(Number)],
+      [3, 4],
+    ]);
   });
 
   test('falla con lo que rompería el juego', () => {

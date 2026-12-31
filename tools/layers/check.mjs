@@ -4,9 +4,9 @@ import { builtinModules } from 'node:module';
 import { join, relative, resolve } from 'node:path';
 import { ALLOWED_DEPS, DOM_MODULES, LAYOUT, PLATFORM_MODULES, allows, testingOnly, testingSource } from './rules.mjs';
 
-const slash = (p) => p.replaceAll('\\', '/');
+export const slash = (p) => p.replaceAll('\\', '/');
 const SOURCE = /\.(ts|tsx|mts|cts|js|mjs|cjs)$/;
-const TEST = /(\.test\.[a-z]+$|(^|\/)(test|fixtures)\/)/;
+export const TEST = /(\.test\.[a-z]+$|(^|\/)(test|fixtures)\/)/;
 const SPECIFIERS = [
   /(?:^|[\s;])(?:import|export)\s[^'"`;]*?\sfrom\s*['"]([^'"]+)['"]/g,
   /(?:^|[\s;])import\s*['"]([^'"]+)['"]/g,
@@ -20,7 +20,7 @@ export function kindOf(pkgDir) {
   return LAYOUT.find((l) => l.pattern.test(rel))?.kind ?? null;
 }
 
-function listPackages(root) {
+export function listPackages(root) {
   const dirs = ['packages/core'];
   for (const group of ['packages/systems', 'packages/families', 'packages/engines', 'packages/features', 'packages/adapters', 'apps']) {
     const abs = join(root, group);
@@ -35,7 +35,7 @@ function listPackages(root) {
     });
 }
 
-function sourceFiles(dir) {
+export function sourceFiles(dir) {
   if (!existsSync(dir)) return [];
   return readdirSync(dir).flatMap((name) => {
     const full = join(dir, name);
@@ -44,16 +44,15 @@ function sourceFiles(dir) {
   });
 }
 
-function specifiers(code) {
+export function specifiers(code) {
   const found = [];
   for (const re of SPECIFIERS) for (const m of code.matchAll(re)) found.push({ spec: m[1], index: m.index });
   return found.sort((a, b) => a.index - b.index).map((f) => f.spec);
 }
 
-const isPlatform = (s) =>
-  s.startsWith('node:') || builtinModules.includes(s.split('/')[0]) || PLATFORM_MODULES.some((m) => s === m || s.startsWith(`${m}/`));
+const isPlatform = (s) => s.startsWith('node:') || builtinModules.includes(s.split('/')[0]) || PLATFORM_MODULES.some((m) => s === m || s.startsWith(`${m}/`));
 const isDom = (s) => DOM_MODULES.some((m) => s === m || s.startsWith(`${m}/`));
-const packageName = (s) => s.split('/').slice(0, 2).join('/');
+export const packageName = (s) => s.split('/').slice(0, 2).join('/');
 /** `@ss-link/x/ui` (o algo dentro): la interfaz de un paquete, que es React. */
 const isUiEntry = (s) => s.split('/')[2] === 'ui';
 const DOM_MESSAGE = (spec) => `'${spec}' es de interfaz: solo apps y src/ui/ de una funcionalidad o de una familia`;

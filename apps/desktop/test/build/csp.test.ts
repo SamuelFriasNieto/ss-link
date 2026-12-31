@@ -1,7 +1,11 @@
 import { describe, expect, test } from 'vitest';
 import { contentSecurityPolicy } from '../../src/build/csp';
 
-const directive = (csp: string, name: string) => csp.split(';').map((d) => d.trim()).find((d) => d.startsWith(`${name} `));
+const directive = (csp: string, name: string) =>
+  csp
+    .split(';')
+    .map((d) => d.trim())
+    .find((d) => d.startsWith(`${name} `));
 
 describe('contentSecurityPolicy', () => {
   test('la ventana solo puede conectar con el servidor de salas configurado y con uno local', () => {
@@ -16,7 +20,7 @@ describe('contentSecurityPolicy', () => {
   });
 
   test('una dirección configurada rara no cuela directivas ni orígenes', () => {
-    const csp = contentSecurityPolicy("wss://a.example; script-src *");
+    const csp = contentSecurityPolicy('wss://a.example; script-src *');
     expect(csp).not.toContain('script-src *');
     expect(directive(csp, 'connect-src')).toBe("connect-src 'self' ws://localhost:* ws://127.0.0.1:*");
     expect(directive(contentSecurityPolicy('https://web.example'), 'connect-src')).toBe("connect-src 'self' ws://localhost:* ws://127.0.0.1:*");

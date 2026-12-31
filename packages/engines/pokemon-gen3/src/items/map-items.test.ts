@@ -22,7 +22,11 @@ const noRoom = (to: number) => [0x21, 0x0d, 0x80, 0, 0, 0x06, 1, { to }];
 const END = 0x02;
 
 /** La partida: las marcas puestas, y los árboles (baya, estado y cuántas da). */
-function playing({ map = 0x0013, flags = [], trees = {} }: { map?: number; flags?: readonly number[]; trees?: Record<number, readonly [berry: number, stage: number, count: number]> } = {}): FakeGame {
+function playing({
+  map = 0x0013,
+  flags = [],
+  trees = {},
+}: { map?: number; flags?: readonly number[]; trees?: Record<number, readonly [berry: number, stage: number, count: number]> } = {}): FakeGame {
   const game = new FakeGame().playing(map >> 8, map & 0xff, 3, 10);
   const bytes = new Uint8Array(0x12c);
   for (const flag of flags) bytes[flag >> 3] |= 1 << (flag & 7);
@@ -52,8 +56,14 @@ const brief = (items: MapItem[]) => items.map((i) => [i.kind, i.item, i.taken]);
 test('los del suelo y los ocultos: qué, cuántos, dónde y si ya están cogidos', async () => {
   const rom = new FakeCartridge();
   const events: FakeEvents = {
-    people: [{ x: 5, y: 6, script: rom.script(...finds(POTION)), flag: 0x3e8 }, { x: 7, y: 8, script: rom.script(...finds(NUGGET, 3)), flag: 0x3e9 }],
-    signs: [{ x: 9, y: 1, hidden: [NUGGET, 4] }, { x: 9, y: 2, hidden: [POTION, 5] }],
+    people: [
+      { x: 5, y: 6, script: rom.script(...finds(POTION)), flag: 0x3e8 },
+      { x: 7, y: 8, script: rom.script(...finds(NUGGET, 3)), flag: 0x3e9 },
+    ],
+    signs: [
+      { x: 9, y: 1, hidden: [NUGGET, 4] },
+      { x: 9, y: 2, hidden: [POTION, 5] },
+    ],
   };
   expect(await on(rom, events, playing({ flags: [0x3e9, 0x1f4 + 5] }))).toEqual([
     { kind: 'ball', item: POTION, count: 1, x: 5, y: 6, taken: false },
@@ -110,7 +120,14 @@ test('no salen los que no se sabe cuáles son, ni los de un guion que está en m
   const random = rom.script(...gives(0x800d), ...set(GOT), END);
   const everywhere = rom.script(...gives(POTION), ...set(GOT), END);
   for (const map of [1, 2]) rom.events(5, map, { people: [{ x: 1, y: 1, script: everywhere }] });
-  expect(await on(rom, { people: [{ x: 1, y: 1, script: random }, { x: 2, y: 1, script: everywhere }] })).toEqual([]);
+  expect(
+    await on(rom, {
+      people: [
+        { x: 1, y: 1, script: random },
+        { x: 2, y: 1, script: everywhere },
+      ],
+    }),
+  ).toEqual([]);
 });
 
 test('lo que da una escena no tiene casilla, y lo que se coge de un cartel es del suelo', async () => {
@@ -123,14 +140,24 @@ test('lo que da una escena no tiene casilla, y lo que se coge de un cartel es de
     onFrame: [giver(FLUTE, GOT + 3)],
   };
   const items = await on(rom, events);
-  expect(items.map((i) => [i.kind, i.item, i.x, i.y])).toEqual([['ball', NUGGET, 2, 3], ['gift', TM, null, null], ['gift', ROD, null, null], ['gift', FLUTE, null, null]]);
+  expect(items.map((i) => [i.kind, i.item, i.x, i.y])).toEqual([
+    ['ball', NUGGET, 2, 3],
+    ['gift', TM, null, null],
+    ['gift', ROD, null, null],
+    ['gift', FLUTE, null, null],
+  ]);
 });
 
 test('el mismo, por dos caminos o en dos sitios, es uno', async () => {
   const rom = new FakeCartridge();
   const other = rom.script(...gives(POTION), ...set(GOT), END);
   const script = rom.script(...hasIt(0x200, other), ...gives(POTION), ...set(GOT + 1), END);
-  const events = { people: [{ x: 1, y: 1, script }, { x: 2, y: 1, script: other }] };
+  const events = {
+    people: [
+      { x: 1, y: 1, script },
+      { x: 2, y: 1, script: other },
+    ],
+  };
   expect(await on(rom, events, playing({ flags: [GOT] }))).toMatchObject([{ item: POTION, x: 1, taken: true }]);
 });
 
@@ -152,7 +179,11 @@ test('sin el guion que planta los árboles salen los que tienen algo', async () 
 
 test('un guion que no se entiende no tapa lo demás', async () => {
   const rom = new FakeCartridge();
-  const people = [{ x: 1, y: 1, script: rom.script(0xfe) }, { x: 2, y: 1, script: rom.script(...finds(POTION)), flag: 0x3e8 }, { x: 3, y: 1 }];
+  const people = [
+    { x: 1, y: 1, script: rom.script(0xfe) },
+    { x: 2, y: 1, script: rom.script(...finds(POTION)), flag: 0x3e8 },
+    { x: 3, y: 1 },
+  ];
   expect(brief(await on(rom, { people }))).toEqual([['ball', POTION, false]]);
 });
 

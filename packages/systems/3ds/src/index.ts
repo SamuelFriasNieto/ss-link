@@ -29,7 +29,11 @@ async function nameOf(rom: RomReader, { at, header }: Game): Promise<string | nu
     const icon = await rom.read(at + files + FILES.size + view(list).getUint32(e + 8, true), ICON.english + ICON.nameSize);
     if (icon.length < ICON.english + ICON.nameSize || ascii(icon, 0, 4) !== 'SMDH') return null;
     const letters = Array.from({ length: ICON.nameSize / 2 }, (_, i) => view(icon).getUint16(ICON.english + i * 2, true));
-    return String.fromCharCode(...letters).replace(/\0.*$/s, '').trim() || null;
+    return (
+      String.fromCharCode(...letters)
+        .replace(/\0.*$/s, '')
+        .trim() || null
+    );
   }
   return null;
 }
@@ -66,7 +70,7 @@ export { assemble, type Assembled, callTo, jumpTo } from './arm-asm';
 export { project, type Vec3 } from './camera';
 export { CodeHooks, type Hooks, type HookSite } from './code-hooks';
 export { CALLER_SIZE, type CallPlace, type GameCall, GameCaller } from './game-call';
-export { largestFree } from './heap';
+export { freeBlocks, largestFree } from './heap';
 export { controlMemory, OwnMemory } from './own-memory';
 export { programTails, type Tail } from './program';
 export { loadedModules, moduleSegment } from './modules';

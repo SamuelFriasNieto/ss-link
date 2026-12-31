@@ -30,7 +30,8 @@ export function pictureSize(bytes: Buffer): { width: number; height: number } | 
   // Un JPEG son bloques seguidos, cada uno con lo que mide. El tamaño de la imagen está en el SOF: de C0 a CF, menos C4, C8 y CC.
   for (let at = 2; at + 9 <= bytes.length && bytes[at] === 0xff; at += 2 + bytes.readUInt16BE(at + 2)) {
     const marker = bytes[at + 1];
-    if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) return { width: bytes.readUInt16BE(at + 7), height: bytes.readUInt16BE(at + 5) };
+    if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker))
+      return { width: bytes.readUInt16BE(at + 7), height: bytes.readUInt16BE(at + 5) };
   }
   return null;
 }

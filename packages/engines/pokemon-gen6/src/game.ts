@@ -28,13 +28,34 @@ export const program = {
   fieldModule: 'DllField',
   /** DllBattle, equipos en orden de campo y por hueco original (ADR 0024). */
   battle: {
-    module: 'DllBattle', context: 0x472c, owner: 0x70, header: 0x18, setup: 8,
-    field: 0x74, group: 0x1c, count: 0x18, slots: 0xf4, perSide: 0x30,
-    trainer: 0x70, name: 0x28, string: 4, nameLength: 32,
-    active: [1, 2, 3, 3, 5], horde: 4,
+    module: 'DllBattle',
+    context: 0x472c,
+    owner: 0x70,
+    header: 0x18,
+    setup: 8,
+    field: 0x74,
+    group: 0x1c,
+    count: 0x18,
+    slots: 0xf4,
+    perSide: 0x30,
+    trainer: 0x70,
+    name: 0x28,
+    string: 4,
+    nameLength: 32,
+    active: [1, 2, 3, 3, 5],
+    horde: 4,
     mon: {
-      size: 0x154, species: 0x0c, maxHp: 0x0e, hp: 0x10, item: 0x12, level: 0x18,
-      stats: 0xf6, moves: 0x116, stride: 0x0e, ability: 0x14e, form: 0x153,
+      size: 0x154,
+      species: 0x0c,
+      maxHp: 0x0e,
+      hp: 0x10,
+      item: 0x12,
+      level: 0x18,
+      stats: 0xf6,
+      moves: 0x116,
+      stride: 0x0e,
+      ability: 0x14e,
+      form: 0x153,
     },
   },
   /** Las que solo están antes de entrar en la partida. */
@@ -57,7 +78,12 @@ export const program = {
    * Un evento: su tabla de funciones (dos para borrarlo, si puede empezar, al empezar, en cada fotograma y al acabar), quién lo
    * abrió, si ha empezado y la memoria que suelta al acabar. `next` es del gestor. El juego los lleva en `0x117BB8` (#449).
    */
-  event: { next: 0x08, size: 0x28 },
+  event: { next: 0x08, size: 0x28, parent: 0x04 },
+  /**
+   * Los guiones, en lo que señala `gamePointer`: el puntero a quien los lleva; en él, el que hay en marcha, y en ese, sus datos: si es
+   * del mapa o de los comunes, y su número.
+   */
+  scripts: { at: 0x54, running: 0x34, data: 0x90, kind: 0x24, number: 0x28, ofMap: 1, common: 2 },
   /** Los botones que se están pulsando, donde los deja la consola; el bit 0 es la A. */
   pad: { at: 0x1000_001c, a: 1 },
   /** En quien mueve al jugador: el gestor de personajes, una marca que lleva mientras corre y cómo va (`FORMS`). */
@@ -111,21 +137,45 @@ export const program = {
       actionState: 0x900,
       /** Su modelo, ya montado para dibujarlo; 0 si no lo tiene. Que esté fuera de la pantalla va en otro sitio. */
       drawing: 0x97c,
+      /** El conjunto que lleva, si su modelo es de los que se visten: la ficha (`dress.outfit`) y, detrás, el cuerpo. */
+      worn: 0x998,
       finished: 2,
     },
     /** Sin moverse del sitio: de pie, andar (dura 16 fotogramas) y correr (8). La 0 para la animación donde esté, a medio paso. */
     actions: { stand: 1, walk: 26, run: 27 },
     /** El modelo que lleva el jugador. */
     looks: { 2: 'boy', 1: 'girl' } as Partial<Record<number, 'boy' | 'girl'>>,
-    /**
-     * Con qué modelo se ve a un amigo: Calem y Serena como rivales, sin gorro. Los del jugador no valen: su ropa ocupa
-     * 2,35 MB por cada conjunto distinto, y con dos el juego se queda sin memoria y se para.
-     */
+    /** Con qué modelo se ve a un amigo sin vestir: Calem y Serena como rivales, sin gorro. */
     models: { boy: 147, girl: 148 },
-    /** El primer montón de memoria del juego, los dos de los que salen los modelos y lo que tiene que quedar libre para uno más. */
-    heaps: { root: 0x1400_0038, needs: { 0x14b: 0x34000, 0x14c: 0x24000 } as Record<number, number> },
+    /** Y vestido: los del jugador, que se montan por piezas con el conjunto que se diga (`wardrobe.ts`). */
+    dressed: { boy: 2, girl: 1 },
+    /** El primer montón de memoria del juego, los tres de los que salen los modelos y lo que tiene que quedar libre para uno más. */
+    heaps: { root: 0x1400_0038, needs: { 0x14b: 0x34000, 0x14c: 0x24000, 0x5d: 0x50000 } as Record<number, number> },
     /** Huecos que se le dejan siempre al juego: al entrar en una zona crea a los suyos, y sin sitio se para. */
     spare: 6,
+  },
+  /**
+   * La ropa en el mapa (#581). Fuente: RE-DEX (MIT), `docs/re/x-field-move-models.md`, y lo que se midió en el juego.
+   * `system`, en el gestor de personajes: el puntero a quien lleva los modelos. En él, los dos montones para cargar ropa y los huecos.
+   */
+  dress: {
+    system: 0x14b0,
+    heaps: { general: 0x04, graphics: 0x0c },
+    /** Un hueco: lo que se le ha pedido, cómo está y su conjunto. */
+    slots: { at: 0x1df8, count: 20, size: 16, outfit: 4, ask: { load: 1, drop: 4 }, state: { free: 0, loaded: 3, dropping: 5 } },
+    /**
+     * Un conjunto: 12 bytes con la forma del cuerpo (1, chico), de quién son las piezas (1, del jugador; 0, de los demás) y el
+     * puntero al cuerpo, que son 0x40 bytes con la piel y el número de cada prenda.
+     */
+    outfit: { size: 12, shape: 1, mark: 3, body: 8, bodySize: 0x40 },
+    /**
+     * Quien carga las piezas: el puntero a su lista y, en ella, las cargas. En cada una, `fresh` es 1 recién pedida, y `state`
+     * es 1 mientras carga y 2 (`loaded`) cuando está. `place` es el hueco del jugador en el que va, o -1.
+     */
+    loader: { list: 0x3c, first: 4, count: 20, load: { size: 0x20, fresh: 0, state: 1, loaded: 2, place: 0x10, outfit: 0x14 } },
+    /** El montón general: dónde empieza desde el que da el sistema, y su número. El de los gráficos sí cuelga de `heaps.root`. */
+    general: { from: 0x38, id: 0x5a },
+    graphics: 0x5d,
   },
   /**
    * La historia compartida (ADR 0030). `blocks`: los bloques de la partida donde está, con su número y su sitio en el archivo
@@ -141,6 +191,8 @@ export const program = {
     },
     /** En `trainer`: el ID con su parte secreta, y el nombre. */
     profile: { trainerId: 0, name: 0x48, nameChars: 12 },
+    /** En `trainer`: la ropa, el peinado, el color del pelo y la piel, en cuatro palabras de campos de bits. */
+    outfit: { at: 0x30, size: 16 },
     /** En `misc`: un bit por medalla. */
     badges: 0x0c,
     /** En `events`: primero las variables, de 16 bits, y detrás las marcas (las de `mapItems.flags`). */
@@ -149,7 +201,13 @@ export const program = {
     /** La marca de vencido de cada entrenador es esta más su número. */
     trainerFlag: 1740,
     /** En `bag`: los bolsillos. Cada hueco, el objeto y cuántos, de 16 bits. */
-    pockets: { items: { at: 0, slots: 400 }, key: { at: 0x640, slots: 96 }, machines: { at: 0x7c0, slots: 106 }, medicine: { at: 0x968, slots: 64 }, berries: { at: 0xa68, slots: 72 } },
+    pockets: {
+      items: { at: 0, slots: 400 },
+      key: { at: 0x640, slots: 96 },
+      machines: { at: 0x7c0, slots: 106 },
+      medicine: { at: 0x968, slots: 64 },
+      berries: { at: 0xa68, slots: 72 },
+    },
   },
   /** En los datos de la partida, los pasos que le quedan al Repelente. */
   repel: 0x15fae,
@@ -182,7 +240,17 @@ export const saveFile = {
   table: 0x65410,
   entrySize: 8,
   /** Dónde está el jugador, dos veces: el mapa, hacia qué lado mira y su sitio. */
-  place: { id: 4, at: 0x1400, size: 0x150, copies: [{ map: 0x02, facing: 0x06, spot: 0x0c }, { map: 0xf4, facing: 0xf6, spot: 0x100 }], floor: 3, movement: 0x143 },
+  place: {
+    id: 4,
+    at: 0x1400,
+    size: 0x150,
+    copies: [
+      { map: 0x02, facing: 0x06, spot: 0x0c },
+      { map: 0xf4, facing: 0xf6, spot: 0x100 },
+    ],
+    floor: 3,
+    movement: 0x143,
+  },
   /** Los personajes que había en el mapa. */
   characters: { id: 10, at: 0x2000, size: 0x2100 },
 } as const;
@@ -225,7 +293,13 @@ export const trashCans: {
       { list: 1, weekday: 4, mons: [{ species: 354, min: 46, max: 50, chance: 100 }] },
     ],
     349: [
-      { list: 2, mons: [{ species: 568, min: 35, max: 35, chance: 90 }, { species: 569, min: 36, max: 38, chance: 10 }] },
+      {
+        list: 2,
+        mons: [
+          { species: 568, min: 35, max: 35, chance: 90 },
+          { species: 569, min: 36, max: 38, chance: 10 },
+        ],
+      },
       { list: 3, weekday: 2, mons: [{ species: 479, min: 38, max: 38, chance: 100 }] },
     ],
   },

@@ -124,7 +124,7 @@ pnpm --filter @ss-link/tools headless -- <rom> <vacia.sav> <carpeta-salida> tool
 
 ## Todo lo que pide un cambio, en una orden
 
-`pnpm ready` corre a la vez lint, tipos, tests y build y, si pasan, también a la vez, las pruebas con el juego que tocan por los archivos que cambia la rama, incluso sin commit. Reparte el procesador con los huecos de `duo-battle`, así que respeta lo que estén probando otras sesiones. Solo enseña lo que falla, un resumen y, al final, lo que tienes que mirar tú.
+`pnpm ready` corre a la vez formato, lint, tipos, tests y build y, si pasan, también a la vez, las pruebas con el juego que tocan por los archivos que cambia la rama, incluso sin commit. Reparte el procesador con los huecos de `duo-battle`, así que respeta lo que estén probando otras sesiones. Solo enseña lo que falla, un resumen y, al final, lo que tienes que mirar tú.
 
 ```bash
 pnpm ready                                # todo
@@ -150,6 +150,15 @@ pnpm ready --only IPGS:tope,CPUS:sala     # solo esas pruebas con el juego, sin 
 - **«Lo instalado no es lo que dice pnpm-lock.yaml»**: haz `pnpm install`. Sin eso se darían por buenas las dependencias viejas.
 - **No edites archivos mientras corren las comprobaciones**: se puede dar por bueno algo que no se ha probado. Con `--force` se vuelve a probar, y la CI lo corre siempre entero.
 
+## El mapa de la arquitectura
+
+`pnpm architecture --open` lee el código, hace una página interactiva y la abre: los paquetes por capas y quién usa a quién, qué capacidades y puertos da y pide cada uno, y los formatos de red. Funciona sin internet y basta con `pnpm install`. Es interno: la página se queda en `tools/architecture/dist/`, que git no guarda, y no se publica.
+
+- **La foto** (`tools/architecture/snapshot.txt`) sí va en git: una línea por cada relación. Si cambias la arquitectura, un test falla hasta que lances `pnpm architecture` y la metas en el commit. Así el PR enseña qué cambia.
+- **Las notas** (`tools/architecture/notes.json`) son lo que el código no puede contar: lo medido y lo pendiente, con fecha y fuente. `pnpm ready` avisa si cambias un archivo que cita alguna.
+
+Cómo se mantiene y qué hacer si falla está en [`tools/architecture/CLAUDE.md`](../tools/architecture/CLAUDE.md).
+
 ## Comprobar Pokémon Esmeralda
 
 `tools/emerald` juega sola desde una partida nueva hasta la Ruta 102, sin ventana: elige a Torchic, gana al rival y consigue la Pokédex. Compara con la memoria del juego la posición que lee el motor, y comprueba que en el equipo esté Torchic, que la Pokédex lo dé por visto y capturado, y que los `usedAt` de los datos sean los de esa ROM. La posición la mira en todos los fotogramas: si alguna vez se leyera el bloque de la partida mientras el juego lo cambia de sitio, saldría un salto. Antes de jugar mira lo que el motor saca de la ROM: que estén todos los nombres, los sitios del camino, las listas por nivel y los iconos (en `iconos.png`, que lleva dibujos del juego: no la subas al repositorio). Al final pone otros equipos en la memoria y busca sus iconos, píxel a píxel, en el menú de equipo. Tarda alrededor de un minuto.
@@ -162,11 +171,14 @@ Después, los salvajes (`wild.ts`), contra los que salen de verdad. Cada caso ll
 
 A la vez, los objetos (`items.ts`): en la Ruta 104 coge uno del suelo, uno oculto, un regalo y una baya, mira que `MAP_ITEMS` dé por cogidos esos y ninguno más, y que siga igual al guardar y reabrir la partida.
 
-Con la carpeta ya hecha se puede correr solo una de las dos cosas, y los salvajes también por casos:
+Y a la vez, las ayudas (`care.ts`): un equipo herido, envenenado, dormido y sin PP queda curado, y sigue así al guardar y reabrir; y el repelente, andando con él y sin él por la hierba, una cueva y el agua, con el primero del equipo a varios niveles y con un estado guardado con él puesto. Deja `curar-1-antes.png` y `curar-2-despues.png`.
+
+Con la carpeta ya hecha se puede correr solo una de las tres cosas, y los salvajes y las ayudas también por casos:
 
 ```bash
 cd tools && pnpm exec tsx emerald/wild.ts "ruta/a/la.rom.gba" salida [feebas-1 errante …]
 cd tools && pnpm exec tsx emerald/items.ts "ruta/a/la.rom.gba" salida
+cd tools && pnpm exec tsx emerald/care.ts "ruta/a/la.rom.gba" salida [curar | repelente | cueva | agua]
 ```
 
 Para el juego entero:
@@ -204,10 +216,14 @@ pnpm --filter @ss-link/tools exp-xy -- "ruta/a/la.rom.3ds" copia-de-main salida 
 `tools/duo-battle/xy.ts` abre dos juegos, cada uno en su proceso, con el motor de la app, y lleva los paquetes de uno a otro (ADR 0038). El primero es quien reta. Prepara los equipos en la memoria, crea el combate con la función del juego y comprueba el resultado, lo que cobra y gana cada uno, dónde acaba y que se puede guardar, con la lista de lo que cambia en la partida. Las partidas tienen que estar en la hierba de la Ruta 2, con el mapa libre. Con una sola ROM, los dos lados llevan el mismo juego. Cada caso tarda medio minuto, y se pueden correr varios a la vez en procesos distintos.
 
 ```bash
-pnpm --filter @ss-link/tools duo-xy -- "rom X.3ds" copia-de-main ["rom Y.3ds" otra-copia] salida [--casos=ganar,perder,relevo,uno,uno-prestado,solo,se-va-a,se-va-b,acompanante,mega,escena,jefe-hard,lider-harder,niveles,solo-hard,solo-niveles,liga,liga-veterano,liga-perder,liga-solo,liga-corte,sala-liga,sala-liga-veterano,sala-liga-espera,sala-liga-desde-aqui,sala-liga-fuera,sala-liga-fuera-perder,sala-liga-campeona]
+pnpm --filter @ss-link/tools duo-xy -- "rom X.3ds" copia-de-main ["rom Y.3ds" otra-copia] salida [--casos=ganar,aprende-lleno,aprende-hueco,evoluciona,tope-pareja,perder,relevo,uno,uno-prestado,solo,se-va-a,se-va-b,acompanante,mega,escena,jefe-hard,lider-harder,niveles,solo-hard,solo-niveles,liga,liga-veterano,liga-perder,liga-solo,liga-corte,sala-liga,sala-liga-veterano,sala-liga-espera,sala-liga-desde-aqui,sala-liga-fuera,sala-liga-fuera-perder,sala-liga-campeona,salvaje,salvaje-huir,salvaje-huir-b,salvaje-perder,salvaje-capturar,salvaje-capturar-b,salvaje-capturar-ultra,salvaje-capturar-lleno,salvaje-anular,salvaje-corte,sala-salvaje,sala-salvaje-lejos,sala-salvaje-repelente]
 ```
 
+En los `aprende` y en `evoluciona`, el primero de cada jugador sube de nivel al ganar: los dos tienen que ganar lo mismo, y quien no tiene hueco responde a la app qué movimiento olvida.
+
 Los casos `liga` (ADR 0057) llevan a los dos ante Malva, cada uno en su sala, y tardan cerca de un minuto. Los `sala-liga` (`xy-room.ts`) son lo mismo con el panel de amigos de la app y una sala local. `sala-liga-campeona` vence a Dianta y sigue hasta los créditos, la vuelta al mapa y la partida guardada, abierta otra vez: varios minutos.
+
+Los `salvaje` (ADR 0050) andan por la hierba hasta el primer encuentro. En los `-capturar`, quien no captura no gasta Balls ni gana Pokédex, y las dos partidas se guardan y se abren otra vez; en `-capturar-lleno`, lo de B va a la caja. Las partidas necesitan alguna Poké Ball, la primera de la mochila.
 
 ## Comprobar la partida guardada
 
@@ -245,6 +261,12 @@ pnpm --filter @ss-link/tools overworld -- "ruta/a/la.rom.nds" copia.sav "$TEMP/s
 
 Con una ROM de X o Y y su archivo `main` pasa los suyos (`tools/overworld/xy.ts`): aparecer, andar, correr, Surf y diagonales, hablarle con la A, siete a la vez, menús, estados, la zona de al lado y vuelta, la tienda de Pueblo Acuarela con su tendero, un combate salvaje, y guardar y reabrir. Está hecho para las partidas fijas (`EKJA`, `EK2A`), que empiezan en la Ruta 2: con otra para nada más empezar. Tarda unos 40 segundos.
 
+La ropa de los amigos en X e Y va aparte (`tools/overworld/outfits.ts`), con las mismas partidas fijas: siete a la vez y que la memoria vuelva, cambiarse, Surf, otra zona, una puerta, Luminalia, comprarse una gorra en la boutique de Novarte con ellos delante, combates, pantallas que tapan el mapa, estados guardados a media carga, y guardar y reabrir. En cada paso dice cuántos van vestidos y la memoria que queda. Cada caso tarda menos de un minuto; con `--casos` se pueden correr varios a la vez en procesos distintos.
+
+```bash
+pnpm --filter @ss-link/tools exec tsx overworld/outfits.ts "ruta/a/la.rom.3ds" copia-de-main salida [--casos=aparecen,cambian,nadan,hablan,zonas,luminalia,puerta,boutique,combate,pantalla,estados,estados-llenos,guardar]
+```
+
 Con una de Esmeralda y la `inicial.sav` que deja `emerald` pasa los suyos (`tools/overworld/gba.ts`), cinco casos a la vez: `ver` (andar, correr, bici, Surf, siete a la vez, estados y volver de una pantalla), `guardar` (y reabrir), `hablar` (la A ante un amigo, que el jugador quede quieto y se suelte, y ante un vecino con un amigo encima), `mapas` (el de al lado y una casa) y `agua` (Surf, buceo y un charco que refleja). Tarda unos 10 segundos. `emerald` lo pasa también al final.
 
 ## Comprobar los combates en pareja
@@ -278,8 +300,10 @@ pnpm --filter @ss-link/tools exec tsx duo-battle/reto.ts <carpeta temporal> indi
 
 ```bash
 pnpm --filter @ss-link/tools rematch -- "ruta/a/la.rom.nds" copia.sav [--casos ganar,no] [--capturas carpeta]
-pnpm --filter @ss-link/tools rematch -- "ruta/a/la.rom.nds" copia.sav --lideres todos   # o sus números de entrenador: 20,21,30 (en Blanco y Negro, 21,22,23)
+pnpm --filter @ss-link/tools rematch -- "ruta/a/la.rom.nds" copia.sav --lideres todos   # o sus números de entrenador: 20,21,30 (en Blanco y Negro, 21,22,23; en X e Y, 6,76,22)
 ```
+
+En X e Y (`tools/rematch/xy.ts`) la copia es del archivo `main` y tiene que estar en la Ruta 2, como las fijas. Trae al entrenador delante del jugador, y hay dos casos más: `primera`, que hasta vencerlo no pregunta, y `guardar`, que guarda antes y después, compara las dos partidas y abre la segunda en otro proceso.
 
 ## Comprobar los iconos de los Pokémon
 

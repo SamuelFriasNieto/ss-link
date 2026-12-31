@@ -15,7 +15,13 @@ const STATIC_CODE = { address: 0x02000000, length: 0x150000 };
 /** Los PP base, en los datos de un movimiento. */
 const PP = 5;
 
-export function partyCare(ctx: SessionContext, { memory, region }: { memory: Memory; region: string }, version: VersionData, live: LiveMap, rom: RomReader | undefined): GamePartyCare {
+export function partyCare(
+  ctx: SessionContext,
+  { memory, region }: { memory: Memory; region: string },
+  version: VersionData,
+  live: LiveMap,
+  rom: RomReader | undefined,
+): GamePartyCare {
   const { u32 } = memoryReader(memory, region);
   const store = rom && romStore(rom);
   const basePp = perMap(async (move) => (await store?.file(program.archives.moves, move))?.[PP] ?? null);

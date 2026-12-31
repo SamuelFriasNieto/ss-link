@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Arquitectura de ss-link</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+{{STYLE}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Arquitectura de ss-link</h1>
+      <p class="soft">Sale del código, no se escribe a mano: <code>pnpm architecture</code> lo vuelve a hacer. {{MADE}}</p>
+    </div>
+    <nav aria-label="Secciones"><a href="#capas">Capas</a><a href="#paquetes">Paquetes</a><a href="#capacidades">Capacidades</a><a href="#puertos">Puertos</a><a href="#red">Formatos de red</a><a href="#medidas">Medidas</a><a href="#pendiente">Pendiente</a></nav>
+  </header>
+  {{WARNINGS}}
+  <div class="row" id="tabs" role="group" aria-label="Vista"></div>
+  <div class="stage">
+    <div id="scene">
+      <svg id="map" tabindex="0" role="img" aria-label="Mapa de las piezas de ss-link, por pisos. Las tablas de debajo dicen lo mismo."></svg>
+      <div class="legend" id="legend"></div>
+      <div class="tools">
+        <button id="left" aria-label="Girar a la izquierda" title="Girar a la izquierda">↺</button>
+        <button id="right" aria-label="Girar a la derecha" title="Girar a la derecha">↻</button>
+        <button id="closer" aria-label="Acercar" title="Acercar">+</button>
+        <button id="farther" aria-label="Alejar" title="Alejar">−</button>
+        <button id="reset" aria-label="Ver todo" title="Ver todo">⤢</button>
+      </div>
+    </div>
+    <aside id="side" aria-live="polite"></aside>
+  </div>
+  <noscript><p class="card">El mapa necesita JavaScript. Las tablas y las fichas de debajo dicen lo mismo.</p></noscript>
+  <section id="capas"><h2>Las capas</h2><p class="soft">Las comprueba <code>pnpm lint</code> en cada commit.</p>{{LAYERS}}</section>
+  <section id="paquetes"><h2>Quién usa a quién</h2><p class="soft">Lo mismo que el mapa. Al lado, en cuántos archivos se importa, sin contar los tests.</p>{{PACKAGES}}</section>
+  <section id="capacidades"><h2>Capacidades</h2><p class="soft">Lo que se sabe de un juego. Un motor puede darla solo en alguna de sus versiones; en las demás dice por qué no.</p>{{CAPABILITIES}}</section>
+  <section id="puertos"><h2>Puertos</h2><p class="soft">Lo que hace falta de fuera: el emulador, el disco, la red.</p>{{PORTS}}</section>
+  <section id="red"><h2>Formatos de red</h2><p class="soft">Lo que viaja entre jugadores. Un cambio aquí puede dejar sin entenderse a dos versiones de la app.</p>{{CONTRACTS}}</section>
+  <section id="medidas"><h2>Lo medido</h2><p class="soft">Esto y lo pendiente no salen del código: están en <code>tools/architecture/notes.json</code>, con su fecha y su fuente.</p>{{PERFORMANCE}}</section>
+  <section id="pendiente"><h2>Deuda técnica</h2>{{DEBT}}</section>
+  <section id="fichas"><h2>Pieza a pieza</h2><div class="cards">
+{{PIECES}}
+  </div></section>
+</div>
+<script type="application/json" id="data">{{DATA}}</script>
+<script>
+{{SCRIPT}}
+</script>
+</body>
+</html>

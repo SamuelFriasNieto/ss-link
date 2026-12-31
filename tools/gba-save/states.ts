@@ -64,7 +64,11 @@ async function toDisk(game: Emerald): Promise<void> {
 async function states(game: Emerald, data: string): Promise<void> {
   const { host, emulator, posted } = game;
   const sav = join(data, 'saves', `${saveName(romPath)}.sav`);
-  const ram = () => [[0x0200_0000, 0x4_0000], [0x0300_0000, 0x8000]].map(([address, length]) => emulator.read('main', { address, length })!.raw);
+  const ram = () =>
+    [
+      [0x0200_0000, 0x4_0000],
+      [0x0300_0000, 0x8000],
+    ].map(([address, length]) => emulator.read('main', { address, length })!.raw);
   const sameRam = (a: Uint8Array[], b: Uint8Array[]) => a.every((zone, i) => same(zone, b[i]));
   const order = async (m: { action: 'save' | 'load'; slot: number } | { action: 'undo' }) => {
     await host.handle({ t: 'state', ...m });
@@ -127,7 +131,10 @@ async function hours(game: Emerald): Promise<void> {
     const hour = Math.floor((now + seconds(offset)) / 3600) % 24;
     check(wanted.includes(hour), `${time ?? 'la hora del PC'}: el reloj del cartucho dice las ${hour}`);
     const later = seconds(bytes(COUNTED)!);
-    check(later >= counted && bytes(OFFSET) === offset, `   la partida no va hacia atrás (contado hasta las ${(later / 3600).toFixed(1)} h; el juego, a las ${(now / 3600).toFixed(1)} h)`);
+    check(
+      later >= counted && bytes(OFFSET) === offset,
+      `   la partida no va hacia atrás (contado hasta las ${(later / 3600).toFixed(1)} h; el juego, a las ${(now / 3600).toFixed(1)} h)`,
+    );
     counted = later;
   }
 }

@@ -1,5 +1,37 @@
-import { CapabilityRegistry, EventBus, isUnavailable, MEMORY, MemoryView, PortRegistry, ROM, WIDE_VIEW, type CoreEvents, type Key, type SessionContext } from '@ss-link/core';
-import { BATTLE, DUO_BATTLE, encodePartyPk5, EXP_SHARE, FRIEND_INTERACTION, INSTANT_TEXT, LEVEL_CAP, MAP_ITEMS, OVERWORLD, PARTY, PARTY_CARE, PK5_PARTY_SIZE, POKEDEX, PLAYER_BATTLE, POSITION, REPEL, STORY, type PartyMon, WILD_ENCOUNTERS } from '@ss-link/family-pokemon';
+import {
+  CapabilityRegistry,
+  EventBus,
+  isUnavailable,
+  MEMORY,
+  MemoryView,
+  PortRegistry,
+  ROM,
+  WIDE_VIEW,
+  type CoreEvents,
+  type Key,
+  type SessionContext,
+} from '@ss-link/core';
+import {
+  BATTLE,
+  DUO_BATTLE,
+  encodePartyPk5,
+  EXP_SHARE,
+  FRIEND_INTERACTION,
+  INSTANT_TEXT,
+  LEVEL_CAP,
+  MAP_ITEMS,
+  OVERWORLD,
+  PARTY,
+  PARTY_CARE,
+  PK5_PARTY_SIZE,
+  POKEDEX,
+  PLAYER_BATTLE,
+  POSITION,
+  REPEL,
+  STORY,
+  type PartyMon,
+  WILD_ENCOUNTERS,
+} from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { describe, expect, test } from 'vitest';
 import { gen5Engine } from './index';
@@ -13,7 +45,11 @@ const WHITE = '2e0eb8546fd022af29f132858661d0d538dd4d06';
 const BLACK = 'ba75914b99e1558f217ed082fbac9e86f2021a30';
 const WHITE_EN = 'bc696a0dfb448c7b3a8a206f0f8214411a039208';
 const rom = (sha1: string, gameCode: string) => ({ sha1, header: { title: 'POKEMON', gameCode }, systemId: 'nds' });
-const GAMES: [string, string, string, string][] = [['white', 'IRAS', WHITE, 'white-es'], ['white', 'IRAO', WHITE_EN, 'white-en'], ['black', 'IRBS', BLACK, 'black-es']];
+const GAMES: [string, string, string, string][] = [
+  ['white', 'IRAS', WHITE, 'white-es'],
+  ['white', 'IRAO', WHITE_EN, 'white-en'],
+  ['black', 'IRBS', BLACK, 'black-es'],
+];
 
 describe('identificación (ADR 0008)', () => {
   test.each(GAMES)('%s (%s) por huella, por código y por prefijo', (gameId, code, sha1, versionId) => {
@@ -32,7 +68,19 @@ describe('identificación (ADR 0008)', () => {
   });
 
   test('una dirección mal escrita en los datos de una versión no pasa', () => {
-    const raw = { id: 'v', label: 'V', sha1: 'ABC', gameId: 'white', gameCode: 'IRAS', language: 'es', savePointer: '0x02146128', gamePointer: '0x02146208', battlePointer: '0x021F6358', buttonsPointer: '0x0214697C', outbreaks: [[317, 83]] };
+    const raw = {
+      id: 'v',
+      label: 'V',
+      sha1: 'ABC',
+      gameId: 'white',
+      gameCode: 'IRAS',
+      language: 'es',
+      savePointer: '0x02146128',
+      gamePointer: '0x02146208',
+      battlePointer: '0x021F6358',
+      buttonsPointer: '0x0214697C',
+      outbreaks: [[317, 83]],
+    };
     expect(parseVersions([raw])[0]).toMatchObject({ sha1: 'abc', savePointer: 0x02146128 });
     expect(() => parseVersions([{ ...raw, gamePointer: '' }])).toThrow(/gamePointer/);
     expect(() => parseVersions([{ ...raw, savePointer: '0' }])).toThrow(/savePointer/);
@@ -49,7 +97,15 @@ const GAME = 0x0224f70c;
 const tepig = partyMon({ generation: 5, pid: 0x304f962b, species: 498, nickname: 'Tepig', level: 6, hp: 24, maxHp: 24, nature: 2 });
 
 /** La memoria de Blanco y Negro, con lo que se dé: sin `at`, el juego está en la pantalla de título. */
-function ram({ mons = [tepig], at, dex = {} }: { mons?: PartyMon[]; at?: { map: number; x: number; height?: number; z: number }; dex?: { caught?: number[]; seen?: number[]; shinyFemale?: number[]; magic?: number } } = {}) {
+function ram({
+  mons = [tepig],
+  at,
+  dex = {},
+}: {
+  mons?: PartyMon[];
+  at?: { map: number; x: number; height?: number; z: number };
+  dex?: { caught?: number[]; seen?: number[]; shinyFemale?: number[]; magic?: number };
+} = {}) {
   const raw = new Uint8Array(0x400000);
   const dv = new DataView(raw.buffer);
   const w = (address: number, value: number) => dv.setUint32(address - BASE, value, true);
@@ -78,7 +134,11 @@ function open(raw: Uint8Array | null, identity = rom(WHITE, 'IRAS'), ports = new
   const capabilities = new CapabilityRegistry();
   const ctx: SessionContext = {
     locale: 'es',
-    rom: identity, match, capabilities, ports, events: new EventBus<CoreEvents>(),
+    rom: identity,
+    match,
+    capabilities,
+    ports,
+    events: new EventBus<CoreEvents>(),
     memory: () => raw && new MemoryView({ name: 'main', base: BASE, size: raw.length }, raw),
   };
   gen5Engine.activate(ctx, match);
@@ -112,7 +172,12 @@ describe('lo que no se sabe no se enseña', () => {
   });
 
   test('una posición imposible, tampoco', () => {
-    for (const at of [{ map: 427, x: 1, z: 1 }, { map: 317, x: -3, z: 1 }, { map: 317, x: 1, z: -1 }]) expect(open(ram({ at })).position(), JSON.stringify(at)).toMatchObject({ unavailable: true });
+    for (const at of [
+      { map: 427, x: 1, z: 1 },
+      { map: 317, x: -3, z: 1 },
+      { map: 317, x: 1, z: -1 },
+    ])
+      expect(open(ram({ at })).position(), JSON.stringify(at)).toMatchObject({ unavailable: true });
   });
 
   test('sin Pokémon todavía, no hay equipo', () => {
@@ -127,7 +192,10 @@ describe('lo que no se sabe no se enseña', () => {
     }
   });
 
-  test.each([['otra cosa', { magic: 1 }], ['algo capturado sin haberlo visto', { caught: [498] }]])('una Pokédex con %s', (_, dex) => {
+  test.each([
+    ['otra cosa', { magic: 1 }],
+    ['algo capturado sin haberlo visto', { caught: [498] }],
+  ])('una Pokédex con %s', (_, dex) => {
     const found = open(ram({ dex })).capabilities.get(POKEDEX);
     expect(isUnavailable(found) ? found : found.caught()).toMatchObject({ unavailable: true });
   });

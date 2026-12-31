@@ -72,7 +72,13 @@ describe('resumen de un Pokémon del equipo (WirePartyMon)', () => {
 
   test('acepta el detalle en sus extremos', () => {
     const max = { hp: 999, atk: 999, def: 999, spa: 999, spd: 999, spe: 999 };
-    const details = { nature: 24, form: 31, stats: max, ivs: { ...max, hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 }, evs: { ...max, hp: 255, atk: 255, def: 0, spa: 0, spd: 0, spe: 0 } };
+    const details = {
+      nature: 24,
+      form: 31,
+      stats: max,
+      ivs: { ...max, hp: 31, atk: 31, def: 31, spa: 31, spd: 31, spe: 31 },
+      evs: { ...max, hp: 255, atk: 255, def: 0, spa: 0, spd: 0, spe: 0 },
+    };
     const w = { ...toWirePartyMon(chikorita), hp: 999, maxHp: 999, details };
     expect(parseWirePartyMon(w)).toEqual(w);
   });
@@ -145,7 +151,19 @@ describe('resumen de un Pokémon del equipo (WirePartyMon)', () => {
 });
 
 describe('un Pokémon de la 5.ª generación en el resumen', () => {
-  const snivy = partyMon({ generation: 5, pid: 9, species: 495, nickname: 'Snivy', level: 5, hp: 18, maxHp: 20, item: 571, ability: 65, nature: 3, hiddenAbility: true });
+  const snivy = partyMon({
+    generation: 5,
+    pid: 9,
+    species: 495,
+    nickname: 'Snivy',
+    level: 5,
+    hp: 18,
+    maxHp: 20,
+    item: 571,
+    ability: 65,
+    nature: 3,
+    hiddenAbility: true,
+  });
 
   test('va y vuelve igual, y dice de qué generación es', () => {
     const w = toWirePartyMon(snivy);
@@ -261,6 +279,23 @@ describe('WireActor: cómo se ve un jugador en el mapa de los demás (ADR 0029)'
 
   test.each([null, undefined, 'x', 3, []])('%j no es un personaje', (x) => {
     expect(parseWireActor(x)).toBeNull();
+  });
+
+  describe('con la ropa que lleva (ADR 0029)', () => {
+    const outfit = '88b91905d00932031100000000000000';
+
+    test('va y vuelve; sin ella, no viaja', () => {
+      expect(parseWireActor(JSON.parse(JSON.stringify(toWireActor({ ...actor, outfit }))))).toEqual({ protocol: 1, ...actor, outfit });
+      expect(toWireActor(actor)).not.toHaveProperty('outfit');
+      expect(parseWireActor(toWireActor(actor))).not.toHaveProperty('outfit');
+    });
+
+    test.each([null, 3, '', outfit.slice(1), `${outfit}0`, outfit.toUpperCase().replace('0', 'G'), `${outfit}\n`, [outfit]])(
+      'si no cuadra (%j) se descarta solo ella',
+      (x) => {
+        expect(parseWireActor({ ...toWireActor(actor), outfit: x })).toEqual(toWireActor(actor));
+      },
+    );
   });
 
   describe('con el sitio exacto, para los mapas con altura o sin casillas (ADR 0029)', () => {

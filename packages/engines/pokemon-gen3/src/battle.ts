@@ -4,7 +4,7 @@ import { unavailable } from '@ss-link/core';
 import { type BattleReader, type BattleSide, type PartyMon3, PK3_PARTY_SIZE, readSlots3 } from '@ss-link/family-pokemon';
 import type { Cartridge } from './cartridge';
 import { cartridge as header, program } from './game';
-import { type Game, PARTY_SIZE, started, u32, view } from './readers';
+import { type Game, inBattle, PARTY_SIZE, started, u32, view } from './readers';
 
 /** Los combatientes: tú, el rival, tu segundo y su segundo. */
 const BATTLERS = 4;
@@ -56,9 +56,8 @@ export function battleReader(game: Game, rom: Cartridge | null): BattleReader {
   return {
     read() {
       if (!started(game)) return none(texts.notStarted);
-      const { inBattle, battle } = program;
-      const at = version.main + inBattle.at;
-      if (!((view(game, at, 1)?.u8(at) ?? 0) & inBattle.bit)) return none(texts.noBattle);
+      if (!inBattle(game)) return none(texts.noBattle);
+      const { battle } = program;
       const flags = u32(game, version.battleFlags);
       const is = (bits: number) => (flags & bits) !== 0;
       if (is(battle.unreadable)) return unavailable(texts.unknownBattle);
@@ -67,17 +66,22 @@ export function battleReader(game: Game, rom: Cartridge | null): BattleReader {
       const slots = view(game, version.battlerSlots, BATTLERS * 2);
       const battlers = view(game, version.battlers, BATTLERS * program.battler.size);
       const fighting = (side: number) =>
-        [side, side + 2].filter((i) => (positions?.u8(version.battlerPositions + i) ?? NOBODY) !== NOBODY).map((i) => ({
-          slot: slots?.u16(version.battlerSlots + i * 2) ?? PARTY_SIZE,
-          pid: battlers?.u32(version.battlers + i * program.battler.size + program.battler.pid) ?? 0,
-        }));
+        [side, side + 2]
+          .filter((i) => (positions?.u8(version.battlerPositions + i) ?? NOBODY) !== NOBODY)
+          .map((i) => ({
+            slot: slots?.u16(version.battlerSlots + i * 2) ?? PARTY_SIZE,
+            pid: battlers?.u32(version.battlers + i * program.battler.size + program.battler.pid) ?? 0,
+          }));
       before = { own: inOrder(team(version.party, before.own), fighting(PLAYER)), foes: team(version.enemyParty, before.foes) };
       /** Los huecos en el campo de ese lado. En un doble en el que solo queda uno, el juego puede dar el mismo dos veces. */
       const field = (side: number) => [...new Set(fighting(side).map((f) => f.slot))];
       /** El bando que lleva los huecos de `from` a `to`. */
       const side = (all: Slots, active: number[], from: number, to: number, trainer: string | null): BattleSide => {
         const mons = all.slice(from, to).filter((m) => m !== null);
-        const out = active.filter((slot) => slot >= from && slot < to).map((slot) => all[slot]).filter((m) => m && m.hp > 0 && !m.egg);
+        const out = active
+          .filter((slot) => slot >= from && slot < to)
+          .map((slot) => all[slot])
+          .filter((m) => m && m.hp > 0 && !m.egg);
         return { trainer, mons, active: out.map((m) => mons.indexOf(m!)) };
       };
 

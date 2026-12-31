@@ -12,7 +12,8 @@ cambios:
 | `patches/04-game-memory.patch` | `sslink_read`, `sslink_write` y `sslink_regions`: la memoria del juego por direcciones virtuales |
 | `patches/05-clock.patch` | `sslink_set_clock`: la hora de la consola |
 | `patches/06-unseen-frames.patch` | No trae de la tarjeta gráfica las imágenes que la app no va a enseñar (`GET_AUDIO_VIDEO_ENABLE` sin vídeo). El juego avanza igual |
-| `patches/07-sound-slowdown.patch` | `sslink_set_sound_slowdown`: el sonido, más despacio que el juego |
+| `patches/07-marked-roms.patch` | Abre las copias descifradas que siguen diciendo que están cifradas, las mismas que acepta `system-3ds` |
+| `patches/08-sound-slowdown.patch` | `sslink_set_sound_slowdown`: el sonido, más despacio que el juego |
 | `build.sh` | Lo compila (MSYS2 MINGW64) y lo empaqueta con su licencia, los parches y `FUENTES.txt` |
 
 Para usarlo, la opción `citra_graphics_api` tiene que ser `Vulkan`. Con OpenGL hace falta una ventana oculta y, en tarjetas
@@ -54,6 +55,9 @@ Lo normal es no compilarlo: `pnpm fetch-core` baja el que fija `tools/core/pinne
 la release `core-azahar-<versión>`. Una versión publicada no se cambia nunca. Allí no hay tarjeta gráfica ni juegos: se
 prueba con un Vulkan por software y un programa libre (`azahar.test.ts` del adaptador). **El parón y la imagen del juego
 real se miran a mano** con el núcleo que deja ese workflow en el PR, antes de unirlo.
+
+Si un PR solo cambia `build.sh` y el núcleo sale igual, no hace falta subir `SSLINK_BUILD`: quien mantiene el repositorio
+le pone la etiqueta `core-unchanged` y relanza el job que falló.
 
 ## Compilarlo en tu PC
 

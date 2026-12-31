@@ -15,7 +15,10 @@ export interface MonCare {
 }
 
 /** Lo que un Pokémon ya abierto no cuenta en su `PartyMon`: hace falta para saber si necesita curarse. */
-export function careOf(open: { mon: Pick<PartyMon, 'egg' | 'hp' | 'maxHp'>; data: DataView } | null, at: Record<'moves' | 'pp' | 'ppUps' | 'status', number> = OFF): MonCare | null {
+export function careOf(
+  open: { mon: Pick<PartyMon, 'egg' | 'hp' | 'maxHp'>; data: DataView } | null,
+  at: Record<'moves' | 'pp' | 'ppUps' | 'status', number> = OFF,
+): MonCare | null {
   if (!open) return null;
   const { mon, data } = open;
   const moves: MonCare['moves'] = [];
@@ -52,7 +55,11 @@ export interface TeamMon {
 }
 
 /** El equipo de los juegos de DS: la estructura `Party`, con su capacidad y su cantidad delante y todos seguidos. Null si no se puede leer. */
-export function readTeam(read: (address: number, length: number) => MemoryView | null, party: number, { size, care }: { size: number; care(raw: Uint8Array): MonCare | null }): TeamMon[] | null {
+export function readTeam(
+  read: (address: number, length: number) => MemoryView | null,
+  party: number,
+  { size, care }: { size: number; care(raw: Uint8Array): MonCare | null },
+): TeamMon[] | null {
   const view = read(party, PARTY_MONS + PARTY_MAX * size);
   const count = view?.u32(party + PARTY_COUNT);
   if (!view || count == null || count > PARTY_MAX) return null;

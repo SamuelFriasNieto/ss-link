@@ -106,10 +106,13 @@ export function forkCase(cli: string, args: readonly string[], mostSeconds?: num
     const child = fork(cli, args, { execArgv: process.execArgv, env: { ...process.env, [IN_BATCH]: '1' }, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
     const parts: Buffer[] = [];
     for (const stream of [child.stdout, child.stderr]) stream?.on('data', (d: Buffer) => parts.push(d));
-    const late = mostSeconds === undefined ? undefined : setTimeout(() => {
-      parts.push(Buffer.from(`\nError: no ha acabado en ${mostSeconds} s\n`));
-      child.kill();
-    }, mostSeconds * 1000);
+    const late =
+      mostSeconds === undefined
+        ? undefined
+        : setTimeout(() => {
+            parts.push(Buffer.from(`\nError: no ha acabado en ${mostSeconds} s\n`));
+            child.kill();
+          }, mostSeconds * 1000);
     child.once('error', (err) => parts.push(Buffer.from(String(err))));
     child.once('close', (code) => {
       clearTimeout(late);

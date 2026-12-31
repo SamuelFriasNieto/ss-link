@@ -26,6 +26,7 @@
   "palettes": "0x02037714",
   "effectArguments": "0x02038C08",
   "roamerMap": "0x0203BC86",
+  "wildDisabled": "0x02038C00",
   "usedAt": {
     "party": "0x013FF8",
     "partyCount": "0x017D40",
@@ -47,7 +48,8 @@
     "spriteOffset": "0x0069B8",
     "palettes": "0x030434",
     "effectArguments": "0x08B540",
-    "roamerMap": "0x161830"
+    "roamerMap": "0x161830",
+    "wildDisabled": "0x0B48D4"
   },
   "namedAt": {
     "trainers": "0x03587C",
@@ -83,6 +85,7 @@
     "updateSurfMount": "0x081552FC",
     "destroySprite": "0x080070E8",
     "renderFont": "0x08004818",
-    "copyWindow": "0x08003658"
+    "copyWindow": "0x08003658",
+    "healParty": "0x080F8DCC"
   }
 }

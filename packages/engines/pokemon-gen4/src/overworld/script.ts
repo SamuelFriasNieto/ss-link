@@ -40,7 +40,12 @@ function contains(file: Uint8Array, orders: number[][]): boolean {
  * ¿Es la tarea en marcha un guion que seguro que no guarda? Ante la duda, no: un menú, una puerta, un combate, un guion
  * que no tiene la forma esperada… Mira el archivo entero, no por dónde va, así que se sabe desde el primer fotograma.
  */
-export function isHarmlessScript(memory: Memory, region: string, field: Field, { commands, common: COMMON, saving, saves, scriptContexts }: ScriptData): boolean {
+export function isHarmlessScript(
+  memory: Memory,
+  region: string,
+  field: Field,
+  { commands, common: COMMON, saving, saves, scriptContexts }: ScriptData,
+): boolean {
   const part = (address: number, length: number): MemoryView | null => (address ? memory.read(region, { address, length }) : null);
 
   const task = part(field.task, TASK.size);

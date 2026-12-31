@@ -16,7 +16,10 @@ function heldItems(data: Uint8Array | null): WildItem[] {
   if (!data || data.length < HELD.at + 4) return [];
   const [common, rare] = [0, 2].map((i) => data[HELD.at + i] | (data[HELD.at + i + 1] << 8));
   if (common === rare) return common ? [{ item: common, chance: 100 }] : [];
-  return [{ item: common, chance: HELD.common }, { item: rare, chance: HELD.rare }].filter((held) => held.item);
+  return [
+    { item: common, chance: HELD.common },
+    { item: rare, chance: HELD.rare },
+  ].filter((held) => held.item);
 }
 
 export function wildEncounters(game: Game, rom: RomReader): WildEncounters {

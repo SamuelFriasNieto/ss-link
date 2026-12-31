@@ -10,7 +10,20 @@ const version = loadVersions()[0];
 const [MODULE, SETUP, MONS] = [0x0226972c, 0x0225971c, 0x02270000];
 
 const mon = (species: number, over: Partial<PartyMon> = {}) =>
-  partyMon({ generation: 5, pid: species * 0x101, species, nickname: `P${species}`, level: 20, hp: 50, maxHp: 50, moves: [{ id: 33, pp: 35 }, { id: 57, pp: 15 }], ...over });
+  partyMon({
+    generation: 5,
+    pid: species * 0x101,
+    species,
+    nickname: `P${species}`,
+    level: 20,
+    hp: 50,
+    maxHp: 50,
+    moves: [
+      { id: 33, pp: 35 },
+      { id: 57, pp: 15 },
+    ],
+    ...over,
+  });
 const TEAM = [mon(498), mon(504), mon(506)];
 const FOES = [mon(442), mon(604), mon(350)];
 
@@ -78,7 +91,8 @@ function ram({ kind = 1, rule = 0, clients = [side(TEAM, 0), side(FOES, 12)], na
   });
   return { raw, u32, u16, u8 };
 }
-const reader = (raw: Uint8Array | null) => battleReader({ locale: 'es', memory: () => raw && new MemoryView({ name: 'main', base: BASE, size: raw.length }, raw) }, version);
+const reader = (raw: Uint8Array | null) =>
+  battleReader({ locale: 'es', memory: () => raw && new MemoryView({ name: 'main', base: BASE, size: raw.length }, raw) }, version);
 function read(raw: Uint8Array) {
   const battle = reader(raw).read();
   if (isUnavailable(battle)) throw new Error(battle.reason);
@@ -97,7 +111,10 @@ describe('los bandos', () => {
   });
 
   test('un salvaje no tiene nombre', () => {
-    expect(read(ram({ kind: 0, clients: [side(TEAM, 0), side([FOES[0]], 12)], names: [] }).raw)).toMatchObject({ kind: 'wild', foes: [{ trainer: null, mons: [FOES[0]], active: [0] }] });
+    expect(read(ram({ kind: 0, clients: [side(TEAM, 0), side([FOES[0]], 12)], names: [] }).raw)).toMatchObject({
+      kind: 'wild',
+      foes: [{ trainer: null, mons: [FOES[0]], active: [0] }],
+    });
   });
 
   // El juego cambia de sitio a quien sale: el equipo se enseña siempre en su orden, y quién está en el campo sale de ahí.
@@ -107,7 +124,11 @@ describe('los bandos', () => {
     expect(player).toMatchObject({ mons: TEAM, active: [1] });
   });
 
-  test.each([['doble', 1, [1, 0]], ['triple', 2, [1, 0, 2]], ['rotatorio, con el que lucha el primero', 3, [1, 0, 2]]])('%s', (_, rule, active) => {
+  test.each([
+    ['doble', 1, [1, 0]],
+    ['triple', 2, [1, 0, 2]],
+    ['rotatorio, con el que lucha el primero', 3, [1, 0, 2]],
+  ])('%s', (_, rule, active) => {
     expect(read(ram({ rule, clients: [side(TEAM, 0), side(FOES, 12, [1, 0, 2])] }).raw).foes[0].active).toEqual(active);
   });
 
@@ -117,8 +138,18 @@ describe('los bandos', () => {
   });
 
   test('con un compañero y dos rivales, cada uno lleva uno al campo, y tu bando es solo el tuyo', () => {
-    const raw = ram({ rule: 1, clients: [side(TEAM, 0), side(FOES, 12), side([mon(1)], 6), side([mon(2), mon(3)], 18, [1, 0])], names: [undefined, 'Ana', 'Bel', 'Leo'] }).raw;
-    expect(read(raw)).toMatchObject({ player: { mons: TEAM, active: [0] }, foes: [{ trainer: 'Ana', active: [0] }, { trainer: 'Leo', mons: [mon(2), mon(3)], active: [1] }] });
+    const raw = ram({
+      rule: 1,
+      clients: [side(TEAM, 0), side(FOES, 12), side([mon(1)], 6), side([mon(2), mon(3)], 18, [1, 0])],
+      names: [undefined, 'Ana', 'Bel', 'Leo'],
+    }).raw;
+    expect(read(raw)).toMatchObject({
+      player: { mons: TEAM, active: [0] },
+      foes: [
+        { trainer: 'Ana', active: [0] },
+        { trainer: 'Leo', mons: [mon(2), mon(3)], active: [1] },
+      ],
+    });
   });
 });
 
@@ -137,7 +168,10 @@ describe('en pareja', () => {
     return made;
   };
 
-  test.each([['el retado', TEAM], ['el compañero', MATE]])('tu bando es el de tu partida: %s', (_, team) => {
+  test.each([
+    ['el retado', TEAM],
+    ['el compañero', MATE],
+  ])('tu bando es el de tu partida: %s', (_, team) => {
     const names = [undefined, 'Ana', undefined, 'Leo'];
     expect(read(withSave(ram({ rule: 1, clients, names }), team).raw).player).toEqual({ trainer: null, mons: team, active: [0] });
   });
@@ -152,7 +186,15 @@ describe('lo que cambia en el combate', () => {
   test('los PS, el nivel y los PP son los del combate', () => {
     const [first, ...rest] = side(TEAM, 0);
     const { player } = read(ram({ clients: [[{ ...first, hp: 12, level: 21, pp: 30 }, ...rest], side(FOES, 12)] }).raw);
-    expect(player!.mons[0]).toEqual({ ...TEAM[0], hp: 12, level: 21, moves: [{ id: 33, pp: 30 }, { id: 57, pp: 15 }] });
+    expect(player!.mons[0]).toEqual({
+      ...TEAM[0],
+      hp: 12,
+      level: 21,
+      moves: [
+        { id: 33, pp: 30 },
+        { id: 57, pp: 15 },
+      ],
+    });
   });
 
   test('un Pokémon a medio descifrar sigue como en la lectura anterior', () => {

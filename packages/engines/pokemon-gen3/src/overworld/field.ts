@@ -7,7 +7,19 @@ const { place } = program;
 /** Alrededor del mapa el juego pone siete casillas de los de al lado, y los personajes las cuentan. */
 export const BORDER = 7;
 const OBJECT = {
-  size: 0x24, count: 16, flags: 0x00, more: 0x01, isPlayer: 0x02, sprite: 0x04, graphic: 0x05, id: 0x08, height: 0x0b, x: 0x10, y: 0x12, facing: 0x18, order: 0x1c,
+  size: 0x24,
+  count: 16,
+  flags: 0x00,
+  more: 0x01,
+  isPlayer: 0x02,
+  sprite: 0x04,
+  graphic: 0x05,
+  id: 0x08,
+  height: 0x0b,
+  x: 0x10,
+  y: 0x12,
+  facing: 0x18,
+  order: 0x1c,
 };
 const FLAG = { active: 0x01, ordered: 0x40, orderDone: 0x80 };
 /** En el segundo byte. */

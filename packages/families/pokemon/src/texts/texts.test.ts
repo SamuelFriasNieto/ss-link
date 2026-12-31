@@ -12,6 +12,7 @@ test('las naturalezas y los puntos de esfuerzo, en inglés', () => {
   expect(new Set(Array.from({ length: 25 }, (_, n) => natureInfo(n, 'en')!.name)).size).toBe(25);
   expect(evYieldSentence(evs(0, 0, 2), 'en')).toBe('2 Speed');
   expect(evYieldSentence(evs(1, 1, 1), 'en')).toBe('1 Attack, 1 Defense and 1 Speed');
+  expect(evYieldSentence(evs(1, 1, 1), 'pt-BR')).toBe('1 de Ataque, 1 de Defesa e 1 de Velocidade');
   expect(evYieldSentence(evs(1, 1, 1), 'es')).toBe('1 PE de Ataque y 1 de Defensa y 1 de Velocidad');
 });
 

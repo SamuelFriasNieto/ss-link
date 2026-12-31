@@ -10,7 +10,15 @@ export interface Failure {
 }
 
 /** Lo que va mal sin que haya un error en el código. */
-export type Problem = 'unsupported_rom' | 'unreadable_rom' | 'unverified_version' | 'feature_unavailable' | 'save_stuck' | 'save_not_repaired' | 'save_rejected' | 'state_rejected';
+export type Problem =
+  | 'unsupported_rom'
+  | 'unreadable_rom'
+  | 'unverified_version'
+  | 'feature_unavailable'
+  | 'save_stuck'
+  | 'save_not_repaired'
+  | 'save_rejected'
+  | 'state_rejected';
 
 const text = (value: unknown): string => {
   try {
@@ -45,7 +53,12 @@ export function toFailure(args: readonly unknown[]): Failure {
  * Un proceso que se ha caído: no deja un error, solo un código. Va en hexadecimal, como lo da Windows (0xC0000005: acceso a
  * memoria inválido), y en el tipo, para que cada uno sea un error distinto.
  */
-export const crash = (name: string, code: number, reason = ''): Failure => ({ context: '', type: `${name} 0x${(code >>> 0).toString(16).toUpperCase()}`, message: reason, stack: '' });
+export const crash = (name: string, code: number, reason = ''): Failure => ({
+  context: '',
+  type: `${name} 0x${(code >>> 0).toString(16).toUpperCase()}`,
+  message: reason,
+  stack: '',
+});
 
 const LIMIT = 20_000;
 

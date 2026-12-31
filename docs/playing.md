@@ -20,7 +20,7 @@ A controller is optional. If you want to play with friends, each of them needs t
 2. Windows warns you that it doesn't know the publisher, because the app isn't digitally signed yet. Click **More info** and then **Run anyway**.
 3. The app installs and opens by itself. You'll also find it on the desktop and in the Start menu.
 
-The app is in English or Spanish, whichever your Windows uses. You can change it in **Settings → Appearance**. Your game stays in its own language.
+The app is in English, Spanish or Brazilian Portuguese, whichever your Windows uses. You can change it in **Settings → Appearance**. Your game stays in its own language.
 
 ### If Windows blocks it
 
@@ -34,7 +34,7 @@ To uninstall it, go to Settings → Apps in Windows. Your saves are kept in `%AP
 
 ## Open your game
 
-Click **Open a ROM** and choose your file: `.nds` for the DS games, `.3ds` or `.cci` for Pokémon X and Y, and `.gba` for Pokémon Emerald. If you have it in a `.zip`, extract it first.
+Click **Open a ROM** and choose your file: `.nds` for the DS games, `.3ds` or `.cci` for Pokémon X and Y, and `.gba` for Pokémon Emerald, which [isn't in the installed app yet](#pokémon-emerald). If you have it in a `.zip`, extract it first.
 
 The game starts, and you play it as on the console. These are the main buttons; [the rest are below](#controls):
 
@@ -166,13 +166,13 @@ If you don't want the column, **Options → Hide the column** gives its space to
 
 ## Make the game easier, harder or faster
 
-None of this is on when you start. You can change it at any time in **Settings → Game**, unless we say otherwise. In Emerald, only **Instant text** is available for now.
+None of this is on when you start. You can change it at any time in **Settings → Game**, unless we say otherwise. In Emerald, only **Instant text**, **Repel** and **Heal** are available for now.
 
 - **Difficulty**: bosses bring more Pokémon. With **Hard**, up to two more; with **Harder**, as many as they can. Some bosses always keep their team: see [each game](#whats-different-in-each-game).
 - **Match levels**: your opponents' levels go up to match your team's. They never go down.
 - **Exp. Points for the rest of the team**: Pokémon that don't battle earn between 50 and 100% of what the others do. The ones that battle don't lose anything.
 - **Level cap**: your Pokémon stop gaining Exp. Points when they reach the level of the next Gym Leader. You can move it up or down with **Offset**.
-- **Rematches with beaten Trainers**: talk to a Trainer or a Gym Leader you've already beaten and you can battle them again, with their usual team. Rivals and the Elite Four don't offer it, and it isn't available in X and Y yet.
+- **Rematches with beaten Trainers**: talk to a Trainer or a Gym Leader you've already beaten and you can battle them again, with their usual team. Rivals and the Elite Four don't offer it.
 - **Instant text**: messages appear all at once.
 - **Repel**, in the column: **Weak** keeps away wild Pokémon with a lower level than the first one in your team, and **All** keeps away every one of them as you walk. It turns off when you close the game.
 - **Heal**, next to your team in the room: it leaves your team as if you'd been to a Pokémon Center. It works on the map, not in battles.
@@ -276,15 +276,16 @@ Windows hides the ends of file names. To see them, turn on **View → Show → F
 They are the first 3DS games, and the newest in ss-link. What's still missing:
 
 - Battling against each other.
-- Fighting wild Pokémon and the Pokémon League with your partner.
-- Rematches.
 - Music at its normal speed when you speed up the game.
 
 What's different:
 
-- Your friends look like the game's default boy or girl, not like the clothes they chose, and always on foot.
+- With wild Pokémon, you can only throw a Ball when one is left, and catching it ends the battle for both. In hordes, with the ones that ambush you and in the Friend Safari, you each fight your own.
+- You see your friends in the clothes, hairstyle and skin tone they're wearing. They take a couple of seconds to appear, while the game loads their clothes. When there are many of you in one place and the game runs out of memory, some look like the game's default boy or girl instead.
+- Your friends are always on foot, even when they ride a bike, skates or a Pokémon.
 - In battles with your partner, you each bring your whole team, and you can each Mega Evolve one Pokémon. If one of you leaves halfway, you both go back to just before the battle.
 - When a character would fight at your side, your partner takes their place. Triple, rotation and Sky Battles are the game's usual ones.
+- Korrina doesn't offer a rematch: once you beat her, she leaves her Gym for good.
 - Not shared: Korrina at the top of the Tower of Mastery, the last battle with Lysandre, or anything from the League onwards.
 - After Clemont you have to go into Prism Tower and come back out, and after the Gyms in Laverre, Anistar and Snowbelle City, into the Gym.
 - Difficulty gives extra Pokémon to your rival, your friends, Team Flare's admins, Lysandre, Korrina, Ramos and Clemont. The rest keep their team.
@@ -295,12 +296,15 @@ What's different:
 
 ### Pokémon Emerald
 
+**It isn't in the installed app yet**: for now, only in the development version.
+
 It's the first Game Boy Advance game, and it has just arrived. What works:
 
 - Playing and saving, with save states, speed, controller and image filters.
 - Your team, with its stats and the moves it has yet to learn.
 - Wild Pokémon and the search, with mass outbreaks and Feebas. Some things are hidden until you ask for them in **Also show**.
 - Instant text, on the map and in battles.
+- Healing your team from the room, and Repel. In the Battle Pyramid and the Battle Pike, **Weak** does nothing: the game's own Repels don't work there either.
 - Items on the map: on the ground, hidden, the ones people give you, and the berries on the trees.
 - Your opponent, during a battle. In the Battle Frontier it shows the team but not the Trainer's name.
 - Rooms: the chat, and with your friends who play Emerald, their team, and you see each other on the map, with emotes and the arrow to follow someone, and you can talk to them with A. On a bike, friends always ride the Mach Bike.
@@ -308,7 +312,7 @@ It's the first Game Boy Advance game, and it has just arrived. What works:
 What's still missing:
 
 - Playing the story together, and battling with your partner or against each other.
-- Healing, Repel, rematches, difficulty, and the experience and level options.
+- Rematches, difficulty, and the experience and level options.
 
 What's different:
 

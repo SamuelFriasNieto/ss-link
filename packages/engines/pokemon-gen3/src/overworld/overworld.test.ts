@@ -38,7 +38,17 @@ const friendOf = (me: Actor, over: Partial<Actor> = {}): Actor => ({ ...me, x: m
 describe('cómo se te ve', () => {
   test('en una ruta, con las casillas de toda la zona, que empiezan en cero', () => {
     const { me } = setup();
-    expect(me()).toEqual({ world: 'emerald', mapId: MAP.north, x: 10 + SHIFT, y: 10, outdoors: true, area: MAP.north, facing: 'down', look: 'boy', pace: 'walk' });
+    expect(me()).toEqual({
+      world: 'emerald',
+      mapId: MAP.north,
+      x: 10 + SHIFT,
+      y: 10,
+      outdoors: true,
+      area: MAP.north,
+      facing: 'down',
+      look: 'boy',
+      pace: 'walk',
+    });
   });
 
   test('en la de al lado siguen, y es la misma zona', () => {
@@ -53,7 +63,13 @@ describe('cómo se te ve', () => {
     expect(me()).toEqual({ world: 'emerald', mapId: MAP.inside, x: 3, y: 4, outdoors: false, facing: 'down', look: 'boy', pace: 'walk' });
   });
 
-  test.each([['corre', 0xa1, 'run'], ['en la de carreras', 0x02, 'bike'], ['en la acrobática', 0x04, 'bike'], ['con Surf', 0x08, 'surf'], ['bajo el agua', 0x10, 'surf']])('%s', (_what, flags, pace) => {
+  test.each([
+    ['corre', 0xa1, 'run'],
+    ['en la de carreras', 0x02, 'bike'],
+    ['en la acrobática', 0x04, 'bike'],
+    ['con Surf', 0x08, 'surf'],
+    ['bajo el agua', 0x10, 'surf'],
+  ])('%s', (_what, flags, pace) => {
     const { game, me } = setup();
     game.set(game.version.avatar, [flags]);
     expect(me().pace).toBe(pace);
@@ -112,7 +128,13 @@ describe('los amigos', () => {
   test('ni lejos, ni en otro mapa, ni en otro mundo, ni en una zona inventada', () => {
     const { game, me, show } = setup();
     const here = me();
-    const far = { lejos: friendOf(here, { x: here.x + 10 }), otro: friendOf(here, { mapId: MAP.inside, outdoors: false }), mundo: friendOf(here, { world: 'hgss' }), zona: friendOf(here, { area: 77 }), mapa: friendOf(here, { mapId: 0xffff }) };
+    const far = {
+      lejos: friendOf(here, { x: here.x + 10 }),
+      otro: friendOf(here, { mapId: MAP.inside, outdoors: false }),
+      mundo: friendOf(here, { world: 'hgss' }),
+      zona: friendOf(here, { area: 77 }),
+      mapa: friendOf(here, { mapId: 0xffff }),
+    };
     expect(show(far)).toEqual([]);
     expect(game.made).toEqual([]);
   });

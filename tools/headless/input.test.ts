@@ -4,7 +4,8 @@ import { expect, test } from 'vitest';
 import { inputState } from './input';
 
 /** El punto de la imagen al que va el puntero, como lo entiende un núcleo: de -0x7fff a 0x7fff en cada eje. */
-const pixel = ({ pointer }: ReturnType<typeof inputState>, width: number, height: number) => [((pointer.x + 0x7fff) / 0xfffe) * width, ((pointer.y + 0x7fff) / 0xfffe) * height].map(Math.round);
+const pixel = ({ pointer }: ReturnType<typeof inputState>, width: number, height: number) =>
+  [((pointer.x + 0x7fff) / 0xfffe) * width, ((pointer.y + 0x7fff) / 0xfffe) * height].map(Math.round);
 
 test('sin decir la consola, toca la pantalla de abajo de la DS, igual que con ella', () => {
   expect(pixel(inputState([], [128, 96]), 256, 384)).toEqual([128, 288]);

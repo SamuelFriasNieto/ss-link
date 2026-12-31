@@ -71,10 +71,12 @@ export function savesTest(match: EngineMatch): SavesTest {
     },
     counters(sram) {
       const dv = new DataView(sram.buffer, sram.byteOffset, sram.byteLength);
-      return halves.map((half) => {
-        const end = half + cartridgeSize - footer.size;
-        return [footer.count, footer.partCount].flatMap((o) => (o === undefined ? [] : dv.getUint32(end + o, true))).join('/');
-      }).join(' y ');
+      return halves
+        .map((half) => {
+          const end = half + cartridgeSize - footer.size;
+          return [footer.count, footer.partCount].flatMap((o) => (o === undefined ? [] : dv.getUint32(end + o, true))).join('/');
+        })
+        .join(' y ');
     },
   };
 }

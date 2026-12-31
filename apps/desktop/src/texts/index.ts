@@ -1,10 +1,11 @@
 import type { EngineGame, EngineMatch, FeatureStatus, Locale, PeerHello } from '@ss-link/core';
 import { en } from './en';
 import { es, type Texts } from './es';
+import { ptBR } from './pt-BR';
 
 export type { Texts };
 
-export const texts: Record<Locale, Texts> = { es, en };
+export const texts: Record<Locale, Texts> = { es, en, 'pt-BR': ptBR };
 
 /** Un texto por una clave que solo se sabe en marcha: undefined si no hay. */
 export const lookup = (of: Readonly<Record<string, string>>, key: string): string | undefined => (Object.hasOwn(of, key) ? of[key] : undefined);

@@ -35,7 +35,8 @@ export function runArm(cpu: Cpu, start: number, { maxSteps = 1000, free = [] }: 
     if (a % size !== 0) throw new Error(`acceso a 0x${a.toString(16)}, que no es múltiplo de ${size}`);
     return a;
   };
-  const load = (a: number, size: number) => ((cpu.load32((aligned(a, size) & ~3) >>> 0) >>> ((a & 3) * 8)) & (size === 4 ? 0xffffffff : size === 2 ? 0xffff : 0xff)) >>> 0;
+  const load = (a: number, size: number) =>
+    ((cpu.load32((aligned(a, size) & ~3) >>> 0) >>> ((a & 3) * 8)) & (size === 4 ? 0xffffffff : size === 2 ? 0xffff : 0xff)) >>> 0;
   const store = (a: number, size: number, value: number) => {
     if (size === 4) return cpu.store32(aligned(a, 4), value >>> 0);
     const [word, shift, mask] = [(aligned(a, size) & ~3) >>> 0, (a & 3) * 8, size === 2 ? 0xffff : 0xff];
@@ -102,7 +103,10 @@ export function runArm(cpu: Cpu, start: number, { maxSteps = 1000, free = [] }: 
       else store(at, size, reg(rd));
     } else if ((w & 0x0c000000) === 0) {
       const turn = rs * 2;
-      const [b, out] = w & (1 << 25) ? [(turn ? ((w & 0xff) >>> turn) | ((w & 0xff) << (32 - turn)) : w & 0xff) >>> 0, turn ? !!(((w & 0xff) >>> (turn - 1)) & 1) : c] : shifted();
+      const [b, out] =
+        w & (1 << 25)
+          ? [(turn ? ((w & 0xff) >>> turn) | ((w & 0xff) << (32 - turn)) : w & 0xff) >>> 0, turn ? !!(((w & 0xff) >>> (turn - 1)) & 1) : c]
+          : shifted();
       const a = reg(rn);
       const flags = !!(w & (1 << 20));
       const plus = (x: number, y: number) => {
@@ -117,8 +121,24 @@ export function runArm(cpu: Cpu, start: number, { maxSteps = 1000, free = [] }: 
       const op = (w >>> 21) & 15;
       const compares = op >= 8 && op <= 11;
       if (compares && !flags) throw unknown();
-      const result = [() => logic(a & b), () => logic(a ^ b), () => minus(a, b), () => minus(b, a), () => plus(a, b), null, null, null,
-        () => logic(a & b), null, () => minus(a, b), () => plus(a, b), () => logic(a | b), () => logic(b), () => logic(a & ~b), () => logic(~b)][op]?.();
+      const result = [
+        () => logic(a & b),
+        () => logic(a ^ b),
+        () => minus(a, b),
+        () => minus(b, a),
+        () => plus(a, b),
+        null,
+        null,
+        null,
+        () => logic(a & b),
+        null,
+        () => minus(a, b),
+        () => plus(a, b),
+        () => logic(a | b),
+        () => logic(b),
+        () => logic(a & ~b),
+        () => logic(~b),
+      ][op]?.();
       if (!result) throw unknown();
       if (flags) [n, z, c, v] = [result.value >>> 31 === 1, result.value === 0, result.c, result.v];
       if (!compares) set(rd, result.value);

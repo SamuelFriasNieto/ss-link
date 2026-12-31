@@ -62,6 +62,11 @@ export interface Actor {
   facing: Facing;
   look: ActorLook;
   pace: ActorPace;
+  /**
+   * La ropa que lleva, en los juegos en que se elige: 16 bytes en hexadecimal, como los guarda el juego (ADR 0029). La
+   * escribe otro jugador: el motor que la dibuja comprueba lo que dice, y quien no la entiende usa `look`.
+   */
+  outfit?: string;
   /** El Pokémon que le sigue, solo mientras el juego lo enseña (ADR 0049). Un motor que no sabe dibujarlo lo ignora. */
   follower?: Follower;
   /**
@@ -453,8 +458,25 @@ export const GAME_TEXT = defineKey<GameText>('pokemon.game-text');
 
 /** El tipo de un movimiento. `unknown`: el «???» de Maldición, o uno que el motor no conozca. */
 export type MoveType =
-  | 'normal' | 'fighting' | 'flying' | 'poison' | 'ground' | 'rock' | 'bug' | 'ghost' | 'steel' | 'unknown'
-  | 'fire' | 'water' | 'grass' | 'electric' | 'psychic' | 'ice' | 'dragon' | 'dark' | 'fairy';
+  | 'normal'
+  | 'fighting'
+  | 'flying'
+  | 'poison'
+  | 'ground'
+  | 'rock'
+  | 'bug'
+  | 'ghost'
+  | 'steel'
+  | 'unknown'
+  | 'fire'
+  | 'water'
+  | 'grass'
+  | 'electric'
+  | 'psychic'
+  | 'ice'
+  | 'dragon'
+  | 'dark'
+  | 'fairy';
 
 /** Un movimiento que una especie aprende al llegar a un nivel, con sus datos (ADR 0066). Su nombre está en `GAME_TEXT`. */
 export interface LearnedMove {
@@ -514,10 +536,27 @@ export type WildPeriod = 'morning' | 'day' | 'night' | 'spring' | 'summer' | 'au
  * techo o en el cielo, y los de los cubos de basura. El último es de Esmeralda: lo que se pesca igual con cualquier caña.
  */
 export type WildMethod =
-  | 'grass' | 'surf' | 'rock-smash' | 'old-rod' | 'good-rod' | 'super-rod'
-  | 'dark-grass' | 'shaking-grass' | 'dust-cloud' | 'bridge-shadow' | 'rippling-surf' | 'rippling-rod'
-  | 'yellow-flowers' | 'purple-flowers' | 'red-flowers' | 'rough-terrain' | 'horde'
-  | 'bush' | 'ceiling' | 'sky-shadow' | 'trash-can'
+  | 'grass'
+  | 'surf'
+  | 'rock-smash'
+  | 'old-rod'
+  | 'good-rod'
+  | 'super-rod'
+  | 'dark-grass'
+  | 'shaking-grass'
+  | 'dust-cloud'
+  | 'bridge-shadow'
+  | 'rippling-surf'
+  | 'rippling-rod'
+  | 'yellow-flowers'
+  | 'purple-flowers'
+  | 'red-flowers'
+  | 'rough-terrain'
+  | 'horde'
+  | 'bush'
+  | 'ceiling'
+  | 'sky-shadow'
+  | 'trash-can'
   | 'any-rod';
 
 /** Un objeto que puede llevar un salvaje: su número en el juego y la probabilidad, en tanto por ciento. */

@@ -10,7 +10,14 @@ function game(states: Record<number, Reading>) {
   let holding = '';
   const pressed: { frame: number; buttons: string[] }[] = [];
   const io = {
-    read: () => states[Math.max(...Object.keys(states).map(Number).filter((f) => f <= frame))],
+    read: () =>
+      states[
+        Math.max(
+          ...Object.keys(states)
+            .map(Number)
+            .filter((f) => f <= frame),
+        )
+      ],
     run(frames: number, buttons: string[]) {
       if (buttons.length && buttons.join() !== holding) pressed.push({ frame, buttons });
       holding = buttons.join();
@@ -34,7 +41,8 @@ describe('parseCondition', () => {
   });
 
   test('de la memoria, tantos bytes como se leen', () => {
-    for (const bad of ['mem:0x03005D8C:2=09', 'mem:0x03005D8C:2', 'mem:0x03005D8C:1=zz', 'mem:0x03005D8C:1=07=08', 'mem:=09']) expect(() => parseCondition(bad), bad).toThrow(/mem/);
+    for (const bad of ['mem:0x03005D8C:2=09', 'mem:0x03005D8C:2', 'mem:0x03005D8C:1=zz', 'mem:0x03005D8C:1=07=08', 'mem:=09'])
+      expect(() => parseCondition(bad), bad).toThrow(/mem/);
   });
 
   test('rechaza lo que no conoce, diciendo lo que vale', () => {
@@ -80,7 +88,12 @@ describe('runUntil', () => {
     const runs: [number, string][] = [];
     const io = { read: () => reading(), run: (frames: number, buttons: string[]) => void runs.push([frames, buttons.join()]) };
     await expect(runUntil({ ...until('map', 52, [['A']]), frames: 24, after: 10 }, io)).rejects.toThrow();
-    expect(runs).toEqual([[24, 'A'], [5, ''], [5, ''], [18, 'A']]);
+    expect(runs).toEqual([
+      [24, 'A'],
+      [5, ''],
+      [5, ''],
+      [18, 'A'],
+    ]);
   });
 
   test('alterna las teclas', async () => {
@@ -106,7 +119,11 @@ describe('runUntil', () => {
   });
 
   test('un mapa y una casilla concretos', async () => {
-    const steps = { 0: reading({ free: true, place: at(1, 5, 5) }), 60: reading({ free: true, place: at(2, 5, 5) }), 200: reading({ free: true, place: at(2, 6, 5) }) };
+    const steps = {
+      0: reading({ free: true, place: at(1, 5, 5) }),
+      60: reading({ free: true, place: at(2, 5, 5) }),
+      200: reading({ free: true, place: at(2, 6, 5) }),
+    };
     const map = game(steps);
     await runUntil(until('map:2'), map.io);
     expect(map.frame()).toBeLessThan(200);

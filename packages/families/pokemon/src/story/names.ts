@@ -30,14 +30,21 @@ export type BossData<T extends BossTexts> = Omit<Boss, 'key' | 'name' | 'badge' 
   };
 
 /** Los tramos de las MT entre los objetos, del último al primero: dónde empieza cada uno y con qué número. Los dos primeros llegaron en la 6.ª y la 5.ª generación. */
-const TMS = [{ item: 690, number: 96 }, { item: 618, number: 93 }, { item: 328, number: 1 }] as const;
+const TMS = [
+  { item: 690, number: 96 },
+  { item: 618, number: 93 },
+  { item: 328, number: 1 },
+] as const;
 function tmNumber(item: number): string {
   const from = TMS.find((t) => item >= t.item)!;
   return String(item - from.item + from.number).padStart(2, '0');
 }
 
 export function nameBosses<T extends BossTexts>(table: readonly BossData<T>[], texts: T): Boss[] {
-  const named = <C extends ChangesData<T>>({ items, ...rest }: C) => ({ ...rest, ...(items && { items: items.map((i) => ({ ...i, name: texts.items[i.name] })) }) });
+  const named = <C extends ChangesData<T>>({ items, ...rest }: C) => ({
+    ...rest,
+    ...(items && { items: items.map((i) => ({ ...i, name: texts.items[i.name] })) }),
+  });
   return table.map(({ badge, tm, bonus, steps, editions, exit, ...boss }) => ({
     ...named(boss),
     key: boss.key,

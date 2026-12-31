@@ -18,7 +18,7 @@ export interface RunDeps {
 }
 
 /** Con esto en rojo los juegos se prueban igual: arreglarlo no cambia lo que hacen. */
-const HARMLESS = new Set(['lint']);
+const HARMLESS = new Set(['format:check', 'lint']);
 const MOST_LINES = 60;
 const LAST_LINES = 30;
 
@@ -33,7 +33,10 @@ export function complaints(output: string): string {
     if (trace) found.push(at > 0 ? line.slice(at) : line);
   }
   if (found.length) return found.slice(0, MOST_LINES).join('\n');
-  return lines.filter((l) => l.trim()).slice(-LAST_LINES).join('\n');
+  return lines
+    .filter((l) => l.trim())
+    .slice(-LAST_LINES)
+    .join('\n');
 }
 
 /** El entorno, sin las opciones con las que se ha llamado a pnpm: con `-s`, las comprobaciones no dirían qué ha fallado. */

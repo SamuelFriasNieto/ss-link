@@ -44,18 +44,22 @@ export class Reports {
     const id = createHash('sha256').update([process, f.type, context, where].join('\n')).digest('hex');
     if (this.failures.has(id)) return;
     this.failures.add(id);
-    this.send('$exception', {
-      $exception_list: [
-        {
-          type: scrub(f.type, this.deps.user),
-          value: [context, message].filter(Boolean).join(' '),
-          mechanism: { handled: true, synthetic: false },
-          ...(trace.length > 0 && { stacktrace: { type: 'raw', frames: trace } }),
-        },
-      ],
-      $exception_fingerprint: id,
-      process,
-    }, this.game);
+    this.send(
+      '$exception',
+      {
+        $exception_list: [
+          {
+            type: scrub(f.type, this.deps.user),
+            value: [context, message].filter(Boolean).join(' '),
+            mechanism: { handled: true, synthetic: false },
+            ...(trace.length > 0 && { stacktrace: { type: 'raw', frames: trace } }),
+          },
+        ],
+        $exception_fingerprint: id,
+        process,
+      },
+      this.game,
+    );
   }
 
   /** `game`: null si no tiene que ver con el juego abierto. */
@@ -69,6 +73,8 @@ export class Reports {
 
   /** Nunca falla. Y avisa con `warn`: `console.error` volvería aquí. */
   private send(event: string, properties: Record<string, unknown>, game: string | null): void {
-    capture(this.deps, event, { ...properties, game: game ?? 'none' }).catch((err) => console.warn('No se pudo enviar un aviso de error:', (err as Error).message));
+    capture(this.deps, event, { ...properties, game: game ?? 'none' }).catch((err) =>
+      console.warn('No se pudo enviar un aviso de error:', (err as Error).message),
+    );
   }
 }

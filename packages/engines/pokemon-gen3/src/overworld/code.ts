@@ -11,7 +11,7 @@
 // - `free`, qué hueco le toca a un personaje nuevo: si no queda ninguno, un amigo cede el suyo a uno del juego.
 import type { Memory, MemoryPiece } from '@ss-link/core';
 import { assemble } from '@ss-link/system-nds';
-import type { MapFunction, GameVersion } from '../versions';
+import type { GameFunction, GameVersion, MapFunction } from '../versions';
 
 /** Los números de los amigos entre los personajes del mapa. El juego no los usa. */
 export const FIRST_ID = 200;
@@ -384,8 +384,14 @@ const jumpKeepingR3 = (to: number) => halves(0xb408, 0x4b02, 0x469c, 0xbc08, 0x4
 export function buildCode({ functions, main, objects, saveBlock1, controlsLocked, avatar }: GameVersion) {
   const step = assemble(STEP, STEP_AT, { box: BOX_AT, fieldStep: functions.fieldStep | 1, locked: controlsLocked, avatar });
   const { bytes, labels } = assemble(SOURCE, CODE_AT, {
-    main, objects, block1: saveBlock1, saved: SAVED_OBJECTS, box: BOX_AT,
-    fieldScreen: functions.fieldScreen | 1, step: STEP_AT | 1, remove: functions.remove | 1,
+    main,
+    objects,
+    block1: saveBlock1,
+    saved: SAVED_OBJECTS,
+    box: BOX_AT,
+    fieldScreen: functions.fieldScreen | 1,
+    step: STEP_AT | 1,
+    remove: functions.remove | 1,
   });
   if (bytes.length > STEP_AT - CODE_AT) throw new Error('El código no cabe antes de `step`');
   const all = new Uint8Array(STEP_AT - CODE_AT + step.bytes.length).fill(FILLER);
@@ -405,7 +411,7 @@ export const COPY_PALETTE = 11;
 const LOOK = { size: 0x24, reflectionTag: 0x04, palette: 0x0c, noReflection: 0x11ff, noReflectionLoad: 0x80, paletteMask: 0x0f };
 
 export interface GameCall {
-  func: MapFunction;
+  func: GameFunction;
   /** Siete como mucho. */
   args: readonly number[];
   /** Solo se llama si en esa dirección sigue habiendo ese valor. */
@@ -415,7 +421,11 @@ export interface GameCall {
 export class GameCode {
   private state: 'unknown' | 'installed' | null = null;
 
-  constructor(private readonly memory: Memory, private readonly region: string, private readonly version: GameVersion) {}
+  constructor(
+    private readonly memory: Memory,
+    private readonly region: string,
+    private readonly version: GameVersion,
+  ) {}
 
   /** Lo pone si no está. False, sin haber tocado nada, si el programa no es el que conocemos. */
   install(): boolean {
@@ -503,7 +513,10 @@ export class GameCode {
       look.set(halves(LOOK.noReflection), LOOK.reflectionTag);
       look[LOOK.palette] = (look[LOOK.palette] & ~LOOK.paletteMask) | COPY_PALETTE | LOOK.noReflectionLoad;
       const address = LOOKS_AT + i * LOOK.size;
-      return [{ address, bytes: look }, { address: table + id * 4, bytes: words(address) }];
+      return [
+        { address, bytes: look },
+        { address: table + id * 4, bytes: words(address) },
+      ];
     });
     const room = this.view(CODE_AT, LOOKS_AT - CODE_AT + copies.length * LOOK.size)?.raw;
     if (looks.length !== copies.length * 2 || !room?.every((b) => b === FILLER)) return false;

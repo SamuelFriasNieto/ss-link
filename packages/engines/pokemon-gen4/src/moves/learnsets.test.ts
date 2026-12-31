@@ -12,7 +12,8 @@ const NONE = new Uint8Array(0);
 const list = (...moves: [level: number, move: number][]) =>
   new Uint8Array(Uint16Array.from([...moves.map(([level, move]) => (level << 9) | move), 0xffff, 0]).buffer);
 /** Un movimiento de la ROM: 16 bytes. */
-const move = (category: number, power: number, type: number, accuracy: number, pp: number) => Uint8Array.from([0, 0, category, power, type, accuracy, pp, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+const move = (category: number, power: number, type: number, accuracy: number, pp: number) =>
+  Uint8Array.from([0, 0, category, power, type, accuracy, pp, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
 
 const MOVES = [move(0, 0, 0, 0, 0), move(0, 40, 0, 100, 35), move(1, 95, 10, 100, 15), move(2, 0, 14, 0, 20), move(0, 1, 4, 100, 30)];
 const TEXTS = ['-', 'Uno.', 'Una ráfaga\nde fuego. ¿Quema?', 'Tres.', 'Una nube sleep-\ninducing. '];
@@ -45,7 +46,12 @@ test('una palabra partida por su guion a final de línea queda junta, y no sobra
 
 test('van por nivel aunque la ROM no los tenga en orden, y los del mismo nivel como estaban', async () => {
   const moves = await learnsetReader(romWith({ lists: { 1: list([20, 1], [9, 2], [9, 1], [30, 3]) } }), game).of(1, 0);
-  expect(moves?.map((m) => [m.level, m.id])).toEqual([[9, 2], [9, 1], [20, 1], [30, 3]]);
+  expect(moves?.map((m) => [m.level, m.id])).toEqual([
+    [9, 2],
+    [9, 1],
+    [20, 1],
+    [30, 3],
+  ]);
 });
 
 test.each([
@@ -74,7 +80,15 @@ test('sin descripciones, salen los demás datos; sin las listas o los datos, nul
 test('un fallo al leer es null, y a la siguiente se vuelve a intentar', async () => {
   const rom = romWith();
   let broken = true;
-  const reader = learnsetReader({ read: async (o, l) => { if (broken) throw new Error('disco'); return rom.read(o, l); } }, game);
+  const reader = learnsetReader(
+    {
+      read: async (o, l) => {
+        if (broken) throw new Error('disco');
+        return rom.read(o, l);
+      },
+    },
+    game,
+  );
   expect(await reader.of(1, 0)).toBeNull();
   broken = false;
   expect(await reader.of(1, 0)).toHaveLength(1);

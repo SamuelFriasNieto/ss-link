@@ -8,7 +8,18 @@ import { plugins } from '../../apps/desktop/src/plugins';
 // Uso (desde la raíz): pnpm --filter @ss-link/tools story-scenes -- <rom> <copia.sav> [jefe…] [--capturas <carpeta>]
 // Basta una copia pasada la introducción. Nunca se escribe en el .sav. Las de X e Y, en `xy-scenes.ts`.
 import { JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
-import { CapabilityRegistry, EventBus, identifyRom, isUnavailable, MEMORY, PortRegistry, systemFor, type CoreEvents, type VideoFrame, romBytes } from '@ss-link/core';
+import {
+  CapabilityRegistry,
+  EventBus,
+  identifyRom,
+  isUnavailable,
+  MEMORY,
+  PortRegistry,
+  systemFor,
+  type CoreEvents,
+  type VideoFrame,
+  romBytes,
+} from '@ss-link/core';
 import { POSITION, STORY } from '@ss-link/family-pokemon';
 import { n3dsSystem } from '@ss-link/system-3ds';
 import { ndsSystem } from '@ss-link/system-nds';
@@ -52,7 +63,18 @@ async function main(): Promise<number> {
   const capabilities = new CapabilityRegistry();
   const engine = plugins.engines.find((e) => e.id === id.match?.engineId);
   if (!engine) throw new Error('No hay motor para esta ROM');
-  engine.activate({ ...id, match: id.match, locale: 'es', capabilities, ports, events: new EventBus<CoreEvents>(), memory: (region, part) => emu.read(region ?? 'main', part) }, id.match);
+  engine.activate(
+    {
+      ...id,
+      match: id.match,
+      locale: 'es',
+      capabilities,
+      ports,
+      events: new EventBus<CoreEvents>(),
+      memory: (region, part) => emu.read(region ?? 'main', part),
+    },
+    id.match,
+  );
   const story = capabilities.get(STORY);
   const position = capabilities.get(POSITION);
   if (isUnavailable(story) || isUnavailable(position)) throw new Error('El motor no ofrece la historia');
@@ -139,7 +161,10 @@ async function main(): Promise<number> {
             run(260);
             const key = kit.bag?.(emu)?.key ?? [];
             const game = edition();
-            check(c.items.every((item) => key.includes(item[game])), `${c.boss}: el juego enseña sus objetos clave en la mochila (${key.join(', ')})`);
+            check(
+              c.items.every((item) => key.includes(item[game])),
+              `${c.boss}: el juego enseña sus objetos clave en la mochila (${key.join(', ')})`,
+            );
             for (let i = 0; i < 4; i++) press('B', 6, 90);
           }
         }
@@ -188,7 +213,9 @@ async function main(): Promise<number> {
         }
         shot(`${c.boss}-${n + 1}-${given ? 'dado' : 'sin-dar'}`);
         const p = where();
-        console.log(`\n      ${when}: (${p?.x}, ${p?.y}) del mapa ${p?.mapId}, ${scene ? 'con escena' : 'tranquilo'}; personajes: ${present.at(-1)!.join(' ')}`);
+        console.log(
+          `\n      ${when}: (${p?.x}, ${p?.y}) del mapa ${p?.mapId}, ${scene ? 'con escena' : 'tranquilo'}; personajes: ${present.at(-1)!.join(' ')}`,
+        );
         const expected = given ? v.scene.after : v.scene.before;
         check(scene === expected, `${name}, ${when}: ${expected ? 'salta la escena' : 'no salta nada'}`);
         if (given && v.ends) {
@@ -200,8 +227,16 @@ async function main(): Promise<number> {
       }
       if (present.length < 2) continue;
       const [before, after] = present;
-      if (v.gone) check(v.gone.every((x) => before.includes(x) && !after.includes(x)), `${c.boss}: ${v.what}: se van los que tienen que irse`);
-      if (v.arrives?.length) check(v.arrives.every((x) => after.includes(x)), `${c.boss}: ${v.what}: están los que tienen que estar`);
+      if (v.gone)
+        check(
+          v.gone.every((x) => before.includes(x) && !after.includes(x)),
+          `${c.boss}: ${v.what}: se van los que tienen que irse`,
+        );
+      if (v.arrives?.length)
+        check(
+          v.arrives.every((x) => after.includes(x)),
+          `${c.boss}: ${v.what}: están los que tienen que estar`,
+        );
     }
   }
   emu.unload();

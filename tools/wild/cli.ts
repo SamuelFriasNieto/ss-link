@@ -31,13 +31,18 @@ async function main(): Promise<void> {
   if (!areas) throw new Error('No se pueden leer las tablas de la ROM');
   const place = async (map: number) => (isUnavailable(text) ? null : ((await text.place?.(map)) ?? null));
   const places = await Promise.all(areas.map((a) => place(a.mapId)));
-  console.log(`${id.match.gameId}: ${areas.length} mapas con salvajes, ${places.filter((p) => !p).length} sin nombre (${Math.round(performance.now() - before)} ms)`);
+  console.log(
+    `${id.match.gameId}: ${areas.length} mapas con salvajes, ${places.filter((p) => !p).length} sin nombre (${Math.round(performance.now() - before)} ms)`,
+  );
   for (const species of speciesArgs.map(Number)) {
     console.log(speciesName(species));
     areas.forEach((area, i) => {
       for (const { method, variant, period, mons } of area.groups) {
         const mon = mons.find((m) => m.species === species);
-        if (mon) console.log(`  ${area.mapId} «${places[i] ?? '?'}» ${[method, variant, period].filter(Boolean).join(' · ')}: Nv. ${mon.min}–${mon.max}, ${mon.chance} %`);
+        if (mon)
+          console.log(
+            `  ${area.mapId} «${places[i] ?? '?'}» ${[method, variant, period].filter(Boolean).join(' · ')}: Nv. ${mon.min}–${mon.max}, ${mon.chance} %`,
+          );
       }
     });
   }

@@ -15,9 +15,7 @@ const label = (id: SessionIdentity) =>
  */
 export function peerHello(id: SessionIdentity, plugins: Plugins, features: FeatureStatus[]): PeerHello {
   const engine = id.match && plugins.engines.find((e) => e.id === id.match?.engineId);
-  const family = engine
-    ? plugins.families.find((f) => f.id === engine.familyId)
-    : plugins.families.find((f) => f.appliesTo(id.rom));
+  const family = engine ? plugins.families.find((f) => f.id === engine.familyId) : plugins.families.find((f) => f.appliesTo(id.rom));
   return {
     systemId: id.rom.systemId,
     familyId: family?.id ?? null,

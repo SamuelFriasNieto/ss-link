@@ -18,10 +18,10 @@ const INSTALLER = `${REPO}/releases/latest/download/ss-link-Setup.exe`;
 /** Lo que dice cada página. */
 const WORDS = {
   en: {
-    games: ['HeartGold', 'SoulSilver', 'Platinum', 'Diamond', 'Pearl', 'Black', 'White', 'X and Y', 'Emerald'],
+    games: ['HeartGold', 'SoulSilver', 'Platinum', 'Diamond', 'Pearl', 'Black', 'White', 'X and Y'],
     otherLanguage: 'another language',
     tested: 'in Spanish or English',
-    everyLanguage: 'It should, except for Emerald, which for now only works in Spanish and English.',
+    everyLanguage: 'It should. X and Y are the newest',
     download: ['Download', 'Download for Windows', 'Download for Windows'],
     send: ['Send to PC', 'Send it to my PC', 'Send it to my PC'],
     anyway: 'Download the installer anyway',
@@ -33,16 +33,16 @@ const WORDS = {
     followers: 'in HeartGold and SoulSilver, with their Pokémon behind them',
     fans: 'Fan project, not affiliated with Nintendo, Game Freak or The Pokémon Company. No games included.',
     emotes: ['Exclamation', 'Question', 'Heart', 'Smile', 'No', 'Yes', 'Dots', 'Sleepy'],
-    title: 'ss-link: play your DS, 3DS and GBA Pokémon games with friends online',
+    title: 'ss-link: play your DS and 3DS Pokémon games with friends online',
     description: /^Everyone plays their own game.*for Windows\.$/,
     locale: 'en_US',
     share: 'share.jpg',
   },
   es: {
-    games: ['HeartGold', 'SoulSilver', 'Platino', 'Diamante', 'Perla', 'Blanco', 'Negro', 'X e Y', 'Esmeralda'],
+    games: ['HeartGold', 'SoulSilver', 'Platino', 'Diamante', 'Perla', 'Blanco', 'Negro', 'X e Y'],
     otherLanguage: 'otro idioma',
     tested: 'en español o en inglés',
-    everyLanguage: 'Debería, menos Esmeralda, que por ahora solo va en español y en inglés.',
+    everyLanguage: 'Debería. X e Y son los más recientes',
     download: ['Descargar', 'Descargar para Windows', 'Descargar para Windows'],
     send: ['Enviar al PC', 'Envíamelo al PC', 'Envíamelo al PC'],
     anyway: 'Bajar el instalador de todas formas',
@@ -54,7 +54,7 @@ const WORDS = {
     followers: 'en HeartGold y SoulSilver, con su Pokémon detrás',
     fans: 'Proyecto de fans, sin relación con Nintendo, Game Freak ni The Pokémon Company. No incluye ningún juego.',
     emotes: ['Exclamación', 'Pregunta', 'Corazón', 'Sonrisa', 'No', 'Sí', 'Puntos', 'Sueño'],
-    title: 'ss-link: juega a tu Pokémon de DS, 3DS o GBA con amigos por internet',
+    title: 'ss-link: juega a tu Pokémon de DS o 3DS con amigos por internet',
     description: /^Cada uno juega su partida.*para Windows\.$/,
     locale: 'es_ES',
     share: 'share-es.jpg',
@@ -88,7 +88,11 @@ describe.each(LANGS)('la página en «%s»', (lang) => {
 
   describe('lo que carga', () => {
     test('no pide nada a otros sitios', () => {
-      const loaded = [...all('[src]').map((e) => e.getAttribute('src')!), ...all('link:not([rel=canonical], [rel=alternate])').map((e) => e.getAttribute('href')!), ...cssUrls];
+      const loaded = [
+        ...all('[src]').map((e) => e.getAttribute('src')!),
+        ...all('link:not([rel=canonical], [rel=alternate])').map((e) => e.getAttribute('href')!),
+        ...cssUrls,
+      ];
       expect(loaded.length).toBeGreaterThan(5);
       for (const url of loaded) expect(url).not.toMatch(/^([a-z]+:)?\/\//i);
       expect(css).not.toContain('@import');
@@ -96,7 +100,8 @@ describe.each(LANGS)('la página en «%s»', (lang) => {
 
     test('de media/ usa justo lo que dice la lista, que es lo único que hay en git', () => {
       const used = new Set<string>();
-      for (const url of [...all('[src]').map((e) => e.getAttribute('src')!), ...cssUrls.map((u) => up + u)]) if (url.startsWith(`${up}media/`)) used.add(url.slice(`${up}media/`.length));
+      for (const url of [...all('[src]').map((e) => e.getAttribute('src')!), ...cssUrls.map((u) => up + u)])
+        if (url.startsWith(`${up}media/`)) used.add(url.slice(`${up}media/`.length));
       for (const id of SCENE_IDS) used.add(`${id}.mp4`);
       used.add(page.querySelector('meta[property="og:image"]')!.getAttribute('content')!.slice(`${SITE}media/`.length));
       const other = WORDS[lang === 'en' ? 'es' : 'en'].share; // la imagen de compartir es una por idioma
@@ -176,7 +181,11 @@ describe.each(LANGS)('la página en «%s»', (lang) => {
       expect(chapters.map((c) => text(c.querySelector('h3')))).toEqual(is.chapters);
       for (const c of chapters) {
         expect(text(c.querySelector('p')).length).toBeGreaterThan(60);
-        expect(all('.window', c).map((w) => text(w.querySelector('figcaption b'))).sort()).toEqual(['Ana', 'Leo']);
+        expect(
+          all('.window', c)
+            .map((w) => text(w.querySelector('figcaption b')))
+            .sort(),
+        ).toEqual(['Ana', 'Leo']);
         for (const img of all('.window img', c)) expect(img.getAttribute('src')).toBe(`${up}media/${c.dataset.chapter}.webp`);
       }
     });
@@ -266,7 +275,9 @@ describe.each(LANGS)('la página en «%s»', (lang) => {
       for (const k of Object.keys(root.dataset)) delete root.dataset[k];
       const ready: (() => void)[] = [];
       const doc = { documentElement: root, addEventListener: (type: string, f: () => void) => type === 'DOMContentLoaded' && ready.push(f) };
-      new Function('document', 'navigator', 'matchMedia', script)(doc, { userAgent: agent }, (query: string) => ({ matches: query.split(', ').includes(matches) }));
+      new Function('document', 'navigator', 'matchMedia', script)(doc, { userAgent: agent }, (query: string) => ({
+        matches: query.split(', ').includes(matches),
+      }));
       const before = { live: root.classList.contains('live'), system: root.dataset.system };
       if (starts) root.dataset.started = '';
       for (const f of ready) f();
@@ -275,14 +286,20 @@ describe.each(LANGS)('la página en «%s»', (lang) => {
 
     test('en Windows toca descargar y en lo demás, mandarlo al PC', () => {
       expect(run().system).toBe('windows');
-      for (const agent of ['Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X)', 'Mozilla/5.0 (Linux; Android 15)', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 'Mozilla/5.0 (X11; Linux x86_64)']) {
+      for (const agent of [
+        'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X)',
+        'Mozilla/5.0 (Linux; Android 15)',
+        'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)',
+        'Mozilla/5.0 (X11; Linux x86_64)',
+      ]) {
         expect(run({ agent }).system, agent).toBe('other');
       }
     });
 
     test('se mueve, salvo que el sistema pida «reducir movimiento» o la ventana sea tan baja que los capítulos no quepan', () => {
       expect(run()).toMatchObject({ live: true, js: true });
-      for (const matches of ['(prefers-reduced-motion: reduce)', '(max-height: 540px)']) expect(run({ matches }), matches).toMatchObject({ live: false, js: true });
+      for (const matches of ['(prefers-reduced-motion: reduce)', '(max-height: 540px)'])
+        expect(run({ matches }), matches).toMatchObject({ live: false, js: true });
       expect(script).toContain(`matchMedia('${CALM}')`); // la que live/ sigue mirando después
     });
 
@@ -298,7 +315,9 @@ describe('las dos páginas son la misma', () => {
   const TRANSLATED = new Set(['alt', 'aria-label', 'title', 'content', 'href', 'hreflang', 'lang', 'id']);
   const shape = (root: Element): string[] => {
     if (root.hasAttribute('data-only')) return [];
-    const attributes = Array.from(root.attributes, ({ name, value }) => (TRANSLATED.has(name) ? name : `${name}=${name === 'src' ? value.replace(/^\.\.\//, '') : value}`));
+    const attributes = Array.from(root.attributes, ({ name, value }) =>
+      TRANSLATED.has(name) ? name : `${name}=${name === 'src' ? value.replace(/^\.\.\//, '') : value}`,
+    );
     return [`${root.tagName} ${attributes.join(' ')}`, ...Array.from(root.children).flatMap(shape)];
   };
   const [en, es] = [readPage('en'), readPage('es')];
@@ -308,7 +327,11 @@ describe('las dos páginas son la misma', () => {
   });
 
   test('con el mismo programa en el <head>', () => {
-    const script = (page: Document) => page.querySelector('head script:not([src])')!.textContent!.replace(/\/\/.*/g, '').replace(/\s+/g, ' ');
+    const script = (page: Document) =>
+      page
+        .querySelector('head script:not([src])')!
+        .textContent!.replace(/\/\/.*/g, '')
+        .replace(/\s+/g, ' ');
     expect(script(en)).toBe(script(es));
   });
 
@@ -323,13 +346,16 @@ describe('las dos páginas son la misma', () => {
     const copy = en.documentElement.cloneNode(true) as Element;
     copy.querySelector('.lang')!.remove();
     for (const s of copy.querySelectorAll('script')) s.remove();
-    const words = [copy.textContent!, ...Array.from(copy.querySelectorAll('*')).flatMap((e) => ['alt', 'aria-label', 'title', 'content'].map((a) => e.getAttribute(a) ?? ''))].join(' ');
+    const words = [
+      copy.textContent!,
+      ...Array.from(copy.querySelectorAll('*')).flatMap((e) => ['alt', 'aria-label', 'title', 'content'].map((a) => e.getAttribute(a) ?? '')),
+    ].join(' ');
     expect(words.replaceAll('Pokémon', '')).not.toMatch(/[áéíóúñ¿¡«»]|\b(el|los|las|una|con|para|partida|juego|tu|que)\b/i);
   });
 
   test('la inglesa dice en las preguntas que la app está en inglés, y avisa de que los clips están en español', () => {
     const question = Array.from(en.querySelectorAll('.faq details')).find((d) => text(d.querySelector('summary')) === 'Is the app in English?');
-    expect(text(question!.querySelector('p'))).toMatch(/^Yes, in English and Spanish\./);
+    expect(text(question!.querySelector('p'))).toMatch(/^Yes, in English, Spanish and Brazilian Portuguese\./);
     expect(text(en.body)).not.toMatch(/only (in|speaks) Spanish/);
     expect(text(en.querySelector('.faq'))).not.toContain('Unirse'); // el botón también está en inglés
     expect(text(en.querySelector('.hint'))).toContain('recorded with the games in Spanish');

@@ -40,8 +40,12 @@ export const GAME = {
   /** `(montón)`: el que hay que usar. */
   heap: fingerprint('e92d4010 e59f4... e3500000 a59410cc a1510000'),
   /** Reservar para un objeto y para bytes sueltos, `(tamaño, montón)`. */
-  reserve: fingerprint('e92d4070 e1a05000 e5910000 e1a04001 e590101c e1a00004 e12fff31 e1a02000 e1a01005 e1a00004 e8bd4070 e3a03001 ea...... e3500802 e92d4010'),
-  reserveBytes: fingerprint('e92d4070 e1a05000 e5910000 e1a04001 e590101c e1a00004 e12fff31 e1a02000 e1a01005 e1a00004 e8bd4070 e3a03001 ea...... e92d4070 e1a05000'),
+  reserve: fingerprint(
+    'e92d4070 e1a05000 e5910000 e1a04001 e590101c e1a00004 e12fff31 e1a02000 e1a01005 e1a00004 e8bd4070 e3a03001 ea...... e3500802 e92d4010',
+  ),
+  reserveBytes: fingerprint(
+    'e92d4070 e1a05000 e5910000 e1a04001 e590101c e1a00004 e12fff31 e1a02000 e1a01005 e1a00004 e8bd4070 e3a03001 ea...... e92d4070 e1a05000',
+  ),
   /** Un equipo vacío y la ficha de un jugador, en `(memoria, montón)`. */
   newParty: fingerprint('e92d4070 e1a05000 e3a00000 e24dd008 e5c50019'),
   newProfile: fingerprint('e92d4010 e1a04000 e59f0... e3a01000 e5840000 e1a00004 eb...... e1a00004 e8bd8010 ........ ea...... e12fff1e'),
@@ -49,6 +53,10 @@ export const GAME = {
   emptySetup: fingerprint('e92d41f0 e3a04000 e1a05000 e1a08004'),
   /** `(preparación, gestor, entrenador, otro, sitio, regla, montón)`: contra los dos. */
   againstTwo: fingerprint('e92d4ff0 e24dd00c e1a04000 e1a08001 e1a09002'),
+  /** `(preparación, gestor, equipo, sitio, regla, música, montón)`: contra salvajes. Se queda una copia del equipo. */
+  againstWild: fingerprint('e92d5ff0 e1a04000 e1a06001 e1b0a002 e1a0b003'),
+  /** `(1)`: el momento del día, de 0 a 4, por el reloj de la consola. */
+  hour: fingerprint('e92d4010 e24dd008 e1a04000 e1a0000d eb...... e1a0000d eb...... e1a0000d eb...... e3540004'),
   /** `(Pokémon)`: lo deja vacío. */
   clearMon: fingerprint('e590000c e1a00000 e92d4010 e1a04000 e5900008'),
   /** `(Pokémon, cuántos)`: le sube esos niveles, hasta el 100, y rehace sus estadísticas. */
@@ -56,7 +64,13 @@ export const GAME = {
   /** `(Pokémon)`: le quita sus movimientos y le pone los de su nivel. */
   levelMoves: fingerprint('e92d41f0 e1a05000 e3a04000 e3540004 3a...... e3a02000'),
   /** `(memoria, montón, datos)`: crea un Pokémon, con los movimientos de su nivel (`NEW_MON`). */
-  newMon: fingerprint('e92d4070 e1a05001 eb...... e1a04000 e59f0... e5840000 e1a00004 eb...... e1a01000 e1a00005 eb...... e5840008 e1a02000 e594000c e5941004 eb...... e1a00004 eb...... e1a05000'),
+  newMon: fingerprint(
+    'e92d4070 e1a05001 eb...... e1a04000 e59f0... e5840000 e1a00004 eb...... e1a01000 e1a00005 eb...... e5840008 e1a02000 e594000c e5941004 eb...... e1a00004 eb...... e1a05000',
+  ),
+  /** `(Pokémon, experiencia)`: se la pone, hasta la del nivel 100, y rehace su nivel y sus estadísticas. Los PS suben lo que los máximos, aunque esté a 0. */
+  setExp: fingerprint('e92d4070 e1a04000 e590000c e1a05001 eb...... e1a06000 e594000c eb...... e1a01000 e1a00006 eb...... e3a00064 eb...... e594200c'),
+  /** `(Pokémon, hueco, movimiento)`: se lo pone ahí, con todos sus PP y sin los que tuviera de más el de antes. */
+  setMove: fingerprint('e92d41f0 e3510004 e1a04000 e1a05001 e1a07002 3a......'),
   /** `(equipo, Pokémon)`: lo copia detrás del último. */
   addMon: fingerprint('e92d4070 e1a05000 e1a04001 e1a00001 eb...... e3500000 1a...... e5d50018'),
 };
@@ -83,7 +97,40 @@ export function findDuoCode(program: MemoryView): DuoCode | null {
   return net && game && eventClass && reserveMemory !== null ? { ...game, net, eventClass, stepSlot: eventClass + EVENT_CLASS.step, reserveMemory } : null;
 }
 
+/**
+ * En `DllBattle`, `(combate, equipo, tabla)`: da a cada uno del equipo la experiencia y el esfuerzo de su fila. La llama lo que pasa
+ * al caer un rival, en los dos juegos y cada uno con los suyos. Las dos primeras instrucciones y la de `exp/` van libres.
+ */
+export const DELIVER = fingerprint('........ ........ e1a07001 e1a06002 e1a0b000 ........ e1a04000 e1a0a000');
+/** Una fila de esa tabla: la experiencia, seis puntos de esfuerzo de 16 bits y tres marcas. */
+export const GAIN_ROW = 20;
+
+/** Dónde está esa función en un `DllBattle` cargado, o null si no es el que se conoce. */
+export const findDeliver = (battle: MemoryView): number | null => new ArmFinder(battle).only(DELIVER);
+
 const WORD = 4;
+/**
+ * En `DllBattle`, lo que la cuenta de una captura pregunta a la partida de esa consola, con qué instrucción (`call`) lo llama: cuántas
+ * especies tiene, si tiene la de ese salvaje, qué Poder O lleva puesto y qué momento del día es. Solo se usan para eso.
+ */
+export const ROLL = {
+  caught: { print: fingerprint('e3a01000 eb...... e3500f96 83a00a01'), call: 1 },
+  had: { print: fingerprint('e1d310bc e3a02000 eb...... e3500000 e320f000'), call: 2 },
+  power: { print: fingerprint('eeb70bc0 eb...... eeb40aea eef1fa10'), call: 1 },
+  hour: { print: fingerprint('e2804004 e3a00001 eb...... e5d41007'), call: 2 },
+};
+export type RollQuestion = keyof typeof ROLL;
+
+/** Dónde está la dirección de cada una, para que contesten las nuestras, o null si no es el que se conoce. */
+export function rollLinks(battle: MemoryView): Record<RollQuestion, number> | null {
+  const finder = new ArmFinder(battle);
+  const found = Object.entries(ROLL).map(([name, { print, call }]) => {
+    const site = finder.only(print);
+    return [name, site === null ? null : finder.linkAt(site + call * WORD)] as const;
+  });
+  return found.every(([, link]) => link !== null) ? (Object.fromEntries(found) as Record<RollQuestion, number>) : null;
+}
+
 const word = (value: number) => new Uint8Array(Uint32Array.of(value >>> 0).buffer);
 /**
  * Contra un entrenador solo, en `DllBattle`: el cuarto sitio del campo es de quien lleva el segundo, y no de un cuarto

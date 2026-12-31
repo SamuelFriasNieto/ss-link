@@ -8,7 +8,19 @@ import { plugins } from '../../apps/desktop/src/plugins';
 // X e Y no llevan copias en el cartucho: lo mira `story`.
 // Trabaja sobre la partida en memoria: nunca escribe en el .sav que se le pasa, pero dale igualmente una COPIA.
 import { LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
-import { CapabilityRegistry, EMULATOR, EventBus, identifyRom, isUnavailable, MEMORY, PortRegistry, systemFor, type CoreEvents, type VideoFrame, romBytes } from '@ss-link/core';
+import {
+  CapabilityRegistry,
+  EMULATOR,
+  EventBus,
+  identifyRom,
+  isUnavailable,
+  MEMORY,
+  PortRegistry,
+  systemFor,
+  type CoreEvents,
+  type VideoFrame,
+  romBytes,
+} from '@ss-link/core';
 import { OVERWORLD, POSITION, STORY } from '@ss-link/family-pokemon';
 import { n3dsSystem } from '@ss-link/system-3ds';
 import { ndsSystem } from '@ss-link/system-nds';
@@ -57,7 +69,18 @@ async function main(): Promise<void> {
   ports.set(MEMORY, emu);
   ports.set(EMULATOR, emu);
   const capabilities = new CapabilityRegistry();
-  engine.activate({ ...id, match: id.match, locale: 'es', capabilities, ports, events: new EventBus<CoreEvents>(), memory: (region, part) => emu.read(region ?? 'main', part) }, id.match);
+  engine.activate(
+    {
+      ...id,
+      match: id.match,
+      locale: 'es',
+      capabilities,
+      ports,
+      events: new EventBus<CoreEvents>(),
+      memory: (region, part) => emu.read(region ?? 'main', part),
+    },
+    id.match,
+  );
   const [position, overworld, story] = [capabilities.get(POSITION), capabilities.get(OVERWORLD), capabilities.get(STORY)];
   if (isUnavailable(position) || isUnavailable(overworld)) throw new Error('El motor no dice dónde está el jugador');
 
@@ -98,7 +121,10 @@ async function main(): Promise<void> {
     previous = copy;
     if (shotsDir && image) png(join(shotsDir, `guardado-${n}.png`), image);
   }
-  check(copies.every((copy) => isValid(emu.saveRam()!, copy)), 'las dos copias del cartucho valen');
+  check(
+    copies.every((copy) => isValid(emu.saveRam()!, copy)),
+    'las dos copias del cartucho valen',
+  );
   if (isUnavailable(story)) console.log(`      sin historia en este juego: ${story.reason}`);
   else {
     const [progress, trainers] = [story.saved(), story.trainers()];

@@ -99,7 +99,10 @@ describe('juntos', () => {
   test('cada juego hace el mismo combate, desde su lado, con el escenario del retado', () => {
     together(3, 4);
     expect([a.duel.phase(), b.duel.phase()]).toEqual(['fighting', 'fighting']);
-    expect([a, b].map((g) => g.calls.find((c) => c.func === C.fillDuo)!.args.slice(4, 7))).toEqual([[0, 3, 4], [2, 3, 4]]);
+    expect([a, b].map((g) => g.calls.find((c) => c.func === C.fillDuo)!.args.slice(4, 7))).toEqual([
+      [0, 3, 4],
+      [2, 3, 4],
+    ]);
     expect(b.setup(0x08)).toBe(a.setup(0x08));
     expect(b.setup(0x18)).toBe(a.setup(0x18));
     for (const g of [a, b]) expect([g.box('share0'), g.box('cap0'), g.box('share2'), g.box('cap2')]).toEqual([0x8000, 14, 0, 20]);
@@ -128,7 +131,10 @@ describe('juntos', () => {
         expect(g.side(3)).toEqual([]);
       }
       const maker = (g: DuoGame) => [C.foeMaker.at, C.foeMaker.seats].map((at) => g.fake.u32(at & ~3) !== 0);
-      expect([maker(a), maker(b)]).toEqual([[true, true], [false, false]]);
+      expect([maker(a), maker(b)]).toEqual([
+        [true, true],
+        [false, false],
+      ]);
     });
 
     test('mientras el juego no haya repartido los puestos, no se le entrega nada', () => {
@@ -148,7 +154,11 @@ describe('juntos', () => {
     });
   });
 
-  test.each([['uno con un Pokémon', [1]], ['uno', [2]], ['dos', [3, 4]]] as [string, [number, number?]][])('contra %s, el juego sabe que sus Pokémon son compañeros', (_, trainers) => {
+  test.each([
+    ['uno con un Pokémon', [1]],
+    ['uno', [2]],
+    ['dos', [3, 4]],
+  ] as [string, [number, number?]][])('contra %s, el juego sabe que sus Pokémon son compañeros', (_, trainers) => {
     together(...trainers);
     for (const g of [a, b]) expect([1, 3].map((i) => g.fake.u32(g.setup(0x48 + i * 4) + 8))).toEqual([0x87, 0x87]);
   });
@@ -164,12 +174,25 @@ describe('juntos', () => {
 
   test('al ganar, cada uno cobra lo suyo y acaba con su equipo', () => {
     together(3, 4);
-    a.finish(1, [[0, 0, 400, [0, 2]], [2, 0, 250]]);
+    a.finish(1, [
+      [0, 0, 400, [0, 2]],
+      [2, 0, 250],
+    ]);
     b.finish(2);
     run(80);
-    expect(a.duel.outcome()).toEqual({ result: 'won', trainers: [3, 4], names: ['T3', 'T4'], prize: 500, levels: [{ name: 'M1', level: 11 }], exp: [{ name: 'M1', exp: 400, level: 11 }] });
+    expect(a.duel.outcome()).toEqual({
+      result: 'won',
+      trainers: [3, 4],
+      names: ['T3', 'T4'],
+      prize: 500,
+      levels: [{ name: 'M1', level: 11 }],
+      exp: [{ name: 'M1', exp: 400, level: 11 }],
+    });
     expect(b.duel.outcome()).toMatchObject({ result: 'won', prize: 500, exp: [{ name: 'M3', exp: 250, level: 9 }] });
-    expect(a.saved().map((m) => [m.pid, m.level])).toEqual([[1, 11], [2, 5]]);
+    expect(a.saved().map((m) => [m.pid, m.level])).toEqual([
+      [1, 11],
+      [2, 5],
+    ]);
     expect(Object.values(a.saved()[0].evs)).toEqual([0, 2, 0, 0, 0, 0]);
     expect(b.saved().map((m) => [m.pid, m.level])).toEqual([[3, 9]]);
     expect([a.duel.phase(), b.duel.phase()]).toEqual(['idle', 'idle']);
@@ -190,7 +213,10 @@ describe('juntos', () => {
 
   test('nadie pasa de su tope, aunque el del otro sea mayor', () => {
     together(3, 4);
-    a.finish(1, [[0, 0, 50_000], [2, 0, 50_000]]);
+    a.finish(1, [
+      [0, 0, 50_000],
+      [2, 0, 50_000],
+    ]);
     b.finish(1);
     run(200);
     expect([a.saved()[0].level, b.saved()[0].level]).toEqual([14, 20]);
@@ -201,7 +227,10 @@ describe('juntos', () => {
     a.finish(2);
     b.finish(1);
     run(40);
-    expect([a.duel.outcome(), b.duel.outcome()]).toMatchObject([{ result: 'lost', prize: 0 }, { result: 'lost', prize: 0 }]);
+    expect([a.duel.outcome(), b.duel.outcome()]).toMatchObject([
+      { result: 'lost', prize: 0 },
+      { result: 'lost', prize: 0 },
+    ]);
     expect(b.setup(0x8c)).toBe(2);
     expect(b.setup(0x88) | 0).toBe(-8 * 16); // su más fuerte, y una medalla
   });
@@ -348,7 +377,11 @@ describe('la dificultad (ADR 0047)', () => {
   test('juntos, el jefe del retado gana Pokémon y todos suben al nivel de la pareja', () => {
     agree(hard, 64);
     // El más alto de cada uno: 10 y 8. El menor, más 2.
-    expect(levels(a)).toEqual([[509, 10], [519, 10], [534, 10]]);
+    expect(levels(a)).toEqual([
+      [509, 10],
+      [519, 10],
+      [534, 10],
+    ]);
     // El suyo conserva sus movimientos; los de más llevan los de su nivel nuevo.
     expect(a.side(1).map((m) => m.moves[0]?.id === 1)).toEqual([false, true, true]);
     expect([a.duel.phase(), b.duel.phase()]).toEqual(['fighting', 'fighting']);
@@ -364,7 +397,16 @@ describe('la dificultad (ADR 0047)', () => {
 
   test('un entrenador corriente no gana ninguno, y sigue su propio ajuste', () => {
     agree({ difficulty: 'Harder', bosses: null, trainers: 4 }, 3, 4);
-    expect([levels(a, 1), levels(a, 3)]).toEqual([[[504, 12], [505, 12]], [[504, 12], [505, 12]]]);
+    expect([levels(a, 1), levels(a, 3)]).toEqual([
+      [
+        [504, 12],
+        [505, 12],
+      ],
+      [
+        [504, 12],
+        [505, 12],
+      ],
+    ]);
   });
 
   test('a nadie se le baja, y sin el nivel del otro no se igualan', () => {
@@ -396,7 +438,11 @@ describe('la dificultad (ADR 0047)', () => {
       a.frame();
       expect(a.duel.phase()).toBe('fighting');
       for (let i = 0; i < 60; i++) a.frame();
-      expect(levels(a)).toEqual([[509, 12], [519, 12], [534, 12]]);
+      expect(levels(a)).toEqual([
+        [509, 12],
+        [519, 12],
+        [534, 12],
+      ]);
       expect([a.box('phase'), a.duel.phase(), a.duel.outcome()]).toEqual([2, 'busy', null]);
     });
 
@@ -551,7 +597,11 @@ describe('los salvajes en pareja', () => {
   });
 
   test('a solas, los de un guion, la hierba oscura y los que no son de la tabla', () => {
-    for (const [species, more] of [[506, { scripted: 1 }], [506, { rule: 1 }], [641, {}]] as const) {
+    for (const [species, more] of [
+      [506, { scripted: 1 }],
+      [506, { rule: 1 }],
+      [641, {}],
+    ] as const) {
       a.encounter(species, 6, more);
       a.frame();
       expect([a.duel.challenge(), a.box('phase')]).toEqual([null, PHASE.alone]);
@@ -594,13 +644,25 @@ describe('los salvajes en pareja', () => {
     }
     expect([a.side(1)[0].pid, a.side(1)[0].level]).toEqual([900, 6]);
     // El segundo, con los IV y el PID al azar del juego.
-    expect(a.calls.filter((c) => c.func === C.createMon).at(-1)!.args.slice(1)).toEqual([506, 6, expect.any(Number), 0, 0xffffffff, 0, 0xffffffff]);
+    expect(
+      a.calls
+        .filter((c) => c.func === C.createMon)
+        .at(-1)!
+        .args.slice(1),
+    ).toEqual([506, 6, expect.any(Number), 0, 0xffffffff, 0, 0xffffffff]);
     expect(b.calls.find((c) => c.func === C.wildEvent)!.args.slice(3, 5)).toEqual([0, 3]);
   });
 
   test('al ganar, cada uno cobra su experiencia; huir también es acabarlo bien', () => {
     joined();
-    a.finish(1, [[0, 0, 100], [2, 0, 40]], 0);
+    a.finish(
+      1,
+      [
+        [0, 0, 100],
+        [2, 0, 40],
+      ],
+      0,
+    );
     b.finish(1, [], 0);
     run(40);
     expect(a.duel.outcome()).toMatchObject({ result: 'won', trainers: [], exp: [{ exp: 100 }] });
@@ -608,7 +670,10 @@ describe('los salvajes en pareja', () => {
     joined();
     for (const game of [a, b]) game.finish(3, [], 0);
     run(40);
-    expect([a, b].map((g) => [g.setup(0x8c), g.duel.outcome()!.result])).toEqual([[3, 'won'], [3, 'won']]);
+    expect([a, b].map((g) => [g.setup(0x8c), g.duel.outcome()!.result])).toEqual([
+      [3, 'won'],
+      [3, 'won'],
+    ]);
   });
 
   test('la derrota del retado llega al compañero, que creía haber ganado', () => {

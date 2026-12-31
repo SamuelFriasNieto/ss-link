@@ -143,10 +143,16 @@ describe('hablar con un amigo', () => {
     put();
     game.put({ uid: 9, sprite: 40, x: 786, z: 725, script: 5 });
     pressA(30);
-    expect(game.said).toEqual([{ script: 0, uid: 232 }, { script: 5, uid: 9 }]);
+    expect(game.said).toEqual([
+      { script: 0, uid: 232 },
+      { script: 5, uid: 9 },
+    ]);
     overworld.talk.listen();
     pressA(30);
-    expect(game.said.slice(2)).toEqual([{ script: 0, uid: 232 }, { script: 5, uid: 9 }]);
+    expect(game.said.slice(2)).toEqual([
+      { script: 0, uid: 232 },
+      { script: 5, uid: 9 },
+    ]);
     expect(overworld.talk.peer).toBeNull();
   });
 
@@ -181,23 +187,29 @@ describe('con el juego acelerado', () => {
     expect(missed).toEqual([]);
   });
 
-  test.each([5, 10].flatMap((speed) => Array.from({ length: speed }, (_, phase) => [speed, phase])))('a %i×, se habla con él caiga donde caiga el aviso (%i)', (speed, phase) => {
-    put();
-    overworld.talk.listen();
-    fast(phase, speed);
-    expect(overworld.talk.peer).toBe('ana');
-    expect(busy()).toBe(true);
-    overworld.talk.cancel();
-    run(10);
-    expect(busy()).toBe(false);
-  });
+  test.each([5, 10].flatMap((speed) => Array.from({ length: speed }, (_, phase) => [speed, phase])))(
+    'a %i×, se habla con él caiga donde caiga el aviso (%i)',
+    (speed, phase) => {
+      put();
+      overworld.talk.listen();
+      fast(phase, speed);
+      expect(overworld.talk.peer).toBe('ana');
+      expect(busy()).toBe(true);
+      overworld.talk.cancel();
+      run(10);
+      expect(busy()).toBe(false);
+    },
+  );
 
   test.each(PHASES)('y con el del juego que hay debajo (%i)', (phase) => {
     put();
     game.put({ uid: 9, sprite: 40, x: 786, z: 725, script: 5 });
     overworld.talk.listen();
     fast(phase);
-    expect(game.said).toEqual([{ script: 0, uid: 232 }, { script: 5, uid: 9 }]);
+    expect(game.said).toEqual([
+      { script: 0, uid: 232 },
+      { script: 5, uid: 9 },
+    ]);
     expect(overworld.talk.peer).toBeNull();
   });
 

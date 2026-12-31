@@ -1188,7 +1188,23 @@ merge_out:
 `;
 
 /** Las funciones a las que llama el código, en Thumb. */
-const CALLED = ['packetSize', 'hasBuffer', 'buffer', 'dispatch', 'syncUpdate', 'copyParty', 'freeEncounter', 'jumpTask', 'blackout', 'encounterTask', 'getMon', 'setMon', 'tryLevelUp', 'calcStats', 'learnMove'] as const satisfies BattleFunction[];
+const CALLED = [
+  'packetSize',
+  'hasBuffer',
+  'buffer',
+  'dispatch',
+  'syncUpdate',
+  'copyParty',
+  'freeEncounter',
+  'jumpTask',
+  'blackout',
+  'encounterTask',
+  'getMon',
+  'setMon',
+  'tryLevelUp',
+  'calcStats',
+  'learnMove',
+] as const satisfies BattleFunction[];
 /** Las del juego que se sustituyen, y por qué parte del código. */
 const REPLACED = [
   ['sendData', 'send'],
@@ -1269,7 +1285,8 @@ export function buildProgram(code: BattleCode, base: number, data: ProgramData, 
     actionItem: battleCtx.actions + 8,
     foesOnly: FOES_ONLY,
   });
-  if (CODE_AT + bytes.length > FOUND_AT || FOUND_AT + (PACKED_WORDS + WILD_WORDS) * 4 > BOX_AT) throw new Error(`El código del combate en pareja no cabe en su sitio: ocupa 0x${(CODE_AT + bytes.length).toString(16)}`);
+  if (CODE_AT + bytes.length > FOUND_AT || FOUND_AT + (PACKED_WORDS + WILD_WORDS) * 4 > BOX_AT)
+    throw new Error(`El código del combate en pareja no cabe en su sitio: ocupa 0x${(CODE_AT + bytes.length).toString(16)}`);
   const whole = new Uint8Array(BOX_AT);
   const dv = new DataView(whole.buffer);
   dv.setUint32(0, MARK, true);

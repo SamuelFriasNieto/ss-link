@@ -4,8 +4,26 @@ import { ScriptOrders, WHEN } from '@ss-link/family-pokemon';
 
 /** Sus números. Los nombres de las órdenes, los de github.com/Project-Holon/eidos (`tools/scene_cmds.tsv`). */
 export const ORDERS = {
-  end: 2, wait: 3, back: 5, compare: 25, goTo: 30, goToIf: 31, subVar: 39, setVar: 40, popMusic: 47, release: 48, waitButton: 50, closeMsg: 62,
-  trainerBattle: 133, trainerMessage: 135, trainerMessages: 136, battleKind: 138, encounterMusic: 139, whiteOut: 140, battleWon: 141, fadeIn: 142,
+  end: 2,
+  wait: 3,
+  back: 5,
+  compare: 25,
+  goTo: 30,
+  goToIf: 31,
+  subVar: 39,
+  setVar: 40,
+  popMusic: 47,
+  release: 48,
+  waitButton: 50,
+  closeMsg: 62,
+  trainerBattle: 133,
+  trainerMessage: 135,
+  trainerMessages: 136,
+  battleKind: 138,
+  encounterMusic: 139,
+  whiteOut: 140,
+  battleWon: 141,
+  fadeIn: 142,
   partyCount: 259,
 };
 export type Orders = Readonly<typeof ORDERS>;
@@ -13,7 +31,17 @@ export type Orders = Readonly<typeof ORDERS>;
  * Las que no llevan el mismo número en todos los idiomas: al japonés le faltan cuatro órdenes que van antes. Las de abajo
  * (hasta la 77) son iguales.
  */
-const SHIFTED = ['trainerBattle', 'trainerMessage', 'trainerMessages', 'battleKind', 'encounterMusic', 'whiteOut', 'battleWon', 'fadeIn', 'partyCount'] as const;
+const SHIFTED = [
+  'trainerBattle',
+  'trainerMessage',
+  'trainerMessages',
+  'battleKind',
+  'encounterMusic',
+  'whiteOut',
+  'battleWon',
+  'fadeIn',
+  'partyCount',
+] as const;
 
 const SPECIAL = 0x8000;
 /** Variables del guion que ninguno de entrenadores usa: las vueltas que quedan, lo que ha contestado la app y cuentas nuestras. */
@@ -76,11 +104,14 @@ export function askScript(orders: Orders, base: number, close: number, { trainer
   o.label('answered');
   compare(answer, ANSWER.yes).goToIf(WHEN.notEqual, close);
   o.add(orders.closeMsg);
-  if (!leader) o.add(orders.encounterMusic, trainer, orders.trainerMessages, BEFORE, WINNING, AFTER, orders.trainerMessage, trainer, BEFORE, SPEAKER, orders.closeMsg);
+  if (!leader)
+    o.add(orders.encounterMusic, trainer, orders.trainerMessages, BEFORE, WINNING, AFTER, orders.trainerMessage, trainer, BEFORE, SPEAKER, orders.closeMsg);
   o.add(orders.trainerBattle, trainer, 0, 0, orders.battleWon, scratch);
   compare(scratch, 1).goToIf(WHEN.notEqual, 'lost');
   // Ganado, no se pasa por la victoria del juego, que daría otra vez la medalla.
   o.add(orders.fadeIn).goTo(close + 2);
-  o.label('lost').add(orders.whiteOut).goTo(close + 2);
+  o.label('lost')
+    .add(orders.whiteOut)
+    .goTo(close + 2);
   return { bytes: o.build(), asking: { from: o.at('loop'), to: o.at('answered') } };
 }

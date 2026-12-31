@@ -37,6 +37,12 @@ export class OwnMemory {
     this.caller = new GameCaller(memory, region, call);
   }
 
+  /** Si ya está y lleva nuestra marca, sin pedirla. */
+  taken(): boolean {
+    const { at } = this.place;
+    return this.memory.read(this.region, { address: at, length: 4 })?.u32(at) === MARK;
+  }
+
   /**
    * True si la memoria está y es nuestra; si no está, la pide. Llámalo antes de usarla y en cada fotograma: cargar un estado
    * puede quitarla. False también si en ese sitio hay algo de otro.
@@ -51,7 +57,7 @@ export class OwnMemory {
       const all = this.memory.read(this.region, { address: at, length: size });
       return !!all && all.raw.every((b) => b === 0) && this.memory.write(this.region, at, new Uint8Array(Uint32Array.of(MARK).buffer));
     }
-    if (this.wait > 0) return this.wait--, false;
+    if (this.wait > 0) return (this.wait--, false);
     if (this.caller.start({ func, args: [this.caller.scratch, at, 0, size, COMMIT, READ_WRITE] })) this.wait = RETRY_AFTER;
     return false;
   }

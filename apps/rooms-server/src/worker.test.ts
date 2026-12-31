@@ -157,7 +157,15 @@ describe('RoomObject (Durable Object de una sala)', () => {
     room.accept(pablo, '1');
     room.webSocketMessage(pablo, join('Pablo'));
     const seen = pablo.got.length;
-    const huge = { systemId: 'nds', familyId: null, engineId: null, versionId: null, label: 'x', familyWire: null, features: Array.from({ length: 16 }, () => '😀'.repeat(40)) };
+    const huge = {
+      systemId: 'nds',
+      familyId: null,
+      engineId: null,
+      versionId: null,
+      label: 'x',
+      familyWire: null,
+      features: Array.from({ length: 16 }, () => '😀'.repeat(40)),
+    };
     expect(() => room.webSocketMessage(samuel, JSON.stringify({ t: 'game', hello: huge }))).not.toThrow();
     expect(pablo.got.length).toBe(seen);
     room.webSocketMessage(samuel, JSON.stringify({ t: 'send', to: '*', ch: 'x', msg: 1 }));
@@ -216,7 +224,11 @@ describe('RoomObject: avisa al censo de cuánta gente tiene (estadísticas)', ()
     room.webSocketError(samuel);
     room.webSocketClose(samuel); // la misma baja, otra vez
     await settle();
-    expect(told).toEqual([{ room: 'abc', players: 1 }, { room: 'abc', players: 2 }, { room: 'abc', players: 1 }]);
+    expect(told).toEqual([
+      { room: 'abc', players: 1 },
+      { room: 'abc', players: 2 },
+      { room: 'abc', players: 1 },
+    ]);
   });
 
   test('todos los avisos van por el mismo enlace: Cloudflare solo guarda el orden dentro de uno', async () => {
@@ -276,8 +288,7 @@ describe('Worker', () => {
     ROOMS: { idFromName: (name: string) => `id:${name}`, get: (id: unknown) => ({ fetch: (r: Request) => (gotId.push(id), forward(r)) }) },
   });
   let gotId: unknown[] = [];
-  const req = (path: string, upgrade = true) =>
-    new Request(`https://salas.example.dev${path}`, { headers: upgrade ? { Upgrade: 'websocket' } : {} });
+  const req = (path: string, upgrade = true) => new Request(`https://salas.example.dev${path}`, { headers: upgrade ? { Upgrade: 'websocket' } : {} });
 
   test('la raíz dice que está vivo; lo que no existe da 404; una sala sin WebSocket, 426', async () => {
     gotId = [];
@@ -304,7 +315,10 @@ describe('Worker', () => {
     }
     vi.stubGlobal('WebSocketPair', Pair);
     vi.stubGlobal('Response', UpgradeResponse); // en Node no existe la respuesta 101
-    const res = (await worker.fetch(req('/rooms/K7QX20'), env(async () => new Response('objeto')))) as unknown as UpgradeResponse;
+    const res = (await worker.fetch(
+      req('/rooms/K7QX20'),
+      env(async () => new Response('objeto')),
+    )) as unknown as UpgradeResponse;
     expect(res.init).toEqual({ status: 101, webSocket: clientSide });
     expect(server.accepted).toBe(true);
     expect(server.got).toEqual([{ t: 'refused', reason: 'bad-code' }]);
@@ -313,7 +327,10 @@ describe('Worker', () => {
 
   test('cada sala va a su Durable Object, por su código', async () => {
     gotId = [];
-    const res = await worker.fetch(req('/rooms/K7QX2M?v=1'), env(async () => new Response('objeto')));
+    const res = await worker.fetch(
+      req('/rooms/K7QX2M?v=1'),
+      env(async () => new Response('objeto')),
+    );
     expect(await res.text()).toBe('objeto');
     expect(gotId).toEqual(['id:K7QX2M']);
   });

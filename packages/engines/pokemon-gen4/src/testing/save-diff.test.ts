@@ -6,8 +6,16 @@ import { compareSaves } from './save-diff';
 
 const { blockHeader, cartridgeSize, footer, profile, varsFlags, tmPocket, keyPocket } = game;
 const boss: Boss = {
-  key: 'x', name: 'X', awayFrom: [], badge: { bit: 0, name: 'Medalla' }, tm: { item: 378, flag: 115, name: 'MT51' }, gym: [29],
-  set: [402], clear: [741], vars: [[16500, 1]], items: [{ item: 476, name: 'Llave' }],
+  key: 'x',
+  name: 'X',
+  awayFrom: [],
+  badge: { bit: 0, name: 'Medalla' },
+  tm: { item: 378, flag: 115, name: 'MT51' },
+  gym: [29],
+  set: [402],
+  clear: [741],
+  vars: [[16500, 1]],
+  items: [{ item: 476, name: 'Llave' }],
 };
 const at = (offset: number) => offset - blockHeader;
 const FLAGS = at(varsFlags.at + varsFlags.vars * 2);
@@ -35,7 +43,10 @@ const gift = (sram: Uint8Array, dv: DataView) => {
   [378, 1, 400, 1].forEach((n, i) => dv.setUint16(at(tmPocket.at) + 2 * i, n, true));
   [476, 1].forEach((n, i) => dv.setUint16(at(keyPocket.at) + 2 * i, n, true));
 };
-const unexpected = (a: Uint8Array, b: Uint8Array) => compareSaves(a, b, game, [boss]).filter((c) => !c.expected).map((c) => c.what);
+const unexpected = (a: Uint8Array, b: Uint8Array) =>
+  compareSaves(a, b, game, [boss])
+    .filter((c) => !c.expected)
+    .map((c) => c.what);
 
 test('dos partidas iguales no tienen diferencias', () => {
   expect(compareSaves(saved(), saved(), game, [boss])).toEqual([]);
@@ -45,24 +56,65 @@ test('lo que da el jefe se espera, y sale en la lista', () => {
   const changes = compareSaves(saved(), saved(gift), game, [boss]);
   expect(changes.filter((c) => !c.expected)).toEqual([]);
   expect(changes.map((c) => c.what)).toEqual([
-    'medalla 0: 0 → 1', 'marca 115: 0 → 1', 'marca 402: 0 → 1', 'marca 741: 1 → 0', 'marca 1389: 0 → 1', 'variable 16500: 0 → 1',
-    'objeto 476 (objetos clave): 0 → 1', 'objeto 378 (MT y MO): 0 → 1', 'suma de comprobación',
+    'medalla 0: 0 → 1',
+    'marca 115: 0 → 1',
+    'marca 402: 0 → 1',
+    'marca 741: 1 → 0',
+    'marca 1389: 0 → 1',
+    'variable 16500: 0 → 1',
+    'objeto 476 (objetos clave): 0 → 1',
+    'objeto 378 (MT y MO): 0 → 1',
+    'suma de comprobación',
   ]);
 });
 
 test('lo que no da el jefe no se espera', () => {
-  expect(unexpected(saved(), saved((s) => flag(s, 5)))).toEqual(['marca 5: 0 → 1']);
-  expect(unexpected(saved(), saved((s) => (s[at(profile.at) + 26] |= 2)))).toEqual(['medalla 1: 0 → 1']);
-  expect(unexpected(saved(), saved((_, dv) => dv.setUint16(at(varsFlags.at), 3, true)))).toEqual(['variable 16384: 0 → 3']);
-  expect(unexpected(saved(), saved((_, dv) => dv.setUint16(at(tmPocket.at) + 2, 5, true)))).toEqual(['objeto 400 (MT y MO): 1 → 5']);
-  expect(unexpected(saved(), saved((s) => s.fill(1, 0x3000, 0x3004)))).toEqual(['0x3010 a 0x3013 del bloque']);
+  expect(
+    unexpected(
+      saved(),
+      saved((s) => flag(s, 5)),
+    ),
+  ).toEqual(['marca 5: 0 → 1']);
+  expect(
+    unexpected(
+      saved(),
+      saved((s) => (s[at(profile.at) + 26] |= 2)),
+    ),
+  ).toEqual(['medalla 1: 0 → 1']);
+  expect(
+    unexpected(
+      saved(),
+      saved((_, dv) => dv.setUint16(at(varsFlags.at), 3, true)),
+    ),
+  ).toEqual(['variable 16384: 0 → 3']);
+  expect(
+    unexpected(
+      saved(),
+      saved((_, dv) => dv.setUint16(at(tmPocket.at) + 2, 5, true)),
+    ),
+  ).toEqual(['objeto 400 (MT y MO): 1 → 5']);
+  expect(
+    unexpected(
+      saved(),
+      saved((s) => s.fill(1, 0x3000, 0x3004)),
+    ),
+  ).toEqual(['0x3010 a 0x3013 del bloque']);
 });
 
 test('de un líder con escena pendiente se espera su marca, y no lo que se retiene hasta entrar en su gimnasio', () => {
   const waits: Boss = { ...boss, exit: { map: 1, place: 'el gimnasio', leader: 20, set: [5] } };
   const given = saved((s, dv) => (gift(s, dv), flag(s, 1360 + 20)));
   expect(compareSaves(saved(), given, game, [waits]).filter((c) => !c.expected)).toEqual([]);
-  expect(compareSaves(saved(), saved((s) => flag(s, 5)), game, [waits]).filter((c) => !c.expected).map((c) => c.what)).toEqual(['marca 5: 0 → 1']);
+  expect(
+    compareSaves(
+      saved(),
+      saved((s) => flag(s, 5)),
+      game,
+      [waits],
+    )
+      .filter((c) => !c.expected)
+      .map((c) => c.what),
+  ).toEqual(['marca 5: 0 → 1']);
 });
 
 test('la MO que da un jefe se espera en el bolsillo de las MT, y la Ball, en el suyo', () => {
@@ -100,7 +152,12 @@ test('un objeto movido de sitio dentro de su bolsillo sin que cambie nada más s
 });
 
 test('fuera de los datos de la partida tampoco debe cambiar nada', () => {
-  expect(unexpected(saved(), saved((s) => (s[cartridgeSize + 8] = 1)))).toEqual([`0x${(cartridgeSize + 8).toString(16)} del cartucho`]);
+  expect(
+    unexpected(
+      saved(),
+      saved((s) => (s[cartridgeSize + 8] = 1)),
+    ),
+  ).toEqual([`0x${(cartridgeSize + 8).toString(16)} del cartucho`]);
 });
 
 test('hace falta un guardado que cuadre, en la misma mitad', () => {

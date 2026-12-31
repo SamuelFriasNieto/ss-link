@@ -34,7 +34,8 @@ La pareja comparte la historia (ADR 0030), pero cada uno pelea solo. El usuario 
 
 - **La conexión** son diecisiete funciones que se sustituyen mientras dura el combate, y se devuelven al acabar. Lo que había va guardado al lado, en nuestra memoria (ADR 0074): un estado guardado puede traerlas cambiadas.
 - **El combate se retiene en la clase de su evento,** en la función que el juego llama en cada fotograma. Ahí se espera dos veces: antes de empezar, a que se decida si es a solas, y antes de cobrar, a que los dos juegos sepan cómo ha acabado. Las dos esperas tienen límite: si la app deja de contestar, el juego sigue solo.
-- **La experiencia, los movimientos, el premio y las evoluciones los lleva cada juego,** a los suyos y con su reparto y su tope. Solo hay que decirle al del compañero que han perdido: el suyo cree que ha ganado.
+- **La experiencia se apunta y se reparte al acabar,** en los dos juegos, cada uno a los suyos y con su reparto y su tope. Los dos hacen la cuenta entera del combate, y si cada juego la diera al caer un rival, como hace solo, sus Pokémon dejarían de ser iguales en las dos cuentas: la del compañero se paraba ahí, y se quedaba sin el resto de la experiencia y sin sus movimientos. Por eso los movimientos se aprenden también al acabar, y el que no cabe lo pregunta la app.
+- **El premio y las evoluciones los lleva cada juego.** Solo hay que decirle al del compañero que han perdido: el suyo cree que ha ganado.
 - **Un entrenador solo ocupa los dos puestos de su lado,** como en Blanco y Negro, con cuatro cambios en `DllBattle`.
 - **Si cualquiera de los dos se va a mitad, los dos vuelven a antes del combate,** como en Blanco y Negro.
 

@@ -10,8 +10,11 @@ const ELECTRON: string = require('electron') as unknown as string; // en Node, e
 
 // Electron prohíbe las vistas directas sobre memoria nativa (koffi.view); en Node sí funcionan.
 // Este test ejecuta el anfitrión con el runtime de Electron para cazar ese tipo de fallo.
-test.skipIf(!existsSync(DLL))('el anfitrión funciona dentro de Electron', () => {
-  const out = runInElectron((TMP) => `
+test.skipIf(!existsSync(DLL))(
+  'el anfitrión funciona dentro de Electron',
+  () => {
+    const out = runInElectron(
+      (TMP) => `
     const koffi = require('koffi');
     const { LibretroCore, readNative, writeNative } = require(${JSON.stringify(join(__dirname, 'libretro.ts'))});
     const c = new LibretroCore(${JSON.stringify(DLL)}, { system: ${JSON.stringify(TMP)}, save: ${JSON.stringify(TMP)} }, { video() {}, audio() {}, input() { return 0; } });
@@ -27,15 +30,21 @@ test.skipIf(!existsSync(DLL))('el anfitrión funciona dentro de Electron', () =>
       koffi.free(mem);
       process.stdout.write(' copy' + size + '=' + back[0] + ',' + back[size - 1]);
     }
-  `);
-  expect(out).toMatch(/melonDS/i);
-  expect(out).toContain('copy16=7,9');
-  expect(out).toContain(`copy${128 << 20}=7,9`);
-}, 40000);
+  `,
+    );
+    expect(out).toMatch(/melonDS/i);
+    expect(out).toContain('copy16=7,9');
+    expect(out).toContain(`copy${128 << 20}=7,9`);
+  },
+  40000,
+);
 
 // El truco de la hora (ADR 0026) escribe en la biblioteca de C del núcleo: la hora de Electron no puede cambiar con ella.
-test.skipIf(!existsSync(DLL))('la hora fija de la consola funciona dentro de Electron, y la de la app no cambia', () => {
-  const out = runInElectron((TMP) => `
+test.skipIf(!existsSync(DLL))(
+  'la hora fija de la consola funciona dentro de Electron, y la de la app no cambia',
+  () => {
+    const out = runInElectron(
+      (TMP) => `
     const { LibretroEmulator } = require(${JSON.stringify(join(__dirname, 'emulator.ts'))});
     const { consoleClock, idleRom } = require(${JSON.stringify(join(__dirname, 'test-rom.ts'))});
     const emu = new LibretroEmulator(${JSON.stringify(DLL)}, { system: ${JSON.stringify(TMP)}, save: ${JSON.stringify(TMP)} }, [{ name: 'main', base: 0x02000000, size: 0x400000 }]);
@@ -49,15 +58,21 @@ test.skipIf(!existsSync(DLL))('la hora fija de la consola funciona dentro de Ele
     }
     process.stdout.write(' app=' + (zone() === before));
     emu.unload();
-  `);
-  expect(out).toContain('consola=8');
-  expect(out).toContain('consola=22');
-  expect(out).toContain('app=true');
-}, 40000);
+  `,
+    );
+    expect(out).toContain('consola=8');
+    expect(out).toContain('consola=22');
+    expect(out).toContain('app=true');
+  },
+  40000,
+);
 
 // Con `TZ` definida, la biblioteca de C no vuelve a calcular la zona si se le pide: hay que devolverle la que tenía.
-test.skipIf(!existsSync(DLL))('con la variable TZ definida, al seguir otra vez al PC la consola recupera su hora', () => {
-  const out = runInElectron((TMP) => `
+test.skipIf(!existsSync(DLL))(
+  'con la variable TZ definida, al seguir otra vez al PC la consola recupera su hora',
+  () => {
+    const out = runInElectron(
+      (TMP) => `
     const { LibretroEmulator } = require(${JSON.stringify(join(__dirname, 'emulator.ts'))});
     const { consoleClock, idleRom } = require(${JSON.stringify(join(__dirname, 'test-rom.ts'))});
     const emu = new LibretroEmulator(${JSON.stringify(DLL)}, { system: ${JSON.stringify(TMP)}, save: ${JSON.stringify(TMP)} }, [{ name: 'main', base: 0x02000000, size: 0x400000 }]);
@@ -69,14 +84,21 @@ test.skipIf(!existsSync(DLL))('con la variable TZ definida, al seguir otra vez a
     const back = hour(null);
     process.stdout.write(' vuelve=' + [before, new Date().getUTCHours()].includes(back));
     emu.unload();
-  `, { TZ: 'UTC0' });
-  expect(out).toContain('fija=true');
-  expect(out).toContain('vuelve=true');
-}, 40000);
+  `,
+      { TZ: 'UTC0' },
+    );
+    expect(out).toContain('fija=true');
+    expect(out).toContain('vuelve=true');
+  },
+  40000,
+);
 
 // Con OpenGL (ADR 0070) el núcleo y la app se llaman el uno al otro de formas que en Electron tumbaban el proceso a ratos.
-test.skipIf(!existsSync(DLL))('a más resolución que la consola funciona dentro de Electron', () => {
-  const out = runInElectron((TMP) => `
+test.skipIf(!existsSync(DLL))(
+  'a más resolución que la consola funciona dentro de Electron',
+  () => {
+    const out = runInElectron(
+      (TMP) => `
     const { LibretroEmulator } = require(${JSON.stringify(join(__dirname, 'emulator.ts'))});
     const { polygonsRom } = require(${JSON.stringify(join(__dirname, 'test-rom.ts'))});
     const emu = new LibretroEmulator(${JSON.stringify(DLL)}, { system: ${JSON.stringify(TMP)}, save: ${JSON.stringify(TMP)} }, [{ name: 'main', base: 0x02000000, size: 0x400000 }], { resolution: 2 });
@@ -86,10 +108,13 @@ test.skipIf(!existsSync(DLL))('a más resolución que la consola funciona dentro
     for (let i = 0; i < 300; i++) emu.runFrame(i % 3 === 0);
     process.stdout.write(' resolucion=' + emu.resolution + ' imagen=' + size);
     emu.unload();
-  `);
-  // Sin OpenGL 4.3, a la de la consola: tampoco puede caerse.
-  expect(out).toMatch(/resolucion=2 imagen=512x768|resolucion=1 imagen=256x384/);
-}, 40000);
+  `,
+    );
+    // Sin OpenGL 4.3, a la de la consola: tampoco puede caerse.
+    expect(out).toMatch(/resolucion=2 imagen=512x768|resolucion=1 imagen=256x384/);
+  },
+  40000,
+);
 
 /** Ejecuta un programa con el runtime de Electron y devuelve lo que escribe. `TMP`: una carpeta para el núcleo, que crea ahí la suya («melonDS DS»). */
 function runInElectron(program: (TMP: string) => string, env: Record<string, string> = {}): string {
