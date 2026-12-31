@@ -187,6 +187,51 @@ export const es = {
       otherChallenge: 'Ocupado con otro reto',
     },
   },
+  trade: {
+    button: 'Intercambiar',
+    unavailable: (why: string) => `Intercambiar: ${why}`,
+    level: (n: number) => `Nv. ${n}`,
+    egg: 'Huevo',
+    incoming: (name: string) => `${name} quiere intercambiar Pokémon`,
+    outgoing: (name: string) => `Esperando a ${name}`,
+    withdraw: 'Cancelar petición',
+    title: (name: string) => `Intercambio con ${name}`,
+    yours: 'Tú das',
+    theirs: (name: string) => `${name} da`,
+    choose: 'Elige un Pokémon de tu equipo',
+    choosing: (name: string) => `${name} está eligiendo`,
+    /** Aún está con la escena del cambio anterior. */
+    stillTrading: (name: string) => `${name} aún está con el cambio anterior`,
+    confirm: 'Aceptar el cambio',
+    unconfirm: 'Echarme atrás',
+    theyConfirmed: (name: string) => `${name} ha aceptado`,
+    waitingYes: (name: string) => `Falta que ${name} acepte`,
+    leave: 'Salir',
+    /** Qué pasa al aceptar los dos. */
+    saves: 'Al aceptar los dos, el juego guarda la partida y no se puede deshacer.',
+    preparing: 'Preparando el cambio…',
+    trading: (name: string) => `Intercambiando con ${name}`,
+    news: {
+      saving: 'Guardando antes del intercambio: no cierres el juego',
+      notReady: 'El cambio no ha empezado: un juego no estaba listo. No se ha tocado nada',
+      unsaved: 'El intercambio está hecho, pero el juego no ha podido guardar. Guarda la partida',
+      failed: 'El intercambio se ha interrumpido. Mira tu equipo antes de guardar',
+      left: (name: string) => `${name} ha dejado el intercambio`,
+      noAnswer: (name: string) => `${name} no ha contestado al intercambio`,
+      reject: (name: string) => `${name} no quiere intercambiar ahora`,
+      busy: (name: string) => `Ahora mismo, ${name} no puede intercambiar`,
+    },
+    reasons: {
+      pending: 'Ya hay un intercambio',
+      incompatible: 'Su juego no puede intercambiar con el tuyo',
+      notStarted: 'Aún no has empezado la partida',
+      busy: (name: string) => `Ahora mismo, ${name} no puede intercambiar`,
+      /** Estos los lee también el resto de la sala: 80 caracteres como mucho (`wire.ts`). */
+      trading: 'En un intercambio',
+      duo: 'En combate en pareja',
+      challenge: 'Ocupado con un reto',
+    },
+  },
 };
 
 export type Texts = typeof es;

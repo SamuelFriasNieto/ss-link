@@ -10,7 +10,8 @@ interface Deps {
   game: PlayerBattle;
   name(id: string): string;
   send(to: string, msg: ChallengeMsg): void;
-  duoBusy(): boolean;
+  /** Por qué no se puede ahora, si es por otra cosa que se hace con alguien: un combate en pareja, un intercambio. */
+  elsewhere(): string | null;
   now(): number;
 }
 
@@ -87,7 +88,8 @@ export class Challenges {
 
   private status(): PlayerStatus {
     const s = this.deps.game.status();
-    return this.deps.duoBusy() ? { ...s, busy: this.t.duo } : s;
+    const elsewhere = this.deps.elsewhere();
+    return elsewhere ? { ...s, busy: elsewhere } : s;
   }
 
   private announce(id: string, peer: Peer, mine: PlayerStatus): void {

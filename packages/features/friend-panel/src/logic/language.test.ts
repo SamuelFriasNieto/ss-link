@@ -16,7 +16,7 @@ describe('un motivo de otro jugador', () => {
       game: { status: () => status(busy) } as PlayerBattle,
       name: () => 'Ana',
       send: (_to, msg) => void sent.push(msg),
-      duoBusy: () => false,
+      elsewhere: () => null,
       now: () => 0,
     });
     panel.peers([{ id: 'ana', game: 'hgss' }]);

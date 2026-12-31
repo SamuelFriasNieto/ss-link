@@ -2459,6 +2459,44 @@ button.person-name:focus-visible::after {
   gap: 8px;
 }
 
+/* Un intercambio: lo que da cada uno. */
+.trade-sides {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.trade-sides h3 {
+  margin: 0 0 8px;
+  font-size: 13px;
+}
+
+.trade-party {
+  display: grid;
+  gap: 4px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.trade-party button {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  gap: 2px 8px;
+  align-items: center;
+  width: 100%;
+  padding: 4px 8px;
+  text-align: left;
+}
+
+.trade-party button[aria-pressed='true'] {
+  outline: 2px solid var(--accent);
+}
+
+.trade-party small {
+  grid-column: 2 / -1;
+}
+
 /* Ajustes: las secciones a la izquierda. Mide lo mismo en todas, para que la ventana no salte al cambiar. */
 .modal.settings {
   grid-template-columns: 210px minmax(0, 1fr);

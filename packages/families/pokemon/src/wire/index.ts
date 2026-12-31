@@ -269,6 +269,9 @@ export function fromWire(w: WirePokemon): Uint8Array {
   return raw;
 }
 
+/** El Pokémon que lleva dentro, para enseñarlo, o null si no lo es. */
+export const monOfWire = (w: WirePokemon): PartyMon | null => FORMATS[w.format].decode(fromWire(w));
+
 /** La presencia en el mapa solo se muestra si los dos jugadores están en el mismo mundo. */
 export function sameWorld(a: WirePosition, b: WirePosition): boolean {
   return a.world === b.world;
