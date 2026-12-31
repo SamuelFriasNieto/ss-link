@@ -1,6 +1,7 @@
-import { expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import { isSoundPk4 } from './gen4/pk4';
-import { partyMon, rawPk4 } from './testing';
+import { isSoundPk5 } from './gen5/pk5';
+import { partyMon, rawPk4, rawPk5, type RawChange } from './testing';
 import { parseTradeTrainer } from './trade';
 
 test('el entrenador que llega de otro: solo lo conocido, y entero', () => {
@@ -11,27 +12,33 @@ test('el entrenador que llega de otro: solo lo conocido, y entero', () => {
 });
 
 const mon = partyMon({ pid: 9, nickname: 'Graveler', species: 75, level: 30, hp: 50, maxHp: 60, moves: [{ id: 33, pp: 35 }] });
-const sound = (change: Parameters<typeof rawPk4>[1] = {}, more = {}) => rawPk4({ ...mon, ...more }, change);
+const formats = [
+  { name: 'PK4', isSound: isSoundPk4, raw: rawPk4, balls: 24 },
+  { name: 'PK5', isSound: isSoundPk5, raw: rawPk5, balls: 25 },
+];
 
-test('un Pokémon que se queda en la partida tiene que estar entero', () => {
-  expect(isSoundPk4(sound())).toBe(true);
-  expect(isSoundPk4(sound({ language: 0 }))).toBe(false);
-  expect(isSoundPk4(sound({ language: 9 }))).toBe(false);
-  expect(isSoundPk4(sound({ ball: 0 }))).toBe(false);
-  expect(isSoundPk4(sound({ ball: 25 }))).toBe(false);
-  expect(isSoundPk4(sound({}, { level: 101 }))).toBe(false);
-  expect(isSoundPk4(sound({}, { level: 0 }))).toBe(false);
-  expect(isSoundPk4(sound({}, { hp: 61 }))).toBe(false);
-  expect(isSoundPk4(sound({}, { moves: [] }))).toBe(false);
-  expect(isSoundPk4(sound({ trainerName: 'ABCDEFGH' }))).toBe(false); // sin el final
-  expect(isSoundPk4(sound({ trainerName: '' }))).toBe(false);
+describe.each(formats)('un Pokémon que se queda en la partida: $name', ({ isSound, raw, balls }) => {
+  const sound = (change: RawChange = {}, more = {}) => isSound(raw({ ...mon, ...more }, change));
+
+  test('tiene que estar entero', () => {
+    expect(sound()).toBe(true);
+    expect(sound({ ball: balls })).toBe(true);
+    for (const bad of [{ language: 0 }, { language: 9 }, { ball: 0 }, { ball: balls + 1 }]) expect(sound(bad)).toBe(false);
+    for (const bad of [{ level: 101 }, { level: 0 }, { hp: 61 }, { moves: [] }]) expect(sound({}, bad)).toBe(false);
+    expect(sound({ trainerName: 'ABCDEFGH' })).toBe(false); // sin el final
+    expect(sound({ trainerName: '' })).toBe(false);
+  });
+
+  test('ni a medio descifrar ni marcado como roto', () => {
+    for (const flag of [1, 2, 4]) {
+      const bytes = raw(mon);
+      bytes[4] = flag;
+      expect(isSound(bytes)).toBe(false);
+    }
+    expect(isSound(raw(mon).slice(0, 100))).toBe(false);
+  });
 });
 
-test('ni a medio descifrar ni marcado como roto', () => {
-  for (const flag of [1, 2, 4]) {
-    const raw = sound();
-    raw[4] = flag;
-    expect(isSoundPk4(raw)).toBe(false);
-  }
-  expect(isSoundPk4(sound().slice(0, 100))).toBe(false);
+test('un movimiento que no existe en la 5.ª generación', () => {
+  expect(isSoundPk5(rawPk5({ ...mon, moves: [{ id: 560, pp: 5 }] }))).toBe(false);
 });

@@ -1,6 +1,6 @@
 import type { PartyMon } from '../mon';
 import { careOf, type MonCare } from '../party-care';
-import { closeMon, openMon, sealMon } from '../pk45';
+import { closeMon, isSoundMon, openMon, sealMon } from '../pk45';
 import { decodeText5, encodeText5 } from './text5';
 
 /** Tamaño de un Pokémon del equipo en Gen 5: 136 bytes de datos + 84 de combate (en Gen 4, 100). */
@@ -30,6 +30,15 @@ export function decodePartyPk5(raw: Uint8Array): PartyMon | null {
 
 /** Lo que necesita curarse de un Pokémon del equipo de Gen 5, como `monCare`. */
 export const monCare5 = (raw: Uint8Array): MonCare | null => careOf(openMon(raw, PK5_PARTY_SIZE, MAX_SPECIES_GEN5));
+
+const BALL = { at: 0x83, max: 25 };
+const MAX_MOVE = 559;
+
+/** Si un Pokémon que llega de otro jugador se puede quedar en la partida, como `isSoundPk4`. */
+export function isSoundPk5(raw: Uint8Array): boolean {
+  const open = openMon(raw, PK5_PARTY_SIZE, MAX_SPECIES_GEN5);
+  return !!open && isSoundMon(raw, open, BALL) && open.data.getUint8(OFF.nature) < NATURES && open.mon.moves.every(({ id }) => id <= MAX_MOVE);
+}
 
 /** Los sitios de los datos en un Pokémon del equipo ya descifrado. */
 export { OFF as MON_AT } from '../pk45';
