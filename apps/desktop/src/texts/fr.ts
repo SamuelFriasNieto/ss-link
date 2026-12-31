@@ -488,6 +488,7 @@ export const fr: Texts = {
       notExported: (why) => `Impossible d'exporter la sauvegarde (${why})`,
       notThisGame: "Cette sauvegarde n'est pas de ce jeu, ou le fichier est endommagé. Rien n'a été modifié",
       inDuo: "Impossible d'importer une sauvegarde pendant un combat à deux",
+      saveFirst: "Nous ne connaissons pas ce jeu et il n'a pas encore de sauvegarde à comparer : sauvegardez une fois dans le jeu, puis réessayez",
       chooseAgain: 'Choisissez à nouveau le fichier de sauvegarde',
       notImported: (why) =>
         `Impossible d'importer la sauvegarde (${why}). La vôtre n'a pas changé. Libérez de l'espace ou fermez le programme qui l'utilise, puis réessayez`,

@@ -474,6 +474,7 @@ export const en: Texts = {
       notExported: (why) => `The save file couldn't be exported (${why})`,
       notThisGame: "That save file isn't from this game, or it is damaged. Nothing has been changed",
       inDuo: "You can't import a save file during a battle with your partner",
+      saveFirst: "We don't know this game and it has no save to compare with yet: save once inside the game and import it again",
       chooseAgain: 'Choose the save file again',
       notImported: (why) =>
         `The save file couldn't be imported (${why}). Yours is as it was. Free up some space or close the program that has it open, and try again`,

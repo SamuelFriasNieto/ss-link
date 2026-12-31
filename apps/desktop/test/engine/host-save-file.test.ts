@@ -109,7 +109,7 @@ test('en la 3DS no se sabe el tamaño hasta que hay partida: decide el motor, y 
   const unknown = await start({ saved: null, accepts: null });
   unknown.emulator.saveRam = () => null as never;
   await unknown.check(new Uint8Array(20));
-  expect(unknown.answers()).toEqual([failed('no es de este juego')]);
+  expect(unknown.answers()).toEqual([failed('guarda una vez dentro del juego')]);
 });
 
 test('en un combate en pareja no se importa', async () => {

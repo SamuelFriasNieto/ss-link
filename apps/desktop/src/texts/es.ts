@@ -516,6 +516,7 @@ export const es = {
       notExported: (why: string) => `No se pudo exportar la partida (${why})`,
       notThisGame: 'Esa partida no es de este juego, o el archivo está dañado. No se ha cambiado nada',
       inDuo: 'No se puede importar una partida durante un combate en pareja',
+      saveFirst: 'No conocemos este juego y aún no tiene partida con la que comparar: guarda una vez dentro del juego y vuelve a importarla',
       chooseAgain: 'Elige otra vez el archivo de la partida',
       notImported: (why: string) =>
         `No se pudo importar la partida (${why}). La tuya está como estaba. Libera espacio o cierra el programa que la tenga abierta, y vuelve a intentarlo`,

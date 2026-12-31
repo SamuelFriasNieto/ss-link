@@ -478,8 +478,8 @@ export class EngineHost {
     const current = this.deps.emulator.saveRam();
     const check = this.session!.ctx.capabilities.get(SAVE_CHECK);
     const known = !isUnavailable(check);
-    const fits = current ? sameSize(data, current) : known;
-    if (!fits || (known && !check.accepts(data))) return this.saveFileFailed(this.t.saveFile.notThisGame);
+    if (!current && !known) return this.saveFileFailed(this.t.saveFile.saveFirst);
+    if ((current && !sameSize(data, current)) || (known && !check.accepts(data))) return this.saveFileFailed(this.t.saveFile.notThisGame);
     this.toImport = data;
     this.deps.post({ t: 'save-checked', known });
   }

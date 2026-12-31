@@ -6,7 +6,7 @@ import { defineKey } from './keys';
  */
 export interface SaveCheck {
   /**
-   * ¿Es una partida entera de este juego? Recibe el archivo tal como lo usa el emulador, de cualquier tamaño, y no lo
+   * ¿Es una partida de este juego? Se miran su formato y las sumas de las partes que el motor conoce, no todas. Recibe el archivo tal como lo usa el emulador, de cualquier tamaño, y no lo
    * cambia. Puede dar por buena la de otra edición con el mismo formato (HeartGold y SoulSilver).
    */
   accepts(save: Uint8Array): boolean;

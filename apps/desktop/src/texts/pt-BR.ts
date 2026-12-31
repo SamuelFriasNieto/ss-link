@@ -484,6 +484,7 @@ export const ptBR: Texts = {
       notExported: (why) => `Não foi possível exportar o save (${why})`,
       notThisGame: 'Esse save não é deste jogo, ou o arquivo está danificado. Nada foi alterado',
       inDuo: 'Não é possível importar um save durante uma batalha com sua dupla',
+      saveFirst: 'Não conhecemos este jogo e ele ainda não tem um save para comparar: salve uma vez dentro do jogo e importe de novo',
       chooseAgain: 'Escolha o arquivo do save de novo',
       notImported: (why) =>
         `Não foi possível importar o save (${why}). O seu está como estava. Libere espaço ou feche o programa que está com ele aberto e tente de novo`,
