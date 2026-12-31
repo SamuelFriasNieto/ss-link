@@ -129,3 +129,17 @@ export const cartridge = {
   /** Cada paleta de los iconos es un puntero y una etiqueta. */
   paletteRow: 8,
 } as const;
+
+/** El archivo de la partida: dos guardados de `sectors` sectores. */
+export const saveFile = {
+  sector: 0x1000,
+  sectors: 14,
+  /** Al final de cada sector. */
+  footer: { id: 0xff4, sum: 0xff6, mark: 0xff8, count: 0xffc },
+  mark: 0x08012025,
+  /** Lo que se suma de cada trozo: el jugador, la partida (cuatro) y las cajas (nueve). */
+  sizes: [0xf2c, 0xf80, 0xf80, 0xf80, 0xf08, 0xf80, 0xf80, 0xf80, 0xf80, 0xf80, 0xf80, 0xf80, 0xf80, 0x7d0] as readonly (number | undefined)[],
+  /** En el trozo 0: una clave al azar en Esmeralda, 0 en Rubí y Zafiro y 1 en Rojo Fuego y Verde Hoja. */
+  key: 0xac,
+  otherGames: [0, 1] as readonly number[],
+} as const;

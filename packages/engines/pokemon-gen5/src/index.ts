@@ -1,4 +1,4 @@
-import { type EnginePlugin, MEMORY, ROM, type SessionContext, unavailable, WIDE_VIEW } from '@ss-link/core';
+import { type EnginePlugin, MEMORY, ROM, SAVE_CHECK, type SessionContext, unavailable, WIDE_VIEW } from '@ss-link/core';
 import {
   BATTLE,
   DUO_BATTLE,
@@ -41,6 +41,7 @@ import { GameRematch } from './rematch/rematch';
 import { romOrders } from './rematch/rom-orders';
 import { gameRepel } from './repel';
 import { spriteReader } from './sprites';
+import { lastCopy } from './story/cartridge';
 import { createStory } from './story/story';
 import { gameText } from './text';
 import { loadVersions, type VersionData } from './versions';
@@ -121,6 +122,7 @@ export const gen5Engine: EnginePlugin = {
               ...romDuelData(romFile, version),
             });
     const provided = [
+      ctx.capabilities.provide(SAVE_CHECK, { accepts: (save) => lastCopy(save) !== null }, 'engine'),
       ctx.capabilities.provide(OVERWORLD, overworld, 'engine'),
       ctx.capabilities.provide(FRIEND_INTERACTION, 'talk' in overworld ? overworld.talk : overworld, 'engine'),
       ctx.capabilities.provide(ON_SCREEN, overworld, 'engine'),

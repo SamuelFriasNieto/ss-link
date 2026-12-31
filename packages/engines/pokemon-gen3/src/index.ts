@@ -1,4 +1,4 @@
-import { type EnginePlugin, MEMORY, ROM, unavailable, WIDE_VIEW } from '@ss-link/core';
+import { type EnginePlugin, MEMORY, ROM, SAVE_CHECK, unavailable, WIDE_VIEW } from '@ss-link/core';
 import {
   BATTLE,
   DUO_BATTLE,
@@ -35,6 +35,7 @@ import { GameCode } from './overworld/code';
 import { createOverworld } from './overworld/overworld';
 import { partyCare } from './party-care';
 import { gameRepel } from './repel';
+import { saveCheck } from './save-check';
 import { spriteReader } from './sprites';
 import { gameText } from './text';
 import { texts } from './texts';
@@ -71,6 +72,7 @@ export const gen3Engine: EnginePlugin = {
     const file = ctx.ports.get(ROM);
     const rom = !version ? unavailable(t.cannotRead) : file ? new Cartridge(file, version) : unavailable(t.noRom);
     const provided = [
+      ctx.capabilities.provide(SAVE_CHECK, saveCheck, 'engine'),
       ctx.capabilities.provide(PARTY, 'version' in game ? partyReader(game) : game, 'engine'),
       ctx.capabilities.provide(POSITION, 'version' in game ? positionReader(game) : game, 'engine'),
       ctx.capabilities.provide(POKEDEX, 'version' in game ? pokedex(game) : game, 'engine'),

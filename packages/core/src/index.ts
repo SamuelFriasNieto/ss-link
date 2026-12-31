@@ -8,6 +8,7 @@ export * from './plugin';
 export * from './ports';
 export * from './rom-bytes';
 export * from './room';
+export * from './save-check';
 export * from './save-repair';
 export * from './session';
 export * from './sha1';

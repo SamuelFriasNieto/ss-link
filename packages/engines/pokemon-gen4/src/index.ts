@@ -1,5 +1,17 @@
 import { type ExpProgram, dataForMatch, hasDuo, hasExp, hasField, hasFree, hasMap, hasRepel, hasStory, hasWildDuo } from './game';
-import { type Disposable, type EngineMatch, type EnginePlugin, EMULATOR, isUnavailable, type Key, MEMORY, ROM, unavailable, WIDE_VIEW } from '@ss-link/core';
+import {
+  type Disposable,
+  type EngineMatch,
+  type EnginePlugin,
+  EMULATOR,
+  isUnavailable,
+  type Key,
+  MEMORY,
+  ROM,
+  SAVE_CHECK,
+  unavailable,
+  WIDE_VIEW,
+} from '@ss-link/core';
 import {
   BATTLE,
   DUO_BATTLE,
@@ -52,6 +64,7 @@ import { rematchData } from './rematch/data';
 import { GameRematch } from './rematch/rematch';
 import { blockAt, searchBlock } from './save-block';
 import { spriteReader } from './sprites/sprites';
+import { lastHalf } from './story/cartridge';
 import { createStory, readBadges } from './story/story';
 import { storyTables } from './story/tables';
 import { gameText } from './text/names';
@@ -113,6 +126,12 @@ export const gen4Engine: EnginePlugin = {
       ctx.capabilities.provide(POSITION, position, 'engine'),
       ctx.capabilities.provide(POKEDEX, pokedex, 'engine'),
     ];
+    // Reconocer su partida (ADR 0081): el formato es del programa, con o sin datos de la versión.
+    const { halves, cartridgeSize, footer } = game;
+    if (halves && cartridgeSize !== undefined && footer) {
+      const cartridge = { halves, cartridgeSize, footer };
+      provided.push(ctx.capabilities.provide(SAVE_CHECK, { accepts: (save) => lastHalf(save, cartridge) !== null }, 'engine'));
+    }
     // El combate en curso (ADR 0024): por el puntero de la versión o buscándolo. Solo lee.
     const { battleLayout, battleContext, battlerData, archives, textFiles, maps } = game;
     if (battleLayout && battleContext && battlerData) {

@@ -1,4 +1,4 @@
-import { EMULATOR, type EnginePlugin, isUnavailable, MEMORY, ROM, SAVE_REPAIR, unavailable, WIDE_VIEW } from '@ss-link/core';
+import { EMULATOR, type EnginePlugin, isUnavailable, MEMORY, ROM, SAVE_CHECK, SAVE_REPAIR, unavailable, WIDE_VIEW } from '@ss-link/core';
 import {
   BATTLE,
   DUO_BATTLE,
@@ -26,7 +26,7 @@ import { battleReader } from './battle';
 import { Duel } from './duo-battle/duel';
 import { battleRule, loadTrainers } from './duo-battle/trainers';
 import { GameExp } from './exp/exp';
-import { games } from './game';
+import { games, saveFile } from './game';
 import { ENGINE_ID, identifyGen6 } from './identify';
 import { mapItems } from './items/map-items';
 import { instantText } from './instant-text';
@@ -38,6 +38,7 @@ import { partyCare } from './party-care';
 import { partyReader, pokedex, positionReader, readLanguage, started, whereIs } from './readers';
 import { GameRematch } from './rematch/rematch';
 import { gameRepel } from './repel';
+import { hasBlocks } from './save-file';
 import { repairSave, stuckWatch } from './save-repair';
 import { spriteReader } from './sprites';
 import { createStory } from './story/story';
@@ -113,6 +114,7 @@ export const gen6Engine: EnginePlugin = {
       ctx.capabilities.provide(WILD_ENCOUNTERS, 'unavailable' in rom ? rom : 'version' in game ? wildEncounters(game, rom) : game, 'engine'),
       ctx.capabilities.provide(MAP_ITEMS, 'unavailable' in rom ? rom : 'version' in game ? mapItems(game, rom) : game, 'engine'),
       ctx.capabilities.provide(SPRITES, 'unavailable' in rom ? rom : spriteReader(rom), 'engine'),
+      ctx.capabilities.provide(SAVE_CHECK, { accepts: (save) => hasBlocks(save, [saveFile.place, saveFile.characters]) }, 'engine'),
       ctx.capabilities.provide(SAVE_REPAIR, 'version' in game ? { about: t.lumioseStuck, stuck: watch.stuck, repair: repairSave } : game, 'engine'),
       ctx.capabilities.provide(PARTY_CARE, 'unavailable' in rom ? rom : 'version' in game ? partyCare(game, () => map, rom, fighting) : game, 'engine'),
       ctx.capabilities.provide(REPEL, repel, 'engine'),
