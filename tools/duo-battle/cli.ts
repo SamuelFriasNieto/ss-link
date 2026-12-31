@@ -197,6 +197,17 @@ const fromGrass = () => (toGrass() === 'UP' ? 'DOWN' : 'UP');
 /** A una Chikorita le falta un punto para el nivel 17, en el que quiere aprender Reflejo y además evoluciona. */
 const CHIKORITA = { almost: 3119, level: 17, evolved: 153, move: 'Reflejo' };
 /**
+ * A, de un lado a otro por la hierba hasta que `ok`. Si se cruza con un errante (por la mañana, Raikou y Entei suelen estar en la
+ * ruta de la partida fija), ese combate es a solas (ADR 0050): huye y sigue andando.
+ */
+async function walkInGrass(room: Room, tries: number, ok: () => boolean): Promise<void> {
+  for (let i = 0; i < tries && !ok(); i++) {
+    if (room.a.phase === 'busy') await room.tap(data.buttons?.flee ?? [128, 170]);
+    else await room.step(16, { keys: [i % 8 < 4 ? 'LEFT' : 'RIGHT'] }, {});
+  }
+}
+
+/**
  * Los salvajes en pareja (ADR 0050): A anda por la hierba con la pareja cerca, sale un salvaje, B se une sin que nadie
  * pregunte, y luchan contra dos. `salvaje-huir`: A huye en cuanto puede. `salvaje-perder`: caen los dos.
  */
@@ -268,7 +279,7 @@ async function wildScenario(name: string): Promise<void> {
     await room.step(90);
     // A la hierba, y de un lado a otro hasta que sale algo.
     for (let i = 0; i < 3 && !a.challenge; i++) await room.step(16, { keys: [toGrass()] }, {});
-    for (let i = 0; i < 200 && !a.challenge; i++) await room.step(16, { keys: [i % 8 < 4 ? 'LEFT' : 'RIGHT'] }, {});
+    await walkInGrass(room, 200, () => !!a.challenge);
     check(a.challenge?.wild !== undefined, `sale un salvaje y espera a la pareja: ${JSON.stringify(a.challenge)}`);
     await room.shot(`${name}-espera`);
     if (!a.challenge) return;
@@ -283,7 +294,7 @@ async function wildScenario(name: string): Promise<void> {
         a.phase === 'idle' && is?.busy === false && is.x === was?.x && is.z === was.z,
         `A vuelve a estar libre, sin combate (${a.phase}, ${JSON.stringify(is)})`,
       );
-      for (let i = 0; i < 400 && !(a.challenge as unknown); i++) await room.step(16, { keys: [i % 8 < 4 ? 'LEFT' : 'RIGHT'] }, {});
+      await walkInGrass(room, 400, () => !!a.challenge);
       check(a.phase === 'challenged', 'y le puede salir otro');
       return;
     }
@@ -1826,8 +1837,8 @@ async function sharing(name: string): Promise<void> {
  * cuentan para saber si avanza son los de cada panel.
  */
 async function fightThroughTheRoom(room: Room, name: string, lose = false): Promise<boolean> {
-  // Al perder, cuando cae el primero, «Elige un Pokémon» espera a otro: como en `fight`, se quita el aviso, se prueba con un
-  // hueco y se toca «Cambiar».
+  // Cuando cae uno, «Elige un Pokémon» espera a otro: como en `fight`, si nada avanza se quita el aviso, se prueba con un hueco y
+  // se toca «Cambiar». Pasa también en los que se ganan: los golpes son al azar.
   const slots: Point[] = [
     [64, 24],
     [190, 30],
@@ -1837,7 +1848,10 @@ async function fightThroughTheRoom(room: Room, name: string, lose = false): Prom
     [190, 105],
   ];
   const players = [room.a, room.b];
-  const dog = new Watchdog(room, name, async (p) => (await p.ask<{ packets: number }>({ op: 'panel' })).packets);
+  const packetsOf = async (p: Player) => (await p.ask<{ packets: number }>({ op: 'panel' })).packets;
+  const dog = new Watchdog(room, name, packetsOf);
+  let last = { packets: '', time: room.time };
+  let tries = 0;
   const buttons = data.buttons && buttonsOf(room);
   let done = false;
   for (let i = 0; i < 260 && !done; i++) {
@@ -1857,7 +1871,10 @@ async function fightThroughTheRoom(room: Room, name: string, lose = false): Prom
         [190, 110],
       ] as Point[])
         await room.tap(p);
-    if (lose && !buttons) for (const p of [[236, 180], [236, 180], slots[i % slots.length], [128, 110]] as Point[]) await room.tap(p, p, 40);
+    const packets = String(await Promise.all(players.map(packetsOf)));
+    if (packets !== last.packets) last = { packets, time: room.time };
+    if (!buttons && (lose || room.time - last.time > 400))
+      for (const p of [[236, 180], [236, 180], slots[tries++ % slots.length], [128, 110]] as Point[]) await room.tap(p, p, 40);
     if (!buttons) await room.press('B', 30);
     done = players.every((p) => p.phase === 'idle');
     if (i % 10 === 0) await room.shot(`${name}-${String(i).padStart(3, '0')}`);
@@ -2339,7 +2356,7 @@ async function throughTheRoom(name: string): Promise<void> {
     if (name === 'sala-salvaje') {
       // Los salvajes en pareja (ADR 0050): B, al lado de A en la misma ruta; A anda por la hierba de abajo, y B entra solo.
       for (let i = 0; i < 3; i++) await room.step(16, { keys: [toGrass()] }, {});
-      for (let i = 0; i < 400 && !(a.phase === 'fighting' && b.phase === 'fighting'); i++) await room.step(16, { keys: [i % 8 < 4 ? 'LEFT' : 'RIGHT'] }, {});
+      await walkInGrass(room, 400, () => a.phase === 'fighting' && b.phase === 'fighting');
       check(a.phase === 'fighting' && b.phase === 'fighting', 'sale un salvaje y B entra sin que nadie le pregunte');
       await room.step(1500);
       await room.shot(`${name}-combate`);
