@@ -5,6 +5,8 @@
 // `duo-battle`. Solo valen las que pasan en `main` con las partidas fijas: una que ya falla hace perder el tiempo buscando
 // un error que no es del cambio.
 
+import { debt, performance } from '../architecture/notes.json';
+
 /** SoulSilver, Platino, Diamante y Negra, en español: un juego de cada programa. */
 const [HG, PT, DP, BW] = ['IPGS', 'CPUS', 'ADAS', 'IRBS'];
 
@@ -76,7 +78,7 @@ const RULES: Rule[] = [
   { files: /^tools\/core\/.*\.test\./ },
   { files: /^tools\/core\/mgba\//, tests: [...GBA, ...GBA_SOUND], look: LOOK.core },
   { files: /^(tools\/core\/|scripts\/fetch-core)/, tests: [...WIDE, ...on(HG, 'states'), ...GBA], look: LOOK.core },
-  { files: /^tools\/((adr|app|chains|coop|harness|layers|ready|release|scaffold|scan)\b|[^/]+\.json$|vitest)/ },
+  { files: /^tools\/((adr|app|architecture|chains|coop|harness|layers|ready|release|scaffold|scan)\b|[^/]+\.json$|vitest)/ },
 
   { files: /^(tools\/battle\/xy|packages\/engines\/pokemon-gen6\/src\/battle)\./, tests: [...on(Y, 'battle-xy'), ...on(X, 'battle-xy')] },
   { files: /^tools\/overworld\/gba\./, tests: EMERALD_ENGINE },
@@ -271,7 +273,13 @@ export interface Chosen {
   look: string[];
 }
 
-export function choose(files: readonly string[]): Chosen {
+/** Una nota del mapa de la arquitectura: algo que el código no cuenta, y los archivos o páginas de donde sale. */
+interface Note {
+  what: string;
+  sources: readonly string[];
+}
+
+export function choose(files: readonly string[], notes: readonly Note[] = [...performance, ...debt]): Chosen {
   const tests = new Set<string>();
   const look = new Set<string>();
   for (const file of files) {
@@ -279,5 +287,8 @@ export function choose(files: readonly string[]): Chosen {
     for (const t of rule?.tests ?? []) tests.add(t);
     if (rule?.look) look.add(rule.look);
   }
+  const old = notes.filter((n) => n.sources.some((s) => files.includes(s))).map((n) => `«${n.what}»`);
+  if (old.length)
+    look.add(`Cambia algo que cita el mapa de la arquitectura: mira si sigue valiendo lo que dice de ${old.join(', ')} (tools/architecture/notes.json).`);
   return { tests: [...tests], look: [...look] };
 }

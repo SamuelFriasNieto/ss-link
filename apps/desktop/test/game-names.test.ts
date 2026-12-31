@@ -35,6 +35,17 @@ test('un juego o una versión que la app no conoce se llaman como digan ellos', 
   expect(versionName({ versionId: null, label: 'Otra' }, 'en')).toBe('Otra');
 });
 
+test('de un amigo con una ROM sin datos, el nombre de su juego sale en tu idioma', () => {
+  const rom = { sha1: '', systemId: 'nds', header: { title: '', gameCode: 'CPUF' } };
+  const { versionId, label } = plugins.engines.map((e) => e.identify(rom)).find((m) => m !== null)!;
+  expect((['es', 'en', 'fr'] as const).map((locale) => versionName({ versionId, label }, locale))).toEqual([
+    'Pokémon Platino (CPUF)',
+    'Pokémon Platinum (CPUF)',
+    'Pokémon Platine (CPUF)',
+  ]);
+  expect(versionName({ versionId: 'platinum-fr', label: 'Pokémon Platino (Francia)' }, 'fr')).toBe('Pokémon Platino (Francia)');
+});
+
 test('tu juego dice también si la versión no está verificada, o su código si solo se conoce el juego', () => {
   const named = (level: 'exact' | 'code' | 'prefix' | null, versionId: string | null, gameId: string | null) =>
     sessionName({ level, gameId, gameCode: 'ADAE', label: 'ORIGINAL', hello: { versionId } }, 'en');

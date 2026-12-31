@@ -150,6 +150,15 @@ pnpm ready --only IPGS:tope,CPUS:sala     # solo esas pruebas con el juego, sin 
 - **«Lo instalado no es lo que dice pnpm-lock.yaml»**: haz `pnpm install`. Sin eso se darían por buenas las dependencias viejas.
 - **No edites archivos mientras corren las comprobaciones**: se puede dar por bueno algo que no se ha probado. Con `--force` se vuelve a probar, y la CI lo corre siempre entero.
 
+## El mapa de la arquitectura
+
+`pnpm architecture --open` lee el código, hace una página interactiva y la abre: los paquetes por capas y quién usa a quién, qué capacidades y puertos da y pide cada uno, y los formatos de red. Funciona sin internet y basta con `pnpm install`. Es interno: la página se queda en `tools/architecture/dist/`, que git no guarda, y no se publica.
+
+- **La foto** (`tools/architecture/snapshot.txt`) sí va en git: una línea por cada relación. Si cambias la arquitectura, un test falla hasta que lances `pnpm architecture` y la metas en el commit. Así el PR enseña qué cambia.
+- **Las notas** (`tools/architecture/notes.json`) son lo que el código no puede contar: lo medido y lo pendiente, con fecha y fuente. `pnpm ready` avisa si cambias un archivo que cita alguna.
+
+Cómo se mantiene y qué hacer si falla está en [`tools/architecture/CLAUDE.md`](../tools/architecture/CLAUDE.md).
+
 ## Comprobar Pokémon Esmeralda
 
 `tools/emerald` juega sola desde una partida nueva hasta la Ruta 102, sin ventana: elige a Torchic, gana al rival y consigue la Pokédex. Compara con la memoria del juego la posición que lee el motor, y comprueba que en el equipo esté Torchic, que la Pokédex lo dé por visto y capturado, y que los `usedAt` de los datos sean los de esa ROM. La posición la mira en todos los fotogramas: si alguna vez se leyera el bloque de la partida mientras el juego lo cambia de sitio, saldría un salto. Antes de jugar mira lo que el motor saca de la ROM: que estén todos los nombres, los sitios del camino, las listas por nivel y los iconos (en `iconos.png`, que lleva dibujos del juego: no la subas al repositorio). Al final pone otros equipos en la memoria y busca sus iconos, píxel a píxel, en el menú de equipo. Tarda alrededor de un minuto.

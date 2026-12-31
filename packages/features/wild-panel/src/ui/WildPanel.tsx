@@ -88,7 +88,7 @@ const percent = (locale: Locale, min: number, max = min) =>
 export function WildPanel({ channel, locale, shows }: { channel: UiChannel<WildPanelMessage>; locale: Locale; shows(what: Shows): void }) {
   const t = texts[locale];
   const [msg, setMsg] = useState<WildMsg | null>(null);
-  const names = useGameNames(channel);
+  const names = useGameNames(channel, locale);
   const [evYields] = useEvYields();
   const [query, setQuery] = useState('');
   /** Los de todos los mapas: undefined hasta que llegan, null si no se pueden leer. Se piden al empezar a buscar. */
@@ -119,7 +119,7 @@ export function WildPanel({ channel, locale, shows }: { channel: UiChannel<WildP
   const asks = (g: Pick<WildGroup, 'extra'>) => g.extra === undefined || extras.has(g.extra);
   const all = msg && 'groups' in msg ? msg.groups : [];
   const groups = all.filter(asks);
-  const everywhere = useMemo(() => (areas && searching ? searchAreas(areas, query, names.item) : []), [areas, searching, query, names]);
+  const everywhere = useMemo(() => (areas && searching ? searchAreas(areas, query, names.item, locale) : []), [areas, searching, query, names, locale]);
   const found = everywhere.map((p) => ({ ...p, hits: p.hits.filter(asks) })).filter((p) => p.hits.length > 0);
   const shown = bySpecies(hereFirst(found, here).slice(0, MAX_PLACES), here);
   const species = [...new Set([...groups.flatMap((g) => g.mons.map((m) => m.species)), ...shown.map((s) => s.species)])];
@@ -175,7 +175,7 @@ export function WildPanel({ channel, locale, shows }: { channel: UiChannel<WildP
         return (
           <li key={key} className="wild-mon" {...pressable(key)}>
             <MonSprite sprite={spriteOf(lookOf(m.species))} />
-            <span className="mon-name">{speciesName(m.species)}</span>
+            <span className="mon-name">{speciesName(m.species, locale)}</span>
             {mark(m.species)}
             <TypeTags locale={locale} types={speciesTypes(m.species, 0, names.generation)} />
             <span className="mon-level">{levels(t, m)}</span>
@@ -226,13 +226,13 @@ export function WildPanel({ channel, locale, shows }: { channel: UiChannel<WildP
                 <section key={species} className="wild-found">
                   <div className="wild-species" {...pressable(key)}>
                     <MonSprite sprite={spriteOf(lookOf(species))} />
-                    <h2 className="mon-name">{speciesName(species)}</h2>
+                    <h2 className="mon-name">{speciesName(species, locale)}</h2>
                     {mark(species)}
                     <TypeTags locale={locale} types={speciesTypes(species, 0, names.generation)} />
                     <small>{t.search.places(sites)}</small>
                     {more(key, species, min)}
                   </div>
-                  <ul aria-label={speciesName(species)}>
+                  <ul aria-label={speciesName(species, locale)}>
                     {places.map(({ place, hit }) => (
                       <li key={rowKey(place, hit, species)} className="wild-place">
                         <span className="mon-name">{place ?? t.search.noPlace}</span>

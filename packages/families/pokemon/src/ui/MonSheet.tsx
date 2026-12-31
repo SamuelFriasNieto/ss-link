@@ -41,7 +41,7 @@ export function MonSheet({
   locale,
   mon,
   hidden = [],
-  names = gameNames(),
+  names = gameNames({}, locale),
   evYield: gives,
   level,
   learnsets,
@@ -59,7 +59,7 @@ export function MonSheet({
         ]}
       />
       {shows('ivs') && (
-        <ul className="iv-list" aria-label="IVs">
+        <ul className="iv-list" aria-label={t.monFields.ivs}>
           {STAT_ORDER.map((stat) => (
             <li key={stat}>
               <span>{t.stats[stat]}</span>

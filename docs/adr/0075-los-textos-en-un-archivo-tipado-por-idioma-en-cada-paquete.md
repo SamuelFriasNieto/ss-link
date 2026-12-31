@@ -12,10 +12,11 @@ La app solo está en español, con los textos dentro del código, y queremos tra
 
 ## Decisión
 
-- **Cada paquete guarda sus textos en `src/texts/`**: un archivo por idioma (`es.ts`, `en.ts`, `pt-BR.ts`) e `index.ts`, que los junta en `texts: Record<Locale, Texts>`. Se usan con `texts[locale]`.
+- **Cada paquete guarda sus textos en `src/texts/`**: un archivo por idioma (`es.ts`, `en.ts`, `pt-BR.ts`, `fr.ts`) e `index.ts`, que los junta en `texts: Record<Locale, Texts>`. Se usan con `texts[locale]`.
   - El español es la referencia: `Texts = typeof es`. A los demás idiomas no les puede faltar ni sobrar un texto, porque no compila.
   - Un texto con variables o plurales es una función.
 - **El núcleo define `Locale`**, la lista de idiomas, y tiene sus propios textos como un paquete más. No conoce los de los demás.
+- **En francés, `:`, `;`, `!`, `?`, `%` y las comillas llevan un espacio duro (U+00A0) escrito en el propio texto.** Cuando es el código el que junta dos partes con dos puntos, usa `COLON[locale]` (núcleo).
 - **Lo que se escribe en el motor sale ya traducido**, con `ctx.locale` (`SessionContext`). La app se lo da al proceso del motor al arrancarlo (`EngineConfig.locale`) y no cambia durante la sesión.
   - `startSession` usa el español si no se le dice otra cosa, para las herramientas y los tests. Quien aloja una partida no puede olvidarlo: `EngineHostDeps.locale` es obligatorio.
 - **Lo que se escribe antes de que haya sesión recibe el idioma**: `SystemPlugin.readHeader(rom, locale)`, que puede decir por qué una ROM no sirve (ADR 0074), a través de `identifyRom`. Este usa el español si no se le dice otra cosa, como `startSession`.
@@ -26,7 +27,7 @@ La app solo está en español, con los textos dentro del código, y queremos tra
 - **Los dos motivos que ya viajaban por la sala llevan al lado su idioma**, `lang`, opcional: por qué alguien no puede combatir (`busy` en los retos y `why` en los combates en pareja). Si es el del lector, se enseña; si no, un motivo general en el suyo. Sin `lang` (una app anterior) cuenta como español.
 - Los mensajes para quien programa (`console.error`) y los de las herramientas siguen en español.
 - **El idioma se elige en Ajustes → Aspecto, y de fábrica sigue al sistema**: el primero de los idiomas del sistema que tenga la app y, si no tiene ninguno, el inglés. Solo se mira la lengua, no el país: a un sistema en `pt-PT` le sale `pt-BR`. Lo guarda el proceso principal en `config.json` (`Language`), no la ventana con los demás ajustes: hace falta para los diálogos y para arrancar el motor.
-- **Los nombres de los juegos y de sus versiones los pone la ventana, por su id** (`gameName`, `versionName` y `sessionName`, en `apps/desktop/src/texts`). `EngineGame.name` y `label` siguen en español, y `label` sigue viajando así en el anuncio de juego: solo se enseña si la app no conoce la versión (la de un amigo con una app más nueva, o una ROM de la que no hay datos). `room-link.ts` cambia el de cada amigo antes de dárselo al motor.
+- **Los nombres de los juegos y de sus versiones los pone la ventana, por su id** (`gameName`, `versionName` y `sessionName`, en `apps/desktop/src/texts`). `EngineGame.name` y `label` siguen en español, y `label` sigue viajando así en el anuncio de juego: solo se enseña si la app no conoce la versión (la de un amigo con una app más nueva, o una ROM de la que no hay datos: ahí es el nombre del juego y su código, y el nombre sale en el idioma de la app). `room-link.ts` cambia el de cada amigo antes de dárselo al motor.
 
 ## Alternativas consideradas
 

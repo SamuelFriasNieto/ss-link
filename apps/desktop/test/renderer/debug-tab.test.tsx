@@ -89,6 +89,14 @@ describe('pestaña Diagnóstico', () => {
     expect(screen.getByRole('status').textContent).toBe('Copiado');
   });
 
+  test('en francés, los dos puntos de lo copiado llevan su espacio duro', async () => {
+    const writeText = vi.fn(async () => {});
+    clipboard(writeText);
+    render(<DebugTab onReport={() => {}} locale="fr" info={debugInfo({ ...nothing, locale: 'fr' })} />);
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Copier' })));
+    expect(writeText).toHaveBeenCalledWith("Version de l'app\u00a0: 0.3.0\nJeu\u00a0: —\nManette\u00a0: —");
+  });
+
   test('si no se puede copiar, lo dice', async () => {
     clipboard(async () => Promise.reject(new Error('no')));
     render(<DebugTab onReport={() => {}} locale="es" info={debugInfo(nothing)} />);

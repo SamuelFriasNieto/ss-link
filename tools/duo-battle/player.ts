@@ -200,7 +200,7 @@ async function main(): Promise<void> {
       case 'moves':
         return pair()
           .moves()
-          .map((m) => ({ ...m, named: moveName(m.move), known: m.knows.map(moveName) }));
+          .map((m) => ({ ...m, named: moveName(m.move), known: m.knows.map((id) => moveName(id)) }));
       case 'learn': {
         const [m] = pair().moves();
         return m && pair().learn(m.pid, m.move, o.instead);

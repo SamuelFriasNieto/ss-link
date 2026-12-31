@@ -4,10 +4,10 @@ import type { NamedArea } from '../messages';
 import { bySpecies, searchAreas } from './search';
 
 const mon = (species: number, chance: number, more: Partial<WildMon> = {}): WildMon => ({ species, min: 3, max: 3, chance, items: [], ...more });
-const [PIDGEY, HOOTHOOT, CLEFAIRY, MR_MIME] = [16, 163, 35, 122];
+const [PIDGEY, HOOTHOOT, CLEFAIRY, MR_MIME, SEEL, ARIADOS] = [16, 163, 35, 122, 86, 168];
 const MOON_STONE = 81;
 const itemName = (id: number) => (id === MOON_STONE ? 'Piedra Lunar' : null);
-const search = (areas: NamedArea[], query: string) => searchAreas(areas, query, itemName);
+const search = (areas: NamedArea[], query: string) => searchAreas(areas, query, itemName, 'es');
 
 const ROUTE: NamedArea = {
   place: 'Ruta 29',
@@ -34,6 +34,21 @@ describe('searchAreas', () => {
         ],
       },
     ]);
+  });
+
+  test('en francés, por su nombre en francés; si así no sale ninguna, por el inglés', () => {
+    const sea: NamedArea = { place: 'Îles Écume', groups: [{ method: 'surf', mons: [mon(SEEL, 60), mon(ARIADOS, 10)] }] };
+    const inFrench = (query: string) => searchAreas([ROUTE, sea], query, itemName, 'fr').flatMap((p) => p.hits.map((h) => h.species));
+    expect(inFrench('Roucool')).toEqual([PIDGEY, PIDGEY]);
+    expect(inFrench('hoothoot')).toEqual([HOOTHOOT]);
+    expect(inFrench('pidgey')).toEqual([PIDGEY, PIDGEY]);
+    expect(inFrench('aria')).toEqual([SEEL]); // Otaria; Ariados, que en francés es Migalos, no se mezcla
+  });
+
+  test('la «œ» de un objeto se encuentra escrita «oe», y al revés', () => {
+    const found = (item: string, query: string) => searchAreas([cave(10, 8)], query, () => item, 'fr').flatMap((p) => p.hits.map((h) => h.species));
+    expect(found('Œuf Chance', 'oeuf chance')).toEqual([CLEFAIRY]);
+    expect(found('Oeuf Chance', 'œuf')).toEqual([CLEFAIRY]);
   });
 
   test('si sale en todas las franjas del mapa, no se dice ninguna', () => {

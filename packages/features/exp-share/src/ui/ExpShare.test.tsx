@@ -4,6 +4,7 @@ import type { Locale } from '@ss-link/core';
 import { act } from 'react';
 import { afterEach, expect, test } from 'vitest';
 import type { ExpShareMsg, ExpShareRequest } from '../messages';
+import { texts } from '../texts';
 import { ExpShare } from './ExpShare';
 
 afterEach(cleanup);
@@ -36,6 +37,12 @@ test('si no se puede, dice por qué y no deja elegir', () => {
   s.hear({ percent: 50, reason: 'Esta versión del juego no permite repartir la experiencia' });
   expect(s.select().disabled).toBe(true);
   expect(screen.getByText('Esta versión del juego no permite repartir la experiencia.')).toBeTruthy();
+});
+
+test("si el motivo ya acaba en punto, como «Points d'Exp.», no le pone otro", () => {
+  const s = open();
+  s.hear({ percent: 0, reason: texts.fr.unsupported });
+  expect(screen.getByText("Ce jeu ne permet pas de partager les Points d'Exp.")).toBeTruthy();
 });
 
 test('solo ofrece el tope con tabla y envía el desfase', () => {

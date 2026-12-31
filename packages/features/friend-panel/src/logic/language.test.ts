@@ -29,7 +29,7 @@ describe('un motivo de otro jugador', () => {
     ['de una app anterior, que solo habla español, tal cual', 'es', {}, 'Menú abierto'],
     ['de una app anterior, si la tuya está en inglés, uno general', 'en', {}, "Ana can't battle right now"],
     ['en otro idioma, uno general en el tuyo', 'es', { lang: 'en' }, 'Ahora mismo, Ana no puede combatir'],
-    ['en un idioma que tu app no conoce, también', 'es', { lang: 'fr' }, 'Ahora mismo, Ana no puede combatir'],
+    ['en un idioma que tu app no conoce, también', 'es', { lang: 'it' }, 'Ahora mismo, Ana no puede combatir'],
   ])('en un reto, %s', (_, locale, lang, reason) => {
     const { panel } = challenges(locale);
     panel.receive('ana', hello(lang));
@@ -78,7 +78,7 @@ describe('un motivo de otro jugador', () => {
     ['en tu idioma, tal cual', 'es', { lang: 'es' }, 'Ana: Todavía no hay partida'],
     ['de una app anterior, tal cual', 'es', {}, 'Ana: Todavía no hay partida'],
     ['en otro idioma, uno general en el tuyo', 'en', {}, "Ana can't join right now."],
-    ['en un idioma que tu app no conoce, también', 'es', { lang: 'fr' }, 'Ahora mismo, Ana no puede.'],
+    ['en un idioma que tu app no conoce, también', 'es', { lang: 'it' }, 'Ahora mismo, Ana no puede.'],
   ])('en un combate en pareja, %s', (_, locale, lang, reason) => {
     const { duo } = battles(locale);
     duo.receive('a1', ready(lang));

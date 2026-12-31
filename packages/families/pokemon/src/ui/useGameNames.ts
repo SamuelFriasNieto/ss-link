@@ -1,4 +1,4 @@
-import type { Disposable } from '@ss-link/core';
+import type { Disposable, Locale } from '@ss-link/core';
 import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { type GameNames, gameNames, type NamesMsg, type NamesRequest } from '../names';
 
@@ -74,9 +74,9 @@ export const resetGameNamesForTests = store.reset;
 /**
  * Los nombres de movimientos, habilidades y objetos tal como los escribe la ROM de quien los ve (ADR 0042). Los pide al
  * montarse (nunca porque cambie la identidad del canal, y no si otro ya los ha pedido); escucha en el canal que tenga.
- * Hasta que llegan (o si no se pueden leer) salen los de la app. Acepta una respuesta que llegue sin haberla pedido.
+ * Hasta que llegan (o si no se pueden leer) salen los de la app en ese idioma. Acepta una respuesta que llegue sin haberla pedido.
  */
-export function useGameNames(channel: NamesChannel): GameNames {
+export function useGameNames(channel: NamesChannel, locale: Locale): GameNames {
   const rom = useSyncExternalStore(store.subscribe, store.get);
   const latest = useRef(channel);
   latest.current = channel;
@@ -93,5 +93,5 @@ export function useGameNames(channel: NamesChannel): GameNames {
     latest.current.post({ t: 'names' });
     return () => store.release(token);
   }, []);
-  return useMemo(() => gameNames(rom), [rom]);
+  return useMemo(() => gameNames(rom, locale), [rom, locale]);
 }
