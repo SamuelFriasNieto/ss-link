@@ -75,7 +75,7 @@ import { consoleHour } from './wild/console-hour';
 import { wildOf } from './wild/wild-encounters';
 import { type GameVersion, loadVersions } from './versions';
 import { texts } from './texts';
-import { GameTrade } from './trade/trade';
+import { gameTrade } from './trade/trade';
 
 export { identifyGen4 } from './identify';
 export { loadVersions, type GameVersion } from './versions';
@@ -366,7 +366,7 @@ export const gen4Engine: EnginePlugin = {
     // Los intercambios (ADR 0082): los hace el juego, y mientras tanto no se puede volver a un estado.
     const trade =
       inBattle && romFile && fieldCode && hasTrade(game)
-        ? new GameTrade({
+        ? gameTrade({
             program: game,
             texts: t,
             memory: inBattle.memory,

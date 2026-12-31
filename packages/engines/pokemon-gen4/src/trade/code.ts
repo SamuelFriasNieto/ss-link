@@ -2,6 +2,7 @@
 // intercambio por conexión en su paso de la escena, con los dos Pokémon ya puestos, y vuelve. Así la escena, la evolución
 // y la partida guardada son las del juego. Las funciones se buscan por su huella; los nombres, de github.com/pret/pokeheartgold.
 import type { MemoryView } from '@ss-link/core';
+import { TRADE_ORDER, TRADED_FRIENDSHIP } from '@ss-link/family-pokemon';
 import { assemble, CodeFinder, inRam, type Overlay } from '@ss-link/system-nds';
 import { MemoryView as View } from '@ss-link/core';
 import { PRINTS } from '../duo-battle/functions';
@@ -126,7 +127,7 @@ export const FROM_END = 0x8c00;
 export const BLOCK_SIZE = 0xa00;
 export const MARK = 0x31445254; // TRD1
 /** Dónde va cada cosa en el bloque. El código, detrás de la marca. */
-export const AT = { mark: 0, code: 0x10, box: 0x600, friendship: 0x640, profile: 0x660, received: 0x700, mine: 0x800 };
+export const AT = { mark: 0, code: 0x10, friendship: 0x5f0, box: 0x600, profile: 0x660, received: 0x700, mine: 0x800 };
 
 /** El buzón, en palabras. */
 export const BOX = {
@@ -144,7 +145,6 @@ export const BOX = {
   last: 7,
 } as const;
 export const BOX_WORDS = BOX.last + 1;
-export const ORDER = { wait: 0, go: 1, leave: 2 } as const;
 /** Los pasos. Hasta `hold` no se ha tocado nada. */
 export const STEP = { hold: 0, leaveMap: 1, scene: 2, restoreMap: 3, save: 4, end: 5, done: 6, left: 7 } as const;
 
@@ -187,9 +187,9 @@ to_save:
   b save
 hold:
   ldr r0, [r4, #${BOX.order * 4}]
-  cmp r0, #${ORDER.go}
+  cmp r0, #${TRADE_ORDER.go}
   beq swap
-  cmp r0, #${ORDER.leave}
+  cmp r0, #${TRADE_ORDER.leave}
   beq go_away
   ldr r0, [r4, #${BOX.left * 4}]
   cmp r0, #0
@@ -360,9 +360,10 @@ export function tradeBlock(data: TradeProgram, code: TradeCode, saveGame: number
   const source = program(data);
   symbols.exchange = assemble(source, base + AT.code, symbols).labels.exchange_task | 1;
   const { bytes, labels } = assemble(source, base + AT.code, symbols);
-  if (AT.code + bytes.length > AT.box) throw new Error('el código del intercambio no cabe');
+  if (AT.code + bytes.length > AT.friendship) throw new Error('el código del intercambio no cabe');
   const block = new Uint8Array(AT.box);
   new DataView(block.buffer).setUint32(AT.mark, MARK, true);
+  new DataView(block.buffer).setUint32(AT.friendship, TRADED_FRIENDSHIP, true);
   block.set(bytes, AT.code);
   return { bytes: block, task: labels.trade };
 }

@@ -9,7 +9,7 @@ import { dataFor, hasTrade, type TradeProgram } from '../game';
 import type { Field } from '../overworld/field';
 import { texts } from '../texts';
 import { findSaveGame, findTradeCode, FROM_END } from './code';
-import { GameTrade } from './trade';
+import { gameTrade } from './trade';
 
 const BASE = 0x02000000;
 const FREE = { from: 0x023c00f8, to: 0x023e0000 };
@@ -208,7 +208,7 @@ function world(mons: Uint8Array[] = [raw(graveler), raw(rattata)], id = HGSS) {
     if (regs[0] === 1) tasks.splice(tasks.indexOf(task), 1);
   };
   const caller = { start: (_task: number, call: GameCall) => ((state.call = call), true), running: () => state.call !== null };
-  const trade = new GameTrade({
+  const trade = gameTrade({
     program,
     texts: texts.es,
     memory,
