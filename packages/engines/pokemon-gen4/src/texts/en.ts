@@ -35,6 +35,12 @@ export const en: Texts = {
   noBattleData: "The ROM's battle data can't be read",
   accompanied: "You can't battle as a duo while someone is travelling with you",
   underground: "You can't battle in the Underground",
+  tradeBusy: "Can't trade right now",
+  noTrade: "This version of the game doesn't allow trading",
+  tradeLast: "It's the last one that can battle",
+  tradeBroken: 'Its data is not valid',
+  tradeMail: 'Take its mail first',
+  tradePichu: "This Pichu can't be traded",
   leaders: {
     falkner: 'Falkner',
     bugsy: 'Bugsy',

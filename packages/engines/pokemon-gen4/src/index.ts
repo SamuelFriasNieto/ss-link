@@ -1,4 +1,4 @@
-import { type ExpProgram, dataForMatch, hasDuo, hasExp, hasField, hasFree, hasMap, hasRepel, hasStory, hasWildDuo } from './game';
+import { type ExpProgram, dataForMatch, hasDuo, hasExp, hasField, hasFree, hasMap, hasRepel, hasStory, hasTrade, hasWildDuo } from './game';
 import {
   type Disposable,
   type EngineMatch,
@@ -9,6 +9,7 @@ import {
   MEMORY,
   ROM,
   SAVE_CHECK,
+  STATE_LOCK,
   unavailable,
   WIDE_VIEW,
 } from '@ss-link/core';
@@ -34,6 +35,7 @@ import {
   scanParty,
   SPRITES,
   STORY,
+  TRADE,
   WILD_ENCOUNTERS,
 } from '@ss-link/family-pokemon';
 import { GameCaller, openArm9, openOverlay } from '@ss-link/system-nds';
@@ -73,6 +75,7 @@ import { consoleHour } from './wild/console-hour';
 import { wildOf } from './wild/wild-encounters';
 import { type GameVersion, loadVersions } from './versions';
 import { texts } from './texts';
+import { GameTrade } from './trade/trade';
 
 export { identifyGen4 } from './identify';
 export { loadVersions, type GameVersion } from './versions';
@@ -288,11 +291,11 @@ export const gen4Engine: EnginePlugin = {
       if (!inBattle) {
         for (const key of [DUO_BATTLE, PLAYER_BATTLE, PARTY_CARE] as Key<unknown>[])
           provided.push(ctx.capabilities.provide(key, unavailable(t.notYet), 'engine'));
-        return;
+        return null;
       }
       if (!tablesOfDuo || !hasDuo(game)) {
         for (const key of [DUO_BATTLE, PARTY_CARE] as Key<unknown>[]) provided.push(ctx.capabilities.provide(key, unavailable(t.notYet), 'engine'));
-        return;
+        return null;
       }
       const { memory, region, watch, caller, save, cap, share } = inBattle;
       const { archives } = game;
@@ -357,8 +360,26 @@ export const gen4Engine: EnginePlugin = {
           'engine',
         ),
       );
+      return duel;
     };
-    provideBattles();
+    const duel = provideBattles();
+    // Los intercambios (ADR 0082): los hace el juego, y mientras tanto no se puede volver a un estado.
+    const trade =
+      inBattle && fieldCode && hasTrade(game)
+        ? new GameTrade({
+            program: game,
+            texts: t,
+            memory: inBattle.memory,
+            region: inBattle.region,
+            field: () => inBattle.watch.read(),
+            caller: inBattle.caller,
+            save: inBattle.save,
+            fieldCode,
+            occupied: () => !!duel && duel.phase() !== 'idle',
+          })
+        : null;
+    provided.push(ctx.capabilities.provide(TRADE, trade ?? unavailable(t.notYet), 'engine'));
+    if (trade) provided.push(ctx.capabilities.provide(STATE_LOCK, trade, 'engine'));
     return { dispose };
   },
 };

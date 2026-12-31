@@ -35,6 +35,12 @@ export const fr: Texts = {
   noBattleData: 'Impossible de lire les données de combat de la ROM',
   accompanied: "Impossible de combattre à deux en compagnie d'un autre personnage",
   underground: 'Impossible de combattre dans le Souterrain',
+  tradeBusy: "Impossible d'échanger pour le moment",
+  noTrade: "Cette version du jeu ne permet pas d'échanger",
+  tradeLast: "C'est le dernier qui peut combattre",
+  tradeBroken: 'Ses données ne sont pas valides',
+  tradeMail: "Retirez-lui d'abord sa lettre",
+  tradePichu: 'Ce Pichu ne peut pas être échangé',
   leaders: {
     falkner: 'Albert',
     bugsy: 'Hector',

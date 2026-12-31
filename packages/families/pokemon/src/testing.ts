@@ -1,7 +1,9 @@
 // Ayudas para los tests de quien usa la familia. No es parte de la API de la app: importa `@ss-link/family-pokemon/testing`.
 import { encodeText5 } from './gen5/text5';
 import type { PartyMon, StatSet } from './mon';
-import { crypt } from './pk45';
+import { encodePartyPk4 } from './gen4/pk4';
+import { encodeText4 } from './gen4/text4';
+import { BLOCKS_END, BLOCKS_START, closeMon, crypt, OFF, shuffle } from './pk45';
 
 const flat = (n: number): StatSet => ({ hp: n, atk: n, def: n, spa: n, spd: n, spe: n });
 
@@ -24,6 +26,27 @@ export function partyMon(m: Pick<PartyMon, 'pid' | 'species' | 'nickname' | 'lev
     ...m,
   };
 }
+
+/**
+ * Un PK4 del equipo como los que deja el juego, con lo que `encodePartyPk4` deja a cero: el idioma, el entrenador y la
+ * Ball. `edit` cambia lo que haga falta, con los datos ya descifrados.
+ */
+export function rawPk4(
+  mon: PartyMon,
+  { language = 7, trainerName = 'Lira', ball = 4, edit }: { language?: number; trainerName?: string; ball?: number; edit?: (data: DataView) => void } = {},
+): Uint8Array {
+  const raw = encodePartyPk4(mon);
+  const data = new DataView(raw.buffer);
+  crypt(raw, BLOCKS_START, BLOCKS_END, data.getUint16(OFF.checksum, true));
+  crypt(raw, BLOCKS_END, raw.length, mon.pid);
+  shuffle(raw, mon.pid, true);
+  data.setUint8(OFF.language, language);
+  encodeText4(trainerName).forEach((c, i) => i < TRAINER_UNITS && data.setUint16(TRAINER_AT + i * 2, c, true));
+  data.setUint8(BALL_AT, ball);
+  edit?.(data);
+  return closeMon(raw);
+}
+const [TRAINER_AT, TRAINER_UNITS, BALL_AT] = [0x68, 8, 0x83];
 
 /** Un archivo de textos de la 5.ª generación, cifrado como lo hace el juego. */
 export const encodeMessages5 = (texts: readonly string[]) => messagesFile(texts.map(encodeText5));

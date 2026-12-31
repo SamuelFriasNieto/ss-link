@@ -61,6 +61,11 @@ const structures = {
   keyItems: 'from to',
   tmPocket: 'at slots',
   bag: 'at size balls',
+  /**
+   * El intercambio del juego (`Task_WirelessTrade`, ADR 0082): dónde va cada cosa en sus datos, y sus pasos: el de la
+   * escena, el que abre su pantalla de elegir (`after`) y el que suelta lo suyo (`finish`). `gender`: el del perfil.
+   */
+  trade: 'size args agreed slot profile mine received scene after finish gender',
   textFiles: 'move moveInfo ability item place',
 };
 
@@ -228,6 +233,11 @@ const duoKeys = [
 ] as const;
 export type DuoProgram = MapProgram & ExpProgram & Pick<Game, (typeof duoKeys)[number]>;
 export const hasDuo = (program: Program): program is DuoProgram => hasMap(program) && hasExp(program) && duoKeys.every((key) => program[key] !== undefined);
+
+/** Lo que hace falta para cambiar Pokémon con otro jugador (ADR 0082). */
+const tradeKeys = ['trade', 'profile', 'fieldOverlay'] as const;
+export type TradeProgram = MapProgram & Pick<Game, (typeof tradeKeys)[number]>;
+export const hasTrade = (program: Program): program is TradeProgram => hasMap(program) && tradeKeys.every((key) => program[key] !== undefined);
 
 /** Lo que hace falta para el repelente constante (ADR 0065). */
 export type RepelProgram = FieldProgram & Pick<Game, 'eventsEncounters' | 'repel'>;

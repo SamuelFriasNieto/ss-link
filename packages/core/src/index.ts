@@ -12,4 +12,5 @@ export * from './save-check';
 export * from './save-repair';
 export * from './session';
 export * from './sha1';
+export * from './state-lock';
 export * from './video';
