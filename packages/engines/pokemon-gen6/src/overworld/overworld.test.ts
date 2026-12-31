@@ -598,15 +598,17 @@ describe('la ropa de cada uno (#582)', () => {
     expect(outfits()).toEqual([GIRL]);
   });
 
-  test('siempre queda sitio para los que van sin vestir, y después de ellos, para el juego', () => {
-    for (let graphics = 900; graphics < 4000; graphics += 300) {
+  // Uno por caso: todos en uno tardan en la CI más de lo que puede durar un test.
+  test.each([900, 1200, 1500, 1800, 2100, 2400, 2700, 3000, 3300, 3600, 3900])(
+    'siempre queda sitio para los que van sin vestir, y después de ellos, para el juego: con %i KB',
+    (graphics) => {
       dressedWith(3_000_000, graphics * 1024);
       friends = crowd(7);
       run(300);
       expect(game.friends).toHaveLength(7);
       expect(game.room[1]).toBeGreaterThanOrEqual(380 * 1024);
-    }
-  });
+    },
+  );
 
   test('sin memoria para el modelo de siempre no se crea a nadie: el juego se pararía', () => {
     game.spare(3_000_000, 240 * 1024);
