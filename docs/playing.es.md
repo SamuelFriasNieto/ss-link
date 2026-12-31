@@ -20,7 +20,7 @@ El mando es opcional. Si quieres jugar con amigos, cada uno necesita también la
 2. Windows avisa de que no conoce al editor, porque la app aún no lleva firma digital. Pulsa **Más información** y luego **Ejecutar de todas formas**.
 3. La app se instala y se abre sola. También la tienes en el escritorio y en el menú Inicio.
 
-La app sale en español, en inglés o en portugués de Brasil, según tu Windows. Puedes cambiarlo en **Ajustes → Aspecto**. Tu juego sigue en su idioma.
+La app sale en español, en inglés, en portugués de Brasil o en francés, según tu Windows. Puedes cambiarlo en **Ajustes → Aspecto**. Tu juego sigue en su idioma.
 
 ### Si Windows la bloquea
 
@@ -36,7 +36,7 @@ Para desinstalarla, ve a Configuración → Aplicaciones en Windows. Tus partida
 
 Pulsa **Abrir una ROM** y elige tu archivo: `.nds` en los juegos de DS, `.3ds` o `.cci` en Pokémon X e Y, y `.gba` en Pokémon Esmeralda, que [todavía no está en la app instalada](#pokémon-esmeralda). Si lo tienes en un `.zip`, descomprímelo antes.
 
-El juego arranca y se juega como en la consola. Estos son los botones principales; [los demás están más abajo](#controles):
+El juego arranca y se juega como en la consola. Estos son los botones principales, con las letras de un teclado QWERTY; [los demás están más abajo](#controles):
 
 | Botón | Teclado | Mando (Xbox / PlayStation) |
 |---|---|---|
@@ -179,7 +179,7 @@ En pareja, la dificultad y los niveles son de los dos. Todo lo demás es solo tu
 
 ## Controles
 
-Estos son los de fábrica. Se cambian en **Ajustes → Controles**: pulsa una casilla y luego la tecla o el botón.
+Estos son los de fábrica, con las letras de un teclado QWERTY. En otro, **Ajustes → Controles** te dice qué teclas son. Ahí también se cambian: pulsa una casilla y luego la tecla o el botón.
 
 | Botón | Teclado | Mando (Xbox / PlayStation) |
 |---|---|---|

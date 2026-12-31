@@ -29,7 +29,7 @@ export function ExpShare({ channel, locale }: { channel: UiChannel<ExpShareMsg |
           ))}
         </select>
       </label>
-      {msg?.reason && <p>{msg.reason}.</p>}
+      {msg?.reason && <p>{msg.reason.replace(/\.$/, '')}.</p>}
       <p className="muted">{t.help}</p>
       {cap && (
         <>

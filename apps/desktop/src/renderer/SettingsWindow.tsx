@@ -3,6 +3,9 @@ import type { Locale } from '@ss-link/core';
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { texts } from '../texts';
 
+/** Cómo se llama la tecla que la cierra. */
+const ESC: Record<Locale, string> = { es: 'Esc', en: 'Esc', 'pt-BR': 'Esc', fr: 'Échap' };
+
 export interface SettingsTab {
   id: string;
   label: string;
@@ -86,7 +89,7 @@ export function SettingsWindow({
         </nav>
         <header>
           <strong aria-hidden="true">{label}</strong>
-          <button type="button" title="Esc" onClick={onClose}>
+          <button type="button" title={ESC[locale]} onClick={onClose}>
             {t.close}
           </button>
         </header>

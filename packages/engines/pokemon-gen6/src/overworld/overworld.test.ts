@@ -598,9 +598,9 @@ describe('la ropa de cada uno (#582)', () => {
     expect(outfits()).toEqual([GIRL]);
   });
 
-  // Uno por caso: todos en uno tardan en la CI más de lo que puede durar un test.
-  test.each([900, 1200, 1500, 1800, 2100, 2400, 2700, 3000, 3300, 3600, 3900])(
-    'siempre queda sitio para los que van sin vestir, y después de ellos, para el juego: con %i KB',
+  // Un test por cada cantidad de memoria: todas en uno pasaban de los 5 s en la integración continua.
+  test.each(Array.from({ length: 11 }, (_, i) => 900 + 300 * i))(
+    'siempre queda sitio para los que van sin vestir, y después de ellos, para el juego (con %i KB)',
     (graphics) => {
       dressedWith(3_000_000, graphics * 1024);
       friends = crowd(7);

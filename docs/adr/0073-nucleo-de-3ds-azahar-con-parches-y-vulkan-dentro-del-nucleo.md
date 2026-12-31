@@ -30,6 +30,10 @@ Citra) la tiene, es GPL-3.0 y arranca con nuestro `LibretroCore`. Como lo public
   mientras se juega.
 - **La hora la pone la app en cada fotograma** (`sslink_set_clock`), y así es siempre la que toca según el ADR 0026: también
   con el juego acelerado, que hace correr más el reloj de la consola, y tras cargar un estado, que no la lleva.
+- **El sonido puede ir más despacio que el juego** (`sslink_set_sound_slowdown`), para que acelerado se oiga a su ritmo (ADR
+  0021). Azahar da un tramo de sonido cada tantos ciclos de la consola, y se alarga esa espera: vale para todos los juegos,
+  sin tocar ninguno. Azahar ya sabe hacerlo (`enable_realtime_audio`), pero adivina la velocidad con el reloj del PC y su
+  versión de libretro no lo ofrece.
 - **Las imágenes que no se van a ver no se traen a memoria** (ADR 0027 y 0032): el núcleo pregunta con
   `GET_AUDIO_VIDEO_ENABLE`, como el de la DS. Cada una de esas cuesta un 9 % menos, y un 60 % menos al
   triple de resolución.

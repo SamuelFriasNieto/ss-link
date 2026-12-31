@@ -14,7 +14,7 @@
 
 It works with Pokémon HeartGold, SoulSilver, Platinum, Diamond, Pearl, Black and White. **Pokémon X and Y** (3DS) are just starting: you can play, save and share a room where you see each other on the map, with each other's team and location, play the story as partners, battle trainers and wild Pokémon together, battle beaten ones again, heal your team, keep wild Pokémon away and get instant text, and [the rest is on its way](docs/playing.md#pokemon-x-and-y). **Pokémon Emerald** (Game Boy Advance) isn't in the installed app yet, only in the development version. With the English or Spanish game you can play, save, and see your team, your opponent, the wild Pokémon and items around you and, in a room, your friends on the map with their teams, play the story as partners, battle beaten Trainers again, heal your team, keep wild Pokémon away, and [the rest is on its way](docs/playing.md#pokémon-emerald). [Check your game and language](docs/games.md). You need your own ROM: there are none here, and we won't tell you where to get one. This is a fan project, not affiliated with Nintendo, Game Freak or The Pokémon Company.
 
-**The app is in English, Spanish and Brazilian Portuguese; the website, in English and Spanish.** The app follows your system's language, and you can change it in **Settings → Appearance**. If you'd like to add another one, [you can help](CONTRIBUTING.md). Your game can be in a different language.
+**The app is in English, Spanish, Brazilian Portuguese and French; the website, in English and Spanish.** The app follows your system's language, and you can change it in **Settings → Appearance**. If you'd like to add another one, [you can help](CONTRIBUTING.md). Your game can be in a different language.
 
 <a id="instalar"></a>
 

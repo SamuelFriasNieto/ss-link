@@ -125,6 +125,16 @@ describe('el equipo', () => {
     expect(game.whole).toBe(0);
   });
 
+  test('al cambiar el orden, el juego pone una marca junto a la cantidad, y se sigue leyendo', () => {
+    const game = new FakeGame();
+    game.party([rawPk6({ species: 263, key: 0x12777 }), rawPk6({ species: 653 })]);
+    game.count(0x102);
+    expect(hps(open(game).party())).toEqual([
+      [263, 18],
+      [653, 18],
+    ]);
+  });
+
   test('sin Pokémon todavía, o con la partida sin cargar, no hay equipo', () => {
     const game = new FakeGame();
     game.count(0);

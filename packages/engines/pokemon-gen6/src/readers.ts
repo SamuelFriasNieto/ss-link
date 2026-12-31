@@ -97,8 +97,9 @@ export function pokemon(game: Game, slot: number): Uint8Array | null {
 
 /** Dónde está el puntero a cada Pokémon del equipo de `team`, o null si no cuadra. */
 export function teamSlots(game: Game, team: number): number[] | null {
-  const count = u32(game, team + program.partyCount);
-  return count === null || count > program.partySize ? null : Array.from({ length: count }, (_, i) => team + i * 4);
+  // Un solo byte: en el de al lado, el juego deja un 1 al cambiar el orden del equipo.
+  const count = bytes(game, team + program.partyCount, 1)?.[0];
+  return count === undefined || count > program.partySize ? null : Array.from({ length: count }, (_, i) => team + i * 4);
 }
 
 /** El código del programa, que acaba en `end`. Son cuatro megas: solo para buscar en él. */

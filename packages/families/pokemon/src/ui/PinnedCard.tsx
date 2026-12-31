@@ -16,7 +16,7 @@ type TabsProps = {
 /** «Datos», lo mismo que enseña `MonSummary`, y «Movimientos», lo que aprende por nivel. Se desplaza lo de dentro. */
 function CardTabs({ level, learnsets, note, ...facts }: TabsProps) {
   const [tab, setTab] = useState<(typeof TABS)[number]>('moves');
-  const { mon, locale, names = gameNames() } = facts;
+  const { mon, locale, names = gameNames({}, locale) } = facts;
   const t = texts[locale].card;
   return (
     <>

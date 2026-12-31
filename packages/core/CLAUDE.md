@@ -14,7 +14,7 @@ Ofrece:
 - `EventBus` y `CoreEvents`. `frame` es «el juego ha avanzado», a ritmo normal aunque vaya acelerado (ADR 0021): úsalo para lo que toca hacer cada cierto tiempo, no para contar fotogramas emulados.
 - Tipos de plugin (`SystemPlugin`, `FamilyPlugin`, `EnginePlugin`, `FeaturePlugin`, `Plugins`) y `identifyRom` / `startSession` (aísla los fallos de cada plugin; `requires` = capacidades, `requiresPorts` = puertos).
 - `systemFor`: la consola de un archivo por su extensión, antes de leerlo (ADR 0074). `readHeader` da null si la ROM no es de la consola, y falla con un mensaje, en el idioma que recibe, si lo es pero no sirve.
-- `Locale` (ADR 0075): los idiomas de la app. `startSession` lo recibe y los plugins lo leen en `ctx.locale` para escribir avisos y motivos. Los textos del núcleo están en `src/texts/`.
+- `Locale` (ADR 0075): los idiomas de la app. `startSession` lo recibe y los plugins lo leen en `ctx.locale` para escribir avisos y motivos. `COLON` son los dos puntos de cada idioma, con el espacio duro que lleva delante el francés: úsalo donde el código junte dos partes. Los textos del núcleo están en `src/texts/`.
 - `sha1Hex` (Web Crypto) y `romBytes`: el `RomFile` de una ROM que ya está en memoria, para tests y herramientas.
 
 Reglas:

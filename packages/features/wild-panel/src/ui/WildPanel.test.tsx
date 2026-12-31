@@ -441,6 +441,20 @@ describe('lo que aprende cada especie', () => {
   });
 });
 
+test('en francés, las especies salen y se buscan por su nombre en francés', () => {
+  const { ch, send } = channel();
+  render(<WildPanel locale="fr" channel={ch} shows={() => undefined} />);
+  send({ ...ROUTE, search: true, groups: [{ method: 'grass', mons: [{ species: 16, min: 2, max: 3, chance: 12.5, items: [{ item: 234, chance: 5 }] }] }] });
+  expect(row('Roucool').querySelector('.mon-level')!.textContent).toBe('N.\u00a02–3');
+  expect(row('Roucool').querySelector('.wild-chance')!.textContent).toBe('12,5\u00a0%');
+  click(row('Roucool'));
+  expect(document.querySelector('.mon-more .fact')!.textContent).toBe('Peut tenirRestes, 5\u00a0%');
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Rechercher sur toutes les cartes' }), { target: { value: 'roucool' } });
+  send({ t: 'areas', areas: [{ place: 'Route 30', groups: ROUTE.groups }] });
+  expect(screen.getByRole('heading', { name: 'Roucool' })).toBeTruthy();
+  expect(screen.getByRole('list', { name: 'Roucool' })).toBeTruthy();
+});
+
 describe('en inglés', () => {
   const open = () => {
     const c = channel();

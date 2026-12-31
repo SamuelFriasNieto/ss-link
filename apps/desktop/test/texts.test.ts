@@ -19,5 +19,6 @@ describe.each(Object.keys(texts) as Locale[])('los textos de la ventana en %s', 
 test('una funcionalidad se llama como dice la ventana, y una sin nombre, como su plugin', () => {
   expect(featureName({ id: 'friends-on-map', name: 'x' }, 'es')).toBe('Amigos en el mapa');
   expect(featureName({ id: 'friends-on-map', name: 'x' }, 'en')).toBe('Friends on the map');
+  expect(featureName({ id: 'friends-on-map', name: 'x' }, 'fr')).toBe('Amis sur la carte');
   expect(featureName({ id: 'toString', name: 'Otra' }, 'en')).toBe('Otra');
 });

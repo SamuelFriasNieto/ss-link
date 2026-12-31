@@ -14,7 +14,7 @@ export function EncounterPanel({ channel, locale, shows }: { channel: UiChannel<
   const [msg, setMsg] = useState<EncounterMsg | null>(null);
   const [settings] = useEncounterSettings();
   // Al montarse, aunque aún no haya combate: así los nombres de la ROM ya están cuando empieza uno.
-  const names = useGameNames(channel);
+  const names = useGameNames(channel, locale);
   useEffect(() => {
     // Por el canal van también los nombres y los sprites, que no son del combate.
     const sub = channel.on((m) => {
@@ -57,7 +57,7 @@ function Wild({
       {mons.map((mon, i) => (
         <div key={`${mon.pid}-${i}`} className="encounter">
           <MonBanner locale={locale} types={hidden.includes('types') ? [] : speciesTypes(mon.species, mon.form, mon.generation)} sprite={spriteOf(lookOf(mon))}>
-            <h2>{t.wildMon(speciesName(mon.species))}</h2>
+            <h2>{t.wildMon(speciesName(mon.species, locale))}</h2>
             {!hidden.includes('level') && <small>{t.level(mon.level)}</small>}
           </MonBanner>
           {!hidden.includes('hp') && (

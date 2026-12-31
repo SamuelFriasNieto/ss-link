@@ -452,7 +452,7 @@ export function FriendPanel({ locale, channel, people, compact, actions }: Frien
   const t = texts[locale];
   const msg = useFriends(channel);
   // Al montarse, aunque aún no haya pregunta: así los de la ROM ya están cuando un Pokémon quiere aprender un movimiento.
-  const names = useGameNames(channel);
+  const names = useGameNames(channel, locale);
   const [ending, setEnding] = useState(false);
   const [askingId, setAsking] = useState<string | null>(null);
   // Un reto que se ve: con la explicación encima, Esc lo rechazaría sin haberlo leído.

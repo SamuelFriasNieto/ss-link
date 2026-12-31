@@ -12,9 +12,23 @@ export function actionName(action: Action, locale: Locale): string {
   return names[action];
 }
 
-/** El nombre de una tecla (`KeyboardEvent.code`); si no se conoce, el propio código. */
-export function keyLabel(code: string | null, locale: Locale): string {
+/** Lo que escribe cada tecla en el teclado conectado, por su código: en uno francés, `KeyQ` es la «a». */
+export type KeyboardLayout = Pick<ReadonlyMap<string, string>, 'get'>;
+
+/** El teclado conectado, o null si el sistema no lo dice. TypeScript aún no conoce `navigator.keyboard`. */
+export async function keyboardLayout(): Promise<KeyboardLayout | null> {
+  const { keyboard } = navigator as { keyboard?: { getLayoutMap(): Promise<KeyboardLayout> } };
+  return (await keyboard?.getLayoutMap().catch(() => null)) ?? null;
+}
+
+/** El nombre de una tecla (`KeyboardEvent.code`), con lo que lleva en ese teclado; si no se conoce, el propio código. */
+export function keyLabel(code: string | null, locale: Locale, layout: KeyboardLayout | null = null): string {
   if (code === null) return '—';
+  const written = code.startsWith('Digit') ? undefined : layout?.get(code); // las de los números llevan además su cifra
+  if (written) {
+    const upper = written.toUpperCase();
+    return upper.toLowerCase() === written ? upper : written; // la «ß» serían dos letras y la «µ», una que parece la eme
+  }
   const t = texts[locale].controls;
   const name = lookup(t.keys, code) ?? lookup(SIGNS, code);
   if (name) return name;
