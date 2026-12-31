@@ -281,7 +281,8 @@ Son los primeros juegos de 3DS y los más nuevos en ss-link. Lo que aún falta:
 
 Lo que cambia:
 
-- Tus amigos se ven como el chico o la chica de serie del juego, no con la ropa que han elegido, y siempre a pie.
+- Ves a tus amigos con la ropa, el peinado y el tono de piel que llevan. Tardan un par de segundos en aparecer, mientras el juego carga su ropa. Cuando sois muchos en un mismo sitio y al juego le falta memoria, algunos se ven como el chico o la chica de serie.
+- Tus amigos van siempre a pie, aunque vayan en bici, en patines o montados en un Pokémon.
 - En los combates en pareja cada uno lleva su equipo entero y puede megaevolucionar a un Pokémon. Si uno se va a la mitad, los dos volvéis a justo antes del combate.
 - Cuando un personaje lucharía a tu lado, tu pareja ocupa su sitio. Los combates triples, rotatorios y aéreos son los de siempre.
 - Corelia no ofrece la revancha: cuando la vences, se va de su gimnasio y no vuelve.

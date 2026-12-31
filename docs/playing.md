@@ -281,7 +281,8 @@ They are the first 3DS games, and the newest in ss-link. What's still missing:
 
 What's different:
 
-- Your friends look like the game's default boy or girl, not like the clothes they chose, and always on foot.
+- You see your friends in the clothes, hairstyle and skin tone they're wearing. They take a couple of seconds to appear, while the game loads their clothes. When there are many of you in one place and the game runs out of memory, some look like the game's default boy or girl instead.
+- Your friends are always on foot, even when they ride a bike, skates or a Pokémon.
 - In battles with your partner, you each bring your whole team, and you can each Mega Evolve one Pokémon. If one of you leaves halfway, you both go back to just before the battle.
 - When a character would fight at your side, your partner takes their place. Triple, rotation and Sky Battles are the game's usual ones.
 - Korrina doesn't offer a rematch: once you beat her, she leaves her Gym for good.

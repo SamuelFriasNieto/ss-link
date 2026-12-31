@@ -250,6 +250,12 @@ pnpm --filter @ss-link/tools overworld -- "ruta/a/la.rom.nds" copia.sav "$TEMP/s
 
 Con una ROM de X o Y y su archivo `main` pasa los suyos (`tools/overworld/xy.ts`): aparecer, andar, correr, Surf y diagonales, hablarle con la A, siete a la vez, menús, estados, la zona de al lado y vuelta, la tienda de Pueblo Acuarela con su tendero, un combate salvaje, y guardar y reabrir. Está hecho para las partidas fijas (`EKJA`, `EK2A`), que empiezan en la Ruta 2: con otra para nada más empezar. Tarda unos 40 segundos.
 
+La ropa de los amigos en X e Y va aparte (`tools/overworld/outfits.ts`), con las mismas partidas fijas: siete a la vez y que la memoria vuelva, cambiarse, Surf, otra zona, una puerta, Luminalia, comprarse una gorra en la boutique de Novarte con ellos delante, combates, pantallas que tapan el mapa, estados guardados a media carga, y guardar y reabrir. En cada paso dice cuántos van vestidos y la memoria que queda. Cada caso tarda menos de un minuto; con `--casos` se pueden correr varios a la vez en procesos distintos.
+
+```bash
+pnpm --filter @ss-link/tools exec tsx overworld/outfits.ts "ruta/a/la.rom.3ds" copia-de-main salida [--casos=aparecen,cambian,nadan,hablan,zonas,luminalia,puerta,boutique,combate,pantalla,estados,estados-llenos,guardar]
+```
+
 Con una de Esmeralda y la `inicial.sav` que deja `emerald` pasa los suyos (`tools/overworld/gba.ts`), cinco casos a la vez: `ver` (andar, correr, bici, Surf, siete a la vez, estados y volver de una pantalla), `guardar` (y reabrir), `hablar` (la A ante un amigo, que el jugador quede quieto y se suelte, y ante un vecino con un amigo encima), `mapas` (el de al lado y una casa) y `agua` (Surf, buceo y un charco que refleja). Tarda unos 10 segundos. `emerald` lo pasa también al final.
 
 ## Comprobar los combates en pareja

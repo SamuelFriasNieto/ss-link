@@ -1,7 +1,7 @@
 // Ayudas de tools/ (ADR 0003).
 import type { Memory } from '@ss-link/core';
 import { crc16, editPartyPk6 } from '@ss-link/family-pokemon';
-import { GameCaller, moduleSegment } from '@ss-link/system-3ds';
+import { GameCaller, largestFree, moduleSegment } from '@ss-link/system-3ds';
 import { findDuoCode } from './duo-battle/functions';
 import { boxAt, PLACES } from './duo-battle/program';
 import { program, saveFile, streets, trashCans } from './game';
@@ -21,6 +21,15 @@ const gameOf = (memory: Memory) => ({ memory, region: 'main', version: loadVersi
 
 /** Los amigos que hay ahora mismo en el mapa del juego, o null si no hay mapa. */
 export const friendsInXY = (memory: Memory): MapCharacter[] | null => readField(gameOf(memory))?.characters.filter(isOurs) ?? null;
+
+/** El trozo libre más grande de los dos montones de los que sale la ropa. Cero si no se pueden leer. */
+export function outfitRoomXY(memory: Memory): { general: number; graphics: number } {
+  const game = gameOf(memory);
+  const { heaps, general, graphics } = program.dress;
+  const free = (root: number, id: number) => largestFree(memory, game.region, root, id) ?? 0;
+  const heap = follow(game, (readField(game)?.system ?? 0) + heaps.general);
+  return { general: heap ? free(heap + general.from, general.id) : 0, graphics: free(program.map.heaps.root, graphics) };
+}
 
 /** Cambia a cada Pokémon del equipo en marcha. False si alguno no se puede. */
 export function editTeamXY(memory: Memory, change: (mon: TeamMonEdit, slot: number) => void): boolean {
