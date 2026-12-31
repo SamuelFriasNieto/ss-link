@@ -44,8 +44,8 @@ const RUN: Tap[] = ['wait', [160, 214]];
 const BALL: Tap[] = ['wait', [60, 214], [244, 50], 'wait', [80, 30], 'wait', [160, 214]];
 /** De los paquetes: el juego pide una orden (`ask`, que empieza así) y el jugador contesta (`answer`). El bando va en los bits altos. */
 const [ASK, WANTS, ANSWER] = [7, 3, 8];
-/** La Poké Ball, en la lista de lo que cambia en la partida guardada. */
-const BALL_SPENT = /^objeto 4 \(objetos\): (\d+) → (\d+)$/;
+/** Una Ball, en la lista de lo que cambia en la partida guardada. */
+const BALL_SPENT = /^objeto [1-4] \(objetos\): (\d+) → (\d+)$/;
 
 interface Case {
   trainers: number[];
@@ -80,8 +80,8 @@ interface Case {
   wild?: 'met' | 'dropped';
   /** Lo que toca cada uno en cada turno; el último, los que queden. */
   taps?: [Tap[][], Tap[][]];
-  /** Quién captura. `full`: con el equipo lleno, así que va a la caja. */
-  catches?: { by: 0 | 1; full?: true };
+  /** Quién captura. `full`: con el equipo lleno, así que va a la caja. `ball`: con otra que la Poké Ball. */
+  catches?: { by: 0 | 1; full?: true; ball?: number };
   result: DuoOutcome['result'] | null;
   /** La dificultad (ADR 0047), en pareja o, con `answer`, a solas y sin pareja. */
   settings?: DuoSettings;
@@ -164,6 +164,7 @@ const CASES: Record<string, Case> = {
   'salvaje-perder': { trainers: [], wild: 'met', team: ['one-weak', 'one-weak'], taps: [[WHIP], [WHIP]], result: 'lost' },
   'salvaje-capturar': { trainers: [], wild: 'met', team: ['tackle', 'tackle'], taps: [[HIT, BALL], [WHIP]], catches: { by: 0 }, result: 'won' },
   'salvaje-capturar-b': { trainers: [], wild: 'met', team: ['tackle', 'tackle'], taps: [[WHIP], [HIT, BALL]], catches: { by: 1 }, result: 'won' },
+  'salvaje-capturar-ultra': { trainers: [], wild: 'met', team: ['tackle', 'tackle'], taps: [[WHIP], [HIT, BALL]], catches: { by: 1, ball: 2 }, result: 'won' },
   'salvaje-capturar-lleno': {
     trainers: [],
     wild: 'met',
@@ -197,6 +198,7 @@ async function play(title: string): Promise<void> {
     await each((g, i) =>
       g.ask({ op: 'boot', team: c.team?.[i] ?? 'strong', size: c.catches?.full ? 6 : 2, share: c.share?.[i], cap: c.cap?.[i], veteran: c.veteran }),
     );
+    if (c.catches?.ball) await each((g) => g.ask({ op: 'item', id: c.catches!.ball! }));
     // Lo que cambia por guardar, sin combate, y desde dónde se compara.
     await each((g) => g.ask({ op: 'saveGame' }));
     const before = await each((g) => g.state());

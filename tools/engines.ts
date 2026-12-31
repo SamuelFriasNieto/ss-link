@@ -31,6 +31,7 @@ export {
   editTeamXY,
   expShareItemXY,
   fillTeamXY,
+  firstItemXY,
   friendsInXY,
   outfitRoomXY,
   moneyXY,

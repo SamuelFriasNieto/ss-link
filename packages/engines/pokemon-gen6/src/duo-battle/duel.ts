@@ -295,9 +295,10 @@ export class Duel implements DuoBattle {
     if (this.held()) this.letGo();
   }
 
-  /** El combate retenido se pelea a solas: con los ajustes, si cambian algo. */
+  /** El combate retenido se pelea a solas: contra entrenadores, con los ajustes, si cambian algo. */
   private letGo(): void {
-    if (!this.soloActive()) return void this.box('phase', PHASE.alone);
+    const wild = this.u8(this.box('event') + EVENT.setup + SETUP.foe) === WILD;
+    if (!this.soloActive() || wild) return void this.box('phase', PHASE.alone);
     this.state = 'solo';
     this.script = this.asAlone(this.solo!);
   }

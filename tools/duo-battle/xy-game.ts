@@ -25,6 +25,7 @@ import {
   duoReadyXY,
   editTeamXY,
   fillTeamXY,
+  firstItemXY,
   moneyXY,
   progressXY,
   repelStepsXY,
@@ -52,6 +53,8 @@ export type Order =
   | { op: 'grass' }
   /** Si puede unirse ya a unos salvajes, y anular los que esperan. */
   | { op: 'wildReady' | 'drop' }
+  /** El primer objeto de la mochila. */
+  | { op: 'item'; id: number }
   /** Los pasos que le quedan a un Repelente. */
   | { op: 'repel'; steps: number }
   /** Va a un mapa y pisa la casilla de un guion, con la historia en ese momento. */
@@ -240,6 +243,8 @@ async function main() {
         return duel.wildReady!();
       case 'drop':
         return duel.drop!();
+      case 'item':
+        return firstItemXY(emu, o.id);
       case 'repel':
         return repelStepsXY(emu, o.steps);
       case 'travel':

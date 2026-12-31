@@ -728,6 +728,14 @@ describe('los salvajes en pareja (ADR 0050)', () => {
     expect(a.duel.challenge()).toBeNull();
   });
 
+  test('los ajustes a solas no son para los salvajes', () => {
+    a.duel.soloSettings({ difficulty: 'Harder', bosses: 50, trainers: 50 });
+    met();
+    a.duel.fightAlone();
+    const phases = [a.duel.phase(), ...Array.from({ length: 4 }, () => (a.frame(), a.duel.phase()))];
+    expect([phases.includes('fighting'), a.setupByte(SETUP.linked), a.side(1).map((m) => m.level), a.created]).toEqual([false, 0, [3], 0]);
+  });
+
   test('puede unirse ya con el mapa libre, alguien que luche y sin Repelente', () => {
     expect(b.duel.wildReady()).toBe(true);
     b.event(true);
