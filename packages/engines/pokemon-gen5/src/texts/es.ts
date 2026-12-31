@@ -30,6 +30,14 @@ export const es = {
   noExp: 'Esta versión del juego no permite cambiar la experiencia',
   noExpRoom: 'No queda sitio en la memoria del juego para cambiar la experiencia',
   noVersus: 'Esta versión del juego no permite combatir entre jugadores',
+  tradeBusy: 'No se puede intercambiar ahora',
+  noTrade: 'Esta versión del juego no permite intercambiar',
+  tradeLast: 'Es el último que puede luchar',
+  tradeBroken: 'Sus datos no son válidos',
+  tradeMail: 'Quítale antes la carta',
+  tradeItem: 'Lleva un objeto que no existe en este juego',
+  tradeForm: 'Este juego no conoce esa forma',
+  tradeOtherSave: 'El cartucho tiene otra partida, y el juego no deja guardar',
   /** Los del tope de nivel: a quién se espera con cada número de medallas. */
   leaders: {
     striaton: 'Millo, Zeo o Maíz',

@@ -124,7 +124,7 @@ export class GameTrade implements Trade, StateLock {
       if (!raw) return null;
       const pid = viewOf(raw).getUint32(0, true);
       const before = this.last[i];
-      if (format.decode(raw) && (raw[4] & 3) === 0) wires.push({ pid, wire: toWire(raw) });
+      if (format.decode(raw) && (raw[4] & 3) === 0) wires.push({ pid, wire: toWire(raw, this.deps.format) });
       else if (before?.pid === pid) wires.push(before);
       else return null;
     }

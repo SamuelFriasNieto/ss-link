@@ -32,6 +32,14 @@ export const ptBR: Texts = {
   noExp: 'Esta versão do jogo não permite alterar a experiência',
   noExpRoom: 'Não há espaço na memória do jogo para alterar a experiência',
   noVersus: 'Esta versão do jogo não permite batalhas entre jogadores',
+  tradeBusy: 'Não é possível trocar agora',
+  noTrade: 'Esta versão do jogo não permite trocas',
+  tradeLast: 'É o último que pode batalhar',
+  tradeBroken: 'Os dados dele não são válidos',
+  tradeMail: 'Tire a carta dele antes',
+  tradeItem: 'Ele segura um item que não existe neste jogo',
+  tradeForm: 'Este jogo não conhece essa forma',
+  tradeOtherSave: 'O cartucho tem outro jogo salvo, e o jogo não deixa salvar',
   // Estos juegos no salieron en portugués: los nombres propios van en inglés, como en la ROM.
   leaders: {
     striaton: 'Cilan, Chili ou Cress',
