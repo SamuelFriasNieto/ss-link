@@ -218,7 +218,8 @@ async function play(title: string): Promise<void> {
         await a.ask({ op: 'drop' });
         const [free] = await each((g) => g.ask<Step>({ op: 'step', frames: 200, keys: [], packets: [] }));
         check(free.phase === 'idle' && !free.busy, `${title}: anulado, A sigue libre en el mapa`);
-        check(JSON.stringify(await a.state()) === JSON.stringify(before[0]), `${title}: y no le ha cambiado nada`);
+        // Ha andado por la hierba: la casilla sí cambia.
+        check(JSON.stringify({ ...(await a.state()), at: before[0].at }) === JSON.stringify(before[0]), `${title}: y no le ha cambiado nada`);
       }
       check(await b.ask<boolean>({ op: 'wildReady' }), `${title}: B puede unirse ya`);
       check(await a.ask<boolean>({ op: 'grass' }), `${title}: sale un salvaje`);
