@@ -10,7 +10,7 @@ Queremos volver a combatir contra entrenadores y líderes ya vencidos (#395). El
 
 **Capacidad `REMATCH`**, sin respaldo de familia: `update(on)` en cada fotograma, que dice quién espera respuesta (`RematchAsk`: su entrenador y si es líder), y `answer(yes)`. Quien la usa no sabe cómo se hace esperar al personaje. En DS y en Esmeralda la ofrecen los motores de la 3.ª, la 4.ª y la 5.ª generación, cada uno con las órdenes de sus guiones; el montador de guiones de la 4.ª y la 5.ª (`ScriptOrders`) es de la familia. En X e Y se hace de otra manera, abajo.
 
-**En DS, el motor desvía el guion, y solo escribe datos.** La frase de un vencido acaba siempre igual: esperar botón, cerrar la ventana, soltar a todos y fin. Al llegar ahí, el motor lleva el puntero del intérprete a un guion nuestro, en la memoria libre, hecho con órdenes del propio juego.
+**En DS y en Esmeralda, el motor desvía el guion, y solo escribe datos.** La frase de un vencido acaba siempre igual: esperar botón, cerrar la ventana, soltar a todos y fin. Al llegar ahí, el motor lleva el puntero del intérprete a un guion nuestro, en la memoria libre, hecho con órdenes del propio juego.
 
 - **Pregunta esperando:** da vueltas hasta que la app escribe la respuesta en una variable especial, que no va a la partida. Si la app deja de atender un segundo de juego, vuelve al guion original: un estado cargado sin la app no se queda parado.
 - **Sí:** la presentación de siempre (los líderes, sin ella), la orden de combate y, al ganar, el final original. Perder es la derrota normal. **No se pasa por lo que el guion hace al vencer**, así que no se repiten ni la medalla ni la MT.
