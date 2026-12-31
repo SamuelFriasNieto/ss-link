@@ -172,7 +172,7 @@ export const fr: Texts = {
   },
   trade: {
     button: 'Échanger',
-    unavailable: (why) => `Échanger : ${why}`,
+    unavailable: (why) => `Échanger : ${why}`,
     level: (n) => `Niv. ${n}`,
     egg: 'Œuf',
     incoming: (name) => `${name} veut échanger des Pokémon`,
@@ -193,8 +193,8 @@ export const fr: Texts = {
     preparing: "Préparation de l'échange…",
     trading: (name) => `Échange en cours avec ${name}`,
     news: {
-      saving: "Sauvegarde avant l'échange : ne fermez pas le jeu",
-      notReady: "L'échange n'a pas commencé : un des jeux n'était pas prêt. Rien n'a changé",
+      saving: "Sauvegarde avant l'échange : ne fermez pas le jeu",
+      notReady: "L'échange n'a pas commencé : un des jeux n'était pas prêt. Rien n'a changé",
       unsaved: "L'échange est fait, mais le jeu n'a pas pu sauvegarder. Sauvegardez votre partie",
       failed: "L'échange a été interrompu. Vérifiez votre équipe avant de sauvegarder",
       left: (name) => `${name} a quitté l'échange`,

@@ -9,6 +9,7 @@ const CONTRACT = [
   /^packages\/core\/src\//,
   /^packages\/families\/[^/]+\/src\/capabilities\.ts$/,
   /^packages\/families\/[^/]+\/src\/wire\//,
+  /^packages\/families\/pokemon\/src\/trade\.ts$/, // la capacidad de los intercambios y la ficha que llega del otro
   // formatos de red que no están en la familia: un fallo deja sin entenderse a amigos con versiones distintas de la app
   /^packages\/adapters\/network-[^/]+\/src\/protocol\.ts$/,
   /^apps\/rooms-server\/src\/room\.ts$/,
