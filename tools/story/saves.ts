@@ -27,6 +27,7 @@ import { ndsSystem } from '@ss-link/system-nds';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { runFrames } from '../frames';
 import { png } from '../headless/png';
 import { findSaveButton, press, saveAgain, saveGame, toTheMap } from './save-game';
 
@@ -97,14 +98,27 @@ async function main(): Promise<void> {
   if (!inMap()) throw new Error('El juego no ha llegado al mapa');
   const button = findSaveButton(emu, saveTouch, inMap);
 
-  /** Un paso hacia donde se pueda, para que cada guardado sea distinto. */
-  const step = () => {
+  const move = (): boolean => {
     const start = where();
-    for (const way of ['LEFT', 'RIGHT', 'UP', 'DOWN'] as const) {
+    return (['LEFT', 'RIGHT', 'UP', 'DOWN'] as const).some((way) => {
       press(emu, way, 16, 20);
-      if (where() !== start) return;
+      return where() !== start;
+    });
+  };
+  /**
+   * Un paso hacia donde se pueda, para que cada guardado sea distinto. En una cueva o en la hierba puede salir un salvaje, y en un
+   * combate no se guarda: se vuelve a antes del paso y se da un poco después.
+   */
+  const step = () => {
+    const before = emu.saveState()!;
+    for (let tries = 1; tries <= 20; tries++) {
+      const moved = move();
+      runFrames(emu, 240); // lo que tarda en quitarse el mapa
+      if (moved && inMap()) return;
+      emu.loadState(before);
+      runFrames(emu, 7 * tries);
     }
-    throw new Error('El jugador no puede moverse');
+    throw new Error('El jugador no puede dar un paso sin que salga un salvaje');
   };
   const savedPlace = () => place(emu.saveRam()!);
   const counts = () => counters(emu.saveRam()!);
