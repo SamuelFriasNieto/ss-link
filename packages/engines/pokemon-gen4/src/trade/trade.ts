@@ -209,7 +209,7 @@ export class GameTrade implements Trade, StateLock {
     // La memoria ya no es la nuestra: han reiniciado la consola.
     if (!box || this.u32(this.base) !== MARK) return (this.phase = this.phase === 'trading' ? 'failed' : 'idle');
     if (this.phase === 'trading') {
-      if (step === STEP.done) this.phase = box[BOX.first] === 2 && box[BOX.last] === 2 ? 'done' : 'unsaved';
+      if (step === STEP.done) this.phase = box[BOX.last] === 2 ? 'done' : 'unsaved';
       else if (step === STEP.left) this.phase = 'failed';
       return this.phase;
     }

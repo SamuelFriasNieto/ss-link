@@ -12,7 +12,7 @@ La familia Pokémon define la capacidad **`TRADE`** (`trade.ts`): estado, equipo
 
 **Los dos o ninguno**, en tres pasos:
 
-1. Cada uno ofrece uno y dice que sí a **los dos Pokémon que ve**: cada oferta lleva su número, y cambiarla anula lo aceptado.
+1. Cada uno ofrece uno y dice que sí a **los dos Pokémon que ve**: cada oferta lleva su número, y cambiarla, retirar el sí o no poder prepararse le da otro número y anula lo aceptado, también lo que aún viaja.
 2. Con los dos síes, cada motor para su juego en el mapa (`prepare`). Aún no se ha tocado nada, y se puede soltar sin dejar rastro. Con el juego parado, se lo dice al otro (`prepared`), y lo repite.
 3. Un juego empieza (`go`) cuando el suyo está parado y sabe que el del otro también. Desde ahí ya no depende de la sala: acaba aunque el otro se vaya. Si a uno no le llegó la respuesta, vuelve a preguntar, y quien ya lo hizo se lo confirma.
 
@@ -32,7 +32,7 @@ No se cambian, y se dice por qué: el último Pokémon capaz de luchar, los que 
 
 ## Consecuencias
 
-- **Queda un hueco.** Si la conexión se corta justo entre que uno empieza y el otro se entera, y no vuelve, uno lo hace y el otro no. Entre dos partes con una conexión que puede fallar no se puede cerrar del todo; dura lo que tarda un mensaje.
+- **Queda un hueco.** Si, con los dos juegos ya parados, se corta la conexión, o uno cierra la app o sale de la sala, justo entre que el otro empieza y él se entera, uno lo hace y el otro no. Entre dos partes con una conexión que puede fallar no se puede cerrar del todo; dura lo que tarda un mensaje.
 - El primer guardado tarda unos 16 segundos a 1×, con el mapa quieto. Quien cierre la app en ese rato conserva su partida de antes, con el Pokémon que daba, y el otro se queda con el cambio hecho. La app avisa de que no se cierre.
 - Mientras dura no hay ningún diálogo de la app: la evolución necesita las teclas del juego.
 - Solo se cambia con quien tenga las mismas `rules` y el mismo `format`, en cualquier idioma. Los demás juegos no ofrecen `TRADE` todavía (#597), y el panel dice por qué.

@@ -27,8 +27,8 @@ export type TradeAction =
   /** Pedirlo, y las respuestas. `cancel`: retirar la petición o irse. */
   | { t: 'ask' | 'accept' | 'reject' | 'busy' | 'cancel' }
   | { t: 'offer'; round: number; rev: number; mon: WirePokemon | null }
-  /** `on: false`: se echa atrás, o su juego no ha podido prepararse. */
-  | ({ t: 'confirm'; on: boolean } & Deal)
+  /** Para echarse atrás, o si su juego no puede, se manda otra vez la oferta, con otro número. */
+  | ({ t: 'confirm' } & Deal)
   /** Su juego está parado, con los dos Pokémon listos. `go`: ya lo está haciendo. */
   | ({ t: 'prepared'; go: boolean } & Deal);
 
@@ -76,7 +76,7 @@ export function parseTrade(x: unknown): TradeMsg | null {
     }
     case 'confirm': {
       const deal = dealOf(x);
-      return deal && typeof x.on === 'boolean' ? { ...route, t, ...deal, on: x.on } : null;
+      return deal ? { ...route, t, ...deal } : null;
     }
     case 'prepared': {
       const deal = dealOf(x);

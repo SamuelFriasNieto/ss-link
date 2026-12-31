@@ -251,6 +251,16 @@ describe('un intercambio', () => {
     expect([w.trade.state(), w.team()]).toEqual(['done', [95, 95]]);
   });
 
+  test('si falla el primer guardado y el último sale bien, está guardado', async () => {
+    const w = world();
+    w.state.saves = [0, 1];
+    await prepared(w);
+    w.trade.state();
+    w.trade.go();
+    for (let i = 0; i < 12; i++) w.step();
+    expect(w.trade.state()).toBe('done');
+  });
+
   test('si el juego no guarda, lo dice', async () => {
     const w = world();
     w.state.saves = [1, 0];

@@ -457,6 +457,7 @@ export class EngineHost {
   }
 
   private async exportSave(): Promise<void> {
+    if (this.locked()) return this.saveFileFailed(this.t.locked);
     try {
       await this.flushSave();
       const data = await this.deps.storage.get(this.key);

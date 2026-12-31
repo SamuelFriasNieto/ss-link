@@ -243,6 +243,10 @@ export class Trades {
     this.offer(s, slot, mon?.wire ?? null);
   }
 
+  /**
+   * Con número nuevo, aunque sea el mismo Pokémon: también para retirar un sí. Lo que aún viaja del intento anterior (un sí,
+   * un «estoy parado») lleva los números viejos y ya no vale; si valiera, un juego podría empezar con el otro suelto.
+   */
   private offer(s: Session, slot: number | null, mon: WirePokemon | null): void {
     s.slot = mon ? slot : null;
     s.mine = { round: s.round, rev: s.mine.rev + 1, mon };
@@ -257,13 +261,10 @@ export class Trades {
       const theirs = s.theirs.round === s.round ? s.theirs.mon : null;
       if (!s.mine.mon || !theirs || this.deps.game.refuses(theirs) !== null || this.deps.game.status().busy !== null) return;
     }
-    this.setConfirmed(s, on);
-  }
-
-  private setConfirmed(s: Session, on: boolean): void {
-    s.confirmed = on;
-    this.send(s, { t: 'confirm', on, ...this.ids(s) });
-    if (on && this.agreed(s)) this.prepare(s);
+    if (!on) return this.offer(s, s.slot, s.mine.mon);
+    s.confirmed = true;
+    this.send(s, { t: 'confirm', ...this.ids(s) });
+    if (this.agreed(s)) this.prepare(s);
   }
 
   private ids = (s: Session): Deal => ({ round: s.round, mine: s.mine.rev, yours: s.theirs.rev });
@@ -289,7 +290,7 @@ export class Trades {
     this.deps.game.cancel();
     s.step = 'choosing';
     s.deal = undefined;
-    this.setConfirmed(s, false);
+    this.offer(s, s.slot, s.mine.mon);
     this.deps.tell(this.t.news.notReady);
   }
 
@@ -377,17 +378,11 @@ export class Trades {
         if (msg.round < s.theirs.round || msg.rev <= s.theirs.rev) return;
         s.theirs = { round: msg.round, rev: msg.rev, mon: msg.mon };
         if (s.step === 'choosing') s.confirmed = false;
-        else if (s.step === 'preparing' && msg.round === s.round) this.unprepared(s); // ha cambiado antes de ver mi sí
+        else if (s.step === 'preparing' && msg.round === s.round) this.unprepared(s); // ha cambiado o se ha echado atrás antes de ver mi sí, o su juego no ha podido
         return;
       case 'confirm':
-        if (msg.on) {
-          s.theirConfirm = { round: msg.round, mine: msg.mine, yours: msg.yours };
-          if (s.step === 'choosing' && s.confirmed && this.agreed(s)) this.prepare(s);
-        } else {
-          s.theirConfirm = null;
-          // Su juego no ha podido, o se ha echado atrás antes de ver mi sí.
-          if (s.step === 'preparing' && msg.round === s.round) this.unprepared(s);
-        }
+        s.theirConfirm = { round: msg.round, mine: msg.mine, yours: msg.yours };
+        if (s.step === 'choosing' && s.confirmed && this.agreed(s)) this.prepare(s);
         return;
       case 'prepared':
         if (s.step === 'preparing' && s.deal && mirrored(s.deal.ids, msg) && this.deps.game.state() === 'held') this.go(s);

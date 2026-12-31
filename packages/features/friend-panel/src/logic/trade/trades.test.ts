@@ -106,11 +106,12 @@ const token = (s: Side) => panel(s).token;
 const species = (s: Side) => s.g.team.map((w) => monOfWire(w)!.species);
 
 let [ana, ben, eva]: Side[] = [];
-beforeEach(() => {
+const room = () => {
   [clock, queue, lost] = [1000, [], () => false];
   sides = [ana, ben, eva] = [player('ana', [10, 11], 1), player('ben', [20, 21], 2), player('eva', [30, 31], 3)];
   meet();
-});
+};
+beforeEach(room);
 /** Ana y Ben, eligiendo. */
 const start = () => {
   expect(ana.trades.ask('ben')).toBe(true);
@@ -392,6 +393,40 @@ describe('los dos o ninguno', () => {
     expect([ana.g.trades, ben.g.trades]).toEqual([0, 0]);
   });
 
+  // Lo que viaja de un sí retirado no puede valer para el siguiente, aunque sean los mismos dos Pokémon.
+  test.each([50, 100, 150, 300])('con %i ms de camino, retirar el sí y repetirlo en seguida nunca deja solo a uno', (delay) => {
+    const travelling: { at: number; m: (typeof queue)[number] }[] = [];
+    const run = (ms: number) => {
+      for (let i = 0; i < ms; i += 10) {
+        clock += 10;
+        for (const s of [ana, ben]) s.trades.frame();
+        travelling.push(...queue.splice(0).map((m) => ({ at: clock + delay, m })));
+        while (travelling[0]?.at <= clock) {
+          const { m } = travelling.shift()!;
+          sides.find((s) => s.id === m.to)!.trades.receive(m.from, m.msg);
+        }
+      }
+    };
+    const press = (s: Side, on: boolean) => s.trades.open && s.trades.confirm(token(s), on);
+    for (let when = 0; when <= 1200; when += 20) {
+      room();
+      start();
+      choose();
+      travelling.length = 0;
+      const steps = [
+        [0, () => press(ben, true)],
+        [600, () => press(ben, false)],
+        [700, () => press(ben, true)],
+        [when, () => press(ana, true)],
+      ] as const;
+      for (let t = 0; t < 3000; t += 10) {
+        for (const [at, act] of steps) if (at === t) act();
+        run(10);
+      }
+      expect([when, ana.g.trades]).toEqual([when, ben.g.trades]);
+    }
+  });
+
   test('si el juego del otro nunca se para, no se espera para siempre', () => {
     ben.g.holds = false;
     confirm();
@@ -451,7 +486,7 @@ describe('lo que llega por la sala', () => {
     { ...route, t: 'accept', target: 'a' },
     { ...route, t: 'offer', round: 1, rev: 1, mon: { protocol: 1, format: 'pk4', data: 'AAAA' } },
     { ...route, t: 'offer', round: 1, rev: -1, mon: null },
-    { ...route, t: 'confirm', round: 1, mine: 1, yours: 1 },
+    { ...route, t: 'confirm', round: 1, mine: 1 },
     { ...route, t: 'prepared', round: 1, mine: 1, yours: 1.5, go: true },
     { v: 1, t: 'ready', source: 'a', you: 'ben', revision: 1, lang: 'es', status: { rules: 'hgss', format: 'pk4', trainer: { name: 1 }, busy: null } },
     { v: 1, t: 'ready', source: 'a', you: 'ben', revision: 1, lang: 'es', status: { rules: 'hgss', format: 'pk4', trainer: null, busy: 'x'.repeat(81) } },

@@ -161,10 +161,11 @@ test('lo que manda la ventana se valida: ni una acción desconocida ni algo que 
   expect(s.answers()).toEqual([]);
 });
 
-test('con el candado puesto no se importa (ADR 0082)', async () => {
+test('con el candado puesto no se exporta ni se importa (ADR 0082)', async () => {
   const s = await start({ locked: true });
+  await s.exportSave();
   await s.check(other);
   await s.importSave();
-  expect(s.answers()).toEqual([failed('Espera a que acabe'), failed('Espera a que acabe')]);
+  expect(s.answers()).toEqual([failed('Espera a que acabe'), failed('Espera a que acabe'), failed('Espera a que acabe')]);
   expect(s.storage.puts).toEqual([]);
 });
