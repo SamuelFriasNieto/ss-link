@@ -301,7 +301,7 @@ pnpm --filter @ss-link/tools rematch -- "ruta/a/la.rom.nds" copia.sav [--casos g
 pnpm --filter @ss-link/tools rematch -- "ruta/a/la.rom.nds" copia.sav --lideres todos   # o sus números de entrenador: 20,21,30 (en Blanco y Negro, 21,22,23; en X e Y, 6,76,22)
 ```
 
-En Esmeralda los casos son `ganar`, `perder`, `no`, `sin-app`, `estado`, `hermanas` y `pokenav` (que la revancha del propio juego va antes). Guarda en el juego tras cada combate, compara esa partida con la misma guardada sin combatir y la vuelve a abrir. Todos los casos y los ocho líderes van en varios procesos a la vez, y tardan menos de un minuto.
+En Esmeralda los casos son `ganar`, `perder`, `no`, `sin-app`, `estado`, `hermanas`, `hermanas-perder`, `hermanas-no`, `lider-perder`, `lider-no` (contra la primera líder) y `pokenav` (que la revancha del propio juego va antes). Guarda en el juego tras cada combate, compara esa partida con la misma guardada sin combatir y la vuelve a abrir. Todos los casos y los ocho líderes van en varios procesos a la vez, y tardan menos de un minuto.
 
 En X e Y (`tools/rematch/xy.ts`) la copia es del archivo `main` y tiene que estar en la Ruta 2, como las fijas. Trae al entrenador delante del jugador, y hay dos casos más: `primera`, que hasta vencerlo no pregunta, y `guardar`, que guarda antes y después, compara las dos partidas y abre la segunda en otro proceso.
 

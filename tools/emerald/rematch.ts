@@ -23,7 +23,19 @@ import {
 import { check, fromRom, ready } from './game';
 import { openSave } from './travel';
 
-export const EMERALD_CASES = ['ganar', 'perder', 'no', 'sin-app', 'estado', 'hermanas', 'pokenav'] as const;
+export const EMERALD_CASES = [
+  'ganar',
+  'perder',
+  'no',
+  'sin-app',
+  'estado',
+  'hermanas',
+  'hermanas-perder',
+  'hermanas-no',
+  'lider-perder',
+  'lider-no',
+  'pokenav',
+] as const;
 type Case = (typeof EMERALD_CASES)[number];
 /** Los casos van en tantos procesos, a la vez. */
 const PARTS = 6;
@@ -42,7 +54,8 @@ const strong = (pid: number, species: number, hp = 400): PartyMon =>
   });
 const STRONG = [strong(0x111, 258, 0), strong(0x222, 260), strong(0x333, 382)];
 const ONE = [strong(0x111, 258, 0), strong(0x222, 260)];
-const WEAK = [partyMon({ pid: 0x444, species: 129, nickname: 'PRUEBA', level: 2, hp: 1, maxHp: 11, moves: [{ id: 150, pp: 40 }] })];
+/** Contra uno solo va el primero: con otro detrás, el juego pediría elegirlo. La pareja no reta si no hay dos. */
+const WEAK = [0x444, 0x555].map((pid) => partyMon({ pid, species: 129, nickname: 'PRUEBA', level: 2, hp: 1, maxHp: 11, moves: [{ id: 150, pp: 40 }] }));
 
 async function run(what: string, romPath: string, outDir: string, save: string): Promise<void> {
   const stopped: { shot?: () => void } = {};
@@ -150,7 +163,40 @@ async function play(what: string, romPath: string, outDir: string, save: string,
     good(`pregunta por el ${foe.trainer}${leader ? ', como líder' : ''}`, said()?.trainer === foe.trainer && said()?.leader === leader);
   };
 
-  const { ordinary, twins, pokenav } = rematchEmerald;
+  const lose = async (foe: EmeraldFoe, leader: boolean) => {
+    goTo(foe);
+    setEmeraldTeam(emu, foe === twins ? WEAK : WEAK.slice(0, 1));
+    const { map } = player.place;
+    await compared(foe, async () => {
+      talk();
+      asks(foe, leader);
+      await fight(what);
+      good('al perder, al último Centro Pokémon', player.place.map !== map);
+      good(
+        'y con el equipo curado',
+        ready(party.read()).mons.every((m) => m.hp === m.maxHp),
+      );
+    }, ['la casilla y el mapa', 'el dinero']);
+  };
+  const refuse = async (foe: EmeraldFoe, leader: boolean) => {
+    goTo(foe);
+    await compared(foe, () => {
+      talk();
+      asks(foe, leader);
+      player.run(300);
+      good('espera lo que haga falta', said() !== null);
+      answer = false;
+      player.run(4);
+      good('al decir que no, el mapa queda libre', free());
+      talk();
+      good('y al hablarle otra vez vuelve a preguntar', said() !== null);
+      answer = false;
+      player.run(4);
+      good('y se le puede decir otra vez que no', free());
+    }, []);
+  };
+
+  const { ordinary, twins, pokenav, leaders } = rematchEmerald;
   switch (what as Case) {
     case 'ganar': {
       goTo(ordinary);
@@ -165,38 +211,23 @@ async function play(what: string, romPath: string, outDir: string, save: string,
       }, ['el dinero', 'el equipo']);
       break;
     }
-    case 'perder': {
-      goTo(ordinary);
-      setEmeraldTeam(emu, WEAK);
-      const { map } = player.place;
-      await compared(ordinary, async () => {
-        talk();
-        asks(ordinary, false);
-        await fight(what);
-        good('al perder, al último Centro Pokémon', player.place.map !== map);
-        good(
-          'y con el equipo curado',
-          ready(party.read()).mons.every((m) => m.hp === m.maxHp),
-        );
-      }, ['la casilla y el mapa', 'el dinero']);
+    case 'perder':
+      await lose(ordinary, false);
       break;
-    }
     case 'no':
-      goTo(ordinary);
-      await compared(ordinary, () => {
-        talk();
-        asks(ordinary, false);
-        player.run(300);
-        good('espera lo que haga falta', said() !== null);
-        answer = false;
-        player.run(4);
-        good('al decir que no, el mapa queda libre', free());
-        talk();
-        good('y al hablarle otra vez vuelve a preguntar', said() !== null);
-        answer = false;
-        player.run(4);
-        good('y se le puede decir otra vez que no', free());
-      }, []);
+      await refuse(ordinary, false);
+      break;
+    case 'hermanas-perder':
+      await lose(twins, false);
+      break;
+    case 'hermanas-no':
+      await refuse(twins, false);
+      break;
+    case 'lider-perder':
+      await lose(leaders[0], true);
+      break;
+    case 'lider-no':
+      await refuse(leaders[0], true);
       break;
     case 'sin-app':
       goTo(ordinary);
