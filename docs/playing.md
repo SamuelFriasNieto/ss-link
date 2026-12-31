@@ -230,6 +230,8 @@ Save states don't replace saving inside the game. Loading one doesn't touch your
 
 ### Recover an earlier save
 
+The same menu has **Export save file**, to keep a copy of your save or take it to another emulator, and **Import save file**, to continue one from somewhere else. It accepts `.sav` files, DeSmuME's `.dsv` and the 3DS `main` file. The app checks that it belongs to the game, asks you, and opens the game again with it. Your previous save is always kept, one copy per import, ending in `.sav.antes-de-importar-<date>.bak`: to go back to it, import that copy.
+
 Your saves are in `%APPDATA%\ss-link\saves\`. The first time you save in each session, the app keeps a copy of the previous one, ending in `.sav.bak`. If you save after loading a save state, the one you had is kept too, ending in `.sav.estado.bak`. There's only one of each.
 
 To go back to that copy:

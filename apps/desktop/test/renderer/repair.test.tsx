@@ -24,6 +24,7 @@ beforeEach(() => {
       remove: async () => {},
       path: async (id) => (calls.push(`path ${id}`), 'y.3ds'),
     },
+    saveFile: { store: async () => false, pick: async () => null },
     language: { choice: null, locale: 'es' },
     setLanguage: async () => ({ choice: null, locale: 'es' }),
     changeGame: async () => void calls.push('close'),

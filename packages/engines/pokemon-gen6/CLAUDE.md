@@ -13,6 +13,7 @@ Motor Pokémon (6.ª generación): X e Y (capa `engine`: depende de `core`, `fam
   - Al volver de un combate y en algunas escenas la copia está a cero un rato. El mapa 0 existe (el pueblo del principio): lo que se descarta es la posición.
   - Los exteriores comparten coordenadas de un mapa a otro; cada interior tiene las suyas.
 - `SAVE_REPAIR` (`save-repair.ts`, ADR 0077): el fallo de X e Y 1.0 al guardar en las calles de Luminalia (mapas 63 a 68). Se conoce porque, recién cargada la partida, el jugador se queda en la casilla (0,0) de una calle; `POSITION` no da nunca ese sitio.
+- `SAVE_CHECK` (`save-file.ts`, ADR 0081): la tabla de bloques y las sumas de los dos que se conocen. X e Y no se distinguen.
   - Reparar es seguir dentro de un edificio de la misma calle (`streets`, en `game.ts`). En el archivo (`saveFile`), el bloque 4 lleva dos veces dónde está el jugador, y el 10, los personajes del mapa: hay que cambiar los dos, porque en la calle se va sobre raíles. Detrás de todo, la tabla con la suma CRC16-CCITT de cada bloque.
   - Se atasca, por ejemplo, en el mapa 64, de (11,121) a (10,116), y no siempre: una partida mala puede cargar bien de vez en cuando.
 - `GAME_TEXT` (`text.ts`): la ROM trae un paquete de textos por idioma, y el de la partida está en los datos de la partida (`program.language`), a 0 hasta que el juego la carga. `gameLanguage` lo mira cada 30 fotogramas, y solo mientras alguien espere un nombre. Dónde está cada lista, en `game.ts` (`archives`), igual en X y en Y.

@@ -29,6 +29,7 @@ beforeEach(() => {
       remove: async () => {},
       path: async () => '',
     },
+    saveFile: { store: async () => false, pick: async () => null },
     language: { choice: null, locale: 'en' },
     setLanguage: async () => ({ choice: null, locale: 'en' }),
     changeGame: async () => {},

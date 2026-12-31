@@ -2449,6 +2449,10 @@ button.person-name:focus-visible::after {
   font-size: 13px;
 }
 
+.modal code {
+  overflow-wrap: anywhere;
+}
+
 .modal .actions {
   display: flex;
   justify-content: flex-end;

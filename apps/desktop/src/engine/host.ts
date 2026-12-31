@@ -9,6 +9,7 @@ import {
   peerHello,
   PortRegistry,
   ROM,
+  SAVE_CHECK,
   SAVE_REPAIR,
   STORAGE,
   startSession,
@@ -37,6 +38,7 @@ import { SoundSpeed } from './sound-speed';
 import { SpeedGovernor } from './speed-governor';
 import { DAY_TIMES, SPEEDS, STATE_SLOTS, WIDE_RATIOS, type FromEngine, type SaveBinding, type ToEngine } from './protocol';
 import { texts, type Texts } from '../texts';
+import { importBackupKey, rawSave, sameSize } from './save-file';
 import { packState, unpackState } from './state-file';
 
 /** Fotogramas que se recuperan de una vez, a 1×, si el bucle se retrasa. */
@@ -112,6 +114,7 @@ const romName = (romPath: string) =>
     .split(/[\\/]/)
     .pop()!
     .replace(/\.[^.]+$/, '');
+type SaveFileOrder = Extract<ToEngine, { t: 'save-file' }>;
 type StateOrder = Extract<ToEngine, { t: 'state' }>;
 
 /** La orden tal como la entiende el motor, o null si no es válida. */
@@ -185,6 +188,8 @@ export class EngineHost {
   /** Quien sabe reparar la partida si el juego se atasca al cargarla (ADR 0077), y si lo está. */
   private saveRepair: SaveRepair | null = null;
   private stuck = false;
+  /** El archivo que se ha dado por bueno y espera a que el jugador confirme (ADR 0081). */
+  private toImport: Uint8Array | null = null;
   private stopped = false;
   /** Lo último que ha pulsado la ventana, y la orden `drive` en marcha: mientras dura, manda ella. */
   private input: InputState = { buttons: 0, pointer: { x: 0, y: 0, pressed: false } };
@@ -252,6 +257,7 @@ export class EngineHost {
     }
     if (m.t === 'state') return this.stateOrder(m);
     if (m.t === 'repair') return this.repairOrder();
+    if (m.t === 'save-file') return this.saveFileOrder(m);
     if (m.t === 'plugin' || m.t === 'room' || m.t === 'net') {
       for (const cb of this.pluginListeners) cb(m); // cada adaptador se queda con los suyos
       return;
@@ -431,6 +437,72 @@ export class EngineHost {
     }
     this.key = ''; // sin clave no se guarda nada
     this.deps.post({ t: 'repaired', ok: true });
+  }
+
+  /** Exportar o importar la partida. También en la cola de los estados: nada la cambia mientras tanto. */
+  private saveFileOrder(m: SaveFileOrder): Promise<void> {
+    const run = this.stateOrders.then(async () => {
+      if (!this.session || this.stopped || !this.key) return;
+      if (m.action === 'export') await this.exportSave();
+      else if (m.action === 'check' && m.data instanceof Uint8Array) this.checkSave(m.data);
+      else if (m.action === 'import') await this.importSave();
+    });
+    this.stateOrders = run.catch((err) => console.error('Error en una orden de la partida guardada:', err));
+    return run;
+  }
+
+  private saveFileFailed(text: string): void {
+    this.deps.post({ t: 'save-failed', text });
+  }
+
+  private async exportSave(): Promise<void> {
+    try {
+      await this.flushSave();
+      const data = await this.deps.storage.get(this.key);
+      if (!data) return this.saveFileFailed(this.t.saveFile.nothing);
+      this.deps.post({ t: 'save-exported', data });
+    } catch (err) {
+      console.error('No se pudo leer la partida para exportarla:', err);
+      this.saveFileFailed(this.t.saveFile.notExported(this.why(err)));
+    }
+  }
+
+  /**
+   * ¿Sirve este archivo para el juego cargado? Hay que mirarlo antes: el emulador acepta cualquier tamaño, y escribe un
+   * trozo o deja fuera lo que sobre. En la 3DS no hay tamaño que comparar hasta que se guarda: entonces decide el motor.
+   */
+  private checkSave(file: Uint8Array): void {
+    this.toImport = null;
+    if (this.inDuoBattle()) return this.saveFileFailed(this.t.saveFile.inDuo);
+    const data = rawSave(file);
+    const current = this.deps.emulator.saveRam();
+    const check = this.session!.ctx.capabilities.get(SAVE_CHECK);
+    const known = !isUnavailable(check);
+    const fits = current ? sameSize(data, current) : known;
+    if (!fits || (known && !check.accepts(data))) return this.saveFileFailed(this.t.saveFile.notThisGame);
+    this.toImport = data;
+    this.deps.post({ t: 'save-checked', known });
+  }
+
+  /** Cambia el `.sav` del disco por el archivo aceptado, con el de antes en su propia copia. Como al reparar, el juego se queda parado. */
+  private async importSave(): Promise<void> {
+    if (this.inDuoBattle()) return this.saveFileFailed(this.t.saveFile.inDuo);
+    const data = this.toImport;
+    if (!data) return this.saveFileFailed(this.t.saveFile.chooseAgain);
+    this.settling = true;
+    try {
+      await this.flushSave(); // lo último que haya guardado el juego también va en la copia
+      const before = await this.deps.storage.get(this.key);
+      if (before) await this.deps.storage.put(importBackupKey(this.key, new Date()), before);
+      await this.deps.storage.put(this.key, data);
+    } catch (err) {
+      this.settling = false;
+      console.error('No se pudo importar la partida:', err);
+      return this.saveFileFailed(this.t.saveFile.notImported(this.why(err)));
+    }
+    this.key = ''; // sin clave no se guarda nada
+    this.toImport = null;
+    this.deps.post({ t: 'save-imported' });
   }
 
   private stateDone(ok: boolean, text: string): void {

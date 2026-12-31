@@ -103,6 +103,7 @@ paquete @ss-link/system-nds: system
 @ss-link/system-gba importa @ss-link/core
 @ss-link/system-nds importa @ss-link/core
 
+capacidad core.save-check: @ss-link/core
 capacidad core.save-repair: @ss-link/core
 capacidad core.wide-view: @ss-link/core
 capacidad pokemon.battle: @ss-link/family-pokemon
@@ -146,6 +147,7 @@ puerto core.ui-bridge: @ss-link/core
 @ss-link/desktop da core.storage
 @ss-link/desktop da core.ui-bridge
 @ss-link/desktop pone en práctica core.rom
+@ss-link/desktop usa si está core.save-check
 @ss-link/desktop usa si está core.save-repair
 @ss-link/desktop usa si está core.wide-view
 @ss-link/desktop usa si está pokemon.battle
@@ -153,6 +155,7 @@ puerto core.ui-bridge: @ss-link/core
 @ss-link/desktop usa si está pokemon.party
 @ss-link/desktop usa si está pokemon.party-care
 @ss-link/desktop usa si está pokemon.position
+@ss-link/engine-pokemon-gen3 da core.save-check
 @ss-link/engine-pokemon-gen3 da pokemon.battle
 @ss-link/engine-pokemon-gen3 da pokemon.friend-interaction
 @ss-link/engine-pokemon-gen3 da pokemon.game-text
@@ -170,6 +173,7 @@ puerto core.ui-bridge: @ss-link/core
 @ss-link/engine-pokemon-gen3 da pokemon.wild-encounters
 @ss-link/engine-pokemon-gen3 usa si está core.memory
 @ss-link/engine-pokemon-gen3 usa si está core.rom
+@ss-link/engine-pokemon-gen4 da core.save-check
 @ss-link/engine-pokemon-gen4 da core.wide-view
 @ss-link/engine-pokemon-gen4 da pokemon.battle
 @ss-link/engine-pokemon-gen4 da pokemon.duo-battle
@@ -196,6 +200,7 @@ puerto core.ui-bridge: @ss-link/core
 @ss-link/engine-pokemon-gen4 usa si está core.memory
 @ss-link/engine-pokemon-gen4 usa si está core.rom
 @ss-link/engine-pokemon-gen4 usa si está pokemon.battle
+@ss-link/engine-pokemon-gen5 da core.save-check
 @ss-link/engine-pokemon-gen5 da core.wide-view
 @ss-link/engine-pokemon-gen5 da pokemon.battle
 @ss-link/engine-pokemon-gen5 da pokemon.duo-battle
@@ -222,6 +227,7 @@ puerto core.ui-bridge: @ss-link/core
 @ss-link/engine-pokemon-gen5 usa si está core.memory
 @ss-link/engine-pokemon-gen5 usa si está core.rom
 @ss-link/engine-pokemon-gen5 usa si está pokemon.battle
+@ss-link/engine-pokemon-gen6 da core.save-check
 @ss-link/engine-pokemon-gen6 da core.save-repair
 @ss-link/engine-pokemon-gen6 da pokemon.battle
 @ss-link/engine-pokemon-gen6 da pokemon.duo-battle
