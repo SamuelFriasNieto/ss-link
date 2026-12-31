@@ -1,6 +1,6 @@
 // Un combate en pareja en X e Y, contra entrenadores (ADR 0038) o contra dos salvajes (ADR 0050): pone el código en el juego, retiene
-// el combate, lo convierte en uno de // dos consolas contra dos rivales y, al acabar, deja que cada juego cierre el suyo. Los pasos van en guiones (generadores) que avanzan
-// un poco en cada fotograma: cada llamada a una función del juego tarda al menos uno en volver.
+// el combate, lo convierte en uno de dos consolas contra dos rivales y, al acabar, deja que cada juego cierre el suyo. Los pasos van en
+// guiones (generadores) que avanzan un poco en cada fotograma: cada llamada a una función del juego tarda al menos uno en volver.
 //
 // Los dos juegos hacen la cuenta entera del combate, y tienen que hacer la misma: la experiencia se apunta en vez de darla (`gains`),
 // y cada juego la reparte a los suyos al acabar (`pay`), con su reparto y su tope (`exp/`). El premio lo lleva el propio juego. Lo que
