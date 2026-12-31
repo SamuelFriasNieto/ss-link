@@ -283,7 +283,8 @@ test('apagado no toca nada', () => {
   s.talk(3051);
   const before = s.game.raw.slice();
   expect(s.rematch.update(false)).toBeNull();
-  expect(s.game.raw).toEqual(before);
+  // Con `toEqual`, que va byte a byte por toda la memoria, pasaba de los 5 s en la integración continua.
+  expect(Buffer.compare(s.game.raw, before)).toBe(0);
 });
 
 test('a quien no estaba vencido al empezar a hablar no se le pregunta, aunque el mapa se vaya durante el combate', () => {
@@ -416,7 +417,7 @@ test('contestar sin que nadie espere no hace nada, y una respuesta no se cambia'
   s.talk(3051);
   const before = s.game.raw.slice();
   s.rematch.answer(true);
-  expect(s.game.raw).toEqual(before);
+  expect(Buffer.compare(s.game.raw, before)).toBe(0);
   const t = asked();
   t.rematch.answer(false);
   t.rematch.answer(true);
