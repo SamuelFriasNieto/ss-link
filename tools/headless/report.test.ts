@@ -62,9 +62,15 @@ describe('describeBattle', () => {
 
 test('los objetos del mapa: de qué clase, dónde y si ya están cogidos', () => {
   const names = (n: number) => (n === 17 ? 'Poción' : undefined);
-  expect(describeItems([{ kind: 'ball', item: 17, count: 1, taken: true, x: 3, y: 4 }, { kind: 'gift', item: 92, count: 2, taken: false, x: null, y: null }], names)).toBe(
-    'objetos: [cogido] suelo Poción (3, 4) · regalo #92 x2',
-  );
+  expect(
+    describeItems(
+      [
+        { kind: 'ball', item: 17, count: 1, taken: true, x: 3, y: 4 },
+        { kind: 'gift', item: 92, count: 2, taken: false, x: null, y: null },
+      ],
+      names,
+    ),
+  ).toBe('objetos: [cogido] suelo Poción (3, 4) · regalo #92 x2');
   expect(describeItems([], names)).toBe('objetos: ninguno');
   expect(describeItems({ unavailable: true, reason: 'No hay mapa' }, names)).toBe('objetos: No hay mapa');
   expect(describeItems(null, names)).toBe('objetos: no hay quien los lea');

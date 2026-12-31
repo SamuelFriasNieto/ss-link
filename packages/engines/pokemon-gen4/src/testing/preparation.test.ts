@@ -13,12 +13,15 @@ const hgssProgram: CommandProgram = { ...game, linkRecord: 21 };
 /** Una memoria que es solo esos bytes. */
 const flat = (bytes: Uint8Array): Pick<Memory, 'read' | 'write'> => ({
   read: (_region, part) => new MemoryView({ name: 'main', base: part!.address, size: part!.length }, bytes.slice(part!.address, part!.address + part!.length)),
-  write: (_region, at, value) => { bytes.set(value, at); return true; },
+  write: (_region, at, value) => {
+    bytes.set(value, at);
+    return true;
+  },
 });
 
 test('la Torre Quemada vuelve a mostrar al rival de una partida avanzada', () => {
   const hidden = new Set([454]);
-  const scene = hgss.scenes.find(c => c.boss === 'rival-burned-tower')!;
+  const scene = hgss.scenes.find((c) => c.boss === 'rival-burned-tower')!;
   for (const flag of scene.clear ?? []) hidden.delete(flag);
   expect(hidden.has(454)).toBe(false);
 });
@@ -43,10 +46,12 @@ test('en Platino, el Repelente se busca por el índice de las partes de la parti
 });
 
 test('reemplaza el equipo incluso si coinciden especies y niveles pero no puede atacar', () => {
-  const mons = teams.battleTeam(false).map(m => ({ ...m, hp: 1, moves: [{ id: 111, pp: 20 }] }));
+  const mons = teams.battleTeam(false).map((m) => ({ ...m, hp: 1, moves: [{ id: 111, pp: 20 }] }));
   const capabilities = { get: () => ({ read: () => ({ mons }) }) } as unknown as CapabilityRegistry;
   const emu = {} as Emulator & Memory;
-  const write = vi.spyOn(teams, 'setTeam').mockImplementation(() => { throw new Error('equipo preparado'); });
+  const write = vi.spyOn(teams, 'setTeam').mockImplementation(() => {
+    throw new Error('equipo preparado');
+  });
   try {
     expect(() => testCommands(emu, capabilities, hgssProgram).obey({ op: 'prepare', evolution: false })).toThrow('equipo preparado');
     expect(write.mock.calls[0][1][0].moves[0].id).toBe(33);
@@ -79,7 +84,8 @@ test.each([
     write: (_region: string, at: number, bytes: Uint8Array) => (ram.set(bytes, at - 0x02000000), true),
   } as unknown as Emulator & Memory;
   const capabilities = {
-    get: (key: unknown) => (program === platinum && (key === DUO_BATTLE || key === PLAYER_BATTLE) ? unavailable('aún no') : { read: () => ({ mons: [{ pid: 0x12345678 }] }) }),
+    get: (key: unknown) =>
+      program === platinum && (key === DUO_BATTLE || key === PLAYER_BATTLE) ? unavailable('aún no') : { read: () => ({ mons: [{ pid: 0x12345678 }] }) },
   } as unknown as CapabilityRegistry;
   const { obey } = testCommands(emu, capabilities, program);
   expect(obey({ op: 'beaten', trainers: [trainer] })).toEqual([1]);
@@ -88,7 +94,10 @@ test.each([
   expect(ram[beaten]).toBe(0xff & ~(1 << ((1360 + trainer) & 7)));
 });
 
-test.each([[false, 250], [true, 0]])('al preparar la partida, el Repelente no depende de lo que le quede: con salvajes (%s), %i pasos', (wild, steps) => {
+test.each([
+  [false, 250],
+  [true, 0],
+])('al preparar la partida, el Repelente no depende de lo que le quede: con salvajes (%s), %i pasos', (wild, steps) => {
   const [block, left] = [0x02270000, 0x68b4 + 0x65];
   const ram = new Uint8Array(0x400000);
   const dv = new DataView(ram.buffer);

@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
-import { afterEach, describe, expect, test, vi } from 'vitest';
-import { buttonLabel, keyLabel } from '../../src/renderer/control-names';
+import { afterEach, describe, expect, onTestFinished, test, vi } from 'vitest';
+import { buttonLabel, keyboardLayout, keyLabel } from '../../src/renderer/control-names';
 import { ControlsTab } from '../../src/renderer/ControlsTab';
 import { DEFAULT_CONTROLS, type Action, type Controls } from '../../src/renderer/controls';
 import { SettingsWindow } from '../../src/renderer/SettingsWindow';
@@ -18,14 +18,16 @@ function show({ padName = null as string | null, stick = false, useless = [] as 
     const [controls, setControls] = useState(DEFAULT_CONTROLS);
     latest = controls;
     return (
-      <SettingsWindow locale="es"
+      <SettingsWindow
+        locale="es"
         onClose={onClose}
         tabs={[
           {
             id: 'controls',
             label: 'Controles',
             content: (
-              <ControlsTab locale="es"
+              <ControlsTab
+                locale="es"
                 controls={controls}
                 onChange={setControls}
                 padName={padName}
@@ -52,19 +54,52 @@ function show({ padName = null as string | null, stick = false, useless = [] as 
   };
 }
 const cell = (name: string) => screen.getByRole('button', { name });
-const key = (code: string, type = 'keydown') => act(() => void window.dispatchEvent(new KeyboardEvent(type, { code, key: code === 'Escape' ? 'Escape' : code, bubbles: true, cancelable: true })));
+/** El teclado conectado, como lo da Chromium, hasta que acabe la prueba. */
+const plug = (keyboard: unknown) => {
+  Object.defineProperty(navigator, 'keyboard', { value: keyboard, configurable: true });
+  onTestFinished(() => void Reflect.deleteProperty(navigator, 'keyboard'));
+};
+const key = (code: string, type = 'keydown') =>
+  act(() => void window.dispatchEvent(new KeyboardEvent(type, { code, key: code === 'Escape' ? 'Escape' : code, bubbles: true, cancelable: true })));
 
 describe('nombres', () => {
   test('teclas legibles; si no se conoce, el código', () => {
-    expect([keyLabel('ArrowUp', 'es'), keyLabel('KeyX', 'es'), keyLabel('Digit5', 'es'), keyLabel('ShiftRight', 'es'), keyLabel('Comma', 'es'), keyLabel('IntlRo', 'es'), keyLabel(null, 'es')]).toEqual([
-      'Flecha arriba',
-      'X',
-      '5',
-      'Mayús dcha.',
-      ',',
-      'IntlRo',
-      '—',
+    expect([
+      keyLabel('ArrowUp', 'es'),
+      keyLabel('KeyX', 'es'),
+      keyLabel('Digit5', 'es'),
+      keyLabel('ShiftRight', 'es'),
+      keyLabel('Comma', 'es'),
+      keyLabel('IntlRo', 'es'),
+      keyLabel(null, 'es'),
+    ]).toEqual(['Flecha arriba', 'X', '5', 'Mayús dcha.', ',', 'IntlRo', '—']);
+  });
+
+  test('lo que lleva cada tecla en el teclado conectado, que no siempre es uno español; los números, siempre su cifra', () => {
+    const french = new Map([
+      ['KeyQ', 'a'],
+      ['KeyX', 'x'],
+      ['Semicolon', 'm'],
+      ['Comma', ';'],
+      ['Digit1', '&'],
     ]);
+    expect(['KeyQ', 'KeyX', 'Semicolon', 'Comma', 'Digit1', 'ArrowUp', 'KeyW'].map((code) => keyLabel(code, 'es', french))).toEqual([
+      'A',
+      'X',
+      'M',
+      ';',
+      '1',
+      'Flecha arriba',
+      'W',
+    ]);
+    expect(keyLabel('Minus', 'es', new Map([['Minus', 'ß']]))).toBe('ß'); // en mayúscula serían dos letras
+    expect(keyLabel('Backslash', 'es', new Map([['Backslash', 'µ']]))).toBe('µ'); // y esta, una griega que se ve igual que la eme
+  });
+
+  test('si el sistema no dice cómo es el teclado, no se sabe', async () => {
+    expect(await keyboardLayout()).toBeNull();
+    plug({ getLayoutMap: async () => Promise.reject(new Error('no')) });
+    expect(await keyboardLayout()).toBeNull();
   });
 
   test('botones del mando por su posición, con las letras de Xbox y PlayStation', () => {
@@ -88,6 +123,20 @@ describe('pestaña Controles', () => {
     expect(cell('Acelerar, teclado: .')).toBeTruthy();
     expect(screen.getByText('Atajos')).toBeTruthy();
     expect(screen.getByText('Mando: Xbox Controller')).toBeTruthy();
+  });
+
+  test('con otro teclado, cada acción con la letra que lleva su tecla', async () => {
+    plug({
+      getLayoutMap: async () =>
+        new Map([
+          ['KeyZ', 'w'],
+          ['Period', ':'],
+        ]),
+    });
+    show();
+    expect(await screen.findByRole('button', { name: 'B, teclado: W' })).toBeTruthy();
+    expect(cell('Acelerar, teclado: :')).toBeTruthy();
+    expect(cell('A, teclado: X')).toBeTruthy(); // de lo que no dice, la de siempre
   });
 
   test('las direcciones del joystick, solo con una consola que lo tenga; en el mando es el stick izquierdo', () => {

@@ -1,8 +1,44 @@
-import { CapabilityRegistry, type CoreEvents, type Emulator, EMULATOR, EventBus, isUnavailable, type Locale, MEMORY, PortRegistry, ROM, type SessionContext, WIDE_VIEW } from '@ss-link/core';
-import { type Actor, BATTLE, type BattleReader, EXP_SHARE, FRIEND_INTERACTION, type FriendInteraction, INSTANT_TEXT, LEVEL_CAP, type Overworld, OVERWORLD, PARTY, PARTY_CARE, POKEDEX, type Pokedex, POSITION, REMATCH, REPEL, STORY } from '@ss-link/family-pokemon';
+import {
+  CapabilityRegistry,
+  type CoreEvents,
+  type Emulator,
+  EMULATOR,
+  EventBus,
+  isUnavailable,
+  type Locale,
+  MEMORY,
+  PortRegistry,
+  ROM,
+  type SessionContext,
+  WIDE_VIEW,
+} from '@ss-link/core';
+import {
+  type Actor,
+  BATTLE,
+  type BattleReader,
+  EXP_SHARE,
+  FRIEND_INTERACTION,
+  type FriendInteraction,
+  INSTANT_TEXT,
+  LEVEL_CAP,
+  type Overworld,
+  OVERWORLD,
+  PARTY,
+  PARTY_CARE,
+  PLAYER_BATTLE,
+  POKEDEX,
+  type Pokedex,
+  POSITION,
+  type Rematch,
+  REMATCH,
+  REPEL,
+  STORY,
+} from '@ss-link/family-pokemon';
 import { rawPk6 } from '@ss-link/family-pokemon/testing';
 import { cartridge, garcFile } from '@ss-link/system-3ds/testing';
 import { describe, expect, test } from 'vitest';
+import { GAME } from './duo-battle/functions';
+import { archives, program } from './game';
 import { gen6Engine } from './index';
 import { FakeGame, GAME_DATA } from './test/fake-game';
 import { BLOCK, FakeMap } from './test/fake-map';
@@ -12,12 +48,20 @@ import { loadVersions, parseVersions } from './versions';
 const Y = '530b51e972e52adccde5b33943897bbeece74a80';
 const X = '1b83db12df1dde35922719a59b30bd58c75e1e65';
 const rom = (sha1: string, gameCode: string, systemId = '3ds') => ({ sha1, header: { title: 'Pokémon', gameCode }, systemId });
-const GAMES: [string, string, string][] = [['y', 'EK2A', Y], ['x', 'EKJA', X]];
+const GAMES: [string, string, string][] = [
+  ['y', 'EK2A', Y],
+  ['x', 'EKJA', X],
+];
 
 describe('identificación (ADR 0008)', () => {
   test.each(GAMES)('%s por huella, por código y por prefijo', (gameId, code, sha1) => {
     expect(gen6Engine.identify(rom(sha1, code))).toMatchObject({ engineId: 'pokemon-gen6', gameId, level: 'exact', versionId: `${gameId}-eu` });
-    expect(gen6Engine.identify(rom('0', code))).toMatchObject({ gameId, level: 'code', versionId: `${gameId}-eu`, label: expect.stringContaining('(no verificada)') });
+    expect(gen6Engine.identify(rom('0', code))).toMatchObject({
+      gameId,
+      level: 'code',
+      versionId: `${gameId}-eu`,
+      label: expect.stringContaining('(no verificada)'),
+    });
     expect(gen6Engine.identify(rom('0', `${code.slice(0, 3)}Z`))).toMatchObject({ gameId, level: 'prefix', versionId: null });
   });
 
@@ -33,7 +77,23 @@ describe('identificación (ADR 0008)', () => {
 
   test('una dirección mal escrita en los datos de una versión no pasa', () => {
     const { gameId, gameCode } = loadVersions()[0];
-    const raw = { id: 'v', label: 'V', sha1: 'ABC', number: 24, gameId, gameCode, gamePointer: '0x1', modulesPointer: '0x2', gameDataClass: '0x3', pokemonClass: '0x4', characterClass: '0x5', loopSite: '0x6', loopStep: '0x7', hiddenItems: '0x8', trashLists: '0x9' };
+    const raw = {
+      id: 'v',
+      label: 'V',
+      sha1: 'ABC',
+      number: 24,
+      gameId,
+      gameCode,
+      gamePointer: '0x1',
+      modulesPointer: '0x2',
+      gameDataClass: '0x3',
+      pokemonClass: '0x4',
+      characterClass: '0x5',
+      loopSite: '0x6',
+      loopStep: '0x7',
+      hiddenItems: '0x8',
+      trashLists: '0x9',
+    };
     expect(parseVersions([raw])[0]).toMatchObject({ sha1: 'abc', gamePointer: 1 });
     expect(() => parseVersions([{ ...raw, modulesPointer: '' }])).toThrow(/modulesPointer/);
     expect(() => parseVersions([{ ...raw, gameCode: 'AAAA' }])).toThrow(/gameId/);
@@ -58,8 +118,21 @@ describe('el equipo', () => {
   test.each(GAMES)('%s: se lee en vivo, cada Pokémon desde su sitio y en su orden', (_, code, sha1) => {
     const game = new FakeGame();
     game.party([rawPk6({ species: 653 }), rawPk6({ species: 263, key: 0x12777 })]);
-    expect(open(game, rom(sha1, code)).party()).toMatchObject({ source: 'engine', mons: [{ generation: 6, species: 653, level: 5, hp: 18, maxHp: 20 }, { species: 263 }] });
+    expect(open(game, rom(sha1, code)).party()).toMatchObject({
+      source: 'engine',
+      mons: [{ generation: 6, species: 653, level: 5, hp: 18, maxHp: 20 }, { species: 263 }],
+    });
     expect(game.whole).toBe(0);
+  });
+
+  test('al cambiar el orden, el juego pone una marca junto a la cantidad, y se sigue leyendo', () => {
+    const game = new FakeGame();
+    game.party([rawPk6({ species: 263, key: 0x12777 }), rawPk6({ species: 653 })]);
+    game.count(0x102);
+    expect(hps(open(game).party())).toEqual([
+      [263, 18],
+      [653, 18],
+    ]);
   });
 
   test('sin Pokémon todavía, o con la partida sin cargar, no hay equipo', () => {
@@ -79,7 +152,11 @@ describe('el equipo', () => {
     const half = second.slice();
     half[40] ^= 0xff;
     game.party([first, half]);
-    for (let i = 0; i < 2; i++) expect(hps(session.party())).toEqual([[653, 18], [263, 18]]);
+    for (let i = 0; i < 2; i++)
+      expect(hps(session.party())).toEqual([
+        [653, 18],
+        [263, 18],
+      ]);
     expect(hps(open(game).party())).toEqual([[653, 18]]);
   });
 
@@ -178,7 +255,10 @@ describe('los amigos en el mapa', () => {
   const from = 0x0010_0000;
   const file = cartridge({
     program: { code: { from, pages: 0x43c, size: BLOCK - from }, data: { from: 0x005a_6000, pages: 0x1c, size: 0x1b000 }, zeros: 0x100 },
-    files: { 'a/0/1/2': garcFile([...Array.from({ length: 360 }, () => new Uint8Array(4)), table]) },
+    files: {
+      'a/0/1/2': garcFile([...Array.from({ length: 360 }, () => new Uint8Array(4)), table]),
+      [archives.trainers.data]: garcFile(Array.from({ length: 38 }, () => Uint8Array.of(0, 5, 0, 1))),
+    },
   });
 
   test('con la ROM, se ofrecen: lo que hace falta de ella se lee aparte', async () => {
@@ -211,6 +291,28 @@ describe('los amigos en el mapa', () => {
     expect(game.currentEvent).toBe(0);
   });
 
+  test('se les pide la revancha a los vencidos (ADR 0071), y al cerrar la sesión el jugador no se queda parado', async () => {
+    const game = new FakeMap();
+    GAME.trainerEvent.forEach(({ value }, i) => game.w32(0x0042_4000 + i * 4, value));
+    game.flag(1740 + 37);
+    const { capabilities, dispose } = open(game, undefined, 'es', file);
+    const rematch = capabilities.get(REMATCH) as Rematch;
+    const step = () => {
+      const asked = rematch.update(true);
+      game.tick();
+      return asked;
+    };
+    game.script(3037, true);
+    // Lo que lee de la ROM y la memoria que le da la consola tardan un poco.
+    await expect.poll(() => (step(), game.r32(game.currentEvent + program.event.parent))).not.toBe(0);
+    game.scriptEnds();
+    for (let i = 0; i < 3; i++) step();
+    expect([step(), game.currentEvent !== 0]).toEqual([{ trainer: 37, leader: false }, true]);
+    dispose();
+    game.tick();
+    expect(game.currentEvent).toBe(0);
+  });
+
   test('sin ROM no se puede, y se dice', () => {
     for (const key of [OVERWORLD, FRIEND_INTERACTION]) expect(open(new FakeMap()).capabilities.get<unknown>(key), key.id).toEqual(absent('ROM'));
   });
@@ -226,22 +328,24 @@ describe('la historia (ADR 0030)', () => {
     expect(story.saved()).toHaveProperty('unavailable');
     ports.set(EMULATOR, { saveRam: () => new FakeStory().trainer(39).file() } as Partial<Emulator> as Emulator);
     expect(story.saved()).toEqual({ beaten: [], trainers: [39] });
-    expect(story.catchUp(['gym-viola'])).toEqual([{ boss: { key: 'gym-viola', name: 'Viola' }, got: [expect.stringContaining('Bug Badge'), expect.stringContaining('TM83')] }]);
+    expect(story.catchUp(['gym-viola'])).toEqual([
+      { boss: { key: 'gym-viola', name: 'Viola' }, got: [expect.stringContaining('Bug Badge'), expect.stringContaining('TM83')] },
+    ]);
   });
 });
 
 describe('lo que aún no hay', () => {
   test('se dice, en el idioma de la app', () => {
-    expect(open().capabilities.get(REMATCH)).toEqual(absent('Pokémon X e Y'));
-    expect(open(undefined, undefined, 'en').capabilities.get(REMATCH)).toEqual(absent('Pokémon X and Y'));
+    expect(open().capabilities.get(PLAYER_BATTLE)).toEqual(absent('Pokémon X e Y'));
+    expect(open(undefined, undefined, 'en').capabilities.get(PLAYER_BATTLE)).toEqual(absent('Pokémon X and Y'));
   });
 
   test('la panorámica no hace falta: ya se ven a lo ancho', () => {
     expect(open().capabilities.get(WIDE_VIEW)).toEqual(absent('ya se ven en panorámica'));
   });
 
-  test('curar, el repelente y el texto instantáneo se ofrecen con la ROM; sin ella, se dice', () => {
-    for (const key of [PARTY_CARE, REPEL, INSTANT_TEXT]) {
+  test('curar, el repelente, el texto instantáneo y la revancha se ofrecen con la ROM; sin ella, se dice', () => {
+    for (const key of [PARTY_CARE, REPEL, INSTANT_TEXT, REMATCH]) {
       expect(open(undefined, undefined, 'es', new Uint8Array(0x200)).capabilities.get<unknown>(key), key.id).not.toHaveProperty('unavailable');
       expect(open().capabilities.get<unknown>(key), key.id).toEqual(absent('ROM'));
     }
@@ -326,42 +430,53 @@ describe('combate en curso', () => {
     return { game, read: () => reader.read() };
   }
 
-  test.each([[0, 1], [1, 2], [2, 3], [3, 3], [4, 5]])('formato %i con %i activos', (format, count) => {
+  test.each([
+    [0, 1],
+    [1, 2],
+    [2, 3],
+    [3, 3],
+    [4, 5],
+  ])('formato %i con %i activos', (format, count) => {
     const { game, read } = fight(format, count);
     expect(read()).toMatchObject({ kind: 'wild', foes: [{ trainer: null, active: Array.from({ length: count }, (_, i) => i) }] });
     game.modules('DllField');
     expect(read()).toMatchObject({ unavailable: true });
   });
 
-  test.each([[false, false], [true, false], [false, true], [true, true]])(
-    'en dobles solo ocupa un puesto quien tiene compañero (propio %s, rival %s)',
-    (ally, partner) => {
-      const { game, read } = fight(1, 5, true);
-      // Dos Pokémon sanos por entrenador principal y uno por cada compañero.
-      game.w32(context + 0x8c, 2);
-      game.w32(context + 0x78, fighter(3));
-      game.w32(context + 0xf8, fighter(3));
-      game.w32(context + 0xa8, 2);
-      if (ally) {
-        game.w32(context + 0xc4, 1);
-        game.w32(context + 0xac, fighter(4));
-        game.w32(context + 0x10c, fighter(4));
-      }
-      if (partner) {
-        game.w32(context + 0xe0, 1);
-        game.w32(context + 0xc8, fighter(5));
-        game.w32(context + 0x13c, fighter(5));
-      }
-      expect(read()).toMatchObject({
-        player: { active: ally ? [0] : [0, 1] },
-        foes: partner ? [{ active: [0] }, { active: [0] }] : [{ active: [0, 1] }],
-      });
-    },
-  );
+  test.each([
+    [false, false],
+    [true, false],
+    [false, true],
+    [true, true],
+  ])('en dobles solo ocupa un puesto quien tiene compañero (propio %s, rival %s)', (ally, partner) => {
+    const { game, read } = fight(1, 5, true);
+    // Dos Pokémon sanos por entrenador principal y uno por cada compañero.
+    game.w32(context + 0x8c, 2);
+    game.w32(context + 0x78, fighter(3));
+    game.w32(context + 0xf8, fighter(3));
+    game.w32(context + 0xa8, 2);
+    if (ally) {
+      game.w32(context + 0xc4, 1);
+      game.w32(context + 0xac, fighter(4));
+      game.w32(context + 0x10c, fighter(4));
+    }
+    if (partner) {
+      game.w32(context + 0xe0, 1);
+      game.w32(context + 0xc8, fighter(5));
+      game.w32(context + 0x13c, fighter(5));
+    }
+    expect(read()).toMatchObject({
+      player: { active: ally ? [0] : [0, 1] },
+      foes: partner ? [{ active: [0] }, { active: [0] }] : [{ active: [0, 1] }],
+    });
+  });
 
   test('en un combate en pareja, el equipo del jugador es el de su puesto', () => {
     const { game, read } = fight(1, 5, true);
-    for (const [group, count, mon] of [[0, 1, 0], [2, 1, 4]]) {
+    for (const [group, count, mon] of [
+      [0, 1, 0],
+      [2, 1, 4],
+    ]) {
       game.w32(context + 0x74 + group * 0x1c + 0x18, count);
       game.w32(context + 0x74 + group * 0x1c, fighter(mon));
     }
@@ -375,7 +490,11 @@ describe('combate en curso', () => {
 
   test('el orden del equipo se conserva al sustituir al derrotado, aunque se repita la especie', () => {
     const { game, read } = fight(0, 2, true);
-    expect(read()).toMatchObject({ kind: 'trainer', foes: [{ trainer: 'Marc', active: [0] }], player: { active: [0], mons: [{ hp: 15, moves: [{ id: 10, pp: 27 }] }] } });
+    expect(read()).toMatchObject({
+      kind: 'trainer',
+      foes: [{ trainer: 'Marc', active: [0] }],
+      player: { active: [0], mons: [{ hp: 15, moves: [{ id: 10, pp: 27 }] }] },
+    });
     game.w32(fighter(1) + 16, 0);
     game.w32(context + 0x90, fighter(2));
     game.w32(context + 0x94, fighter(1));

@@ -23,7 +23,8 @@ const NO_DOOR = -1;
 /** Una copia de `sav` que continúa allí. Solo cambia el último guardado. */
 export function arriveAt(sav: Uint8Array, program: Program, to: Arrival): Uint8Array {
   const { halves, cartridgeSize, footer, blockHeader, varsFlags, trainerFlagBase, saveLayout } = program;
-  if (!halves || !cartridgeSize || !footer || blockHeader === undefined || !varsFlags || trainerFlagBase === undefined) throw new Error('Faltan los datos de la partida guardada');
+  if (!halves || !cartridgeSize || !footer || blockHeader === undefined || !varsFlags || trainerFlagBase === undefined)
+    throw new Error('Faltan los datos de la partida guardada');
   const half = lastHalf(sav, { halves, cartridgeSize, footer });
   if (half === null) throw new Error('No hay ninguna partida guardada que cuadre');
   const out = sav.slice();

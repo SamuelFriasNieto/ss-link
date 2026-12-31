@@ -4,7 +4,19 @@ import { plugins } from '../../apps/desktop/src/plugins';
 // Uno de los dos juegos de tools/duo-battle, en su propio proceso (ADR 0005). Usa el motor tal como la app: la capacidad
 // DUO_BATTLE. Obedece al coordinador (cli.ts), que hace de jugadores y de sala.
 import { JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
-import { CapabilityRegistry, EventBus, identifyRom, isUnavailable, MEMORY, PortRegistry, ROM, type CoreEvents, type MemoryPart, type VideoFrame, romBytes } from '@ss-link/core';
+import {
+  CapabilityRegistry,
+  EventBus,
+  identifyRom,
+  isUnavailable,
+  MEMORY,
+  PortRegistry,
+  ROM,
+  type CoreEvents,
+  type MemoryPart,
+  type VideoFrame,
+  romBytes,
+} from '@ss-link/core';
 import { moveName, BATTLE, DUO_BATTLE, PLAYER_BATTLE, type DuoPacket, EXP_SHARE, INSTANT_TEXT, LEVEL_CAP, PARTY, STORY } from '@ss-link/family-pokemon';
 import { ndsSystem } from '@ss-link/system-nds';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -42,7 +54,15 @@ async function main(): Promise<void> {
   ports.set(MEMORY, emu);
   ports.set(ROM, { read: async (offset, length) => rom.slice(offset, offset + length) });
   const capabilities = new CapabilityRegistry();
-  const ctx = { ...id, match: id.match, locale: 'es' as const, capabilities, ports, events: new EventBus<CoreEvents>(), memory: (region?: string, part?: MemoryPart) => emu.read(region ?? 'main', part) };
+  const ctx = {
+    ...id,
+    match: id.match,
+    locale: 'es' as const,
+    capabilities,
+    ports,
+    events: new EventBus<CoreEvents>(),
+    memory: (region?: string, part?: MemoryPart) => emu.read(region ?? 'main', part),
+  };
   const engine = plugins.engines.find((e) => e.id === id.match?.engineId);
   if (!engine) throw new Error('No hay motor para esta ROM');
   engine.activate(ctx, id.match);
@@ -68,15 +88,23 @@ async function main(): Promise<void> {
   };
 
   const still = { x: 0, y: 0, pressed: false };
-  const point = ([x, y]: [number, number]) => ({ x: Math.round((x / 256) * 0xfffe - 0x7fff), y: Math.round(((y + 192) / 384) * 0xfffe - 0x7fff), pressed: true });
+  const point = ([x, y]: [number, number]) => ({
+    x: Math.round((x / 256) * 0xfffe - 0x7fff),
+    y: Math.round(((y + 192) / 384) * 0xfffe - 0x7fff),
+    pressed: true,
+  });
 
   const commands = gameCommands(emu, capabilities, id.match);
   const obey = (o: Order): unknown => {
     switch (o.op) {
-      case 'status': return commands.status();
-      case 'reserve': return opponent().reserve();
-      case 'leave': return opponent().surrender();
-      case 'left': return opponent().opponentLeft();
+      case 'status':
+        return commands.status();
+      case 'reserve':
+        return opponent().reserve();
+      case 'leave':
+        return opponent().surrender();
+      case 'left':
+        return opponent().opponentLeft();
       case 'challenge': {
         if (!opponent().prepare(o.side, { double: o.double, wager: o.wager, exp: !!o.exp }, o.team)) throw new Error('No se pudo preparar');
         contest = true;
@@ -99,7 +127,8 @@ async function main(): Promise<void> {
           }
           if (heard && percent !== null && !isUnavailable(expShare)) expShare.share(percent);
           if (app && heard) app.frame();
-          else if (!app && heard && o.engine !== false && !isUnavailable(duel)) for (const p of (contest ? opponent() : duel).exchange(received.splice(0))) out.push([p.from, p.type, Buffer.from(p.data).toString('base64')]);
+          else if (!app && heard && o.engine !== false && !isUnavailable(duel))
+            for (const p of (contest ? opponent() : duel).exchange(received.splice(0))) out.push([p.from, p.type, Buffer.from(p.data).toString('base64')]);
           if (contest) commands.trace(ticks);
           emu.runFrame(drawing !== 'no' && i === o.frames - 1);
           if (nextFoes && !isUnavailable(duel) && duel.phase() === 'challenged') {
@@ -107,7 +136,9 @@ async function main(): Promise<void> {
             nextFoes = null;
           }
         }
-        return isUnavailable(duel) ? { out, phase: 'idle', challenge: null, outcome: null } : { out, phase: duel.phase(), challenge: duel.challenge(), outcome: app ? null : duel.outcome() };
+        return isUnavailable(duel)
+          ? { out, phase: 'idle', challenge: null, outcome: null }
+          : { out, phase: duel.phase(), challenge: duel.challenge(), outcome: app ? null : duel.outcome() };
       }
       case 'next-foes':
         nextFoes = { trainer: o.trainer, second: o.second };
@@ -167,7 +198,9 @@ async function main(): Promise<void> {
         if (o.load) return emu.loadState(state!);
         return (state = emu.saveState()) !== null;
       case 'moves':
-        return pair().moves().map((m) => ({ ...m, named: moveName(m.move), known: m.knows.map(moveName) }));
+        return pair()
+          .moves()
+          .map((m) => ({ ...m, named: moveName(m.move), known: m.knows.map((id) => moveName(id)) }));
       case 'learn': {
         const [m] = pair().moves();
         return m && pair().learn(m.pid, m.move, o.instead);
@@ -198,7 +231,8 @@ async function main(): Promise<void> {
       case 'party':
         return isUnavailable(party) ? party : party.read();
 
-      default: return commands.obey(o);
+      default:
+        return commands.obey(o);
     }
   };
   process.on('disconnect', () => process.exit(0)); // quien lo mueve ya no está

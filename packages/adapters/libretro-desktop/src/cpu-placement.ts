@@ -13,7 +13,7 @@ export function oneSetPerCore(list: Buffer): number[] | null {
   const ids: number[] = [];
   const cores = new Set<string>();
   let shared = false;
-  for (let at = 0; at + ENTRY.minSize <= list.length; ) {
+  for (let at = 0; at + ENTRY.minSize <= list.length;) {
     const size = list.readUInt32LE(at + ENTRY.size);
     if (size < ENTRY.minSize) break; // no se entiende: no se sigue leyendo
     if (list.readUInt32LE(at + ENTRY.type) === CPU_SET) {

@@ -1,5 +1,18 @@
 // Dobles de prueba del motor: un emulador y un almacenamiento de mentira, y un EngineHost que se mueve a mano.
-import { MemoryView, romBytes, type AvInfo, type Emulator, type FeaturePlugin, type InputState, type Locale, type Memory, type Plugins, type Storage, type SystemPlugin, type VideoFrame } from '@ss-link/core';
+import {
+  MemoryView,
+  romBytes,
+  type AvInfo,
+  type Emulator,
+  type FeaturePlugin,
+  type InputState,
+  type Locale,
+  type Memory,
+  type Plugins,
+  type Storage,
+  type SystemPlugin,
+  type VideoFrame,
+} from '@ss-link/core';
 import { gen4Engine } from '@ss-link/engine-pokemon-gen4';
 import { pokemonFamily } from '@ss-link/family-pokemon';
 import { ndsSystem } from '@ss-link/system-nds';
@@ -133,12 +146,29 @@ export class FakeStorage implements Storage {
 
 export function romWithCode(code: string): Uint8Array {
   const rom = new Uint8Array(0x200);
-  rom.set([...'POKEMON SS'].map((c) => c.charCodeAt(0)), 0);
-  rom.set([...code].map((c) => c.charCodeAt(0)), 0x0c);
+  rom.set(
+    [...'POKEMON SS'].map((c) => c.charCodeAt(0)),
+    0,
+  );
+  rom.set(
+    [...code].map((c) => c.charCodeAt(0)),
+    0x0c,
+  );
   return rom;
 }
 
-export function setup(opts: { rom?: Uint8Array; features?: FeaturePlugin[]; system?: Partial<SystemPlugin>; engines?: Plugins['engines']; coreVersion?: string; resolution?: () => { wanted: number; shown: number } | null; probe?: () => unknown; locale?: Locale } = {}) {
+export function setup(
+  opts: {
+    rom?: Uint8Array;
+    features?: FeaturePlugin[];
+    system?: Partial<SystemPlugin>;
+    engines?: Plugins['engines'];
+    coreVersion?: string;
+    resolution?: () => { wanted: number; shown: number } | null;
+    probe?: () => unknown;
+    locale?: Locale;
+  } = {},
+) {
   let scheduled = 0;
   const emulator = new FakeEmulator();
   const storage = new FakeStorage();
@@ -148,7 +178,12 @@ export function setup(opts: { rom?: Uint8Array; features?: FeaturePlugin[]; syst
   /** Las veces que se ha leído la ROM entera. */
   let wholeReads = 0;
   let now = 0;
-  const plugins: Plugins = { systems: [{ ...ndsSystem, ...opts.system }], families: [pokemonFamily], engines: opts.engines ?? [gen4Engine], features: opts.features ?? [] };
+  const plugins: Plugins = {
+    systems: [{ ...ndsSystem, ...opts.system }],
+    families: [pokemonFamily],
+    engines: opts.engines ?? [gen4Engine],
+    features: opts.features ?? [],
+  };
   const host = new EngineHost({
     emulator,
     storage,
@@ -182,7 +217,7 @@ export function setup(opts: { rom?: Uint8Array; features?: FeaturePlugin[]; syst
     /** Mueve el motor como el bucle real (cada 4 ms, o enseguida si lo pide) durante `ms`, con una ventana que confirma cada fotograma al momento. */
     run: async (ms: number) => {
       let again = false;
-      for (const end = now + ms; now < end; ) {
+      for (const end = now + ms; now < end;) {
         again = advance(again ? 0 : 4);
         await host.handle({ t: 'frame-ack' });
       }

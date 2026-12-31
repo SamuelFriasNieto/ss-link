@@ -22,11 +22,22 @@ const EXEFS = 0xa00;
 const ROMFS = 0x6000;
 
 /** Un cartucho de 3DS de mentira: las cabeceras, el nombre de su icono y los archivos que se le pidan. */
-export function cartridge({ productCode = 'CTR-P-EK2A', titleId = 0x0004000000055e00n, title = 'Pokémon Y', encrypted, files, program }: FakeCartridge = {}): Uint8Array {
+export function cartridge({
+  productCode = 'CTR-P-EK2A',
+  titleId = 0x0004000000055e00n,
+  title = 'Pokémon Y',
+  encrypted,
+  files,
+  program,
+}: FakeCartridge = {}): Uint8Array {
   const romFs = files ? fileSystem(files) : new Uint8Array(0);
   const rom = new Uint8Array(ROMFS + romFs.length);
   const view = new DataView(rom.buffer);
-  const ascii = (at: number, text: string) => rom.set([...text].map((c) => c.charCodeAt(0)), at);
+  const ascii = (at: number, text: string) =>
+    rom.set(
+      [...text].map((c) => c.charCodeAt(0)),
+      at,
+    );
   ascii(0x100, 'NCSD');
   view.setUint32(0x120, NCCH / UNIT, true);
   ascii(NCCH + 0x100, 'NCCH');
@@ -75,7 +86,12 @@ const NONE = 0xffff_ffff;
 
 /** El RomFS: la cabecera del nivel 3 va tras 0x1000 bytes de huellas, y luego las tablas de carpetas, de archivos y los datos. */
 function fileSystem(files: Record<string, Uint8Array>): Uint8Array {
-  interface Dir { name: string; dirs: Dir[]; files: { name: string; bytes: Uint8Array }[]; at: number }
+  interface Dir {
+    name: string;
+    dirs: Dir[];
+    files: { name: string; bytes: Uint8Array }[];
+    at: number;
+  }
   const root: Dir = { name: '', dirs: [], files: [], at: 0 };
   const all = [root];
   for (const [path, bytes] of Object.entries(files)) {
@@ -117,7 +133,9 @@ function fileSystem(files: Record<string, Uint8Array>): Uint8Array {
   }
   const siblings = new Map<Dir, number>();
   for (const d of all) d.dirs.forEach((c, i) => siblings.set(c, d.dirs[i + 1]?.at ?? NONE));
-  const dirTable = concat(all.flatMap((d) => [words(0, siblings.get(d) ?? NONE, d.dirs[0]?.at ?? NONE, firstFile.get(d) ?? NONE, NONE, d.name.length * 2), padded(utf16(d.name))]));
+  const dirTable = concat(
+    all.flatMap((d) => [words(0, siblings.get(d) ?? NONE, d.dirs[0]?.at ?? NONE, firstFile.get(d) ?? NONE, NONE, d.name.length * 2), padded(utf16(d.name))]),
+  );
   const tables = concat(fileTable);
   const HEADER = 0x28;
   const filesAt = HEADER + dirTable.length;
@@ -168,7 +186,15 @@ export function paletteImage(width: number, height: number, colors: readonly num
       else pixels[n >> 1] |= pixel(x, y) << ((~n & 1) * 4); // el primero, en los bits altos
     }
   const image = padded(concat([halves(2, colors.length, ...colors), pixels]), 8);
-  const footer = concat([letters('CLIM'), halves(0xfeff, 0x14), words(0x0202_0000, image.length + 0x28, 1), letters('imag'), words(16), halves(width, height), words(7, image.length)]);
+  const footer = concat([
+    letters('CLIM'),
+    halves(0xfeff, 0x14),
+    words(0x0202_0000, image.length + 0x28, 1),
+    letters('imag'),
+    words(16),
+    halves(width, height),
+    words(7, image.length),
+  ]);
   return concat([image, footer]);
 }
 

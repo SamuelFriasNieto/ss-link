@@ -50,7 +50,10 @@ describe('debugInfo', () => {
   });
 
   test('si el equipo no puede con la resolución pedida, lo dice', () => {
-    expect(debugInfo({ ...nothing, session: { ...game, resolution: { wanted: 2, shown: 1 } } })).toContainEqual(['Resolución', '1× (este equipo no puede con 2×)']);
+    expect(debugInfo({ ...nothing, session: { ...game, resolution: { wanted: 2, shown: 1 } } })).toContainEqual([
+      'Resolución',
+      '1× (este equipo no puede con 2×)',
+    ]);
   });
 
   test('con una consola que no la puede subir, la resolución es siempre 1×', () => {
@@ -84,6 +87,14 @@ describe('pestaña Diagnóstico', () => {
     await copy();
     expect(writeText).toHaveBeenCalledWith('Versión de la app: 0.3.0\nJuego: Ninguno\nMando: Ninguno');
     expect(screen.getByRole('status').textContent).toBe('Copiado');
+  });
+
+  test('en francés, los dos puntos de lo copiado llevan su espacio duro', async () => {
+    const writeText = vi.fn(async () => {});
+    clipboard(writeText);
+    render(<DebugTab onReport={() => {}} locale="fr" info={debugInfo({ ...nothing, locale: 'fr' })} />);
+    await act(async () => void fireEvent.click(screen.getByRole('button', { name: 'Copier' })));
+    expect(writeText).toHaveBeenCalledWith("Version de l'app\u00a0: 0.3.0\nJeu\u00a0: —\nManette\u00a0: —");
   });
 
   test('si no se puede copiar, lo dice', async () => {

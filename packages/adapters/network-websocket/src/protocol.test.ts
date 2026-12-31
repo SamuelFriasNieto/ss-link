@@ -1,14 +1,6 @@
 import { parseRoomPeer, type PeerHello } from '@ss-link/core';
 import { describe, expect, test } from 'vitest';
-import {
-  isRoomCode,
-  newRoomCode,
-  normalizeRoomCode,
-  parseClientMsg,
-  parseServerMsg,
-  roomUrl,
-  versionVerdict,
-} from './protocol';
+import { isRoomCode, newRoomCode, normalizeRoomCode, parseClientMsg, parseServerMsg, roomUrl, versionVerdict } from './protocol';
 
 const hello: PeerHello = {
   systemId: 'nds',
@@ -131,7 +123,12 @@ describe('mensajes del servidor a la app', () => {
   });
 
   test('mensajes de una funcionalidad, rechazos (también motivos que aún no conocemos) y pong', () => {
-    expect(parseServerMsg(json({ t: 'msg', from: 'p1', ch: 'friend-panel', msg: { a: 1 } }))).toEqual({ t: 'msg', from: 'p1', ch: 'friend-panel', msg: { a: 1 } });
+    expect(parseServerMsg(json({ t: 'msg', from: 'p1', ch: 'friend-panel', msg: { a: 1 } }))).toEqual({
+      t: 'msg',
+      from: 'p1',
+      ch: 'friend-panel',
+      msg: { a: 1 },
+    });
     expect(parseServerMsg(json({ t: 'refused', reason: 'room-full' }))).toEqual({ t: 'refused', reason: 'room-full' });
     expect(parseServerMsg(json({ t: 'refused', reason: 'algo-nuevo' }))).toEqual({ t: 'refused', reason: 'algo-nuevo' });
     expect(parseServerMsg(json({ t: 'pong' }))).toEqual({ t: 'pong' });

@@ -5,14 +5,17 @@
 
 /** Con un solo equipo en todo el juego no hay de dónde sacar Pokémon de más: solo cuenta el ajuste de niveles, como en los líderes de Diamante. */
 export const BOSSES_ALONE: readonly number[] = [
-  11, 12, 13, // Zeo, Millo y Maíz
+  11,
+  12,
+  13, // Zeo, Millo y Maíz
   21, // Aloe
   22, // Camus
   23, // Camila
   24, // Yakón
   25, // Gerania
   131, // Junco
-  132, 133, // Iris y Lirio
+  132,
+  133, // Iris y Lirio
   232, // Ghechis
   407, // Mirto
   567, // Cintia

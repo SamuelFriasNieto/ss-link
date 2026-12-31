@@ -54,16 +54,19 @@ export function rematchTest(match: EngineMatch) {
       const store = romStore(rom);
       const zones = await openZones(store);
       if (!zones) throw new Error('No se leen los mapas de la ROM');
-      return Promise.all(LEADERS.filter((l) => !l.game || l.game === version.gameId).map(async ({ map, script, trainer, only }) => {
-        const file = await store.file(program.archives.events, zones(map)!.events);
-        const events = file && parseEvents(file);
-        const i = events?.people.findIndex((p) => p.script === script) ?? -1;
-        const at = AFTER_WIN[trainer] ?? events?.people[i]?.at;
-        if (!file || !events || !at) throw new Error(`El líder ${trainer} no está en el mapa ${map}`);
-        const height = new DataView(file.buffer, file.byteOffset, file.byteLength).getInt32(FIRST + events.signs.length * SIGN + i * PERSON + HEIGHT, true) / TILE;
-        const { flag } = events.people[i];
-        return { trainer, map, x: at.x, y: at.y + 1, height, walk: 'UP' as const, ...(flag ? { hiddenBy: flag } : {}), variable: only };
-      }));
+      return Promise.all(
+        LEADERS.filter((l) => !l.game || l.game === version.gameId).map(async ({ map, script, trainer, only }) => {
+          const file = await store.file(program.archives.events, zones(map)!.events);
+          const events = file && parseEvents(file);
+          const i = events?.people.findIndex((p) => p.script === script) ?? -1;
+          const at = AFTER_WIN[trainer] ?? events?.people[i]?.at;
+          if (!file || !events || !at) throw new Error(`El líder ${trainer} no está en el mapa ${map}`);
+          const height =
+            new DataView(file.buffer, file.byteOffset, file.byteLength).getInt32(FIRST + events.signs.length * SIGN + i * PERSON + HEIGHT, true) / TILE;
+          const { flag } = events.people[i];
+          return { trainer, map, x: at.x, y: at.y + 1, height, walk: 'UP' as const, ...(flag ? { hiddenBy: flag } : {}), variable: only };
+        }),
+      );
     },
     /** Sube al jugador a la altura de quien tiene delante: el viaje puede dejarlo en otro piso. */
     sameFloor(emu: Emulator & Memory, place: RematchPlace) {

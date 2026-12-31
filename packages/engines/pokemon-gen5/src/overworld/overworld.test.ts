@@ -46,7 +46,14 @@ describe('self: cómo se te ve', () => {
     expect(overworld.self()).toEqual({ world: 'unova', mapId: ROUTE1, x: 787, y: 725, outdoors: true, facing: 'down', look: 'boy', pace: 'walk' });
   });
 
-  test.each([[1, 'boy', 'walk'], [2, 'boy', 'bike'], [3, 'boy', 'surf'], [4, 'girl', 'walk'], [5, 'girl', 'bike'], [6, 'girl', 'surf']] as const)('con el dibujo %i: %s, %s', (sprite, look, pace) => {
+  test.each([
+    [1, 'boy', 'walk'],
+    [2, 'boy', 'bike'],
+    [3, 'boy', 'surf'],
+    [4, 'girl', 'walk'],
+    [5, 'girl', 'bike'],
+    [6, 'girl', 'surf'],
+  ] as const)('con el dibujo %i: %s, %s', (sprite, look, pace) => {
     game.w16(game.player.at + 0x0c, sprite);
     expect(overworld.self()).toMatchObject({ look, pace });
   });
@@ -117,7 +124,7 @@ describe('self: cómo se te ve', () => {
     expect(overworld.self()).toBe('away');
     vi.advanceTimersByTime(11_000);
     expect(overworld.self()).toMatchObject({ unavailable: true });
-    expect(game.raw).toEqual(before);
+    expect(Buffer.compare(game.raw, before)).toBe(0);
   });
 });
 
@@ -282,7 +289,10 @@ describe('en un mapa sin casillas', () => {
 
 describe('con Surf', () => {
   test('sentado y con su Pokémon debajo, uno solo, y cada uno dibujado en su sitio', () => {
-    friends = new Map([['ana', { ...ana, pace: 'surf' }], ['luis', { ...ana, x: 783, look: 'boy', pace: 'surf' }]]);
+    friends = new Map([
+      ['ana', { ...ana, pace: 'surf' }],
+      ['luis', { ...ana, x: 783, look: 'boy', pace: 'surf' }],
+    ]);
     run(12);
     expect(game.friends.map((f) => f.sprite)).toEqual([6, 3]);
     expect(game.mounts).toEqual(game.friends.map((f) => f.at));

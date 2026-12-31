@@ -30,7 +30,11 @@ const OTHER_THRESHOLD = 30;
  * De quién sale cada especie y a qué nivel, de la tabla de evoluciones de la ROM: siete por especie, de seis bytes (método,
  * dato y en quién). `byLevel`: los métodos en los que el dato es un nivel; en los demás se da por hecho el 30.
  */
-export async function previousOf(file: (species: number) => Promise<Uint8Array | null>, maxSpecies: number, byLevel: ReadonlySet<number>): Promise<Map<number, Mon> | null> {
+export async function previousOf(
+  file: (species: number) => Promise<Uint8Array | null>,
+  maxSpecies: number,
+  byLevel: ReadonlySet<number>,
+): Promise<Map<number, Mon> | null> {
   const previous = new Map<number, Mon>();
   for (let species = 1; species <= maxSpecies; species++) {
     const bytes = await file(species);
@@ -62,8 +66,8 @@ export function extras(
   const own = teams[trainer]?.mons;
   if (!own?.length || !order || difficulty === 'Normal') return [];
   const limit = Math.min(capacity - own.length, difficulty === 'Hard' ? 2 : 6);
-  const level = Math.max(...own.map(mon => mon.level));
-  const seen = new Set(own.map(mon => mon.species));
+  const level = Math.max(...own.map((mon) => mon.level));
+  const seen = new Set(own.map((mon) => mon.species));
   const added: Mon[] = [];
   for (const id of order) {
     for (const candidate of teams[id]?.mons ?? []) {

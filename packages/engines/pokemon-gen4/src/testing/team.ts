@@ -28,17 +28,23 @@ export function setTeam(emu: Emulator & Memory, team: PartyMon[], layout: SaveLa
 /** Equipo de prueba independiente de la partida. Se completan dueño y experiencia con las funciones del juego. */
 export function battleTeam(evolution: boolean, solo = false): PartyMon[] {
   const mon = (species: number, level: number, moves: number[]): PartyMon => ({
-    pid: 0x12000000 + species, species, level, nickname: 'PRUEBA', hp: 32, maxHp: 32,
-    nature: (0x12000000 + species) % 25, form: 0, egg: false, item: 0, ability: 1,
-    moves: moves.map(id => ({ id, pp: 20 })),
+    pid: 0x12000000 + species,
+    species,
+    level,
+    nickname: 'PRUEBA',
+    hp: 32,
+    maxHp: 32,
+    nature: (0x12000000 + species) % 25,
+    form: 0,
+    egg: false,
+    item: 0,
+    ability: 1,
+    moves: moves.map((id) => ({ id, pp: 20 })),
     stats: { hp: 32, atk: 22, def: 20, spa: 18, spd: 20, spe: 20 },
     ivs: { hp: 15, atk: 15, def: 15, spa: 15, spd: 15, spe: 15 },
     evs: { hp: 0, atk: 0, def: 0, spa: 0, spd: 0, spe: 0 },
   });
-  return [
-    evolution ? mon(152, 16, [332, 45, 75, 77]) : mon(74, 11, [solo ? 332 : 33, 111, 88, 397]),
-    mon(158, 14, [44, 43, 55, 99]),
-  ];
+  return [evolution ? mon(152, 16, [332, 45, 75, 77]) : mon(74, 11, [solo ? 332 : 33, 111, 88, 397]), mon(158, 14, [44, 43, 55, 99])];
 }
 
 /** El margen hasta el nivel 41 evita diálogos de movimientos en mitad de la serie. */

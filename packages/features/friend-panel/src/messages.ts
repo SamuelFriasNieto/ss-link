@@ -1,4 +1,14 @@
-import type { BattleOptions, DuoSettings, LearnsetMsg, LearnsetRequest, NamesMsg, NamesRequest, SpriteMsg, SpriteRequest, WirePartyMon } from '@ss-link/family-pokemon';
+import type {
+  BattleOptions,
+  DuoSettings,
+  LearnsetMsg,
+  LearnsetRequest,
+  NamesMsg,
+  NamesRequest,
+  SpriteMsg,
+  SpriteRequest,
+  WirePartyMon,
+} from '@ss-link/family-pokemon';
 
 /** Un jugador de la sala, como lo muestra el panel. Todo lo que viene de él (nombre, juego, motes) va como texto. */
 export interface FriendView {
@@ -111,4 +121,13 @@ export interface NoticeMsg {
 }
 
 /** Todo lo que va por el canal, en los dos sentidos, con los sprites (ADR 0035) y lo que aprende cada Pokémon (ADR 0066), que pide la interfaz. */
-export type FriendPanelMessage = FriendPanelMsg | NoticeMsg | FriendPanelRequest | SpriteMsg | SpriteRequest | NamesMsg | NamesRequest | LearnsetMsg | LearnsetRequest;
+export type FriendPanelMessage =
+  | FriendPanelMsg
+  | NoticeMsg
+  | FriendPanelRequest
+  | SpriteMsg
+  | SpriteRequest
+  | NamesMsg
+  | NamesRequest
+  | LearnsetMsg
+  | LearnsetRequest;

@@ -24,12 +24,14 @@ const system: SystemPlugin = {
 
 function engine(id: string, level: EngineMatch['level'] | null, log: string[] = []): EnginePlugin {
   return {
-    kind: 'engine', games: [],
+    kind: 'engine',
+    games: [],
     id,
     name: id,
     systemId: 'sys',
     familyId: 'fam',
-    identify: (rom: RomInfo) => (level ? { engineId: id, gameId: 'game', level, versionId: level === 'prefix' ? null : 'v1', label: `${id} ${rom.header.gameCode}` } : null),
+    identify: (rom: RomInfo) =>
+      level ? { engineId: id, gameId: 'game', level, versionId: level === 'prefix' ? null : 'v1', label: `${id} ${rom.header.gameCode}` } : null,
     activate: (ctx) => {
       log.push(`engine:${id}`);
       return ctx.capabilities.provide(CAP, { value: 1 }, 'engine');
@@ -191,7 +193,13 @@ describe('startSession', () => {
 
   test('la memoria de la sesión viene del puerto Memory', () => {
     const ports = new PortRegistry();
-    const mem: Memory = { regions: () => [MAIN], read: (name) => (name === 'main' ? new MemoryView(MAIN, new Uint8Array(16)) : null), write: () => false, writeCode: () => false, checkpoint: () => null };
+    const mem: Memory = {
+      regions: () => [MAIN],
+      read: (name) => (name === 'main' ? new MemoryView(MAIN, new Uint8Array(16)) : null),
+      write: () => false,
+      writeCode: () => false,
+      checkpoint: () => null,
+    };
     ports.set(MEMORY, mem);
     const s = startSession(identity(null), plugins(), ports);
     expect(s.ctx.memory()?.region.name).toBe('main');
@@ -237,17 +245,31 @@ describe('puertos y fallos de los plugins', () => {
 
   // ADR 0075: los plugins escriben sus textos en el idioma de la sesión.
   test('la sesión lleva el idioma del jugador, y los motivos del núcleo van en él', () => {
-    const broken: FeaturePlugin = { ...feature('rota', []), activate: () => { throw new Error('boom'); } };
+    const broken: FeaturePlugin = {
+      ...feature('rota', []),
+      activate: () => {
+        throw new Error('boom');
+      },
+    };
     const all = plugins({ features: [{ ...feature('d', []), requiresPorts: [DISCORD] }, feature('f', [CAP]), broken] });
     const s = startSession(identity, all, new PortRegistry(), 'en');
     expect(s.ctx.locale).toBe('en');
-    expect(s.features.map((f) => f.reason)).toEqual(['Needs feature.discord, which is not available on this platform', 'Not possible in this game', 'Failed to start: boom']);
+    expect(s.features.map((f) => f.reason)).toEqual([
+      'Needs feature.discord, which is not available on this platform',
+      'Not possible in this game',
+      'Failed to start: boom',
+    ]);
     expect(startSession(identity, plugins(), new PortRegistry()).ctx.locale).toBe('es');
   });
 
   test('una funcionalidad que falla al activarse queda no disponible y no impide cargar la ROM', () => {
     const log: string[] = [];
-    const broken: FeaturePlugin = { ...feature('rota', []), activate: () => { throw new Error('boom'); } };
+    const broken: FeaturePlugin = {
+      ...feature('rota', []),
+      activate: () => {
+        throw new Error('boom');
+      },
+    };
     const s = startSession(identity, plugins({ features: [broken, feature('g', [], log)] }), new PortRegistry());
     expect(s.features[0]).toMatchObject({ id: 'rota', available: false });
     expect(s.features[0].reason).toMatch(/boom/);
@@ -255,7 +277,12 @@ describe('puertos y fallos de los plugins', () => {
   });
 
   test('un error sin mensaje también deja la funcionalidad no disponible', () => {
-    const broken: FeaturePlugin = { ...feature('rota', []), activate: () => { throw new Error(); } };
+    const broken: FeaturePlugin = {
+      ...feature('rota', []),
+      activate: () => {
+        throw new Error();
+      },
+    };
     const [status] = startSession(identity, plugins({ features: [broken] }), new PortRegistry()).features;
     expect(status.available).toBe(false);
     expect(status.reason).toMatch(/Error al activarse/);
@@ -263,8 +290,18 @@ describe('puertos y fallos de los plugins', () => {
 
   test('si falla la familia o el motor, la ROM carga igual y las funcionalidades se activan', () => {
     const log: string[] = [];
-    const badFamily: FamilyPlugin = { ...family(log), activate: () => { throw new Error('familia rota'); } };
-    const badEngine: EnginePlugin = { ...engine('e', 'exact', log), activate: () => { throw new Error('motor roto'); } };
+    const badFamily: FamilyPlugin = {
+      ...family(log),
+      activate: () => {
+        throw new Error('familia rota');
+      },
+    };
+    const badEngine: EnginePlugin = {
+      ...engine('e', 'exact', log),
+      activate: () => {
+        throw new Error('motor roto');
+      },
+    };
     const s = startSession(
       { ...identity, match: { engineId: 'e', gameId: 'game', level: 'exact', versionId: 'v1', label: 'E' } },
       plugins({ families: [badFamily], engines: [badEngine], features: [feature('g', [], log)] }),
@@ -276,7 +313,14 @@ describe('puertos y fallos de los plugins', () => {
 
   test('un dispose que falla no impide desactivar los demás ni avisar del final', () => {
     const log: string[] = [];
-    const broken: FeaturePlugin = { ...feature('rota', []), activate: () => ({ dispose: () => { throw new Error('boom'); } }) };
+    const broken: FeaturePlugin = {
+      ...feature('rota', []),
+      activate: () => ({
+        dispose: () => {
+          throw new Error('boom');
+        },
+      }),
+    };
     const s = startSession(identity, plugins({ families: [family(log)], features: [broken] }), new PortRegistry());
     let ended = false;
     s.ctx.events.on('session:end', () => (ended = true));

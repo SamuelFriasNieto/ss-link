@@ -9,14 +9,23 @@ function channels() {
   const asked: unknown[] = [];
   return {
     asked,
-    channel: (id: string) => ({ post: (m: unknown) => void asked.push(m), on: (cb: (m: unknown) => void) => ((listeners[id] ??= []).push(cb), { dispose() {} }) }),
+    channel: (id: string) => ({
+      post: (m: unknown) => void asked.push(m),
+      on: (cb: (m: unknown) => void) => ((listeners[id] ??= []).push(cb), { dispose() {} }),
+    }),
     send: (id: string, m: unknown) => listeners[id]?.forEach((cb) => cb(m)),
   };
 }
 const mon = partyMon({ pid: 1, species: 387, nickname: 'Tortu', level: 14, hp: 20, maxHp: 40 });
 const sprite = { width: 1, height: 1, rgba: new Uint8Array([1, 2, 3, 4]) };
 const picture = { png: 'AAAA', ratio: 4 / 3 };
-const camera = () => ({ kept: 0, keep() { this.kept++; }, picture: () => picture });
+const camera = () => ({
+  kept: 0,
+  keep() {
+    this.kept++;
+  },
+  picture: () => picture,
+});
 
 const store = new Map<string, string>();
 const storage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) };
@@ -126,5 +135,16 @@ test.each([
 });
 
 test('si no cabe, la app sigue', () => {
-  expect(() => saveLastGame({ ...storage, setItem: () => { throw new Error('lleno'); } }, 'a', last)).not.toThrow();
+  expect(() =>
+    saveLastGame(
+      {
+        ...storage,
+        setItem: () => {
+          throw new Error('lleno');
+        },
+      },
+      'a',
+      last,
+    ),
+  ).not.toThrow();
 });

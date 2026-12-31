@@ -2,7 +2,10 @@ import type { Locale } from '@ss-link/core';
 import { texts } from '../texts';
 
 /** Una casilla, en las coordenadas de `POSITION`. */
-export interface Tile { x: number; y: number }
+export interface Tile {
+  x: number;
+  y: number;
+}
 
 /** Cuántos pasos hay, sin contar con las paredes. */
 export const stepsTo = (from: Tile, to: Tile): number => Math.abs(to.x - from.x) + Math.abs(to.y - from.y);

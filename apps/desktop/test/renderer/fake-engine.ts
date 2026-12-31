@@ -124,5 +124,10 @@ export function fakeGl({ broken = false } = {}) {
   const gl = new Proxy(own, {
     get: (t, k) => t[k] ?? (/^[A-Z]/.test(String(k)) ? k : (...args: unknown[]) => (calls.push([String(k), ...args]), {})),
   });
-  return { gl, of: (name: string) => calls.filter(([n]) => n === name).map(([, ...args]) => args), lose: (v: boolean) => (lost = v), mend: () => (broken = false) };
+  return {
+    gl,
+    of: (name: string) => calls.filter(([n]) => n === name).map(([, ...args]) => args),
+    lose: (v: boolean) => (lost = v),
+    mend: () => (broken = false),
+  };
 }

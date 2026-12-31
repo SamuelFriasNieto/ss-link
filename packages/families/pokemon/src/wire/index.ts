@@ -145,7 +145,18 @@ export function parseWirePartyMon(x: unknown): WirePartyMon | null {
   // Un detalle que no cuadra se descarta solo él: el Pokémon se sigue viendo, sin tarjeta.
   const details = x.details === undefined ? null : parseDetails(x.details, maxHp, generation ?? 4);
   // Igual que el detalle: de lo demás, lo que no cuadra se descarta solo, y el Pokémon se sigue viendo.
-  return { ...(generation ? { generation } : {}), pid, species, nickname, level, hp, maxHp, ...(details ? { details } : {}), ...(x.egg === true ? { egg: true } : {}), ...itemOf(x, generation) };
+  return {
+    ...(generation ? { generation } : {}),
+    pid,
+    species,
+    nickname,
+    level,
+    hp,
+    maxHp,
+    ...(details ? { details } : {}),
+    ...(x.egg === true ? { egg: true } : {}),
+    ...itemOf(x, generation),
+  };
 }
 
 /** Una posición que llega de otro jugador, con solo los campos conocidos, o null si algo no cuadra. */
@@ -167,10 +178,14 @@ const PACES: readonly unknown[] = ['walk', 'run', 'bike', 'surf', 'skate', 'ride
 const EXACT = 16;
 const MAX_HEIGHT = 0x7ff;
 
+/** Los 16 bytes de la ropa, en hexadecimal. Lo que quieren decir lo sabe el motor que la dibuja. */
+const OUTFIT = /^[0-9a-f]{32}$/;
+const isOutfit = (x: unknown): x is string => typeof x === 'string' && OUTFIT.test(x);
+
 const pickExact = ({ x, y, height }: ExactPlace): ExactPlace => ({ x, y, height });
 const pickFollower = ({ species, form, female, shiny, x, y, facing }: Follower): Follower => ({ species, form, female, shiny, x, y, facing });
 
-export const toWireActor = ({ world, mapId, x, y, outdoors, facing, look, pace, area, follower, exact }: Actor): WireActor => ({
+export const toWireActor = ({ world, mapId, x, y, outdoors, facing, look, pace, outfit, area, follower, exact }: Actor): WireActor => ({
   protocol: WIRE_PROTOCOL,
   world,
   mapId,
@@ -180,6 +195,7 @@ export const toWireActor = ({ world, mapId, x, y, outdoors, facing, look, pace, 
   facing,
   look,
   pace,
+  ...(outfit !== undefined ? { outfit } : {}),
   ...(area !== undefined ? { area } : {}),
   ...(follower ? { follower: pickFollower(follower) } : {}),
   ...(exact ? { exact: pickExact(exact) } : {}),
@@ -204,18 +220,28 @@ function parseExact(e: unknown, tile: WirePosition): ExactPlace | null {
 }
 
 /**
- * Un personaje que llega de otro jugador, con solo los campos conocidos, o null si algo no cuadra. Su Pokémon (ADR 0049)
- * y su sitio exacto, si no cuadran, se descartan solo ellos.
+ * Un personaje que llega de otro jugador, con solo los campos conocidos, o null si algo no cuadra. Su ropa, su
+ * Pokémon (ADR 0049) y su sitio exacto, si no cuadran, se descartan solo ellos.
  */
 export function parseWireActor(x: unknown): WireActor | null {
   const at = parseWirePosition(x);
   if (!at) return null;
-  const { outdoors, facing, look, pace, area } = x as Obj;
+  const { outdoors, facing, look, pace, outfit, area } = x as Obj;
   if (typeof outdoors !== 'boolean' || !FACINGS.includes(facing) || !LOOKS.includes(look) || !PACES.includes(pace)) return null;
   if (area !== undefined && !isInt(area, 0, MAX_COORD)) return null;
   const follower = parseFollower((x as Obj).follower);
   const exact = parseExact((x as Obj).exact, at);
-  return { ...at, outdoors, facing: facing as Facing, look: look as ActorLook, pace: pace as ActorPace, ...(area !== undefined ? { area } : {}), ...(follower ? { follower } : {}), ...(exact ? { exact } : {}) };
+  return {
+    ...at,
+    outdoors,
+    facing: facing as Facing,
+    look: look as ActorLook,
+    pace: pace as ActorPace,
+    ...(isOutfit(outfit) ? { outfit } : {}),
+    ...(area !== undefined ? { area } : {}),
+    ...(follower ? { follower } : {}),
+    ...(exact ? { exact } : {}),
+  };
 }
 
 const toBase64 = (bytes: Uint8Array) => btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join(''));

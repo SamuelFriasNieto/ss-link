@@ -1,5 +1,5 @@
 // El aviso de arriba de la columna: solo cuando algo del juego cargado no va a funcionar, y por qué.
-import type { EngineMatch, FeatureStatus, Locale } from '@ss-link/core';
+import { COLON, type EngineMatch, type FeatureStatus, type Locale } from '@ss-link/core';
 import { featureName, texts } from '../texts';
 
 const sentence = (text: string) => (/[.!?…]$/.test(text) ? text : `${text}.`);
@@ -28,5 +28,5 @@ export function gameWarnings({
     if (reason) missing.set(sentence(reason), [...(missing.get(sentence(reason)) ?? []), featureName(f, locale)]);
   }
   const list = new Intl.ListFormat(locale);
-  return [...(game ? [game] : []), ...[...missing].map(([reason, names]) => `${list.format(names)}: ${reason}`)];
+  return [...(game ? [game] : []), ...[...missing].map(([reason, names]) => list.format(names) + COLON[locale] + reason)];
 }

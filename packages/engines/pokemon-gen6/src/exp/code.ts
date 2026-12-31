@@ -111,7 +111,10 @@ export function buildHooks(battle: MemoryView, base: number): Hooks | null {
   const block = new Uint8Array(CODE_AT + bytes.length);
   new DataView(block.buffer).setUint32(0, MARK, true);
   block.set(bytes, CODE_AT);
-  const site = (found: number, { at, game }: { at: number; game: number }, to: number) =>
-    ({ address: found + at, game: new Uint8Array(Uint32Array.of(game).buffer), ours: callTo(found + at, to) });
+  const site = (found: number, { at, game }: { at: number; game: number }, to: number) => ({
+    address: found + at,
+    game: new Uint8Array(Uint32Array.of(game).buffer),
+    ours: callTo(found + at, to),
+  });
   return { block: { address: base, bytes: block }, sites: [site(bench, SITES.bench, labels.bench), site(clip, SITES.clip, labels.clip)] };
 }

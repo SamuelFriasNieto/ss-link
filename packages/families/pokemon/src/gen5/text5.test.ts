@@ -32,7 +32,7 @@ test('un texto comprimido', () => {
       held += 9;
       for (; held >= 16; held -= 16, bits >>>= 16) units.push(bits & 0xffff);
     }
-    return units.concat(held ? [bits | (0xffff << held) & 0xffff, 0xffff] : [0xffff]);
+    return units.concat(held ? [bits | ((0xffff << held) & 0xffff), 0xffff] : [0xffff]);
   };
   for (const name of ['N', 'Zeo', 'Recluta', 'Peñalosa', 'Íñigo']) expect(decodeText5(units(...packed(name)))).toBe(name);
   expect(decodeText5(units(0xf100, 0xfe4e))).toBe('N'); // como está en la memoria del juego

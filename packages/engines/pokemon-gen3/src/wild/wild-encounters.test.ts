@@ -27,9 +27,20 @@ function cartridge(): FakeCartridge {
     .wild([
       {
         map: ROUTE_102,
-        land: [[3, 3, n(WURMPLE)], [4, 4, n(WURMPLE)], [3, 4, n(RALTS)]],
+        land: [
+          [3, 3, n(WURMPLE)],
+          [4, 4, n(WURMPLE)],
+          [3, 4, n(RALTS)],
+        ],
         water: [[20, 30, MAGIKARP]],
-        rods: [[5, 10, MAGIKARP], [5, 10, TENTACOOL], [10, 30, MAGIKARP], [10, 30, TENTACOOL], [10, 30, TENTACOOL], [30, 35, TENTACOOL]],
+        rods: [
+          [5, 10, MAGIKARP],
+          [5, 10, TENTACOOL],
+          [10, 30, MAGIKARP],
+          [10, 30, TENTACOOL],
+          [10, 30, TENTACOOL],
+          [30, 35, TENTACOOL],
+        ],
       },
       { map: ROUTE_110, land: [[12, 13, n(RALTS)]], water: [[5, 35, TENTACOOL]] },
       { map: ROUTE_119, rods: [[5, 10, MAGIKARP]] },
@@ -37,17 +48,63 @@ function cartridge(): FakeCartridge {
       { map: CAVE, land: [[5, 13, MAREEP]], rocks: [[5, 9, GEODUDE]] },
     ])
     .outbreaks([{ species: n(SEEDOT), level: 3, map: 17 }, ...[29, 32, 35, 31].map((map) => ({ species: n(SEEDOT), level: 15, map }))])
-    .roamerRoutes([[25, 26, 0xff], [26, 25]])
+    .roamerRoutes([
+      [25, 26, 0xff],
+      [26, 25],
+    ])
     .held(n(RALTS), 0, 155)
     .held(TENTACOOL, 139, 139)
-    .wild(Array.from({ length: 7 }, (_, i) => ({ map: 1, land: [[5, 5, i === 6 ? 2 : 1], [5, 5, 2]] as const })), 'pyramidWild')
-    .wild(Array.from({ length: 4 }, () => ({ map: 1, land: [[5, 5, 100], [5, 5, 200]] as const })), 'pikeWild')
+    .wild(
+      Array.from({ length: 7 }, (_, i) => ({
+        map: 1,
+        land: [
+          [5, 5, i === 6 ? 2 : 1],
+          [5, 5, 2],
+        ] as const,
+      })),
+      'pyramidWild',
+    )
+    .wild(
+      Array.from({ length: 4 }, () => ({
+        map: 1,
+        land: [
+          [5, 5, 100],
+          [5, 5, 200],
+        ] as const,
+      })),
+      'pikeWild',
+    )
     .ground(0, 0x22, 8, river());
-  const rounds = (first: number) => Array.from({ length: 20 }, (_, i) => [[first + i, 4], [50, 6]] as const);
-  rom.lists(rounds(1).map((list) => list.map(([s, l]) => [s, 50 - l] as const)), rom.table('pyramid50', 80));
+  const rounds = (first: number) =>
+    Array.from(
+      { length: 20 },
+      (_, i) =>
+        [
+          [first + i, 4],
+          [50, 6],
+        ] as const,
+    );
+  rom.lists(
+    rounds(1).map((list) => list.map(([s, l]) => [s, 50 - l] as const)),
+    rom.table('pyramid50', 80),
+  );
   rom.lists(rounds(21), rom.table('pyramidOpen', 80));
   const modes = rom.table('pikeMons', 8);
-  [0, 1].forEach((mode) => rom.pointer(modes + mode * 4, rom.lists(Array.from({ length: 4 }, (_, i) => [[100, 4], [200, 4 + i]] as const))));
+  [0, 1].forEach((mode) =>
+    rom.pointer(
+      modes + mode * 4,
+      rom.lists(
+        Array.from(
+          { length: 4 },
+          (_, i) =>
+            [
+              [100, 4],
+              [200, 4 + i],
+            ] as const,
+        ),
+      ),
+    ),
+  );
   return rom;
 }
 
@@ -68,7 +125,10 @@ async function here(game: FakeGame, rom?: FakeCartridge) {
   return now.groups;
 }
 const at = (map: number) => new FakeGame().playing(map >> 8, map & 0xff, 3, 10);
-const brief = ({ method, variant, mons }: Pick<WildGroup, 'method' | 'variant' | 'mons'>) => [[method, variant].filter(Boolean).join('/'), ...mons.map((m) => `${m.species}: ${m.min}-${m.max}, ${m.chance}`)];
+const brief = ({ method, variant, mons }: Pick<WildGroup, 'method' | 'variant' | 'mons'>) => [
+  [method, variant].filter(Boolean).join('/'),
+  ...mons.map((m) => `${m.species}: ${m.min}-${m.max}, ${m.chance}`),
+];
 const half = (...values: number[]) => new Uint8Array(Uint16Array.from(values).buffer);
 
 describe('las tablas', () => {
@@ -190,7 +250,10 @@ describe('lo que hay que pedir', () => {
     roamer(game, LATIOS, true);
     game.set(game.version.roamerMap, [0, 26]);
     const away = (await here(game)).filter((g) => g.variant === 'roaming');
-    expect(away.map(brief)).toEqual([['grass/roaming', `${LATIOS}: 40-40, 100`], ['surf/roaming', `${LATIOS}: 40-40, 100`]]);
+    expect(away.map(brief)).toEqual([
+      ['grass/roaming', `${LATIOS}: 40-40, 100`],
+      ['surf/roaming', `${LATIOS}: 40-40, 100`],
+    ]);
     expect(away[0]).toMatchObject({ extra: 'roaming', rate: 25, active: false });
     game.set(game.version.roamerMap, [0, 25]);
     expect((await here(game)).find((g) => g.variant === 'roaming')).toMatchObject({ active: true });
@@ -206,7 +269,11 @@ describe('lo que hay que pedir', () => {
   test('la Cueva Cambiante: la tabla de la partida, y las demás como de evento', async () => {
     const game = at(CAVE);
     const groups = await here(game);
-    expect(groups.map(brief)).toEqual([['grass', `${ZUBAT}: 10-14, 100`], ['grass/event', `${MAREEP}: 5-13, 100`], ['rock-smash/event', `${GEODUDE}: 5-9, 100`]]);
+    expect(groups.map(brief)).toEqual([
+      ['grass', `${ZUBAT}: 10-14, 100`],
+      ['grass/event', `${MAREEP}: 5-13, 100`],
+      ['rock-smash/event', `${GEODUDE}: 5-9, 100`],
+    ]);
     expect(groups.map((g) => g.extra)).toEqual([undefined, 'event', 'event']);
     game.saved(0x1418, half(1));
     expect((await here(game)).map(brief)[0]).toEqual(['grass', `${MAREEP}: 5-13, 100`]);

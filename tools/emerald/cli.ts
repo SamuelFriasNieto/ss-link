@@ -2,7 +2,7 @@
 // equipo y la Pokédex (que esté Torchic) y la posición, contra la memoria del juego y sin saltos en ningún fotograma. También,
 // que los datos con los que se confirma una ROM modificada (`usedAt`) son los de esta. Por el camino deja
 // tres partidas de prueba: `inicial.sav` (recién elegido el inicial), `hierba.sav` y `entrenador.sav` (sin que la haya visto).
-// Con la última comprueba después los combates (`battle.ts`); con `hierba.sav`, el texto instantáneo (`text.ts`), los salvajes (`wild.ts`) y los objetos (`items.ts`), y con la primera, los amigos en el mapa
+// Con la última comprueba después los combates (`battle.ts`); con `hierba.sav`, el texto instantáneo (`text.ts`), los salvajes (`wild.ts`), los objetos (`items.ts`) y las ayudas (`care.ts`), y con la primera, los amigos en el mapa
 // (`../overworld/gba.ts`).
 // Uso (desde la raíz): pnpm --filter @ss-link/tools emerald -- <rom> <carpeta-salida>
 // Las capturas `ficha-*.png` son para comparar a ojo lo que se imprime con lo que enseña el juego.
@@ -13,6 +13,7 @@ import { join, resolve } from 'node:path';
 import { overworldGba } from '../overworld/gba';
 import { plugins } from '../../apps/desktop/src/plugins';
 import { checkBattles } from './battle';
+import { checkCare } from './care';
 import { check, openGame, ready } from './game';
 import { checkItems } from './items';
 import { Player } from './player';
@@ -22,8 +23,18 @@ import { checkWild } from './wild';
 
 /** Los mapas del camino, por su grupo y su número. */
 const MAP = {
-  town: 0x0009, oldale: 0x000a, route101: 0x0010, route102: 0x0011, route103: 0x0012,
-  brendan: 0x0100, brendanRoom: 0x0101, may: 0x0102, mayRoom: 0x0103, lab: 0x0104, center: 0x0202, truck: 0x1928,
+  town: 0x0009,
+  oldale: 0x000a,
+  route101: 0x0010,
+  route102: 0x0011,
+  route103: 0x0012,
+  brendan: 0x0100,
+  brendanRoom: 0x0101,
+  may: 0x0102,
+  mayRoom: 0x0103,
+  lab: 0x0104,
+  center: 0x0202,
+  truck: 0x1928,
 };
 const CLOCK = { x: 5, y: 1 };
 const BAG = { x: 7, y: 14 };
@@ -51,7 +62,10 @@ async function main() {
   const { emu, rom, match, capability, image, shot } = await openGame(romPath, outDir);
   if (match.level !== 'exact') throw new Error('No es una versión conocida de Pokémon Esmeralda');
   // Con la huella exacta, `identifyRom` no lo pregunta.
-  check('el programa no nombra las direcciones donde dicen los datos (usedAt)', (await plugins.engines.find((e) => e.id === match.engineId)?.confirm?.(match, rom)) === true);
+  check(
+    'el programa no nombra las direcciones donde dicen los datos (usedAt)',
+    (await plugins.engines.find((e) => e.id === match.engineId)?.confirm?.(match, rom)) === true,
+  );
   console.log(`${match.label} (${match.level})`);
   const [party, position, dex] = [capability(PARTY), capability(POSITION), capability(POKEDEX)];
   const [text, sprites] = [capability(GAME_TEXT), capability(SPRITES)];
@@ -71,7 +85,10 @@ async function main() {
     // Un bloque leído a medias daría la posición de hace un rato: un mapa que dura un suspiro, o un salto dentro del mismo.
     const moved = last && last.mapId === now.mapId ? Math.abs(now.x - last.x) + Math.abs(now.y - last.y) : 0;
     const left = last && last.mapId !== now.mapId ? read.total - last.since : Infinity;
-    check(`la posición salta de ${JSON.stringify(last)} a ${JSON.stringify(now)}`, moved <= 2 && left >= SHORTEST_STAY && Object.values(MAP).includes(now.mapId));
+    check(
+      `la posición salta de ${JSON.stringify(last)} a ${JSON.stringify(now)}`,
+      moved <= 2 && left >= SHORTEST_STAY && Object.values(MAP).includes(now.mapId),
+    );
     last = { ...now, since: last?.mapId === now.mapId ? last.since : read.total };
   });
 
@@ -87,7 +104,9 @@ async function main() {
     check(`vistos: ${[...seen].join(', ')}`, seen.has(STARTER));
     writeFileSync(join(outDir, `${name}.sav`), player.save());
     shot(name);
-    console.log(`${name}: mapa ${at.mapId} (${places.get(at.mapId)}) · X ${at.x} · Y ${at.y} | ${describe(mons[0], names)} | vistos: ${[...seen].map((n) => speciesName(n)).join(', ')}`);
+    console.log(
+      `${name}: mapa ${at.mapId} (${places.get(at.mapId)}) · X ${at.x} · Y ${at.y} | ${describe(mons[0], names)} | vistos: ${[...seen].map((n) => speciesName(n)).join(', ')}`,
+    );
   };
 
   try {
@@ -103,7 +122,12 @@ async function main() {
   }
   await checkBattles(romPath, outDir);
   await checkText(romPath, outDir);
-  const [, , onMap] = await Promise.all([checkWild(romPath, outDir), checkItems(romPath, outDir), overworldGba(romPath, join(outDir, 'inicial.sav'), outDir)]);
+  const [, , , onMap] = await Promise.all([
+    checkWild(romPath, outDir),
+    checkItems(romPath, outDir),
+    checkCare(romPath, outDir),
+    overworldGba(romPath, join(outDir, 'inicial.sav'), outDir),
+  ]);
   check('los amigos en el mapa', onMap);
   console.log(`fotogramas: ${read.total} · sin posición, antes de empezar: ${read.none}`);
 }

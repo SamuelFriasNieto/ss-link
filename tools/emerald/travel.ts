@@ -9,12 +9,12 @@ import { Player, type Tile } from './player';
 /** Números de 16 bits, como los guarda el juego. */
 export const half = (...values: number[]) => new Uint8Array(Uint16Array.from(values).buffer);
 
-/** `save`: el nombre de una de las partidas de `cli.ts`, en `outDir`. */
-export async function openSave(romPath: string, outDir: string, save: string) {
+/** `save`: el nombre de una de las partidas de `cli.ts`, en `outDir`. `onFrame`: tras cada fotograma. */
+export async function openSave(romPath: string, outDir: string, save: string, onFrame?: () => void) {
   const game = await openGame(romPath, outDir);
   const { emu } = game;
   emu.writeSaveRam(new Uint8Array(readFileSync(join(outDir, save))));
-  const player = new Player(emu);
+  const player = new Player(emu, onFrame);
   const view = (address: number, length: number) => {
     const raw = emu.read('main', { address, length })!.raw;
     return new DataView(raw.buffer, raw.byteOffset, length);

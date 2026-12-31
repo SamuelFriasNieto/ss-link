@@ -28,14 +28,25 @@ export interface GameVersion {
   trashLists: number;
 }
 
-const ADDRESSES = ['gamePointer', 'modulesPointer', 'gameDataClass', 'pokemonClass', 'characterClass', 'loopSite', 'loopStep', 'hiddenItems', 'trashLists'] as const;
+const ADDRESSES = [
+  'gamePointer',
+  'modulesPointer',
+  'gameDataClass',
+  'pokemonClass',
+  'characterClass',
+  'loopSite',
+  'loopStep',
+  'hiddenItems',
+  'trashLists',
+] as const;
 type Address = (typeof ADDRESSES)[number];
 type VersionJson = Omit<GameVersion, Address> & Record<Address, string>;
 
 /** Convierte los JSON en datos validados. Lanza si alguno está mal o sin rellenar. */
 export function parseVersions(raw: VersionJson[]): GameVersion[] {
   return raw.map((v) => {
-    if (!games.find((g) => g.id === v.gameId)?.prefixes.some((p) => v.gameCode.startsWith(p))) throw new Error(`Datos del juego: ${v.id}.gameId no es el de su código`);
+    if (!games.find((g) => g.id === v.gameId)?.prefixes.some((p) => v.gameCode.startsWith(p)))
+      throw new Error(`Datos del juego: ${v.id}.gameId no es el de su código`);
     const addresses = Object.fromEntries(ADDRESSES.map((a) => [a, hex(v[a], `${v.id}.${a}`)])) as Record<Address, number>;
     return { ...v, ...addresses, sha1: v.sha1.toLowerCase() };
   });

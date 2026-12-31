@@ -17,7 +17,9 @@ export function UpdateBar({ api, locale, inert }: { api: Api; locale: Locale; in
       <span>{t.update.ready(version)}</span>
       <button onClick={() => void api.openUpdateNews()}>{t.update.news}</button>
       <button onClick={() => setVersion(null)}>{t.notNow}</button>
-      <button className="primary" onClick={() => void api.restartToUpdate()}>{t.restartNow}</button>
+      <button className="primary" onClick={() => void api.restartToUpdate()}>
+        {t.restartNow}
+      </button>
     </div>
   );
 }

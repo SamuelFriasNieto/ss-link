@@ -38,7 +38,12 @@ function game(mons: Mon[], { percent = 0, cap = null as number | null, each = 30
     fake.w32(TABLE + i * 12, gains);
     fake.w32(TABLE + i * 12 + 4, 0x07070701); // lo demás de la tabla no se toca
   });
-  for (const [at, value] of [[4, TEAM], [0x18, each], [0x1c, mons.length]]) fake.w32(STACK + at, value);
+  for (const [at, value] of [
+    [4, TEAM],
+    [0x18, each],
+    [0x1c, mons.length],
+  ])
+    fake.w32(STACK + at, value);
   /** Con qué se ha llamado a la función del nivel: especie, forma y nivel. */
   const asked: number[][] = [];
   const run = (site: 'count' | 'bench' | 'clip', r7 = 0) => {
@@ -56,7 +61,21 @@ function game(mons: Mon[], { percent = 0, cap = null as number | null, each = 30
       return Number(egg ?? false);
     };
     const load16 = (a: number) => (fake.u32(a & ~3) >>> ((a & 2) * 8)) & 0xffff;
-    runThumb({ r, load16, load32: fake.u32, store32: fake.w32, calls: new Map([[LEVEL_EXP, levelExp], [GET_DATA, getData]]) }, target, 1000, [4, 6, 7]);
+    runThumb(
+      {
+        r,
+        load16,
+        load32: fake.u32,
+        store32: fake.w32,
+        calls: new Map([
+          [LEVEL_EXP, levelExp],
+          [GET_DATA, getData],
+        ]),
+      },
+      target,
+      1000,
+      [4, 6, 7],
+    );
     expect([r[5], r[13]]).toEqual([TABLE, STACK]);
     return r;
   };
@@ -138,13 +157,22 @@ describe('los que no luchan', () => {
 describe('el tope', () => {
   test('recorta a lo que falta, y quien ya está o lo pasa no gana nada', () => {
     const { run, gains, rest, asked } = game(
-      [{ gains: 500, level: 9, exp: 950 }, { gains: 20, level: 9, exp: 950, form: 3 }, { gains: 500, level: 10 }, { gains: 500, level: 30, exp: 27000 }, { level: 5, exp: 125 }],
+      [
+        { gains: 500, level: 9, exp: 950 },
+        { gains: 20, level: 9, exp: 950, form: 3 },
+        { gains: 500, level: 10 },
+        { gains: 500, level: 30, exp: 27000 },
+        { level: 5, exp: 125 },
+      ],
       { cap: 10 },
     );
     const r = run('clip');
     expect(gains()).toEqual([50, 20, 0, 0, 0]);
     expect(rest()).toEqual(new Array(5).fill(0x07070701));
-    expect(asked).toEqual([[501, 0, 10], [502, 3, 10]]);
+    expect(asked).toEqual([
+      [501, 0, 10],
+      [502, 3, 10],
+    ]);
     expect([r[0], r[4]]).toEqual([5, 0]);
   });
 

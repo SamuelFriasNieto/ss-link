@@ -89,7 +89,12 @@ test('si ahí hay algo de otro, no se usa ni se toca', () => {
 });
 
 test('solo por páginas enteras', () => {
-  for (const place of [{ at: AT + 4, size: SIZE }, { at: AT, size: 100 }, { at: AT, size: 0 }]) expect(() => new OwnMemory(game.memory, 'main', PLACE, { ...place, func: FUNC })).toThrow(/páginas/);
+  for (const place of [
+    { at: AT + 4, size: SIZE },
+    { at: AT, size: 100 },
+    { at: AT, size: 0 },
+  ])
+    expect(() => new OwnMemory(game.memory, 'main', PLACE, { ...place, func: FUNC })).toThrow(/páginas/);
 });
 
 test('controlMemory: la función entera, como está en X e Y', () => {

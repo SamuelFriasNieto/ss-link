@@ -20,7 +20,18 @@ const VARS = SCRIPT + 0x7c;
 const GAME = 0x0224f70c;
 
 /** Las órdenes de Negro japonés: desde los combates, cuatro menos. */
-const JAPANESE: Orders = { ...KNOWN, trainerBattle: 129, trainerMessage: 131, trainerMessages: 132, battleKind: 134, encounterMusic: 135, whiteOut: 136, battleWon: 137, fadeIn: 138, partyCount: 255 };
+const JAPANESE: Orders = {
+  ...KNOWN,
+  trainerBattle: 129,
+  trainerMessage: 131,
+  trainerMessages: 132,
+  battleKind: 134,
+  encounterMusic: 135,
+  whiteOut: 136,
+  battleWon: 137,
+  fadeIn: 138,
+  partyCount: 255,
+};
 
 /** Ejecuta las órdenes como el juego, hasta que una espera, y apunta las que no son de saltar ni de contar. */
 function interpreter(game: FakeMap, ORDERS: Orders) {
@@ -38,14 +49,20 @@ function interpreter(game: FakeMap, ORDERS: Orders) {
       state.button = state.waiting = false;
     }
     const word = () => ((at += 2), u16(at - 2));
-    const jump = () => { const to = u16(at) | (u16(at + 2) << 16); at += 4; return at + to; };
+    const jump = () => {
+      const to = u16(at) | (u16(at + 2) << 16);
+      at += 4;
+      return at + to;
+    };
     for (let i = 0; i < 200 && !state.ended; i++) {
       const op = word();
       let stop = false;
       if (op === ORDERS.end) state.ended = stop = true;
       else if (op === ORDERS.wait) stop = word() > 0;
-      else if (op === ORDERS.back) { log.push('volver'); state.ended = stop = true; }
-      else if (op === ORDERS.compare) compared = Math.sign(get(word()) - word());
+      else if (op === ORDERS.back) {
+        log.push('volver');
+        state.ended = stop = true;
+      } else if (op === ORDERS.compare) compared = Math.sign(get(word()) - word());
       else if (op === ORDERS.goTo) at = jump();
       else if (op === ORDERS.goToIf) {
         const [condition, to] = [game.raw[at++ - 0x02000000], jump()];
@@ -53,21 +70,33 @@ function interpreter(game: FakeMap, ORDERS: Orders) {
         if (yes === undefined) throw new Error(`condición ${condition}`);
         if (yes) at = to;
       } else if (op === ORDERS.setVar) set(word(), word());
-      else if (op === ORDERS.subVar) { const v = word(); set(v, get(v) - word()); }
-      else if (op === ORDERS.release) log.push('soltar');
+      else if (op === ORDERS.subVar) {
+        const v = word();
+        set(v, get(v) - word());
+      } else if (op === ORDERS.release) log.push('soltar');
       else if (op === ORDERS.popMusic) log.push('música de antes');
       else if (op === ORDERS.waitButton) stop = state.waiting = true;
       else if (op === ORDERS.closeMsg) log.push('cerrar');
       else if (op === ORDERS.encounterMusic) log.push(`música ${get(word())}`);
-      else if (op === ORDERS.trainerMessages) { set(word(), 7); word(); word(); }
-      else if (op === ORDERS.trainerMessage) log.push(`frase ${get(word())} ${get(word())} ${word().toString(16)}`);
-      else if (op === ORDERS.battleKind) { word(); set(word(), state.kind); }
-      else if (op === ORDERS.partyCount) { const v = word(); expect(word()).toBe(2); set(v, state.able); }
-      else if (op === ORDERS.trainerBattle) log.push(`combate ${word()} ${word()} ${word()}`);
+      else if (op === ORDERS.trainerMessages) {
+        set(word(), 7);
+        word();
+        word();
+      } else if (op === ORDERS.trainerMessage) log.push(`frase ${get(word())} ${get(word())} ${word().toString(16)}`);
+      else if (op === ORDERS.battleKind) {
+        word();
+        set(word(), state.kind);
+      } else if (op === ORDERS.partyCount) {
+        const v = word();
+        expect(word()).toBe(2);
+        set(v, state.able);
+      } else if (op === ORDERS.trainerBattle) log.push(`combate ${word()} ${word()} ${word()}`);
       else if (op === ORDERS.battleWon) set(word(), +state.won);
       else if (op === ORDERS.fadeIn) log.push('fundido');
-      else if (op === ORDERS.whiteOut) { log.push('derrota'); state.ended = stop = true; }
-      else throw new Error(`orden ${op} en ${(at - 2).toString(16)}`);
+      else if (op === ORDERS.whiteOut) {
+        log.push('derrota');
+        state.ended = stop = true;
+      } else throw new Error(`orden ${op} en ${(at - 2).toString(16)}`);
       if (stop) break;
     }
     game.w(POINTER, at);
@@ -82,11 +111,25 @@ function setup(version = WHITE, orders: Orders = KNOWN) {
   const game = new FakeMap();
   game.enter(154, 15, 5);
   const vm = interpreter(game, orders);
-  const deps = { memory: game.memory, region: 'main', gameId: version.gameId, field: () => { const f = readField(game.memory, 'main', version.gamePointer); return typeof f === 'string' ? null : f; }, save: (): number | null => SAVE, orders: () => orders as Orders | null | undefined, texts: texts.es };
+  const deps = {
+    memory: game.memory,
+    region: 'main',
+    gameId: version.gameId,
+    field: () => {
+      const f = readField(game.memory, 'main', version.gamePointer);
+      return typeof f === 'string' ? null : f;
+    },
+    save: (): number | null => SAVE,
+    orders: () => orders as Orders | null | undefined,
+    texts: texts.es,
+  };
   const make = (over = {}) => new GameRematch({ ...deps, ...over });
   const put = (at: number, bit: number, on = true) => (on ? (game.raw[at - 0x02000000] |= 1 << bit) : (game.raw[at - 0x02000000] &= ~(1 << bit)));
   const s = {
-    game, vm, make, rematch: make(),
+    game,
+    vm,
+    make,
+    rematch: make(),
     enter: (map: number) => game.enter(map, 15, 5),
     beat(trainer: number) {
       const flag = program.story.trainerFlag + trainer;
@@ -169,7 +212,10 @@ test('en japonés el guion lleva los números de sus órdenes', () => {
 });
 
 test('mientras no se sabe qué números llevan no pregunta, y si no se sabe, lo dice', () => {
-  for (const [orders, result] of [[undefined, null], [null, { unavailable: true, reason: expect.any(String) }]] as const) {
+  for (const [orders, result] of [
+    [undefined, null],
+    [null, { unavailable: true, reason: expect.any(String) }],
+  ] as const) {
     const s = setup();
     s.rematch = s.make({ orders: () => orders });
     s.beat(51);
@@ -179,7 +225,8 @@ test('mientras no se sabe qué números llevan no pregunta, y si no se sabe, lo 
 });
 
 test('los números salen del guion común de los entrenadores: de la orden que carga sus frases y la que las dice', () => {
-  const file = (messages: number, message: number) => new Uint8Array([0, ...new Uint8Array(Uint16Array.from([0x8020, messages, 0x8021, 0x8022, 0x8023, message, 0x8020, 0x8021, 0x8011, 62]).buffer)]);
+  const file = (messages: number, message: number) =>
+    new Uint8Array([0, ...new Uint8Array(Uint16Array.from([0x8020, messages, 0x8021, 0x8022, 0x8023, message, 0x8020, 0x8021, 0x8011, 62]).buffer)]);
   expect(ordersIn(file(136, 135))).toEqual(KNOWN);
   expect(ordersIn(file(132, 131))).toEqual(JAPANESE);
   expect(ordersIn(file(136, 131))).toBeNull(); // no se corren igual
@@ -215,7 +262,12 @@ test('si se pierde, la derrota del juego', () => {
 });
 
 test('si la app deja de atender, o se apaga, la frase vuelve a esperar al botón y sigue sola', () => {
-  for (const wait of [(s: ReturnType<typeof setup>) => { for (let i = 0; i < 70; i++) s.vm.frame(); }, (s: ReturnType<typeof setup>) => expect(s.run(70, false)).toBeNull()]) {
+  for (const wait of [
+    (s: ReturnType<typeof setup>) => {
+      for (let i = 0; i < 70; i++) s.vm.frame();
+    },
+    (s: ReturnType<typeof setup>) => expect(s.run(70, false)).toBeNull(),
+  ]) {
     const s = asked();
     wait(s);
     expect(s.vm.state.waiting).toBe(true);
@@ -231,7 +283,8 @@ test('apagado no toca nada', () => {
   s.talk(3051);
   const before = s.game.raw.slice();
   expect(s.rematch.update(false)).toBeNull();
-  expect(s.game.raw).toEqual(before);
+  // Con `toEqual`, que va byte a byte por toda la memoria, pasaba de los 5 s en la integración continua.
+  expect(Buffer.compare(s.game.raw, before)).toBe(0);
 });
 
 test('a quien no estaba vencido al empezar a hablar no se le pregunta, aunque el mapa se vaya durante el combate', () => {
@@ -265,7 +318,13 @@ test('el segundo de una pareja de entrenadores es el mismo entrenador', () => {
 });
 
 test.each([
-  ['doble', 1, 1, false], ['doble', 1, 2, true], ['triple', 2, 2, false], ['triple', 2, 3, true], ['rotatorio', 3, 2, false], ['rotatorio', 3, 3, true], ['individual', 0, 1, true],
+  ['doble', 1, 1, false],
+  ['doble', 1, 2, true],
+  ['triple', 2, 2, false],
+  ['triple', 2, 3, true],
+  ['rotatorio', 3, 2, false],
+  ['rotatorio', 3, 3, true],
+  ['individual', 0, 1, true],
 ])('en un combate %s (%i) con %i en pie, ¿pregunta? %s', (_, kind, able, asks) => {
   const s = setup();
   Object.assign(s.vm.state, { kind, able });
@@ -274,7 +333,10 @@ test.each([
   if (!asks) expect(s.vm.log).toEqual(['cerrar', 'volver']);
 });
 
-test.each([['Blanco', WHITE], ['Negro', BLACK]])('en %s, cada líder con su medalla pregunta en su gimnasio y va directo al combate', (_, version) => {
+test.each([
+  ['Blanco', WHITE],
+  ['Negro', BLACK],
+])('en %s, cada líder con su medalla pregunta en su gimnasio y va directo al combate', (_, version) => {
   const here = LEADERS.filter((l) => !l.game || l.game === version.gameId);
   expect(here.map((l) => l.badge)).toEqual([0, 0, 0, 1, 2, 3, 4, 5, 6, 7]);
   for (const { map, script, trainer, badge, only } of here) {
@@ -316,7 +378,10 @@ test('en el primer gimnasio solo pregunta el que te retó', () => {
 test('otro personaje del gimnasio, o el mismo guion en otro mapa, no pregunta', () => {
   const s = setup();
   s.badge(1);
-  for (const [map, script] of [[19, 3], [20, 2]]) {
+  for (const [map, script] of [
+    [19, 3],
+    [20, 2],
+  ]) {
     s.enter(map);
     expect(s.ask(script, LEAVE)).toBeNull();
     s.done();
@@ -324,7 +389,10 @@ test('otro personaje del gimnasio, o el mismo guion en otro mapa, no pregunta', 
 });
 
 test('una frase con algo detrás, o un salto sin fin, no es la de despedida', () => {
-  for (const after of [[KNOWN.setVar, 0x4093, 1, KNOWN.back], [KNOWN.goTo, 0xfffa, 0xffff]]) {
+  for (const after of [
+    [KNOWN.setVar, 0x4093, 1, KNOWN.back],
+    [KNOWN.goTo, 0xfffa, 0xffff],
+  ]) {
     const s = setup();
     s.beat(51);
     s.talk(3051, after);
@@ -349,7 +417,7 @@ test('contestar sin que nadie espere no hace nada, y una respuesta no se cambia'
   s.talk(3051);
   const before = s.game.raw.slice();
   s.rematch.answer(true);
-  expect(s.game.raw).toEqual(before);
+  expect(Buffer.compare(s.game.raw, before)).toBe(0);
   const t = asked();
   t.rematch.answer(false);
   t.rematch.answer(true);

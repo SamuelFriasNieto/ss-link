@@ -27,7 +27,10 @@ test('Blanco y Negro dicen qué les falta para cada prueba', () => {
 });
 
 test('los mapas de muestra los tienen los dos motores', () => {
-  for (const [engine, game, maps] of [['pokemon-gen4', 'platinum', 593], ['pokemon-gen5', 'white', 427]] as const) {
+  for (const [engine, game, maps] of [
+    ['pokemon-gen4', 'platinum', 593],
+    ['pokemon-gen5', 'white', 427],
+  ] as const) {
     const of = match(engine, game);
     const found = testing(of, 'mapSamples').mapSamples(of);
     expect(found.maps).toBe(maps);

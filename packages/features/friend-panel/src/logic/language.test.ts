@@ -11,7 +11,14 @@ describe('un motivo de otro jugador', () => {
   const status = (busy: string | null): PlayerStatus => ({ rules: 'hgss', format: 'pk4', fighters: 2, money: 500, busy });
   const challenges = (locale: Locale, busy: string | null = null) => {
     const sent: ChallengeMsg[] = [];
-    const panel = new Challenges({ locale, game: { status: () => status(busy) } as PlayerBattle, name: () => 'Ana', send: (_to, msg) => void sent.push(msg), duoBusy: () => false, now: () => 0 });
+    const panel = new Challenges({
+      locale,
+      game: { status: () => status(busy) } as PlayerBattle,
+      name: () => 'Ana',
+      send: (_to, msg) => void sent.push(msg),
+      duoBusy: () => false,
+      now: () => 0,
+    });
     panel.peers([{ id: 'ana', game: 'hgss' }]);
     return { panel, sent };
   };
@@ -22,7 +29,7 @@ describe('un motivo de otro jugador', () => {
     ['de una app anterior, que solo habla español, tal cual', 'es', {}, 'Menú abierto'],
     ['de una app anterior, si la tuya está en inglés, uno general', 'en', {}, "Ana can't battle right now"],
     ['en otro idioma, uno general en el tuyo', 'es', { lang: 'en' }, 'Ahora mismo, Ana no puede combatir'],
-    ['en un idioma que tu app no conoce, también', 'es', { lang: 'fr' }, 'Ahora mismo, Ana no puede combatir'],
+    ['en un idioma que tu app no conoce, también', 'es', { lang: 'it' }, 'Ahora mismo, Ana no puede combatir'],
   ])('en un reto, %s', (_, locale, lang, reason) => {
     const { panel } = challenges(locale);
     panel.receive('ana', hello(lang));
@@ -42,8 +49,26 @@ describe('un motivo de otro jugador', () => {
 
   const battles = (locale: Locale, why?: string) => {
     const sent: BattleMsg[] = [];
-    const duel = { available: () => (why ? unavailable(why) : true), phase: () => 'idle', expect() {}, challenge: () => null, exchange: () => [], outcome: () => null, moves: () => [], alone: () => false } as unknown as DuoBattle;
-    const duo = new DuoBattles({ locale, duel: () => duel, settings: () => ({ difficulty: 'Normal', trainers: null, bosses: null }), partner: () => ({ id: 'a1', name: 'Ana' }), send: (_to, msg) => void sent.push(msg), always: { get: () => false, set() {} }, tell() {}, now: () => 0 });
+    const duel = {
+      available: () => (why ? unavailable(why) : true),
+      phase: () => 'idle',
+      expect() {},
+      challenge: () => null,
+      exchange: () => [],
+      outcome: () => null,
+      moves: () => [],
+      alone: () => false,
+    } as unknown as DuoBattle;
+    const duo = new DuoBattles({
+      locale,
+      duel: () => duel,
+      settings: () => ({ difficulty: 'Normal', trainers: null, bosses: null }),
+      partner: () => ({ id: 'a1', name: 'Ana' }),
+      send: (_to, msg) => void sent.push(msg),
+      always: { get: () => false, set() {} },
+      tell() {},
+      now: () => 0,
+    });
     duo.frame();
     return { duo, sent };
   };
@@ -53,7 +78,7 @@ describe('un motivo de otro jugador', () => {
     ['en tu idioma, tal cual', 'es', { lang: 'es' }, 'Ana: Todavía no hay partida'],
     ['de una app anterior, tal cual', 'es', {}, 'Ana: Todavía no hay partida'],
     ['en otro idioma, uno general en el tuyo', 'en', {}, "Ana can't join right now."],
-    ['en un idioma que tu app no conoce, también', 'es', { lang: 'fr' }, 'Ahora mismo, Ana no puede.'],
+    ['en un idioma que tu app no conoce, también', 'es', { lang: 'it' }, 'Ahora mismo, Ana no puede.'],
   ])('en un combate en pareja, %s', (_, locale, lang, reason) => {
     const { duo } = battles(locale);
     duo.receive('a1', ready(lang));

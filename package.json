@@ -1,6 +1,6 @@
 {
   "name": "ss-link",
-  "version": "0.15.0",
+  "version": "0.17.0",
   "private": true,
   "description": "App propia para jugar a juegos de consola con amigos por internet",
   "license": "GPL-3.0-or-later",
@@ -16,6 +16,7 @@
     "test": "node tools/harness/turbo.mjs test",
     "build": "node tools/harness/turbo.mjs build",
     "ready": "pnpm -s --filter @ss-link/tools ready",
+    "architecture": "pnpm -s --filter @ss-link/tools architecture",
     "fetch-core": "node scripts/fetch-core.mjs",
     "prepare": "simple-git-hooks"
   },

@@ -47,7 +47,10 @@ describe('panel del rival en combate', () => {
 
   const bellsprout = partyMon({ pid: 7, species: 69, nickname: 'BELLSPROUT', level: 3, hp: 16, maxHp: 16 });
   const sentret = partyMon({ pid: 8, species: 161, nickname: 'SENTRET', level: 5, hp: 15, maxHp: 20 });
-  const nico = (seen: number[], active = [0]): EncounterPanelMessage => ({ kind: 'trainer', foes: [{ trainer: 'NICO', mons: [bellsprout, sentret], active, seen }] });
+  const nico = (seen: number[], active = [0]): EncounterPanelMessage => ({
+    kind: 'trainer',
+    foes: [{ trainer: 'NICO', mons: [bellsprout, sentret], active, seen }],
+  });
   const rows = () => screen.getAllByRole('listitem').map((li) => li.querySelector('.mon-name')!.textContent);
 
   test('con los entrenadores a la vista: su nombre y su equipo, con «?» en los que aún no han salido', () => {
@@ -158,7 +161,13 @@ describe('panel del rival en combate', () => {
     const { ch, send } = channel();
     render(<EncounterPanel locale="es" channel={ch} shows={() => undefined} />);
     const sentret = partyMon({ pid: 3, species: 161, nickname: 'SENTRET', level: 3, hp: 15, maxHp: 15 });
-    send({ kind: 'wild', foes: [{ trainer: null, mons: [hoothoot], active: [0], seen: [0] }, { trainer: null, mons: [sentret], active: [0], seen: [0] }] });
+    send({
+      kind: 'wild',
+      foes: [
+        { trainer: null, mons: [hoothoot], active: [0], seen: [0] },
+        { trainer: null, mons: [sentret], active: [0], seen: [0] },
+      ],
+    });
     expect(screen.getAllByRole('heading').map((h) => h.textContent)).toEqual(['Hoothoot salvaje', 'Sentret salvaje']);
   });
 
@@ -269,7 +278,15 @@ describe('los puntos de esfuerzo que da al derrotarlo', () => {
 });
 
 describe('los movimientos del salvaje', () => {
-  const armed = { ...hoothoot, moves: [{ id: 33, pp: 35 }, { id: 45, pp: 40 }, { id: 162, pp: 10 }, { id: 57, pp: 15 }] };
+  const armed = {
+    ...hoothoot,
+    moves: [
+      { id: 33, pp: 35 },
+      { id: 45, pp: 40 },
+      { id: 162, pp: 10 },
+      { id: 57, pp: 15 },
+    ],
+  };
   const learned = { accuracy: 100, level: 1, pp: 35, description: null };
   const moves = [
     { ...learned, id: 33, type: 'normal' as const, category: 'physical' as const, power: 40 },
@@ -316,7 +333,12 @@ describe('lo que aprende por nivel', () => {
     send(wild(hoothoot));
     fireEvent.click(tab()!);
     expect(learnsets(asked)).toEqual([{ t: 'learnset', species: 163, form: 0 }]);
-    send({ t: 'learnset', species: 163, form: 0, moves: [{ id: 33, level: 9, type: 'normal', category: 'physical', power: 40, accuracy: 100, pp: 35, description: 'Carga.' }] });
+    send({
+      t: 'learnset',
+      species: 163,
+      form: 0,
+      moves: [{ id: 33, level: 9, type: 'normal', category: 'physical', power: 40, accuracy: 100, pp: 35, description: 'Carga.' }],
+    });
     expect(screen.getByText('Carga.')).toBeTruthy();
     send(wild({ ...hoothoot, hp: 3 }));
     expect(screen.getByText('Carga.')).toBeTruthy();
@@ -352,6 +374,14 @@ describe('lo que aprende por nivel', () => {
     fireEvent.click(screen.getByText('HOOTHOOT'));
     expect(screen.queryByRole('dialog')).toBeNull();
   });
+});
+
+test('en francés, el salvaje y su habilidad salen con su nombre en francés', () => {
+  const { ch, send } = channel();
+  render(<EncounterPanel locale="fr" channel={ch} shows={() => undefined} />);
+  send(wild({ ...hoothoot, species: 16 }));
+  expect(screen.getByRole('heading', { name: 'Roucool sauvage' })).toBeTruthy();
+  expect(screen.getByText('Regard Vif')).toBeTruthy();
 });
 
 test('en inglés, el salvaje y el entrenador sin nombre salen en inglés', () => {

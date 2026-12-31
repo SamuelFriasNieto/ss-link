@@ -7,9 +7,11 @@ import emeraldEs from '../versions/emerald-es.json';
 /** Todas son de la RAM, y casi no cambian de un idioma a otro (#481). */
 export const ADDRESSES = [
   /** El equipo, y aparte cuántos hay. */
-  'party', 'partyCount',
+  'party',
+  'partyCount',
   /** Los punteros a los dos bloques de la partida en marcha: el primero lleva el mapa, y el segundo, la Pokédex. Cambian de sitio. */
-  'saveBlock1', 'saveBlock2',
+  'saveBlock1',
+  'saveBlock2',
   /** La cabecera del mapa cargado: a cero hasta que se entra en la partida. */
   'mapHeader',
   /** Las rutinas que lleva el juego en cada momento. */
@@ -19,23 +21,29 @@ export const ADDRESSES = [
   /** Qué clase de combate es, a bits. */
   'battleFlags',
   /** De cada combatiente, su hueco en el equipo y su puesto en el campo. */
-  'battlerSlots', 'battlerPositions',
+  'battlerSlots',
+  'battlerPositions',
   /** Los datos con los que se calcula el combate, de cada combatiente. */
   'battlers',
   /** El número de los dos entrenadores rivales. */
   'opponents',
   /** Los personajes del mapa, y lo que lleva el juego del protagonista. */
-  'objects', 'avatar',
+  'objects',
+  'avatar',
   /** Todo lo que se dibuja suelto, y lo que se le suma por el movimiento de la cámara. */
-  'sprites', 'spriteOffset',
+  'sprites',
+  'spriteOffset',
   /** Si un guion o un menú tienen parado al jugador, y el fundido de la pantalla. */
-  'controlsLocked', 'fade',
+  'controlsLocked',
+  'fade',
   /** Los colores, antes de fundidos y del tiempo que hace. */
   'palettes',
   /** Lo que se le pasa a un efecto del mapa. */
   'effectArguments',
   /** El mapa donde está el errante. No va en la partida: al abrirla no está en ninguno hasta que se cambia de mapa. */
   'roamerMap',
+  /** Con un 1, al andar no sale ningún salvaje. El juego lo mira siempre, pero no lo pone nunca. */
+  'wildDisabled',
 ] as const;
 export type Address = (typeof ADDRESSES)[number];
 
@@ -64,9 +72,12 @@ export const TABLES = [
   /** Las rutas por las que se mueve el errante. */
   'roamerRoutes',
   /** De la Pirámide Batalla: qué hueco sale en cada piso y, según el nivel del reto, qué Pokémon es ese hueco en cada ronda. */
-  'pyramidWild', 'pyramidOpen', 'pyramid50',
+  'pyramidWild',
+  'pyramidOpen',
+  'pyramid50',
   /** De la sala de los salvajes del Pike Batalla: con qué probabilidad sale cada uno y a qué nivel. */
-  'pikeWild', 'pikeMons',
+  'pikeWild',
+  'pikeMons',
   /** Los textos que se están escribiendo. Esta es de la RAM. */
   'textPrinters',
 ] as const;
@@ -74,7 +85,19 @@ export type Table = (typeof TABLES)[number];
 
 /** Las funciones del juego que cambian o llaman los amigos en el mapa (`overworld/code.ts`, donde está la huella de cada una). */
 export const MAP_FUNCTIONS = [
-  'fieldRoutine', 'fieldScreen', 'fieldStep', 'saveObjects', 'collides', 'freeObject', 'objectAt', 'spawn', 'remove', 'tintPalette', 'surfMount', 'updateSurfMount', 'destroySprite',
+  'fieldRoutine',
+  'fieldScreen',
+  'fieldStep',
+  'saveObjects',
+  'collides',
+  'freeObject',
+  'objectAt',
+  'spawn',
+  'remove',
+  'tintPalette',
+  'surfMount',
+  'updateSurfMount',
+  'destroySprite',
 ] as const;
 export type MapFunction = (typeof MAP_FUNCTIONS)[number];
 
@@ -85,6 +108,8 @@ export const FUNCTIONS = [
   'renderFont',
   /** La que enseña lo pintado en una ventana. */
   'copyWindow',
+  /** La que cura el equipo en un Centro Pokémon. */
+  'healParty',
 ] as const;
 export type GameFunction = (typeof FUNCTIONS)[number];
 
@@ -103,15 +128,25 @@ export interface GameVersion extends Record<Address, number> {
   functions: Record<GameFunction, number>;
 }
 
-type VersionJson = Omit<GameVersion, Address | 'usedAt' | 'namedAt' | 'functions'> & Record<Address, string> & { usedAt: Record<Address, string>; namedAt: Record<Table, string>; functions: Record<GameFunction, string> };
+type VersionJson = Omit<GameVersion, Address | 'usedAt' | 'namedAt' | 'functions'> &
+  Record<Address, string> & { usedAt: Record<Address, string>; namedAt: Record<Table, string>; functions: Record<GameFunction, string> };
 
-const parse = <K extends string>(keys: readonly K[], raw: Record<K, string>, where: string) => Object.fromEntries(keys.map((k) => [k, hex(raw[k], `${where}.${k}`)])) as Record<K, number>;
+const parse = <K extends string>(keys: readonly K[], raw: Record<K, string>, where: string) =>
+  Object.fromEntries(keys.map((k) => [k, hex(raw[k], `${where}.${k}`)])) as Record<K, number>;
 
 /** Convierte los JSON en datos validados. Lanza si alguno está mal o sin rellenar. */
 export function parseVersions(raw: VersionJson[]): GameVersion[] {
   return raw.map((v) => {
-    if (!games.find((g) => g.id === v.gameId)?.prefixes.some((p) => v.gameCode.startsWith(p))) throw new Error(`Datos del juego: ${v.id}.gameId no es el de su código`);
-    return { ...v, ...parse(ADDRESSES, v, v.id), usedAt: parse(ADDRESSES, v.usedAt, `${v.id}.usedAt`), namedAt: parse(TABLES, v.namedAt, `${v.id}.namedAt`), functions: parse(FUNCTIONS, v.functions, `${v.id}.functions`), sha1: v.sha1.toLowerCase() };
+    if (!games.find((g) => g.id === v.gameId)?.prefixes.some((p) => v.gameCode.startsWith(p)))
+      throw new Error(`Datos del juego: ${v.id}.gameId no es el de su código`);
+    return {
+      ...v,
+      ...parse(ADDRESSES, v, v.id),
+      usedAt: parse(ADDRESSES, v.usedAt, `${v.id}.usedAt`),
+      namedAt: parse(TABLES, v.namedAt, `${v.id}.namedAt`),
+      functions: parse(FUNCTIONS, v.functions, `${v.id}.functions`),
+      sha1: v.sha1.toLowerCase(),
+    };
   });
 }
 

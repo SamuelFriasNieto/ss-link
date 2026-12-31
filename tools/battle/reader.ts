@@ -25,7 +25,12 @@ export class Reader {
   readonly challenge = null;
   private missed = 0;
 
-  private constructor(readonly label: string, private readonly emu: LibretroEmulator, private readonly read: (what: 'battle' | 'party') => unknown, private readonly image: () => VideoFrame | null) {}
+  private constructor(
+    readonly label: string,
+    private readonly emu: LibretroEmulator,
+    private readonly read: (what: 'battle' | 'party') => unknown,
+    private readonly image: () => VideoFrame | null,
+  ) {}
 
   static async open(romPath: string, savPath: string, to: Arrival): Promise<Reader> {
     const rom = new Uint8Array(readFileSync(romPath));
@@ -61,7 +66,14 @@ export class Reader {
 
   async boot(): Promise<void> {
     await this.run(600);
-    for (const [key, after] of [['START', 180], ['A', 180], ['A', 180], ['A', 300], ['A', 400], ['B', 60]] as const) {
+    for (const [key, after] of [
+      ['START', 180],
+      ['A', 180],
+      ['A', 180],
+      ['A', 300],
+      ['A', 400],
+      ['B', 60],
+    ] as const) {
       await this.run(6, [key]);
       await this.run(after);
     }

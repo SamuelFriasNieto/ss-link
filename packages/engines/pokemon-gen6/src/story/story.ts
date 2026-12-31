@@ -16,7 +16,11 @@ const NAMES = Object.keys(blocks) as Name[];
 const ONE_KIND_MAX = 999;
 
 /** Las MT (01 a 92, 93 a 95 y 96 a 100) y las MO. */
-const MACHINES = [[328, 425], [618, 620], [690, 694]] as const;
+const MACHINES = [
+  [328, 425],
+  [618, 620],
+  [690, 694],
+] as const;
 const isMachine = (item: number) => MACHINES.some(([from, to]) => item >= from && item <= to);
 const isBerry = (item: number) => (item >= 149 && item <= 212) || (item >= 686 && item <= 688);
 /** De lo que regalan los jefes, lo que va con las medicinas. */
@@ -32,7 +36,10 @@ class Save implements StorySave {
   private readonly parts: Record<Name, DataView>;
 
   /** `part`: cada bloque, entero. `write`: lleva un trozo de un bloque al juego. */
-  constructor(private readonly part: (name: Name) => Uint8Array, private readonly write: (name: Name, at: number, bytes: Uint8Array) => void = () => {}) {
+  constructor(
+    private readonly part: (name: Name) => Uint8Array,
+    private readonly write: (name: Name, at: number, bytes: Uint8Array) => void = () => {},
+  ) {
     this.parts = Object.fromEntries(NAMES.map((name) => [name, new DataView(Uint8Array.from(part(name)).buffer)])) as Record<Name, DataView>;
   }
 
@@ -74,7 +81,10 @@ class Save implements StorySave {
   }
 
   private content = ({ at, slots }: Pocket): Slot[] =>
-    Array.from({ length: slots }, (_, i) => ({ item: this.parts.bag.getUint16(at + 4 * i, true), quantity: this.parts.bag.getUint16(at + 4 * i + 2, true) })).filter((s) => s.item !== 0);
+    Array.from({ length: slots }, (_, i) => ({
+      item: this.parts.bag.getUint16(at + 4 * i, true),
+      quantity: this.parts.bag.getUint16(at + 4 * i + 2, true),
+    })).filter((s) => s.item !== 0);
   /** Escribe un bolsillo sin huecos en medio, como los deja el juego. */
   private fill({ at, slots }: Pocket, content: Slot[]): void {
     for (let i = 0; i < slots; i++) {
@@ -119,22 +129,28 @@ class Save implements StorySave {
 /** `file`: el archivo de la partida, con lo último que ha guardado el juego (`Emulator.saveRam`). */
 export function createStory(game: Game, file: () => Uint8Array | null): Story {
   const { cannotRead, notStarted, story } = game.texts;
-  return gameStory({ bosses: nameBosses(BOSSES, story), trainers: TRAINERS }, {
-    open() {
-      const at = running(game);
-      if (typeof at !== 'number') return at;
-      const data = follow(game, at + program.gameData);
-      const parts = data && NAMES.map((name) => bytes(game, data + blocks[name].memory, blocks[name].size));
-      if (!parts || parts.includes(null)) return unavailable(cannotRead);
-      const save = new Save((name) => parts[NAMES.indexOf(name)]!, (name, offset, now) => void game.memory.write(game.region, data + blocks[name].memory + offset, now));
-      return save.run() ? { save, map: readField(game)?.map ?? null } : unavailable(notStarted);
+  return gameStory(
+    { bosses: nameBosses(BOSSES, story), trainers: TRAINERS },
+    {
+      open() {
+        const at = running(game);
+        if (typeof at !== 'number') return at;
+        const data = follow(game, at + program.gameData);
+        const parts = data && NAMES.map((name) => bytes(game, data + blocks[name].memory, blocks[name].size));
+        if (!parts || parts.includes(null)) return unavailable(cannotRead);
+        const save = new Save(
+          (name) => parts[NAMES.indexOf(name)]!,
+          (name, offset, now) => void game.memory.write(game.region, data + blocks[name].memory + offset, now),
+        );
+        return save.run() ? { save, map: readField(game)?.map ?? null } : unavailable(notStarted);
+      },
+      saved() {
+        const now = file();
+        if (!now) return unavailable(cannotRead);
+        if (!hasBlocks(now, Object.values(blocks))) return null;
+        return new Save((name) => now.subarray(blocks[name].at, blocks[name].at + blocks[name].size));
+      },
+      free: () => readField(game)?.busy === false,
     },
-    saved() {
-      const now = file();
-      if (!now) return unavailable(cannotRead);
-      if (!hasBlocks(now, Object.values(blocks))) return null;
-      return new Save((name) => now.subarray(blocks[name].at, blocks[name].at + blocks[name].size));
-    },
-    free: () => readField(game)?.busy === false,
-  });
+  );
 }

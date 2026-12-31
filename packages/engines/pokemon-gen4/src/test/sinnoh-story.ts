@@ -54,13 +54,22 @@ export function sinnohStory(program: Program, layout: Layout, { map, version }: 
   const setBadges = (bits: number) => u8(PROFILE + 26, bits);
   const tms = () => Array.from({ length: 100 }, (_, i) => game.r(BLOCK + layout.tms + 4 * i) & 0xffff).filter((x) => x);
   /** Los objetos de un bolsillo, con cuántos hay de cada uno. */
-  const pocket = (at: number, slots: number) => Array.from({ length: slots }, (_, i) => game.r(at + 4 * i)).filter((x) => x).map((x) => [x & 0xffff, x >>> 16]);
+  const pocket = (at: number, slots: number) =>
+    Array.from({ length: slots }, (_, i) => game.r(at + 4 * i))
+      .filter((x) => x)
+      .map((x) => [x & 0xffff, x >>> 16]);
   const balls = () => pocket(BLOCK + layout.balls, 15);
   const fill = (at: number, items: [number, number][]) => items.forEach(([item, n], i) => game.w(at + 4 * i, item | (n << 16)));
   const ports = new PortRegistry();
   ports.set(MEMORY, game.memory);
   ports.set(EMULATOR, { saveRam: () => new Uint8Array(0x80000) } as Partial<Emulator> as Emulator);
-  const story: Story = createStory({ locale: 'es', ports, memory: () => game.memory.read('main') }, blockAt(POINTER, texts.es), program, tables, watchField(game.memory, 'main', program));
+  const story: Story = createStory(
+    { locale: 'es', ports, memory: () => game.memory.read('main') },
+    blockAt(POINTER, texts.es),
+    program,
+    tables,
+    watchField(game.memory, 'main', program),
+  );
   // Unos fotogramas, para que el motor encuentre el mapa del juego.
   for (let i = 0; i < 3; i++) {
     story.run();
@@ -78,5 +87,21 @@ export function sinnohStory(program: Program, layout: Layout, { map, version }: 
     if (isUnavailable(list)) throw new Error(list.reason);
     return list.map((b) => b.key);
   };
-  return { game, story, goTo, balls, fill, flag, setFlag, variable, setVar, badges, setBadges, tms, readyFor, beaten, putKeyItem: (item: number) => game.w(BLOCK + layout.keyItems, item | (1 << 16)) };
+  return {
+    game,
+    story,
+    goTo,
+    balls,
+    fill,
+    flag,
+    setFlag,
+    variable,
+    setVar,
+    badges,
+    setBadges,
+    tms,
+    readyFor,
+    beaten,
+    putKeyItem: (item: number) => game.w(BLOCK + layout.keyItems, item | (1 << 16)),
+  };
 }

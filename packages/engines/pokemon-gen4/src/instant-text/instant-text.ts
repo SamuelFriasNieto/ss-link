@@ -63,7 +63,7 @@ export class GameInstantText implements InstantText {
       if (this.word(base + DATA_AT) !== Number(on)) this.deps.memory.write(this.deps.region, base + DATA_AT, data(on));
       return true;
     }
-    if (!on) return this.writeCode([{ address: site.at, bytes: site.game }]), true;
+    if (!on) return (this.writeCode([{ address: site.at, bytes: site.game }]), true);
     if (this.word(base) !== MARK && block.some((b) => b !== 0)) return unavailable(this.deps.texts.noInstantTextRoom);
     const bytes = hook.block.bytes.slice();
     bytes.set(data(true), DATA_AT);

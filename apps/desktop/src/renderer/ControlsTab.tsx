@@ -2,7 +2,7 @@
 import type { Disposable, Locale } from '@ss-link/core';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { texts } from '../texts';
-import { actionName, buttonLabel, keyLabel } from './control-names';
+import { actionName, buttonLabel, keyboardLayout, keyLabel, type KeyboardLayout } from './control-names';
 import { APP_SHORTCUTS, assign, DEFAULT_CONTROLS, CONSOLE_BUTTONS, RESERVED_KEYS, STICK_DIRECTIONS, type Action, type Controls, type Device } from './controls';
 
 export interface ControlsTabProps {
@@ -28,6 +28,7 @@ export function ControlsTab(p: ControlsTabProps) {
   const t = texts[p.locale].controls;
   const [capturing, setCapturing] = useState<Capture>(null);
   const [flash, setFlash] = useState<Action | null>(null);
+  const [layout, setLayout] = useState<KeyboardLayout | null>(null);
   const latest = useRef(p);
   latest.current = p;
   // Los avisos del teclado y del mando llegan fuera de React: leen la captura de aquí, siempre al día.
@@ -45,6 +46,8 @@ export function ControlsTab(p: ControlsTabProps) {
     setFlash(lost);
     capture(null);
   };
+
+  useEffect(() => void keyboardLayout().then(setLayout), []);
 
   useEffect(() => {
     if (!flash) return;
@@ -88,16 +91,27 @@ export function ControlsTab(p: ControlsTabProps) {
 
   const cell = (device: Device, action: Action) => {
     const code = p.controls[device][action];
-    const name = device === 'keyboard' ? keyLabel(code as string | null, p.locale) : buttonLabel(code as number | null, p.locale);
+    const name = device === 'keyboard' ? keyLabel(code as string | null, p.locale, layout) : buttonLabel(code as number | null, p.locale);
     const here = capturing?.device === device && capturing.action === action;
     return (
       <td>
         <span className="binding">
-          <button type="button" aria-label={t.binding[device](actionName(action, p.locale), here ? t.waiting : name)} aria-pressed={here} onClick={() => capture(here ? null : { device, action })}>
+          <button
+            type="button"
+            aria-label={t.binding[device](actionName(action, p.locale), here ? t.waiting : name)}
+            aria-pressed={here}
+            onClick={() => capture(here ? null : { device, action })}
+          >
             {here ? t.press[device] : name}
           </button>
           {code !== null && !here && (
-            <button type="button" className="clear" aria-label={t.clear[device](actionName(action, p.locale))} title={t.clearHint} onClick={() => set(device, action, null)}>
+            <button
+              type="button"
+              className="clear"
+              aria-label={t.clear[device](actionName(action, p.locale))}
+              title={t.clearHint}
+              onClick={() => set(device, action, null)}
+            >
               ×
             </button>
           )}

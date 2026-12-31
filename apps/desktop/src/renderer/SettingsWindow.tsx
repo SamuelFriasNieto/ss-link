@@ -3,6 +3,9 @@ import type { Locale } from '@ss-link/core';
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { texts } from '../texts';
 
+/** Cómo se llama la tecla que la cierra. */
+const ESC: Record<Locale, string> = { es: 'Esc', en: 'Esc', 'pt-BR': 'Esc', fr: 'Échap' };
+
 export interface SettingsTab {
   id: string;
   label: string;
@@ -12,9 +15,24 @@ export interface SettingsTab {
   apart?: boolean;
 }
 
-export function SettingsWindow({ tabs, locale, start, onClose }: { tabs: readonly SettingsTab[]; locale: Locale; /** En cuál se abre; si no, en la primera. */ start?: string; onClose(): void }) {
+export function SettingsWindow({
+  tabs,
+  locale,
+  start,
+  onClose,
+}: {
+  tabs: readonly SettingsTab[];
+  locale: Locale;
+  /** En cuál se abre; si no, en la primera. */ start?: string;
+  onClose(): void;
+}) {
   const t = texts[locale].settings;
-  const [at, setAt] = useState(() => Math.max(0, tabs.findIndex((t) => t.id === start)));
+  const [at, setAt] = useState(() =>
+    Math.max(
+      0,
+      tabs.findIndex((t) => t.id === start),
+    ),
+  );
   const dialog = useRef<HTMLDivElement>(null);
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   const close = useRef(onClose);
@@ -71,7 +89,7 @@ export function SettingsWindow({ tabs, locale, start, onClose }: { tabs: readonl
         </nav>
         <header>
           <strong aria-hidden="true">{label}</strong>
-          <button type="button" title="Esc" onClick={onClose}>
+          <button type="button" title={ESC[locale]} onClick={onClose}>
             {t.close}
           </button>
         </header>

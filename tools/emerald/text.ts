@@ -28,7 +28,11 @@ async function compare(name: Case, romPath: string, outDir: string): Promise<voi
   const printers = () => {
     const raw = emu.read('main', { address: AT.printers, length: AT.count * AT.size })!.raw;
     const view = new DataView(raw.buffer, raw.byteOffset, raw.length);
-    return Array.from({ length: AT.count }, (_, i) => i * AT.size).map((at) => ({ letter: view.getUint32(at, true), active: view.getUint8(at + AT.active) === 1, state: view.getUint8(at + AT.state) }));
+    return Array.from({ length: AT.count }, (_, i) => i * AT.size).map((at) => ({
+      letter: view.getUint32(at, true),
+      active: view.getUint8(at + AT.active) === 1,
+      state: view.getUint8(at + AT.state),
+    }));
   };
   const player = new Player(emu, () => {
     check('el motor no puede con el texto', text.apply(on) === true);
@@ -36,7 +40,12 @@ async function compare(name: Case, romPath: string, outDir: string): Promise<voi
   });
   const inBattle = () => !isUnavailable(battle.read());
 
-  player.until('la partida', () => player.place.map !== 0 && !!emu.read('main', { address: emeraldPlay.header, length: 4 })!.raw.some(Boolean), ['A', 'START'], 6_000);
+  player.until(
+    'la partida',
+    () => player.place.map !== 0 && !!emu.read('main', { address: emeraldPlay.header, length: 4 })!.raw.some(Boolean),
+    ['A', 'START'],
+    6_000,
+  );
   player.run(200);
   player.knowField();
   if (name === 'combate') player.stroll('un salvaje', inBattle);
@@ -75,21 +84,26 @@ async function compare(name: Case, romPath: string, outDir: string): Promise<voi
 
 /** Los casos, a la vez. `outDir` tiene ya `hierba.sav`. */
 export async function checkText(romPath: string, outDir: string): Promise<void> {
-  const failed = await Promise.all(CASES.map(async (name) => {
-    const child = spawn(process.execPath, [...process.execArgv, __filename, romPath, outDir, name], { stdio: ['ignore', 'pipe', 'pipe'] });
-    const said: Buffer[] = [];
-    for (const stream of [child.stdout, child.stderr]) stream.on('data', (d: Buffer) => said.push(d));
-    const code = await new Promise((done) => child.on('close', done));
-    process.stdout.write(Buffer.concat(said));
-    return code === 0 ? [] : [name];
-  }));
+  const failed = await Promise.all(
+    CASES.map(async (name) => {
+      const child = spawn(process.execPath, [...process.execArgv, __filename, romPath, outDir, name], { stdio: ['ignore', 'pipe', 'pipe'] });
+      const said: Buffer[] = [];
+      for (const stream of [child.stdout, child.stderr]) stream.on('data', (d: Buffer) => said.push(d));
+      const code = await new Promise((done) => child.on('close', done));
+      process.stdout.write(Buffer.concat(said));
+      return code === 0 ? [] : [name];
+    }),
+  );
   check(`el texto instantáneo: ${failed.flat().join(', ')}`, !failed.flat().length);
 }
 
 if (require.main === module) {
   const [romPath, outDir, name] = process.argv.slice(2);
-  (name ? compare(name as Case, romPath, outDir) : checkText(romPath, outDir)).then(() => process.exit(0), (err: Error) => {
-    console.error(err.message);
-    process.exit(1);
-  });
+  (name ? compare(name as Case, romPath, outDir) : checkText(romPath, outDir)).then(
+    () => process.exit(0),
+    (err: Error) => {
+      console.error(err.message);
+      process.exit(1);
+    },
+  );
 }

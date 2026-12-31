@@ -149,7 +149,7 @@ Apunta lo acordado en la nota.
 
 Pon la rama al día con `main` (paso 4) y vuelve a leer lo que haya cambiado de lo que vas a tocar. Después, con TDD, como dice `CLAUDE.md`: el test, míralo fallar, lo mínimo, míralo pasar.
 
-- **Haz commit cada vez que estés en verde.** Cada commit es un punto al que se puede volver si la sesión se corta. Pasa antes los tests del paquete: la puerta del `pre-commit` solo comprueba lint y typecheck, y el resto lo pasa el push. Si falla, arréglalo y repite el commit.
+- **Haz commit cada vez que estés en verde.** Cada commit es un punto al que se puede volver si la sesión se corta. Pasa antes los tests del paquete: la puerta del `pre-commit` formatea lo que va en él y solo comprueba formato, lint y typecheck, y el resto lo pasa el push. Si falla, arréglalo y repite el commit.
 - **No publiques hasta tenerlo terminado.** Cada push no minúsculo pide una revisión, y revisar trabajo a medias es gastar cuota en balde. Los commits locales ya protegen el trabajo, porque viven en el worktree.
 
 ## 7. Pruébalo con el juego real

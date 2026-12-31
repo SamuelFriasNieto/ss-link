@@ -3,6 +3,7 @@ import type { ActorLook } from '@ss-link/family-pokemon';
 import type { Vec3 } from '@ss-link/system-3ds';
 import { program } from '../game';
 import { bytes, type Game, modules, playerCopy } from '../readers';
+import { type Outfit, readOutfit } from './outfit';
 
 const { player: PLAYER, controller: CONTROLLER, event: EVENT, map: MAP } = program;
 const C = MAP.character;
@@ -21,6 +22,8 @@ export interface MapCharacter {
   unsaved: boolean;
   /** Le falta su modelo: no se dibuja. */
   bare: boolean;
+  /** El conjunto que lleva, si es de los que se visten y sus piezas no son las del jugador. */
+  worn: Outfit | null;
   position: Vec3;
   /** Lo que lleva de cómo está puesto, para devolvérselo con otra posición. */
   transform: Uint8Array;
@@ -41,6 +44,8 @@ export interface Field {
   /** El jugador va por un raíl, como en las calles de Luminalia. */
   onRails: boolean;
   manager: number;
+  /** Quien lleva los modelos y la ropa. */
+  system: number;
   /** Cuántos huecos hay libres para otro personaje. */
   free: number;
   characters: MapCharacter[];
@@ -60,9 +65,20 @@ export interface Field {
 const viewOf = (raw: Uint8Array | null) => raw && new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
 const vector = (view: DataView, at: number): Vec3 => [view.getFloat32(at, true), view.getFloat32(at + 4, true), view.getFloat32(at + 8, true)];
 /** Los lados a los que se puede mirar, por su número: X y Z en el mapa. Los cuatro últimos, en diagonal. */
-export const WAYS = [[0, -1], [0, 1], [-1, 0], [1, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]] as const;
+export const WAYS = [
+  [0, -1],
+  [0, 1],
+  [-1, 0],
+  [1, 0],
+  [-1, -1],
+  [1, -1],
+  [-1, 1],
+  [1, 1],
+] as const;
 /** Más huecos de los que hay en X e Y (32): si dice más, no es el gestor. */
 const MAX_SLOTS = 64;
+/** Lo que se lee del gestor. */
+const HEAD_SIZE = program.dress.system + 4;
 
 /** Hacia dónde mira en el mapa. `down`: por un raíl, dónde queda su «abajo». */
 function headingOf(facing: number, down: readonly [number, number] | null): readonly [number, number] {
@@ -83,7 +99,7 @@ export function readField(game: Game): Field | null {
 
   const controller = viewOf(bytes(game, copy.controller, CONTROLLER.form + 1));
   const manager = controller?.getUint32(CONTROLLER.manager, true);
-  const head = manager ? viewOf(bytes(game, manager, MAP.slotCount + 2)) : null;
+  const head = manager ? viewOf(bytes(game, manager, HEAD_SIZE)) : null;
   if (!controller || !manager || !head) return null;
   const [slots, count] = [head.getUint32(MAP.slots, true), head.getUint16(MAP.slotCount, true)];
   const pool = slots && count > 0 && count <= MAX_SLOTS ? viewOf(bytes(game, slots, count * C.size)) : null;
@@ -113,6 +129,7 @@ export function readField(game: Game): Field | null {
       ready: (status & C.ready) !== 0,
       unsaved: (more & C.unsaved) !== 0,
       bare: pool.getUint32(o + C.drawing, true) === 0,
+      worn: MAP.looks[model] ? readOutfit(game, new DataView(pool.buffer, pool.byteOffset + o + C.worn, program.dress.outfit.size)) : null,
       position: vector(pool, o + C.transform + C.position),
       transform: new Uint8Array(pool.buffer, pool.byteOffset + o + C.transform, C.transformSize),
       facing: pool.getUint16(o + C.facing, true),
@@ -136,6 +153,7 @@ export function readField(game: Game): Field | null {
     pressingA: pad && (pad.getUint32(0, true) & program.pad.a) !== 0,
     onRails: down !== null,
     manager,
+    system: head.getUint32(program.dress.system, true),
     free: count - characters.length,
     characters,
     player: {

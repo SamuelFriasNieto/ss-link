@@ -14,7 +14,7 @@ export function EncounterPanel({ channel, locale, shows }: { channel: UiChannel<
   const [msg, setMsg] = useState<EncounterMsg | null>(null);
   const [settings] = useEncounterSettings();
   // Al montarse, aunque aún no haya combate: así los nombres de la ROM ya están cuando empieza uno.
-  const names = useGameNames(channel);
+  const names = useGameNames(channel, locale);
   useEffect(() => {
     // Por el canal van también los nombres y los sprites, que no son del combate.
     const sub = channel.on((m) => {
@@ -35,7 +35,19 @@ export function EncounterPanel({ channel, locale, shows }: { channel: UiChannel<
 }
 
 /** Los salvajes, cada uno con su ficha abierta (`MonSheet`), sin lo que se ha ocultado. */
-function Wild({ locale, foes, hidden, names, channel }: { locale: Locale; foes: EncounterSide[]; hidden: EncounterSettings['wild']['hidden']; names: GameNames; channel: UiChannel<EncounterPanelMessage> }) {
+function Wild({
+  locale,
+  foes,
+  hidden,
+  names,
+  channel,
+}: {
+  locale: Locale;
+  foes: EncounterSide[];
+  hidden: EncounterSettings['wild']['hidden'];
+  names: GameNames;
+  channel: UiChannel<EncounterPanelMessage>;
+}) {
   const [evYields] = useEvYields();
   const t = texts[locale];
   const mons = foes.flatMap((side) => side.mons);
@@ -45,7 +57,7 @@ function Wild({ locale, foes, hidden, names, channel }: { locale: Locale; foes: 
       {mons.map((mon, i) => (
         <div key={`${mon.pid}-${i}`} className="encounter">
           <MonBanner locale={locale} types={hidden.includes('types') ? [] : speciesTypes(mon.species, mon.form, mon.generation)} sprite={spriteOf(lookOf(mon))}>
-            <h2>{t.wildMon(speciesName(mon.species))}</h2>
+            <h2>{t.wildMon(speciesName(mon.species, locale))}</h2>
             {!hidden.includes('level') && <small>{t.level(mon.level)}</small>}
           </MonBanner>
           {!hidden.includes('hp') && (
@@ -65,7 +77,17 @@ function Wild({ locale, foes, hidden, names, channel }: { locale: Locale; foes: 
  * Un bloque por entrenador: su nombre y su equipo en una lista como «Tu equipo», con los que están en el campo marcados
  * y, si se ha elegido, los que aún no han salido como «?». Al pasar el ratón, la tarjeta, que se fija con un clic.
  */
-function Trainers({ locale, foes, settings, channel }: { locale: Locale; foes: EncounterSide[]; settings: EncounterSettings['trainer']; channel: UiChannel<EncounterPanelMessage> }) {
+function Trainers({
+  locale,
+  foes,
+  settings,
+  channel,
+}: {
+  locale: Locale;
+  foes: EncounterSide[];
+  settings: EncounterSettings['trainer'];
+  channel: UiChannel<EncounterPanelMessage>;
+}) {
   const [evYields] = useEvYields();
   return (
     <>

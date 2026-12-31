@@ -53,9 +53,15 @@ async function run(name: Case, romPath: string, savPath: string, shots: string):
     return new DataView(raw.buffer, raw.byteOffset, length);
   };
   /** Los personajes del mapa, tal como los tiene el juego. */
-  const people = () => Array.from({ length: AT.object.count }, (_, i) => view(emeraldPlay.objects + i * AT.object.size, AT.object.size))
-    .filter((o) => o.getUint8(0) & 1)
-    .map((o) => ({ id: o.getUint8(AT.object.id), graphic: o.getUint8(AT.object.graphic), x: o.getInt16(AT.object.x, true) - 7, y: o.getInt16(AT.object.y, true) - 7 }));
+  const people = () =>
+    Array.from({ length: AT.object.count }, (_, i) => view(emeraldPlay.objects + i * AT.object.size, AT.object.size))
+      .filter((o) => o.getUint8(0) & 1)
+      .map((o) => ({
+        id: o.getUint8(AT.object.id),
+        graphic: o.getUint8(AT.object.graphic),
+        x: o.getInt16(AT.object.x, true) - 7,
+        y: o.getInt16(AT.object.y, true) - 7,
+      }));
   const ours = () => people().filter((o) => o.id >= AT.ids.from && o.id <= AT.ids.to);
   const locked = () => view(AT.locked, 1).getUint8(0) !== 0;
   const alive = () => {
@@ -70,7 +76,10 @@ async function run(name: Case, romPath: string, savPath: string, shots: string):
     const { self, friends: spots } = screen.where();
     for (const spot of [self, ...spots.values()]) {
       for (let d = -2; spot && d <= 2; d++) {
-        for (const [x, y] of [[Math.round(spot.x) + d, Math.round(spot.y)], [Math.round(spot.x), Math.round(spot.y) + d]]) {
+        for (const [x, y] of [
+          [Math.round(spot.x) + d, Math.round(spot.y)],
+          [Math.round(spot.x), Math.round(spot.y) + d],
+        ]) {
           if (x >= 0 && y >= 0 && x < marked.width && y < marked.height) marked.rgba.set([255, 0, 255, 255], (y * marked.width + x) * 4);
         }
       }
@@ -101,7 +110,13 @@ async function run(name: Case, romPath: string, savPath: string, shots: string):
     player.run(frames);
   };
   const versionId = game.match.versionId ?? '';
-  const seven = () => Object.fromEntries(Array.from({ length: 7 }, (_, i): [string, Actor] => [`amigo-${i}`, { ...ana, x: here.x - 3 + i, y: here.y + 1 + (i % 2), look: i % 2 ? 'boy' : 'girl', pace: i === 6 ? 'surf' : 'walk' }]));
+  const seven = () =>
+    Object.fromEntries(
+      Array.from({ length: 7 }, (_, i): [string, Actor] => [
+        `amigo-${i}`,
+        { ...ana, x: here.x - 3 + i, y: here.y + 1 + (i % 2), look: i % 2 ? 'boy' : 'girl', pace: i === 6 ? 'surf' : 'walk' },
+      ]),
+    );
   /** Dónde está ese amigo, contado desde ti. */
   const near = (id: number) => {
     const o = ours().find((c) => c.id === id);
@@ -245,7 +260,10 @@ async function run(name: Case, romPath: string, savPath: string, shots: string):
       player.until('llegar', () => player.place.map === to.map && player.onField && !locked(), [], 1_000);
       player.run(60);
     };
-    for (const [what, place, own] of [['surf', SEA, 1], ['buceo', DEEP, 0]] as const) {
+    for (const [what, place, own] of [
+      ['surf', SEA, 1],
+      ['buceo', DEEP, 0],
+    ] as const) {
       put({}, 10);
       go(place);
       const now = me();
@@ -268,13 +286,19 @@ async function run(name: Case, romPath: string, savPath: string, shots: string):
     // Al borde de arriba, con un amigo al otro lado.
     player.cross(MAP.route101, 'UP');
     const beyond = me();
-    check(beyond.outdoors && beyond.area === here.area && Math.abs(beyond.y - here.y) < 40, `la casilla sigue de un mapa a otro (${here.x},${here.y} y ${beyond.x},${beyond.y})`);
+    check(
+      beyond.outdoors && beyond.area === here.area && Math.abs(beyond.y - here.y) < 40,
+      `la casilla sigue de un mapa a otro (${here.x},${here.y} y ${beyond.x},${beyond.y})`,
+    );
     put({ ana: { ...beyond, x: beyond.x + 1, look: 'girl', pace: 'walk' } }, 40);
     const there = near(200);
     player.cross(MAP.town, 'DOWN');
     player.run(40);
     const back = me();
-    check(seen.length === 1 && near(200) === `${beyond.x + 1 - back.x},${beyond.y - back.y}`, `de vuelta, se le ve al otro lado (${there}, y ahora ${near(200)})`);
+    check(
+      seen.length === 1 && near(200) === `${beyond.x + 1 - back.x},${beyond.y - back.y}`,
+      `de vuelta, se le ve al otro lado (${there}, y ahora ${near(200)})`,
+    );
     shot('1-al-otro-lado');
     player.enter(MAP.house, 'UP');
     player.run(40);
@@ -311,8 +335,11 @@ export async function overworldGba(romPath: string, savPath: string, shots: stri
 
 if (require.main === module) {
   const [romPath, savPath, shots, name] = process.argv.slice(2);
-  run(name as Case, romPath, savPath, shots).then((ok) => process.exit(ok ? 0 : 1), (err: Error) => {
-    console.error(`FALLO ${name}: ${err.message}`);
-    process.exit(1);
-  });
+  run(name as Case, romPath, savPath, shots).then(
+    (ok) => process.exit(ok ? 0 : 1),
+    (err: Error) => {
+      console.error(`FALLO ${name}: ${err.message}`);
+      process.exit(1);
+    },
+  );
 }

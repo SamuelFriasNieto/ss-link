@@ -65,7 +65,18 @@ async function main(): Promise<number> {
   const capabilities = new CapabilityRegistry();
   const engine = plugins.engines.find((e) => e.id === id.match?.engineId);
   if (!engine) throw new Error('No hay motor para esta ROM');
-  engine.activate({ ...id, match: id.match, locale: 'es', capabilities, ports, events: new EventBus<CoreEvents>(), memory: (region, part) => emu.read(region ?? 'main', part) }, id.match);
+  engine.activate(
+    {
+      ...id,
+      match: id.match,
+      locale: 'es',
+      capabilities,
+      ports,
+      events: new EventBus<CoreEvents>(),
+      memory: (region, part) => emu.read(region ?? 'main', part),
+    },
+    id.match,
+  );
   const sprites = capabilities.get(SPRITES);
   if (isUnavailable(sprites)) throw new Error(sprites.reason);
 
@@ -74,13 +85,24 @@ async function main(): Promise<number> {
   const species = Array.from({ length: last }, (_, i) => i + 1);
   for (const [name, looks, columns] of [
     ['especies', species.map((s) => look(s)), 25],
-    ['formas-y-huevos', [...forms.flatMap(([s, n]) => Array.from({ length: n }, (_, form) => look(s, { form }))), ...females.map((s) => look(s, { female: true })), look(1, { egg: true }), look(490, { egg: true })], 14],
+    [
+      'formas-y-huevos',
+      [
+        ...forms.flatMap(([s, n]) => Array.from({ length: n }, (_, form) => look(s, { form }))),
+        ...females.map((s) => look(s, { female: true })),
+        look(1, { egg: true }),
+        look(490, { egg: true }),
+      ],
+      14,
+    ],
   ] as const) {
     const found = await all([...looks]);
     const missing = looks.filter((_, i) => !found[i]);
     failures += missing.length;
     sheet(`${name}.png`, found, columns);
-    console.log(`${name}: ${found.length - missing.length} de ${found.length}${missing.length ? ` · faltan ${missing.map((l) => `${speciesName(l.species)} ${l.form}`).join(', ')}` : ''}`);
+    console.log(
+      `${name}: ${found.length - missing.length} de ${found.length}${missing.length ? ` · faltan ${missing.map((l) => `${speciesName(l.species)} ${l.form}`).join(', ')}` : ''}`,
+    );
   }
 
   let frame: VideoFrame | null = null;
@@ -105,7 +127,15 @@ async function main(): Promise<number> {
   emu.load(rom, romPath);
   emu.writeSaveRam(new Uint8Array(readFileSync(savPath)));
   run(400);
-  for (const [b, after] of [['START', 120], ['A', 120], ['A', 120], ['A', 200], ['A', 300], ['B', 60]] as const) press(b, after);
+  for (const [b, after] of [
+    ['START', 120],
+    ['A', 120],
+    ['A', 120],
+    ['A', 200],
+    ['A', 300],
+    ['B', 60],
+  ] as const)
+    press(b, after);
   if (touch) run(300); // el cartel con el nombre del mapa: hasta que se va, el menú no se abre
 
   for (const [t, team] of teams.map((t) => t.map(mon)).entries()) {
@@ -135,7 +165,9 @@ async function main(): Promise<number> {
     team.forEach((m, i) => {
       const ok = best[i] === 0;
       if (!ok) failures++;
-      console.log(`${ok ? 'bien' : 'MAL '} ${t + 1}-${i + 1} ${m.egg ? 'huevo de ' : ''}${speciesName(m.species)} forma ${m.form}${ok ? '' : `: le faltan ${best[i]} píxeles`}`);
+      console.log(
+        `${ok ? 'bien' : 'MAL '} ${t + 1}-${i + 1} ${m.egg ? 'huevo de ' : ''}${speciesName(m.species)} forma ${m.form}${ok ? '' : `: le faltan ${best[i]} píxeles`}`,
+      );
     });
     press('B', 150);
     press('B', 60);

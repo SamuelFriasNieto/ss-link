@@ -107,7 +107,11 @@ export const everyTick = (tick: () => boolean) => {
   };
 };
 
-const romName = (romPath: string) => romPath.split(/[\\/]/).pop()!.replace(/\.[^.]+$/, '');
+const romName = (romPath: string) =>
+  romPath
+    .split(/[\\/]/)
+    .pop()!
+    .replace(/\.[^.]+$/, '');
 type StateOrder = Extract<ToEngine, { t: 'state' }>;
 
 /** La orden tal como la entiende el motor, o null si no es válida. */
@@ -471,31 +475,37 @@ export class EngineHost {
     const state = unpackState(file);
     if (!state) return this.stateDone(false, this.t.states.damaged(slot));
     if (state.meta.rom !== this.romSha1) return this.stateDone(false, this.t.states.otherRom(slot));
-    await this.withSaveWritten((why) => this.t.states.notLoaded(slot, why), () => {
-      const before = this.deps.emulator.saveState();
-      if (!before) return this.stateDone(false, this.t.states.cannotLoad);
-      // Cargar en mitad de un combate en pareja es irse de él, y no se puede volver: el otro ya no estaría.
-      const leaving = this.inDuoBattle();
-      if (!this.restore(state.data)) {
-        this.deps.emulator.loadState(before); // por si el emulador se quedó a medias
-        this.deps.problem?.('state_rejected');
-        return this.stateDone(false, this.t.states.loadRejected(slot));
-      }
-      this.undo = leaving ? null : before;
-      this.deps.post({ t: 'states', ...this.states() });
-      this.stateDone(true, leaving ? this.t.states.loadedLeavingDuo(slot) : this.t.states.loaded(slot));
-    });
+    await this.withSaveWritten(
+      (why) => this.t.states.notLoaded(slot, why),
+      () => {
+        const before = this.deps.emulator.saveState();
+        if (!before) return this.stateDone(false, this.t.states.cannotLoad);
+        // Cargar en mitad de un combate en pareja es irse de él, y no se puede volver: el otro ya no estaría.
+        const leaving = this.inDuoBattle();
+        if (!this.restore(state.data)) {
+          this.deps.emulator.loadState(before); // por si el emulador se quedó a medias
+          this.deps.problem?.('state_rejected');
+          return this.stateDone(false, this.t.states.loadRejected(slot));
+        }
+        this.undo = leaving ? null : before;
+        this.deps.post({ t: 'states', ...this.states() });
+        this.stateDone(true, leaving ? this.t.states.loadedLeavingDuo(slot) : this.t.states.loaded(slot));
+      },
+    );
   }
 
   private async undoLoad(): Promise<void> {
     const before = this.undo;
     if (!before) return this.stateDone(false, this.t.states.nothingToUndo);
-    await this.withSaveWritten((why) => this.t.states.notUndone(why), () => {
-      if (!this.restore(before)) return this.stateDone(false, this.t.states.undoRejected);
-      this.undo = null;
-      this.deps.post({ t: 'states', ...this.states() });
-      this.stateDone(true, this.t.states.undone);
-    });
+    await this.withSaveWritten(
+      (why) => this.t.states.notUndone(why),
+      () => {
+        if (!this.restore(before)) return this.stateDone(false, this.t.states.undoRejected);
+        this.undo = null;
+        this.deps.post({ t: 'states', ...this.states() });
+        this.stateDone(true, this.t.states.undone);
+      },
+    );
   }
 
   /**
@@ -637,7 +647,7 @@ export class EngineHost {
     const imageDue = this.imageDue(t, refreshAt);
     let n = 0;
     // El margen es por el redondeo: tres veces 1/3 no llega a 1.
-    for (let last = false; !last && this.owed >= 1 - 1e-6; ) {
+    for (let last = false; !last && this.owed >= 1 - 1e-6;) {
       const started = this.now();
       // Solo se ve el último de la tanda, así que hay que saber cuál es antes de emularlo.
       last = this.owed < 2 - 1e-6 || n + 1 >= limit || started - t + 2 * this.frameMs >= MAX_BATCH_MS;
@@ -765,10 +775,7 @@ export class EngineHost {
     try {
       await this.deps.storage.put(`${this.key}.bak`, this.pendingBackup);
     } catch (err) {
-      throw new Error(
-        this.t.backupFailed(this.why(err)),
-        { cause: err },
-      );
+      throw new Error(this.t.backupFailed(this.why(err)), { cause: err });
     }
     this.pendingBackup = null;
   }
@@ -779,10 +786,7 @@ export class EngineHost {
     try {
       await this.deps.storage.put(`${this.key}.estado.bak`, this.beforeStateBackup);
     } catch (err) {
-      throw new Error(
-        this.t.stateBackupFailed(this.why(err)),
-        { cause: err },
-      );
+      throw new Error(this.t.stateBackupFailed(this.why(err)), { cause: err });
     }
     this.beforeStateBackup = null;
   }

@@ -36,7 +36,13 @@ describe('qué icono y qué paleta son los de cada Pokémon', () => {
   });
 
   test('una forma sin icono propio, o que no existe, lleva el normal', () => {
-    for (const [species, form] of [[386, 4], [201, 28], [493, 5], [152, 4]]) expect(iconOf(look(species, { form }))).toEqual(iconOf(look(species)));
+    for (const [species, form] of [
+      [386, 4],
+      [201, 28],
+      [493, 5],
+      [152, 4],
+    ])
+      expect(iconOf(look(species, { form }))).toEqual(iconOf(look(species)));
   });
 });
 
@@ -111,7 +117,8 @@ describe('spriteReader', () => {
   });
 
   test('lo que no está o no se entiende es null, nunca basura', async () => {
-    for (const bad of [none, new Uint8Array([1, 2, 3]), ncgrFile(new Uint8Array(32))]) expect(await spriteReader(rom(bad).reader, ICONS).icon(look(1))).toBeNull();
+    for (const bad of [none, new Uint8Array([1, 2, 3]), ncgrFile(new Uint8Array(32))])
+      expect(await spriteReader(rom(bad).reader, ICONS).icon(look(1))).toBeNull();
     expect(await spriteReader(rom().reader, ICONS).icon(look(2))).toBeNull(); // no está en el paquete
     expect(await spriteReader({ read: async () => none }, ICONS).icon(look(1))).toBeNull(); // no es una ROM
   });

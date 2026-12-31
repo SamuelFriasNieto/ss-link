@@ -3,6 +3,7 @@
 App de escritorio (y, algún día, web) para jugar a juegos de consola con amigos por internet, cada uno desde su casa. Hoy: Pokémon SoulSilver en DS con el núcleo libretro melonDS DS. Arquitectura hexagonal con plugins.
 
 - Decisiones: `docs/adr/` (léelas antes de cambiar algo de arquitectura)
+- Mapa: `pnpm architecture --open` (quién usa a quién y quién da qué, sacado del código; ver «El mapa de la arquitectura»)
 
 ## Capas (ADR 0003, las comprueba `pnpm lint`)
 
@@ -35,11 +36,14 @@ apps/<app>           → todo                 raíz de composición (apps/deskto
 ```bash
 pnpm install          # dependencias (instala también los ganchos pre-commit y pre-push de git)
 pnpm fetch-core       # descarga los núcleos (melonDS DS, Azahar y mGBA) a cores/
+pnpm format           # formatea todo con oxfmt; el commit ya formatea lo que lleva
+pnpm format:check     # solo comprueba el formato
 pnpm lint             # oxlint + reglas de capas
 pnpm typecheck        # este y test se saltan lo que no ha cambiado; con --force, no
 pnpm test
 pnpm build
 pnpm ready            # todo lo anterior a la vez, y las pruebas con el juego que tocan por lo que has cambiado
+pnpm architecture     # el mapa de la arquitectura; con --open, además lo abre
 pnpm --filter @ss-link/desktop start   # la app
 pnpm --filter <paquete> test            # un paquete
 ```
@@ -49,8 +53,8 @@ pnpm --filter <paquete> test            # un paquete
 1. Una rama por cambio (`git switch -c <tipo>/<tema>`).
 2. **Diseño a la medida del cambio.** Si no toca contratos (puertos, capacidades, formato de red, la partida guardada) ni el harness y cabe en una sesión, acuerda el diseño en la conversación y ponte a programar, sin documento ni plan. Lo grande o de contrato se diseña por escrito en el issue (o en un comentario suyo) y se acuerda allí. Los diseños y planes no van al repositorio, aunque una skill los escriba en `docs/superpowers/` (está ignorado): lo que siga valiendo al terminar pasa al ADR, al `CLAUDE.md` del paquete o al código. Si la tarea no cabe en una sesión (500k tokens de contexto; el cálculo está en `.claude/skills/trabajar-issue/tamano.md`), divídela en issues y haz el primero.
 3. Desarrolla con TDD siguiendo estas reglas.
-4. **Añade todo lo que va en el commit (`git add`) y haz commit.** El `pre-commit` de git (`tools/harness/gate.mjs`, ADR 0034) ejecuta lint y typecheck, uses Bash o PowerShell; los tests los pasa el push, así que mientras desarrollas lanza tú los del paquete. Si hay cambios en disco que no van en el commit (archivos versionados modificados, o nuevos de código o configuración, sin `git add`), **el commit falla** y te los lista: añádelos o apártalos. Si algo falla, arréglalo, vuelve a hacer `git add` y repite el commit. Haz todos los commits que quieras: **el commit no pide revisión**.
-5. **Con el cambio terminado y en un commit, publica la rama (`git push -u origin <rama>`)**. El `pre-push` pasa lint, typecheck, tests y build de todo (la caché de Turborepo se salta lo que no ha cambiado, ADR 0004) y después dice si hace falta revisión. **Cuando los tests hayan pasado, lanza `pnpm ready` en segundo plano, a la vez que la revisión**: no dependen una de otra, y `ready` aprovecha la caché. No lo lances a la vez que un push, tampoco el que repites tras la revisión: correrían los mismos tests dos veces. Abre el PR cuando acaben los dos. Leen los archivos del disco: no los edites mientras corren. Si `ready` falla, mientras lo arreglas repite solo lo que dice (`--only …`), y al final pásalo entero una vez; también si arreglas código por la revisión. La revisión mide lo acumulado desde la última revisión de la rama. Si no es minúsculo, **el push falla** y pide revisión: lanza el subagente que nombra (`revisor-ligero` para lo corriente; `revisor`, el completo, si toca contratos o el harness) con exactamente los valores `base`, `tree`, `round` y `report` que indica, espera su informe y a que acabe `ready`, y repite el push.
+4. **Añade todo lo que va en el commit (`git add`) y haz commit.** El `pre-commit` de git (`tools/harness/gate.mjs`, ADR 0034) formatea los archivos del commit, los vuelve a añadir y ejecuta format:check, lint y typecheck, uses Bash o PowerShell; los tests los pasa el push, así que mientras desarrollas lanza tú los del paquete. Si hay cambios en disco que no van en el commit (archivos versionados modificados, o nuevos de código o configuración, sin `git add`), **el commit falla** y te los lista: añádelos o apártalos. Si algo falla, arréglalo, vuelve a hacer `git add` y repite el commit. Haz todos los commits que quieras: **el commit no pide revisión**.
+5. **Con el cambio terminado y en un commit, publica la rama (`git push -u origin <rama>`)**. El `pre-push` pasa format:check, lint, typecheck, tests y build de todo (la caché de Turborepo se salta lo que no ha cambiado, ADR 0004) y después dice si hace falta revisión. **Cuando los tests hayan pasado, lanza `pnpm ready` en segundo plano, a la vez que la revisión**: no dependen una de otra, y `ready` aprovecha la caché. No lo lances a la vez que un push, tampoco el que repites tras la revisión: correrían los mismos tests dos veces. Abre el PR cuando acaben los dos. Leen los archivos del disco: no los edites mientras corren. Si `ready` falla, mientras lo arreglas repite solo lo que dice (`--only …`), y al final pásalo entero una vez; también si arreglas código por la revisión. La revisión mide lo acumulado desde la última revisión de la rama. Si no es minúsculo, **el push falla** y pide revisión: lanza el subagente que nombra (`revisor-ligero` para lo corriente; `revisor`, el completo, si toca contratos o el harness) con exactamente los valores `base`, `tree`, `round` y `report` que indica, espera su informe y a que acabe `ready`, y repite el push.
 6. Si el informe marca hallazgos **críticos o importantes**, arréglalos (cada uno con un test que primero falla), haz commit y repite el push: la puerta pedirá una ronda de arreglos, que normalmente hace el `revisor-ligero`. Tras **dos rondas** con hallazgos, para y explícaselo al colaborador humano. Decide esa persona: para aceptar los hallazgos pendientes, edita el último informe de `.claude/reviews/<rama>/` (`blocking: false` y una nota `Decisión humana: …`) y el siguiente cambio sigue el criterio normal; para revisar la rama entera desde cero, borra esa carpeta.
 7. Abre el PR con la plantilla y un **título en formato Conventional Commits** (`tipo(ámbito): descripción`, con la descripción en inglés; la CI comprueba la forma): los PR se unen con squash, así que el título es el commit en `main`, decide el número de la versión (`feat` sube el segundo, `fix` el tercero) y es la línea que leen los amigos en las notas. La descripción puede ir en español. Copia el resumen de las revisiones y los hallazgos menores pendientes. Si el cambio se nota en el juego o en la app, pon en «How it was tested» **alguna captura de las pruebas** (ver abajo). La integración continua repite las comprobaciones y es la que decide: no la esperes. Deja `gh pr checks <número> --watch --fail-fast` en segundo plano, da el trabajo por entregado y vuelve solo si falla. Unir a `main` no publica: release-please va acumulando los cambios en su **PR de versión**, y **unir ese PR publica la versión** para todos los que tienen la app instalada (ADR 0017). Unir, el PR de versión o cualquier otro, lo decide siempre el colaborador humano.
 
@@ -88,6 +92,17 @@ Si el cambio se nota en el juego o en la app, pruébalo con la ROM, no solo con 
 **Prueba siempre acelerado.** Las herramientas sin ventana ya corren sin freno (`--velocidad` de `duo-battle` no las acelera: imita cómo recibe los fotogramas el motor); `app` va a 5×, y `coop` y la app abierta a mano, a 1× si no les pasas `--speed=5`. Usa 1× solo si lo que compruebas depende del ritmo (sonido, fluidez, tiempos de red). `--capturas` obliga a `duo-battle` a dibujar y lo frena: pásalo solo si vas a mirar las capturas.
 
 Sin `--data-dir`, la app usa la carpeta de datos de la cuenta y su partida: no lo hagas en pruebas. `docs/herramientas.md` («Cómo encontrar direcciones» y los apartados «Comprobar…») explica cada herramienta.
+
+## El mapa de la arquitectura
+
+`pnpm architecture` lo saca del código, y es interno: no se publica en ningún sitio. **Si cambias la arquitectura, ponlo al día en el mismo cambio**: un paquete, una dependencia entre paquetes, una regla de capas, un puerto, una capacidad (quién la da o la pide) o un formato de red.
+
+1. Lanza `pnpm architecture`, que dice qué cambia la rama, y mira que sea lo que querías.
+2. Revisa las notas de esos paquetes en `tools/architecture/notes.json` (lo medido y lo pendiente): quita la que ya no valga.
+3. Mete en el commit `tools/architecture/snapshot.txt`. Si falta, falla un test en el push y en la CI. Solo lleva quién se relaciona con quién: si cambias por dentro un puerto, una capacidad o un formato de red que ya existía, ningún test te lo recuerda.
+4. Cuenta en el PR qué cambia en la arquitectura.
+
+Cómo abrirlo para enseñarlo, cómo se escribe una nota y qué hacer si algo no lo entiende: `tools/architecture/CLAUDE.md`.
 
 ## Cuándo hace falta un ADR (usa `/adr`)
 

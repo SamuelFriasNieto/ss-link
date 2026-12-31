@@ -13,10 +13,7 @@ export function parseHeldItems(personal: Uint8Array): WildItem[] {
   const common = dv.getUint16(ITEM_COMMON, true);
   const rare = dv.getUint16(ITEM_RARE, true);
   if (common && common === rare) return [{ item: common, chance: 100 }];
-  return [
-    ...(common ? [{ item: common, chance: 50 }] : []),
-    ...(rare ? [{ item: rare, chance: 5 }] : []),
-  ];
+  return [...(common ? [{ item: common, chance: 50 }] : []), ...(rare ? [{ item: rare, chance: 5 }] : [])];
 }
 
 /** Los de todas las especies que llevan alguno, del paquete `personal`; null si la ROM no tiene los datos donde debe. */

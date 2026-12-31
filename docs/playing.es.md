@@ -20,7 +20,7 @@ El mando es opcional. Si quieres jugar con amigos, cada uno necesita también la
 2. Windows avisa de que no conoce al editor, porque la app aún no lleva firma digital. Pulsa **Más información** y luego **Ejecutar de todas formas**.
 3. La app se instala y se abre sola. También la tienes en el escritorio y en el menú Inicio.
 
-La app sale en español o en inglés, según tu Windows. Puedes cambiarlo en **Ajustes → Aspecto**. Tu juego sigue en su idioma.
+La app sale en español, en inglés, en portugués de Brasil o en francés, según tu Windows. Puedes cambiarlo en **Ajustes → Aspecto**. Tu juego sigue en su idioma.
 
 ### Si Windows la bloquea
 
@@ -34,9 +34,9 @@ Para desinstalarla, ve a Configuración → Aplicaciones en Windows. Tus partida
 
 ## Abre tu juego
 
-Pulsa **Abrir una ROM** y elige tu archivo: `.nds` en los juegos de DS, `.3ds` o `.cci` en Pokémon X e Y, y `.gba` en Pokémon Esmeralda. Si lo tienes en un `.zip`, descomprímelo antes.
+Pulsa **Abrir una ROM** y elige tu archivo: `.nds` en los juegos de DS, `.3ds` o `.cci` en Pokémon X e Y, y `.gba` en Pokémon Esmeralda, que [todavía no está en la app instalada](#pokémon-esmeralda). Si lo tienes en un `.zip`, descomprímelo antes.
 
-El juego arranca y se juega como en la consola. Estos son los botones principales; [los demás están más abajo](#controles):
+El juego arranca y se juega como en la consola. Estos son los botones principales, con las letras de un teclado QWERTY; [los demás están más abajo](#controles):
 
 | Botón | Teclado | Mando (Xbox / PlayStation) |
 |---|---|---|
@@ -166,13 +166,13 @@ Si no quieres la columna, **Opciones → Ocultar la columna** le da su hueco al 
 
 ## Más fácil, más difícil o más rápido
 
-Nada de esto viene encendido. Se cambia cuando quieras en **Ajustes → Partida**, salvo lo que diga otro sitio. En Esmeralda, de momento solo está el **Texto instantáneo**.
+Nada de esto viene encendido. Se cambia cuando quieras en **Ajustes → Partida**, salvo lo que diga otro sitio. En Esmeralda, de momento solo están el **Texto instantáneo**, el **Repelente** y **Curar**.
 
 - **Dificultad**: los jefes llevan más Pokémon. Con **Hard**, hasta dos más; con **Harder**, todos los que puedan. Algunos jefes conservan siempre su equipo: mira [cada juego](#lo-propio-de-cada-juego).
 - **Igualar niveles**: los niveles de tus rivales suben hasta los de tu equipo. Nunca bajan.
 - **Experiencia para el resto del equipo**: los Pokémon que no combaten ganan entre el 50 y el 100 % de lo que ganan los demás. Los que combaten no pierden nada.
 - **Tope de nivel**: tus Pokémon dejan de ganar experiencia al llegar al nivel del siguiente líder de gimnasio. Se puede subir o bajar con **Desfase**.
-- **Revancha con entrenadores vencidos**: habla con un entrenador o un líder al que ya hayas vencido y podrás volver a combatir, con su equipo de siempre. Los rivales y el Alto Mando no la ofrecen, y en X e Y todavía no está.
+- **Revancha con entrenadores vencidos**: habla con un entrenador o un líder al que ya hayas vencido y podrás volver a combatir, con su equipo de siempre. Los rivales y el Alto Mando no la ofrecen.
 - **Texto instantáneo**: los mensajes salen enteros de golpe.
 - **Repelente**, en la columna: **Débiles** evita a los salvajes de nivel inferior al primero de tu equipo, y **Todos**, a cualquiera mientras andas. Se apaga al cerrar el juego.
 - **Curar**, junto a tu equipo en la sala: deja a tu equipo como si salieras de un Centro Pokémon. Funciona en el mapa, no en los combates.
@@ -181,7 +181,7 @@ En pareja, la dificultad y los niveles son de los dos. Todo lo demás es solo tu
 
 ## Controles
 
-Estos son los de fábrica. Se cambian en **Ajustes → Controles**: pulsa una casilla y luego la tecla o el botón.
+Estos son los de fábrica, con las letras de un teclado QWERTY. En otro, **Ajustes → Controles** te dice qué teclas son. Ahí también se cambian: pulsa una casilla y luego la tecla o el botón.
 
 | Botón | Teclado | Mando (Xbox / PlayStation) |
 |---|---|---|
@@ -206,7 +206,7 @@ En el mando cuenta la posición que tiene cada botón en la consola, así que la
 Los iconos de encima de la columna son, por orden: volver a los juegos, estados de guardado, sonido, pantalla completa y **Opciones**.
 
 - **Velocidad**: de 0,5× a 5×. Si tu PC no llega, la app baja a la más alta que pueda mantener.
-- **Música y efectos a 1×**: suenan normales aunque aceleres el juego. En X e Y no se puede.
+- **Música y efectos a 1×**: suenan normales aunque aceleres el juego.
 - **Hora del juego**: déjala en la de tu reloj, o fíjala en la mañana, el día, la tarde o la noche.
 - **Tamaño** y **Disposición**: cuánto ocupan las pantallas, y si van apiladas o lado a lado.
 - **Pantalla completa**: solo el juego. `Esc` para salir.
@@ -276,15 +276,16 @@ Windows esconde el final de los nombres. Para verlo, activa **Ver → Mostrar �
 Son los primeros juegos de 3DS y los más nuevos en ss-link. Lo que aún falta:
 
 - Combatir uno contra otro.
-- Luchar en pareja contra los salvajes y en la Liga Pokémon.
-- La revancha.
 - La música a su velocidad normal cuando aceleras el juego.
 
 Lo que cambia:
 
-- Tus amigos se ven como el chico o la chica de serie del juego, no con la ropa que han elegido, y siempre a pie.
+- Con los salvajes, solo se puede lanzar una Ball cuando queda uno, y capturarlo acaba el combate para los dos. En las hordas, con los que están al acecho y en el Safari Amistad, cada uno lucha con los suyos.
+- Ves a tus amigos con la ropa, el peinado y el tono de piel que llevan. Tardan un par de segundos en aparecer, mientras el juego carga su ropa. Cuando sois muchos en un mismo sitio y al juego le falta memoria, algunos se ven como el chico o la chica de serie.
+- Tus amigos van siempre a pie, aunque vayan en bici, en patines o montados en un Pokémon.
 - En los combates en pareja cada uno lleva su equipo entero y puede megaevolucionar a un Pokémon. Si uno se va a la mitad, los dos volvéis a justo antes del combate.
 - Cuando un personaje lucharía a tu lado, tu pareja ocupa su sitio. Los combates triples, rotatorios y aéreos son los de siempre.
+- Corelia no ofrece la revancha: cuando la vences, se va de su gimnasio y no vuelve.
 - No se comparten Corelia en lo alto de la Torre Maestra, el último combate con Lysson ni nada desde la Liga.
 - Tras Lem hay que entrar en la Torre Prisma y volver a salir, y tras los gimnasios de Ciudad Romantis, Ciudad Fluxus y Ciudad Fractal, en el gimnasio.
 - La dificultad da más Pokémon a tu rival, a tus amigos, a los científicos del Team Flare, a Lysson, a Corelia, a Amaro y a Lem. Los demás conservan su equipo.
@@ -295,12 +296,15 @@ Lo que cambia:
 
 ### Pokémon Esmeralda
 
+**Todavía no está en la app instalada**: de momento, solo en la versión de desarrollo.
+
 Es el primer juego de Game Boy Advance y acaba de llegar. Lo que funciona:
 
 - Jugar y guardar, con estados de guardado, velocidad, mando y filtros de imagen.
 - Tu equipo, con sus datos y los movimientos que le quedan por aprender.
 - Los Pokémon salvajes y el buscador, con los brotes masivos y con Feebas. Algunas cosas están ocultas hasta que las pides en **Enseñar también**.
 - El texto instantáneo, en el mapa y en los combates.
+- Curar el equipo desde la sala, y el repelente. En la Pirámide y el Pike Batalla, **Débiles** no hace nada: ahí tampoco valen los Repelentes del juego.
 - Los objetos del mapa: los del suelo, los ocultos, los que te dan y las bayas de los árboles.
 - Tu rival, durante un combate. En el Frente de Batalla sale su equipo, pero no el nombre del entrenador.
 - Las salas: el chat y, con los amigos que juegan a Esmeralda, su equipo, y os veis por el mapa, con los emotes y la flecha para seguir a alguien, y podéis hablaros con la A. En bici, los amigos llevan siempre la de carreras.
@@ -308,7 +312,7 @@ Es el primer juego de Game Boy Advance y acaba de llegar. Lo que funciona:
 Lo que aún falta:
 
 - Hacer la historia juntos, y combatir en pareja o uno contra otro.
-- Curar, el repelente, la revancha, la dificultad, y lo de la experiencia y el tope de nivel.
+- La revancha, la dificultad, y lo de la experiencia y el tope de nivel.
 
 Lo que cambia:
 

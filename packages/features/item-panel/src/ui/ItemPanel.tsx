@@ -1,4 +1,4 @@
-import type { Locale, UiChannel } from '@ss-link/core';
+import { COLON, type Locale, type UiChannel } from '@ss-link/core';
 import { machineMove, type MapItem, type MapItemKind } from '@ss-link/family-pokemon';
 import { Fold, type Shows, stepsTo, type Tile, useGameNames, useShows, wayTo } from '@ss-link/family-pokemon/ui';
 import { useEffect, useState } from 'react';
@@ -54,7 +54,7 @@ const inOrder = (items: MapItem[], at: Tile | null) =>
 export function ItemPanel({ channel, locale, shows }: { channel: UiChannel<ItemPanelMessage>; locale: Locale; shows(what: Shows): void }) {
   const t = texts[locale];
   const [msg, setMsg] = useState<ItemsMsg | null>(null);
-  const names = useGameNames(channel);
+  const names = useGameNames(channel, locale);
   const [nameHidden, setNameHidden] = useState(loadNameHidden);
   useEffect(() => {
     // Por el canal van también los nombres del juego, que no son de los objetos del mapa.
@@ -69,7 +69,7 @@ export function ItemPanel({ channel, locale, shows }: { channel: UiChannel<ItemP
   const nameOf = ({ item, count }: MapItem): string => {
     const move = machineMove(item, names.generation);
     const moveName = move === null ? null : names.move(move);
-    return `${names.item(item) ?? `#${item}`}${moveName ? `: ${moveName}` : ''}${count > 1 ? ` ×${count}` : ''}`;
+    return `${names.item(item) ?? `#${item}`}${moveName ? COLON[locale] + moveName : ''}${count > 1 ? ` ×${count}` : ''}`;
   };
   const groups = [
     ...KINDS.map((kind) => ({ name: t.kinds[kind], own: items.filter((i) => i.kind === kind) })),

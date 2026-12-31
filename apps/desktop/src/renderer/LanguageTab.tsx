@@ -3,7 +3,7 @@ import type { Locale } from '@ss-link/core';
 import { LOCALES, type LanguageState } from '../locale';
 import { texts } from '../texts';
 
-const NAMES: Record<Locale, string> = { es: 'Español', en: 'English' };
+const NAMES: Record<Locale, string> = { es: 'Español', en: 'English', 'pt-BR': 'Português (Brasil)', fr: 'Français' };
 
 /** `playing`: el idioma del motor del juego abierto, que no cambia hasta abrir otro; null, sin juego. */
 export function LanguageTab({ language, playing, onPick }: { language: LanguageState; playing: Locale | null; onPick(choice: Locale | null): void }) {

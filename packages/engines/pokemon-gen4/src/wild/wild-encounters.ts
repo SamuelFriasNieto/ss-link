@@ -78,7 +78,10 @@ function once<T>(load: (() => Promise<T | null>) | null): () => T | null {
   return () => {
     if (!asked && load) {
       asked = true;
-      load().then((v) => (value = v), () => undefined);
+      load().then(
+        (v) => (value = v),
+        () => undefined,
+      );
     }
     return value;
   };

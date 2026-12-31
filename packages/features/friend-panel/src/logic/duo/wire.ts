@@ -117,7 +117,18 @@ export type BattleMsg =
    * dice si mi partida ya lo ha superado (ADR 0057); una app anterior no los manda. Con entrenadores, `intro`: la entrada y
    * la música que mi juego eligió para ellos (los salvajes ya las llevan en `wild`); una app anterior no la manda.
    */
-  | { v: typeof BATTLE_VERSION; t: 'invite'; battle: string; trainers: number[]; names: string[]; scene?: number; wild?: DuoWild; intro?: DuoIntro; seat?: string; cleared?: true }
+  | {
+      v: typeof BATTLE_VERSION;
+      t: 'invite';
+      battle: string;
+      trainers: number[];
+      names: string[];
+      scene?: number;
+      wild?: DuoWild;
+      intro?: DuoIntro;
+      seat?: string;
+      cleared?: true;
+    }
   | { v: typeof BATTLE_VERSION; t: 'answer'; battle: string; yes: boolean }
   /** El compañero ya está preparado en su mapa: el combate puede empezar. */
   | { v: typeof BATTLE_VERSION; t: 'here'; battle: string; level?: number }
@@ -140,7 +151,14 @@ const isSeat = (x: unknown): x is string => typeof x === 'string' && /^[a-z0-9-]
 const MAX_AHEAD = 6;
 const isTrainer = (x: unknown): x is number => isCount(x) && x > 0 && x < 0x10000;
 const isPacket = (x: unknown): x is WirePacket =>
-  Array.isArray(x) && x.length === 3 && (x[0] === 0 || x[0] === 1) && isCount(x[1]) && x[1] < 0x100 && typeof x[2] === 'string' && x[2].length <= Math.ceil(MAX_PACKET_BYTES / 3) * 4 && BASE64.test(x[2]);
+  Array.isArray(x) &&
+  x.length === 3 &&
+  (x[0] === 0 || x[0] === 1) &&
+  isCount(x[1]) &&
+  x[1] < 0x100 &&
+  typeof x[2] === 'string' &&
+  x[2].length <= Math.ceil(MAX_PACKET_BYTES / 3) * 4 &&
+  BASE64.test(x[2]);
 
 /** La entrada y la música de un combate, números del juego (lo valida también el motor). */
 function parseIntro(x: unknown): DuoIntro | null {
@@ -171,7 +189,16 @@ export function parseBattleMsg(x: unknown): BattleMsg | null {
     const { ahead } = x;
     if (ahead !== undefined && !(Array.isArray(ahead) && ahead.length <= MAX_AHEAD && ahead.every(isSeat))) return null;
     const seats = ahead && ahead.length > 0 ? { ahead: [...ahead] as string[] } : {};
-    return { v, t: 'ready', able: x.able, battle: x.battle, ...(x.why === undefined ? {} : { why: x.why }), ...(x.lang === undefined ? {} : { lang: x.lang }), ...(x.wild === true ? { wild: true as const } : {}), ...seats };
+    return {
+      v,
+      t: 'ready',
+      able: x.able,
+      battle: x.battle,
+      ...(x.why === undefined ? {} : { why: x.why }),
+      ...(x.lang === undefined ? {} : { lang: x.lang }),
+      ...(x.wild === true ? { wild: true as const } : {}),
+      ...seats,
+    };
   }
   if (!isBattleId(x.battle)) return null;
   const battle = x.battle;
@@ -190,7 +217,17 @@ export function parseBattleMsg(x: unknown): BattleMsg | null {
       if (x.seat !== undefined && (!isSeat(x.seat) || wild)) return null;
       if (x.cleared !== undefined && (typeof x.cleared !== 'boolean' || x.seat === undefined)) return null;
       const seat = x.seat === undefined ? {} : { seat: x.seat, ...(x.cleared === true ? { cleared: true as const } : {}) };
-      return { v, t: 'invite', battle, trainers: [...trainers], names: [...names], ...(x.scene === undefined ? {} : { scene: x.scene }), ...(wild ? { wild } : {}), ...(intro ? { intro } : {}), ...seat };
+      return {
+        v,
+        t: 'invite',
+        battle,
+        trainers: [...trainers],
+        names: [...names],
+        ...(x.scene === undefined ? {} : { scene: x.scene }),
+        ...(wild ? { wild } : {}),
+        ...(intro ? { intro } : {}),
+        ...seat,
+      };
     }
     case 'answer':
       return typeof x.yes === 'boolean' ? { v, t: 'answer', battle, yes: x.yes } : null;
@@ -199,11 +236,10 @@ export function parseBattleMsg(x: unknown): BattleMsg | null {
       return { v, t: x.t, battle, ...(x.level ? { level: x.level } : {}) };
     case 'over':
       return { v, t: x.t, battle };
-    case 'data':
-      {
-        const data = parseData(x);
-        return data && { v, t: 'data', battle, ...data };
-      }
+    case 'data': {
+      const data = parseData(x);
+      return data && { v, t: 'data', battle, ...data };
+    }
     default:
       return null;
   }

@@ -13,8 +13,14 @@ let b: Pipe;
 beforeEach(() => {
   now = 1000;
   [toB, toA] = [[], []];
-  a = new Pipe((m) => void toB.push(m), () => now);
-  b = new Pipe((m) => void toA.push(m), () => now);
+  a = new Pipe(
+    (m) => void toB.push(m),
+    () => now,
+  );
+  b = new Pipe(
+    (m) => void toA.push(m),
+    () => now,
+  );
 });
 const wait = (ms: number) => {
   for (const end = now + ms; now < end; now += 10) {
@@ -136,7 +142,7 @@ test('401 paquetes cortos salen en dos mensajes válidos, ordenados y confirmado
   const packets = Array.from({ length: 401 }, (_, i) => packet(1, i % 256));
   a.push(packets);
   wait(200);
-  expect(toB.map(m => parseData(m)?.p.length)).toEqual([400, 1]);
+  expect(toB.map((m) => parseData(m)?.p.length)).toEqual([400, 1]);
   expect(arrive()[0]).toEqual(packets);
   wait(600);
   arrive();

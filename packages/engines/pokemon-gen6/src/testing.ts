@@ -1,14 +1,16 @@
 // Ayudas de tools/ (ADR 0003).
 import type { Memory } from '@ss-link/core';
 import { crc16, editPartyPk6 } from '@ss-link/family-pokemon';
-import { GameCaller, moduleSegment } from '@ss-link/system-3ds';
+import { GameCaller, largestFree, moduleSegment } from '@ss-link/system-3ds';
 import { findDuoCode } from './duo-battle/functions';
 import { boxAt, PLACES } from './duo-battle/program';
 import { program, saveFile, streets, trashCans } from './game';
-import { wildPart } from './map-file';
-import { type MapCharacter, readField } from './overworld/field';
+import { mapCharacters, wildPart } from './map-file';
+import { MapCommands } from './overworld/commands';
+import { type MapCharacter, readField, WAYS } from './overworld/field';
 import { isOurs } from './overworld/overworld';
 import { bytes, follow, modules, pokemon, readProgram, started, teamSlots } from './readers';
+import { LEADERS } from './rematch/leaders';
 import { BOSSES } from './story/bosses';
 import { texts } from './texts';
 import { loadVersions } from './versions';
@@ -18,8 +20,16 @@ import { TABLE } from './wild/table';
 const gameOf = (memory: Memory) => ({ memory, region: 'main', version: loadVersions()[0], texts: texts.es });
 
 /** Los amigos que hay ahora mismo en el mapa del juego, o null si no hay mapa. */
-export const friendsInXY = (memory: Memory): MapCharacter[] | null =>
-  readField(gameOf(memory))?.characters.filter(isOurs) ?? null;
+export const friendsInXY = (memory: Memory): MapCharacter[] | null => readField(gameOf(memory))?.characters.filter(isOurs) ?? null;
+
+/** El trozo libre más grande de los dos montones de los que sale la ropa. Cero si no se pueden leer. */
+export function outfitRoomXY(memory: Memory): { general: number; graphics: number } {
+  const game = gameOf(memory);
+  const { heaps, general, graphics } = program.dress;
+  const free = (root: number, id: number) => largestFree(memory, game.region, root, id) ?? 0;
+  const heap = follow(game, (readField(game)?.system ?? 0) + heaps.general);
+  return { general: heap ? free(heap + general.from, general.id) : 0, graphics: free(program.map.heaps.root, graphics) };
+}
 
 /** Cambia a cada Pokémon del equipo en marcha. False si alguno no se puede. */
 export function editTeamXY(memory: Memory, change: (mon: TeamMonEdit, slot: number) => void): boolean {
@@ -27,39 +37,59 @@ export function editTeamXY(memory: Memory, change: (mon: TeamMonEdit, slot: numb
   const at = started(game);
   const team = typeof at === 'number' && follow(game, at + program.party);
   const slots = (team && teamSlots(game, team)) || [];
-  return slots.length > 0 && slots.every((slot, i) => {
-    const raw = pokemon(game, slot);
-    const mon = follow(game, slot);
-    if (!raw || !mon) return false;
-    const { data, battle, dataSize } = program.pokemon;
-    const edited = editPartyPk6(raw, (view) =>
-      change({
-        level: (n) => view.setUint8(0xec, n),
-        hurt: () => {
-          view.setUint16(0xf0, 1, true);
-          view.setUint32(0xe8, POISONED, true);
-          for (let move = 0; move < 4; move++) view.setUint8(0x62 + move, 0);
-        },
-        faint: () => view.setUint16(0xf0, 0, true),
-        egg: () => view.setUint32(0x74, view.getUint32(0x74, true) | (1 << 30), true),
-        strong(move) {
-          for (let stat = 0xf0; stat <= 0xfc; stat += 2) view.setUint16(stat, 999, true);
-          view.setUint16(0x5a, move, true);
-          view.setUint8(0x62, 10);
-        },
-        exp: () => view.getUint32(0x10, true),
-        veteran(level = 60) {
-          view.setUint32(0x10, level ** 3, true);
-          view.setUint8(0xec, level);
-        },
-        owner: (id) => view.setUint32(0x0c, id, true),
-        become(species, item) {
-          view.setUint16(0x08, species, true);
-          view.setUint16(0x0a, item, true);
-        },
-      }, i));
-    return edited !== null && memory.write(game.region, follow(game, mon + data)!, edited.subarray(0, dataSize)) && memory.write(game.region, follow(game, mon + battle)!, edited.subarray(dataSize));
-  });
+  return (
+    slots.length > 0 &&
+    slots.every((slot, i) => {
+      const raw = pokemon(game, slot);
+      const mon = follow(game, slot);
+      if (!raw || !mon) return false;
+      const { data, battle, dataSize } = program.pokemon;
+      const edited = editPartyPk6(raw, (view) =>
+        change(
+          {
+            level: (n) => view.setUint8(0xec, n),
+            hurt: () => {
+              view.setUint16(0xf0, 1, true);
+              view.setUint32(0xe8, POISONED, true);
+              for (let move = 0; move < 4; move++) view.setUint8(0x62 + move, 0);
+            },
+            faint: () => view.setUint16(0xf0, 0, true),
+            egg: () => view.setUint32(0x74, view.getUint32(0x74, true) | (1 << 30), true),
+            strong(move) {
+              for (let stat = 0xf0; stat <= 0xfc; stat += 2) view.setUint16(stat, 999, true);
+              view.setUint16(0x5a, move, true);
+              view.setUint8(0x62, 10);
+            },
+            exp: () => view.getUint32(0x10, true),
+            veteran(level = 60) {
+              view.setUint32(0x10, level ** 3, true);
+              view.setUint8(0xec, level);
+            },
+            pupil({ species, level, exp, moves }) {
+              view.setUint16(0x08, species, true);
+              view.setUint8(0xec, level);
+              view.setUint32(0x10, exp, true);
+              for (let i = 0; i < 4; i++) {
+                view.setUint16(0x5a + i * 2, moves[i] ?? 0, true);
+                view.setUint8(0x62 + i, moves[i] ? 10 : 0);
+              }
+            },
+            owner: (id) => view.setUint32(0x0c, id, true),
+            become(species, item) {
+              view.setUint16(0x08, species, true);
+              view.setUint16(0x0a, item, true);
+            },
+          },
+          i,
+        ),
+      );
+      return (
+        edited !== null &&
+        memory.write(game.region, follow(game, mon + data)!, edited.subarray(0, dataSize)) &&
+        memory.write(game.region, follow(game, mon + battle)!, edited.subarray(dataSize))
+      );
+    })
+  );
 }
 const POISONED = 8;
 export interface TeamMonEdit {
@@ -76,6 +106,8 @@ export interface TeamMonEdit {
   exp(): number;
   /** De nivel 60 o el que se diga, con su experiencia: los rivales de las pruebas no le hacen subir, que rehace sus estadísticas. */
   veteran(level?: number): void;
+  /** De esa especie, con ese nivel, esa experiencia y esos movimientos, para que suba en el combate. */
+  pupil(as: { species: number; level: number; exp: number; moves: readonly number[] }): void;
   /** De ese entrenador: a uno sin medallas, los de otro no le obedecen. */
   owner(id: number): void;
   /** De otra especie, con ese objeto. */
@@ -111,7 +143,10 @@ export function onlyHordesXY(memory: Memory, species: number, level: number): bo
   if (!file || part?.length !== TABLE.size) return false;
   const [first, count] = [79, 15];
   const hordes = Uint8Array.from({ length: count * 4 }, (_, i) => [species & 0xff, species >> 8, level, level][i % 4]);
-  return memory.write(game.region, file + part.from + TABLE.hordeRate, Uint8Array.of(100)) && memory.write(game.region, file + part.from + TABLE.slots + first * 4, hordes);
+  return (
+    memory.write(game.region, file + part.from + TABLE.hordeRate, Uint8Array.of(100)) &&
+    memory.write(game.region, file + part.from + TABLE.slots + first * 4, hordes)
+  );
 }
 
 /** En el combate en marcha, el Repartir Exp. del juego. False si no lo hay. */
@@ -134,12 +169,33 @@ export function moneyXY(memory: Memory): number {
   return raw ? new DataView(raw.slice().buffer).getUint32(0, true) : 0;
 }
 
+/** El primer objeto de la mochila pasa a ser otro. */
+export function firstItemXY(memory: Memory, item: number): boolean {
+  const game = gameOf(memory);
+  const at = started(game);
+  const data = typeof at === 'number' && follow(game, at + program.gameData);
+  const { blocks, pockets } = program.story;
+  return !!data && memory.write(game.region, data + blocks.bag.memory + pockets.items.at, Uint8Array.of(item & 0xff, item >> 8));
+}
+
+/** Los pasos que le quedan a un Repelente. */
+export function repelStepsXY(memory: Memory, steps: number): boolean {
+  const game = gameOf(memory);
+  const at = started(game);
+  const data = typeof at === 'number' && follow(game, at + program.gameData);
+  return !!data && memory.write(game.region, data + program.repel, Uint8Array.of(steps));
+}
+
 /** Cambia el número de entrenador de la partida en marcha, y el de los suyos: dos copias de la misma pasan a ser de dos jugadores. */
 export function trainerIdXY(memory: Memory, id: number): boolean {
   const game = gameOf(memory);
   const at = started(game);
   const data = typeof at === 'number' && follow(game, at + program.gameData);
-  return !!data && memory.write(game.region, data + program.story.blocks.trainer.memory + program.story.profile.trainerId, new Uint8Array(Uint32Array.of(id).buffer)) && editTeamXY(memory, (mon) => mon.owner(id));
+  return (
+    !!data &&
+    memory.write(game.region, data + program.story.blocks.trainer.memory + program.story.profile.trainerId, new Uint8Array(Uint32Array.of(id).buffer)) &&
+    editTeamXY(memory, (mon) => mon.owner(id))
+  );
 }
 
 /** El código de los combates está puesto en el juego y retendría el siguiente. */
@@ -150,7 +206,13 @@ export const duoReadyXY = (memory: Memory): boolean => bytes(gameOf(memory), box
  * combates en pareja ya puestos en el juego: los datos van en su memoria. `end` es donde acaba el programa; `ally`, el
  * entrenador que pelea al lado del jugador.
  */
-export async function challengeXY(memory: Memory, end: number, trainers: readonly number[], run: (frames: number) => Promise<void>, ally = 0): Promise<boolean> {
+export async function challengeXY(
+  memory: Memory,
+  end: number,
+  trainers: readonly number[],
+  run: (frames: number) => Promise<void>,
+  ally = 0,
+): Promise<boolean> {
   const game = gameOf(memory);
   const { loopSite: site, loopStep: to, gamePointer } = game.version;
   const code = findDuoCode(readProgram(game, end)!);
@@ -164,6 +226,50 @@ export async function challengeXY(memory: Memory, end: number, trainers: readonl
   for (let i = 0; i < 60 && !caller.start({ func: code.trainerEvent, args: [manager, PLACES.event] }); i++) await run(1);
   for (let i = 0; i < 60 && caller.running(); i++) await run(1);
   return !!caller.result();
+}
+
+/** Para probar la revancha (ADR 0071): los líderes, y la marca de vencido, a la que se le suma el número del entrenador. */
+export const rematchXY = { leaders: LEADERS, trainerFlag: program.story.trainerFlag };
+
+/** En un personaje del mapa en marcha, el guion que abre. */
+const SCRIPT = 0x18;
+
+/** Quien abre el guion `from` en el mapa en marcha pasa a abrir `to`. False si no está. */
+export function lendXY(memory: Memory, from: number, to: number): boolean {
+  const game = gameOf(memory);
+  const who = readField(game)?.characters.find((c) => !isOurs(c) && bytes(game, c.at + SCRIPT, 1)?.[0] === from);
+  return !!who && memory.write(game.region, who.at + SCRIPT, Uint8Array.of(to & 0xff, to >> 8));
+}
+
+/** Pone delante del jugador, mirándole, a quien abre ese guion en el mapa en marcha, que no puede ir por raíles. `end` es donde acaba el programa. False si no está. */
+export async function bringXY(memory: Memory, end: number, script: number, run: (frames: number) => Promise<void>): Promise<boolean> {
+  const game = gameOf(memory);
+  const { loopSite: site, loopStep: to } = game.version;
+  const at = started(game);
+  const zone = typeof at === 'number' && follow(game, at + program.zone.at);
+  const file = zone && follow(game, zone + program.zone.file);
+  const [events, scripts] = [8, 12].map((part) => (file ? follow(game, file + part) : null));
+  const raw = file && events && scripts && bytes(game, file + events, scripts - events);
+  const person = raw && mapCharacters({ events: raw, scripts: raw, wild: raw })?.find((c) => c.script === script);
+  const commands = MapCommands.find(memory, game.region, { site, to, block: end });
+  if (!person || !commands) return false;
+  for (let i = 0; i < 60 && !commands.ready(); i++) await run(1);
+  for (let i = 0; i < 60; i++) {
+    const field = readField(game);
+    const who = field?.characters.find((c) => c.id === person.id && !isOurs(c));
+    const way = WAYS[field?.player.facing ?? 0];
+    const facing = WAYS.findIndex(([dx, dz]) => dx === -way[0] && dz === -way[1]);
+    const [x, height, z] = field?.player.position ?? [0, 0, 0];
+    if (
+      who &&
+      commands.update([{ who, position: [x + way[0] * program.tile, height, z + way[1] * program.tile], facing, action: program.map.actions.stand }])
+    ) {
+      await run(30);
+      return true;
+    }
+    await run(1);
+  }
+  return false;
 }
 
 /** En los datos del entrenador, el bit 0 dice que ya puede megaevolucionar (PKHeX, `MyStatus6`). */
@@ -188,10 +294,11 @@ export function weakenFoesXY(memory: Memory): boolean {
   const context = data && follow(game, data.address + at);
   if (!context) return false;
   let any = false;
-  for (const group of [0, 1]) for (let i = 0; i < program.partySize; i++) {
-    const foe = follow(game, context + slots + perSide + (group * program.partySize + i) * 4);
-    if (foe) any = memory.write(game.region, foe + mon.hp, Uint8Array.of(1, 0));
-  }
+  for (const group of [0, 1])
+    for (let i = 0; i < program.partySize; i++) {
+      const foe = follow(game, context + slots + perSide + (group * program.partySize + i) * 4);
+      if (foe) any = memory.write(game.region, foe + mon.hp, Uint8Array.of(1, 0));
+    }
   return any;
 }
 
@@ -215,16 +322,23 @@ export function progressXY(memory: Memory) {
   if (!data) throw new Error('No hay una partida en marcha');
   const [misc, events] = [blocks.misc, blocks.events].map((b) => data + b.memory);
   const now = () => bytes(game, events, blocks.events.size)!;
+  /** Las medallas, las variables y las marcas, para ver si cambian. */
+  const all = () => Uint8Array.from([...bytes(game, misc + badges, 1)!, ...now()]);
   const setBit = (address: number, bit: number, on: boolean) => {
     const was = bytes(game, address, 1)![0];
     memory.write(game.region, address, Uint8Array.of(on ? was | (1 << bit) : was & ~(1 << bit)));
   };
   return {
+    all,
     flag: (id: number) => (now()[flags + (id >> 3)] & (1 << (id & 7))) !== 0,
     variable: (id: number) => now()[2 * (id - vars.first)] | (now()[2 * (id - vars.first) + 1] << 8),
     put(moment: Moment) {
       for (const bit of moment.badges ?? []) setBit(misc + badges, bit, true);
-      for (const [list, on] of [[moment.set, true], [moment.clear, false]] as const) for (const f of list ?? []) setBit(events + flags + (f >> 3), f & 7, on);
+      for (const [list, on] of [
+        [moment.set, true],
+        [moment.clear, false],
+      ] as const)
+        for (const f of list ?? []) setBit(events + flags + (f >> 3), f & 7, on);
       for (const [id, value] of moment.vars ?? []) memory.write(game.region, events + 2 * (id - vars.first), Uint8Array.of(value & 0xff, value >> 8));
     },
   };
@@ -251,12 +365,14 @@ export function scenesXY(memory: Memory) {
     const [size, room] = [count * EVENT_SIZE, bytes(game, zone + LIVE.from, LIVE.size)];
     const found = count && room ? Buffer.from(room).indexOf(bytes(game, from, size)!) : -1;
     const copy = Uint8Array.from(bytes(game, from, size) ?? []);
-    return found < 0 ? null : {
-      count,
-      view: new DataView(copy.buffer),
-      // También en el archivo, para volver a encontrarla: se busca por lo que dice él.
-      write: () => [from, zone + LIVE.from + found].every((to) => memory.write(game.region, to, copy)),
-    };
+    return found < 0
+      ? null
+      : {
+          count,
+          view: new DataView(copy.buffer),
+          // También en el archivo, para volver a encontrarla: se busca por lo que dice él.
+          write: () => [from, zone + LIVE.from + found].every((to) => memory.write(game.region, to, copy)),
+        };
   };
   return {
     busy: () => readField(game)?.busy ?? true,
@@ -283,7 +399,9 @@ export function scenesXY(memory: Memory) {
         const [x, height, z] = field.player.position.map(Math.floor);
         const AROUND = 5;
         // Las demás, donde no se pisen.
-        const place = mine ? [Math.max(0, Math.floor(x / program.tile) - AROUND), Math.max(0, Math.floor(z / program.tile) - AROUND), 2 * AROUND + 1, 2 * AROUND + 1, height] : [0, 0, 1, 1, 0];
+        const place = mine
+          ? [Math.max(0, Math.floor(x / program.tile) - AROUND), Math.max(0, Math.floor(z / program.tile) - AROUND), 2 * AROUND + 1, 2 * AROUND + 1, height]
+          : [0, 0, 1, 1, 0];
         [TILE.x, TILE.y, TILE.width, TILE.depth, TILE.height].forEach((part, n) => tiles.view.setUint16(at(part), place[n], true));
       }
       return any && tiles!.write();
@@ -312,19 +430,21 @@ export const trashLists = {
   /** Las listas que no son iguales, por su número. */
   different(raw: Uint8Array): number[] {
     const v = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
-    return Object.values(trashCans.maps).flatMap((lists) => lists ?? []).flatMap(({ list, mons }) => {
-      const found = new Map<number, { species: number; min: number; max: number; chance: number }>();
-      let before = 0;
-      for (let i = 0; i < HOLE.count; i++) {
-        const at = (list * HOLE.count + i) * HOLE.size;
-        const [species, level, upTo] = [0, HOLE.level, HOLE.upTo].map((o) => v.getUint32(at + o, true));
-        if (!species || upTo <= before) continue; // los de detrás del cien no salen nunca
-        const seen = found.get(species) ?? { species, min: level, max: level, chance: 0 };
-        found.set(species, { species, min: Math.min(seen.min, level), max: Math.max(seen.max, level), chance: seen.chance + upTo - before });
-        before = upTo;
-      }
-      return JSON.stringify([...found.values()].sort((a, b) => b.chance - a.chance)) === JSON.stringify(mons) ? [] : [list];
-    });
+    return Object.values(trashCans.maps)
+      .flatMap((lists) => lists ?? [])
+      .flatMap(({ list, mons }) => {
+        const found = new Map<number, { species: number; min: number; max: number; chance: number }>();
+        let before = 0;
+        for (let i = 0; i < HOLE.count; i++) {
+          const at = (list * HOLE.count + i) * HOLE.size;
+          const [species, level, upTo] = [0, HOLE.level, HOLE.upTo].map((o) => v.getUint32(at + o, true));
+          if (!species || upTo <= before) continue; // los de detrás del cien no salen nunca
+          const seen = found.get(species) ?? { species, min: level, max: level, chance: 0 };
+          found.set(species, { species, min: Math.min(seen.min, level), max: Math.max(seen.max, level), chance: seen.chance + upTo - before });
+          before = upTo;
+        }
+        return JSON.stringify([...found.values()].sort((a, b) => b.chance - a.chance)) === JSON.stringify(mons) ? [] : [list];
+      });
   },
 };
 
@@ -337,7 +457,7 @@ const data = { ausente: 'Faltan los datos de prueba de Pokémon X e Y' };
 export const testCommands = battle;
 export const battleTeam = battle;
 export const sharingTeam = battle;
-export const rematchTest = battle;
+export const rematchTest = { ausente: 'La revancha de Pokémon X e Y la comprueba rematch/xy.ts' };
 export const commandProgram = battle;
 export const allowTestTeam = team;
 export const setTeam = team;

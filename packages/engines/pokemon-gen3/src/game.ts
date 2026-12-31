@@ -2,7 +2,12 @@ import type { EngineGame } from '@ss-link/core';
 
 /** Los juegos del motor (ADR 0008 y 0062). La carátula es un JPEG porque WikiDex no la tiene en PNG. */
 export const games: readonly EngineGame[] = [
-  { id: 'emerald', name: 'Pokémon Esmeralda', prefixes: ['BPE'], coverUrl: 'https://images.wikidexcdn.net/mwuploads/wikidex/0/02/latest/20211108123052/Caratula_Esmeralda.jpg' },
+  {
+    id: 'emerald',
+    name: 'Pokémon Esmeralda',
+    prefixes: ['BPE'],
+    coverUrl: 'https://images.wikidexcdn.net/mwuploads/wikidex/0/02/latest/20211108123052/Caratula_Esmeralda.jpg',
+  },
 ];
 
 /** Cómo son por dentro las estructuras del programa. Dónde empiezan, en `versions/*.json`. */
@@ -43,6 +48,8 @@ export const program = {
     /** El errante. El PID es cero hasta que sale, y al capturarlo o debilitarlo deja de estar activo. */
     roamer: { at: 0x31dc, size: 0x14, pid: 4, species: 8, level: 0x0c, active: 0x13 },
   },
+  /** Los pasos que le quedan al Repelente, en el primer bloque: 250 como mucho, así que caben en su primer byte. */
+  repel: 0x13de,
   /** Los objetos, en el primer bloque: las marcas de la partida, un bit cada una, y los árboles: su baya, su estado (el bit alto es otra cosa) y cuántas da. */
   items: {
     flags: { at: 0x1270, size: 0x12c },
@@ -94,7 +101,11 @@ export const cartridge = {
       [['grass', [20, 20, 10, 10, 10, 10, 5, 5, 4, 4, 1, 1]]],
       [['surf', [60, 30, 5, 4, 1]]],
       [['rock-smash', [60, 30, 5, 4, 1]]],
-      [['old-rod', [70, 30]], ['good-rod', [60, 20, 20]], ['super-rod', [40, 40, 15, 4, 1]]],
+      [
+        ['old-rod', [70, 30]],
+        ['good-rod', [60, 20, 20]],
+        ['super-rod', [40, 40, 15, 4, 1]],
+      ],
     ],
   },
   /** Los brotes: la fila lleva la especie, el nivel y el número del mapa, que es del grupo 0. */

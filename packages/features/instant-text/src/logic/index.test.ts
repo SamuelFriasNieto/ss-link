@@ -1,4 +1,16 @@
-import { CapabilityRegistry, type CoreEvents, EventBus, type Locale, PortRegistry, type SessionContext, STORAGE, type Storage, UI_BRIDGE, type UiBridge, unavailable } from '@ss-link/core';
+import {
+  CapabilityRegistry,
+  type CoreEvents,
+  EventBus,
+  type Locale,
+  PortRegistry,
+  type SessionContext,
+  STORAGE,
+  type Storage,
+  UI_BRIDGE,
+  type UiBridge,
+  unavailable,
+} from '@ss-link/core';
 import { INSTANT_TEXT, type InstantText } from '@ss-link/family-pokemon';
 import { expect, test } from 'vitest';
 import { INSTANT_TEXT_KEY, instantTextLogic } from './index';
@@ -13,7 +25,9 @@ function start({ saved, engine = true, broken = false, locale = 'es' }: { locale
   let answer: ReturnType<InstantText['apply']> = true;
   let hear: (m: unknown) => void = () => {};
   const ports = new PortRegistry();
-  ports.set(UI_BRIDGE, { channel: () => ({ post: (m: unknown) => void posted.push(m), on: (cb: (m: never) => void) => ((hear = cb as typeof hear), { dispose() {} }) }) } as UiBridge);
+  ports.set(UI_BRIDGE, {
+    channel: () => ({ post: (m: unknown) => void posted.push(m), on: (cb: (m: never) => void) => ((hear = cb as typeof hear), { dispose() {} }) }),
+  } as UiBridge);
   ports.set(STORAGE, {
     get: async (key: string) => {
       if (broken) throw new Error('disco');
@@ -27,7 +41,15 @@ function start({ saved, engine = true, broken = false, locale = 'es' }: { locale
   const capabilities = new CapabilityRegistry();
   if (engine) capabilities.provide(INSTANT_TEXT, { apply: (on) => (asked.push(on), answer) }, 'engine');
   const events = new EventBus<CoreEvents>();
-  const ctx: SessionContext = { locale, rom: { sha1: 'x', header: { title: 'T', gameCode: 'XXXX' }, systemId: 'nds' }, match: null, capabilities, ports, events, memory: () => null };
+  const ctx: SessionContext = {
+    locale,
+    rom: { sha1: 'x', header: { title: 'T', gameCode: 'XXXX' }, systemId: 'nds' },
+    match: null,
+    capabilities,
+    ports,
+    events,
+    memory: () => null,
+  };
   const plugin = instantTextLogic.activate(ctx);
   return { posted, asked, stored, plugin, send: (m: unknown) => hear(m), frame: () => events.emit('frame', 1), answers: (a: typeof answer) => (answer = a) };
 }

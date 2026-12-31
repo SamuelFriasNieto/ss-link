@@ -43,10 +43,20 @@ function Code({ code, locale }: { code: string; locale: Locale }) {
     const t = setTimeout(() => setCopied(false), 1500);
     return () => clearTimeout(t);
   }, [copied]);
-  const copy = () => void navigator.clipboard?.writeText(code).then(() => setCopied(true), () => {});
+  const copy = () =>
+    void navigator.clipboard?.writeText(code).then(
+      () => setCopied(true),
+      () => {},
+    );
   return (
     <button type="button" className="room-code" aria-label={copied ? t.copied : t.copyThisCode(code)} title={t.copyCode} onClick={copy}>
-      {copied ? t.copied : <>{t.code} <span>{code}</span></>}
+      {copied ? (
+        t.copied
+      ) : (
+        <>
+          {t.code} <span>{code}</span>
+        </>
+      )}
     </button>
   );
 }
@@ -123,7 +133,9 @@ export function RoomPanel({ room, locale, appVersion, store, game, you, friends,
       </header>
       <div className="people">
         {you ? you(compact) : inside && <Person locale={locale} name={t.you} where={game ?? t.noGame} compact={compact} />}
-        {friends ? friends(people, compact) : people.map((p) => <Person locale={locale} key={p.id} name={p.name} where={p.game ?? t.noGame} note={p.note} compact={compact} />)}
+        {friends
+          ? friends(people, compact)
+          : people.map((p) => <Person locale={locale} key={p.id} name={p.name} where={p.game ?? t.noGame} note={p.note} compact={compact} />)}
       </div>
       {!room && <p className="muted">{t.noServer}</p>}
       {room && outside && form && (
@@ -132,14 +144,20 @@ export function RoomPanel({ room, locale, appVersion, store, game, you, friends,
             {t.yourName}
             <input autoFocus={form !== 'both' && !(form === 'join' && name)} value={name} onChange={(e) => setName(e.target.value)} />
           </label>
-          {form !== 'join' && <button className="primary" onClick={() => enter(newRoomCode())}>{t.create}</button>}
+          {form !== 'join' && (
+            <button className="primary" onClick={() => enter(newRoomCode())}>
+              {t.create}
+            </button>
+          )}
           {form !== 'create' && (
             <>
               <label>
                 {t.roomCode}
                 <input autoFocus={form === 'join' && !!name} value={code} maxLength={9} onChange={(e) => setCode(e.target.value)} />
               </label>
-              <button className={form === 'join' ? 'primary' : undefined} onClick={() => enter(code)}>{t.join}</button>
+              <button className={form === 'join' ? 'primary' : undefined} onClick={() => enter(code)}>
+                {t.join}
+              </button>
             </>
           )}
         </div>

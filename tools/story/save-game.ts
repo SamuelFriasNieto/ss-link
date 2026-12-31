@@ -43,7 +43,12 @@ const FROM_BAG_TO_SAVE = 2;
 /**
  * Abre la mochila por el bolsillo de las MT, o tocando en esos sitios del menú y avisando de cada pantalla. Devuelve dónde queda «Guardar» después, porque el menú se abrirá en la mochila.
  */
-export function showBag(emu: LibretroEmulator, save: SaveButton, touch: { x: number; y: number; after: number }[] = [], shown: (screen: number) => void = () => {}): SaveButton {
+export function showBag(
+  emu: LibretroEmulator,
+  save: SaveButton,
+  touch: { x: number; y: number; after: number }[] = [],
+  shown: (screen: number) => void = () => {},
+): SaveButton {
   if (touch.length) {
     press(emu, 'X', 4, 100);
     for (const [i, { after, ...at }] of touch.entries()) {
@@ -59,7 +64,10 @@ export function showBag(emu: LibretroEmulator, save: SaveButton, touch: { x: num
     for (let i = 0; i < 3; i++) press(emu, 'RIGHT', 4, 60);
     return { option: FROM_BAG_TO_SAVE };
   }
-  for (const [at, after] of [[{ x: 45, y: 106 }, 200], [{ x: 112, y: 16 }, 120]] as const) {
+  for (const [at, after] of [
+    [{ x: 45, y: 106 }, 200],
+    [{ x: 112, y: 16 }, 120],
+  ] as const) {
     choose(emu, at);
     runFrames(emu, after);
   }
@@ -95,7 +103,13 @@ export function findSaveButton(emu: LibretroEmulator, touch: { x: number; y: num
 }
 
 const TO_THE_MAP: unknown = [
-  { wait: 400 }, { press: 'START', after: 120 }, { press: 'A', after: 120 }, { press: 'A', after: 120 }, { press: 'A', after: 200 }, { press: 'A', after: 300 }, { press: 'B', after: 60 },
+  { wait: 400 },
+  { press: 'START', after: 120 },
+  { press: 'A', after: 120 },
+  { press: 'A', after: 120 },
+  { press: 'A', after: 200 },
+  { press: 'A', after: 300 },
+  { press: 'B', after: 60 },
 ];
 /** Del arranque al mapa, con las pulsaciones del juego si no le valen las de siempre. */
 export function toTheMap(emu: LibretroEmulator, steps: unknown = TO_THE_MAP) {

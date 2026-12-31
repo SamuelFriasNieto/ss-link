@@ -7,8 +7,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { bossesXY, progressXY, scenesXY } from '../engines';
-import { inputState } from '../headless/input';
 import { closeGame, play } from '../n3ds/play';
+import { traveller } from '../n3ds/travel';
 
 interface Visit {
   what: string;
@@ -71,10 +71,6 @@ const VISITS: Partial<Record<(typeof bossesXY)[number]['key'], Visit[]>> = {
   'rival-victory-road': [{ what: 'el combate', map: 325, tile: 1, scene: FIGHT }],
 };
 
-/** La tienda de Pueblo Acuarela, a la que se llega andando desde la Ruta 2, donde están las partidas fijas. */
-const ROUTE_2 = 259;
-const SHOP_DOOR = { x: 468, y: 531 };
-
 /** True si todo está bien. `only`: esos jefes; sin ninguno, todos. */
 export async function scenesInXY(rom: string, sav: string, only: readonly string[], shots: string | null): Promise<boolean> {
   const unknown = only.filter((key) => !Object.hasOwn(VISITS, key));
@@ -87,7 +83,8 @@ export async function scenesInXY(rom: string, sav: string, only: readonly string
     right &&= ok;
   };
   try {
-    const { cap, emu, onFrame, position, press, run, shot } = await play(rom, readFileSync(sav), dir);
+    const opened = await play(rom, readFileSync(sav), dir);
+    const { cap, emu, onFrame, press, run, shot } = opened;
     const [story, repel, overworld] = [cap.get(STORY), cap.get(REPEL), cap.get(OVERWORLD)];
     if (isUnavailable(story)) throw new Error(story.reason);
     if (isUnavailable(repel)) throw new Error(repel.reason);
@@ -105,35 +102,15 @@ export async function scenesInXY(rom: string, sav: string, only: readonly string
       await new Promise((done) => setTimeout(done, 20));
     }
     const [game, progress] = [scenesXY(emu), progressXY(emu)];
-    const held = async (buttons: string[], until: () => boolean, most: number) => {
-      emu.setInput(inputState(buttons));
-      for (let i = 0; i < most && !until(); i++) await run(1);
-      emu.setInput(inputState([]));
-    };
+    const { at, goTo, held, toShop } = traveller(opened);
     /** Hacia dónde mira el jugador: al entrar en un sitio, la puerta le queda detrás. */
     const facing = () => {
       const me = overworld.self();
       return typeof me === 'object' && !isUnavailable(me) ? me.facing.toUpperCase() : 'UP';
     };
     const back = () => ({ UP: 'DOWN', DOWN: 'UP', LEFT: 'RIGHT', RIGHT: 'LEFT' })[facing()]!;
-    const at = () => position() ?? { mapId: -1, x: 0, y: 0 };
-    await held(['DOWN', 'B'], () => at().mapId !== ROUTE_2, 600);
-    await held(['DOWN', 'B'], () => at().y >= SHOP_DOOR.y, 400);
-    await held(['RIGHT', 'B'], () => at().x >= SHOP_DOOR.x, 200);
-    await run(20);
-    const start = emu.saveState();
-    if (!start || at().x !== SHOP_DOOR.x || at().y !== SHOP_DOOR.y) throw new Error(`No llega a la tienda de Pueblo Acuarela: ${JSON.stringify(at())}`);
-
-    const goTo = async (map: number): Promise<boolean> => {
-      const from = at().mapId;
-      if (!game.doorsTo(map)) return false;
-      for (let i = 0; i < 6 && at().mapId === from; i++) {
-        await held(['DOWN'], () => at().mapId !== from, 14);
-        await held(['RIGHT'], () => at().mapId !== from, 20);
-        await run(60);
-      }
-      return at().mapId === map;
-    };
+    await toShop();
+    const start = emu.saveState()!;
     /** Espera a que el juego deje mover al jugador. Si no lo hace, es una escena. */
     const inScene = async (): Promise<boolean> => {
       let free = 0;
@@ -210,7 +187,11 @@ export async function scenesInXY(rom: string, sav: string, only: readonly string
           }
         }
         const [before, after] = people;
-        if (visit.gone && after) check(visit.gone.every((id) => before.includes(id) && !after.includes(id)), `${boss.key}: ${visit.what}: se van los que tienen que irse`);
+        if (visit.gone && after)
+          check(
+            visit.gone.every((id) => before.includes(id) && !after.includes(id)),
+            `${boss.key}: ${visit.what}: se van los que tienen que irse`,
+          );
       }
     }
     return right;

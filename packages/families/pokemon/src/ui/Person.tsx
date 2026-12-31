@@ -40,7 +40,22 @@ export interface PersonProps {
  * Una persona de la sala (ADR 0022), tú o un amigo: la cara (su primer Pokémon), el nombre, el sitio y el equipo en
  * miniatura con sus PS. Al pulsarla se abre debajo lo demás, y las miniaturas se van: el equipo no sale dos veces.
  */
-export function Person({ locale, name, tag, where, note, mons = [], active, channel = SILENT, compact = false, action, below, open = false, onToggle, children }: PersonProps) {
+export function Person({
+  locale,
+  name,
+  tag,
+  where,
+  note,
+  mons = [],
+  active,
+  channel = SILENT,
+  compact = false,
+  action,
+  below,
+  open = false,
+  onToggle,
+  children,
+}: PersonProps) {
   const t = texts[locale];
   const spriteOf = useSprites(channel, mons.map(lookOf));
   const row = useRef<HTMLDivElement>(null);

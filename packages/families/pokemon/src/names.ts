@@ -1,6 +1,6 @@
 // Los nombres del propio juego, de la lógica a la interfaz (ADR 0042). Los pide la interfaz una vez y la lógica contesta
 // con lo que lea de la ROM de quien los ve; lo que no se pueda leer va como null y la interfaz usa las listas de la app.
-import { isUnavailable, type Unavailable } from '@ss-link/core';
+import { isUnavailable, type Locale, type Unavailable } from '@ss-link/core';
 import { abilityName } from './ability';
 import type { GameText, NameKind } from './capabilities';
 import type { Generation } from './generation';
@@ -24,7 +24,12 @@ export interface NamesMsg {
 
 /** Contesta la petición de nombres con lo que dé el juego; lo que falle va como null. Nadie se queda esperando. */
 export async function serveNames(text: GameText | Unavailable, post: (m: NamesMsg) => void): Promise<void> {
-  const read = (kind: NameKind) => (isUnavailable(text) ? Promise.resolve(null) : Promise.resolve().then(() => text.names(kind)).catch(() => null));
+  const read = (kind: NameKind) =>
+    isUnavailable(text)
+      ? Promise.resolve(null)
+      : Promise.resolve()
+          .then(() => text.names(kind))
+          .catch(() => null);
   const [moves, abilities, items] = await Promise.all([read('move'), read('ability'), read('item')]);
   const generation = isUnavailable(text) ? undefined : text.generation;
   post({ t: 'names', moves, abilities, items, ...(generation && { generation }) });
@@ -41,17 +46,16 @@ export interface GameNames {
 }
 
 /** El de la ROM si lo hay (el texto 0 nunca es un nombre: es el «-----» de «nada»). */
-const fromRom = (list: readonly string[] | null | undefined, id: number): string | null =>
-  id > 0 && Number.isInteger(id) ? list?.[id] || null : null;
+const fromRom = (list: readonly string[] | null | undefined, id: number): string | null => (id > 0 && Number.isInteger(id) ? list?.[id] || null : null);
 
-/** Los nombres con esas listas de la ROM (o sin ellas: las de la app). */
-export function gameNames(rom: Partial<Omit<NamesMsg, 't'>> = {}): GameNames {
+/** Los nombres con esas listas de la ROM (o sin ellas: las de la app, en ese idioma). */
+export function gameNames(rom: Partial<Omit<NamesMsg, 't'>> = {}, locale: Locale = 'es'): GameNames {
   const own = rom.generation ?? 4;
   return {
     generation: own,
-    move: (id) => fromRom(rom.moves, id) ?? moveName(id) ?? `#${id}`,
-    ability: (id) => fromRom(rom.abilities, id) ?? abilityName(id) ?? `#${id}`,
+    move: (id) => fromRom(rom.moves, id) ?? moveName(id, locale) ?? `#${id}`,
+    ability: (id) => fromRom(rom.abilities, id) ?? abilityName(id, locale) ?? `#${id}`,
     // Un número que no es lo mismo en las dos generaciones, en un Pokémon de la que no es la de la ROM, sale con el de la app.
-    item: (id, generation = own) => (id > 0 ? ((itemDiffers(id, generation, own) ? null : fromRom(rom.items, id)) ?? itemName(id, generation)) : null),
+    item: (id, generation = own) => (id > 0 ? ((itemDiffers(id, generation, own) ? null : fromRom(rom.items, id)) ?? itemName(id, generation, locale)) : null),
   };
 }

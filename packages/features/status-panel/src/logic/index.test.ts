@@ -1,5 +1,31 @@
-import { CapabilityRegistry, EventBus, PortRegistry, UI_BRIDGE, unavailable, type CoreEvents, type Locale, type SessionContext, type UiBridge } from '@ss-link/core';
-import { BATTLE, type BattleReader, type BattleSide, type CareBlock, GAME_TEXT, LEARNSETS, lookOf, PARTY, PARTY_CARE, type PartyCare, POSITION, type NamesMsg, type PartyMon, spriteKey, SPRITES } from '@ss-link/family-pokemon';
+import {
+  CapabilityRegistry,
+  EventBus,
+  PortRegistry,
+  UI_BRIDGE,
+  unavailable,
+  type CoreEvents,
+  type Locale,
+  type SessionContext,
+  type UiBridge,
+} from '@ss-link/core';
+import {
+  BATTLE,
+  type BattleReader,
+  type BattleSide,
+  type CareBlock,
+  GAME_TEXT,
+  LEARNSETS,
+  lookOf,
+  PARTY,
+  PARTY_CARE,
+  type PartyCare,
+  POSITION,
+  type NamesMsg,
+  type PartyMon,
+  spriteKey,
+  SPRITES,
+} from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { describe, expect, test, vi } from 'vitest';
 import type { StatusMsg } from '../messages';

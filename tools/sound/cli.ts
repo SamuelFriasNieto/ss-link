@@ -103,7 +103,10 @@ function writeWav(file: string, parts: Int16Array[], rate: number): void {
 
 function readWav(file: string): { mono: Float64Array; rate: number } {
   const b = readFileSync(file);
-  return { rate: b.readUInt32LE(24), mono: Float64Array.from({ length: (b.length - 44) >> 2 }, (_, i) => (b.readInt16LE(44 + i * 4) + b.readInt16LE(46 + i * 4)) / 2) };
+  return {
+    rate: b.readUInt32LE(24),
+    mono: Float64Array.from({ length: (b.length - 44) >> 2 }, (_, i) => (b.readInt16LE(44 + i * 4) + b.readInt16LE(46 + i * 4)) / 2),
+  };
 }
 
 const only = process.env.SSLINK_RECORD;
@@ -123,8 +126,10 @@ const recorded = (how: Parameters<typeof record>[0], speed: number, seconds: num
   let errors = '';
   child.stderr.on('data', (text) => (errors += text));
   return new Promise<ReturnType<typeof readWav>>((done, fail) =>
-    child.on('error', fail).on('close', (status) =>
-      status === 0 ? done(readWav(file)) : fail(new Error(`La grabación ${how} a ${speed}× falló:\n${errors.slice(-2000)}`))));
+    child
+      .on('error', fail)
+      .on('close', (status) => (status === 0 ? done(readWav(file)) : fail(new Error(`La grabación ${how} a ${speed}× falló:\n${errors.slice(-2000)}`)))),
+  );
 };
 
 async function main() {

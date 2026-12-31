@@ -11,7 +11,7 @@ const FORBIDDEN = [/\.(nds|3ds|gba|cci|cxi|cia|sav|sav\.bak|dsv|srm|ram)$/i, /(^
 export const forbiddenFiles = (paths: readonly string[]): string[] => paths.filter((p) => FORBIDDEN.some((re) => re.test(p)));
 
 /** El título de la portada (`home.start`) en cada idioma de la app: sale en el de Windows. También lo busca scripts/try-installer.ps1. */
-const HOME_TITLES = ['Empieza a jugar', 'Start playing'];
+const HOME_TITLES = ['Empieza a jugar', 'Start playing', 'Começar a jogar', 'Commencez à jouer'];
 
 /** Qué falla en el texto de la ventana de la app recién empaquetada; null si la interfaz ha cargado. */
 export function interfaceProblem(text: string): string | null {

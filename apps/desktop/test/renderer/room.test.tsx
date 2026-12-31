@@ -160,7 +160,17 @@ describe('RoomPanel', () => {
       return <i>yo</i>;
     };
     const seen: unknown[] = [];
-    const { container } = render(<RoomPanel locale="es" room={room} appVersion="0.2.0" store={memoryStore()} you={() => <You />} friends={(people) => (seen.push(people), (<b>{people.length}</b>))} chat={<p>chat</p>} />);
+    const { container } = render(
+      <RoomPanel
+        locale="es"
+        room={room}
+        appVersion="0.2.0"
+        store={memoryStore()}
+        you={() => <You />}
+        friends={(people) => (seen.push(people), (<b>{people.length}</b>))}
+        chat={<p>chat</p>}
+      />,
+    );
     expect(container.querySelector('b')!.textContent).toBe('0');
     room.set({ s: 'in', code: 'K7QX2M', you: 'p0' }, [{ id: 'p1', name: 'Ana', appVersion: '0.1.0', game: hello }]);
     expect(seen.at(-1)).toEqual([{ id: 'p1', name: 'Ana', game: hello.label, note: 'Otra versión de la app (0.1.0)' }]);

@@ -10,6 +10,12 @@ describe('gameNames', () => {
     expect(n.move(235)).toBe('Fotosíntesis');
   });
 
+  test('en francés, los de la app también lo están, y los de la ROM siguen mandando', () => {
+    const n = gameNames({ moves: ['', 'Écras’Face'] }, 'fr');
+    expect([n.move(1), n.move(33), n.ability(65), n.item(234), n.item(571, 5)]).toEqual(['Écras’Face', 'Charge', 'Engrais', 'Restes', 'Jolie Plume']);
+    expect(n.move(999)).toBe('#999');
+  });
+
   test('con lista de la ROM, usa el nombre de la ROM', () => {
     const moves = Array.from({ length: 300 }, () => '');
     moves[235] = 'Síntesis';
@@ -98,7 +104,11 @@ describe('serveNames', () => {
   });
 
   test('si names lanza de forma síncrona, también contesta null', async () => {
-    const text = { names: () => { throw new Error('x'); } } as unknown as GameText;
+    const text = {
+      names: () => {
+        throw new Error('x');
+      },
+    } as unknown as GameText;
     expect(await run(text)).toEqual([{ t: 'names', moves: null, abilities: null, items: null }]);
   });
 

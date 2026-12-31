@@ -3,7 +3,27 @@ import { FAKE_POINTERS, fakeLayout } from '../test/fake-code';
 import { dataFor, game } from '../game';
 import { runThumb } from '@ss-link/system-nds/testing';
 import type { BattleCode, BattleFunction, WildCode } from './functions';
-import { BOX, buildProgram, CALL, CATCH, COMPANION_TYPE, DUO_TYPE, ENCOUNTER, GAIN, MAX_MISSED, MAX_THROWS, MON, OUT_ROOM, OV, PARTY, PHASE, type Program, type ProgramData, TASK, TYPE } from './program';
+import {
+  BOX,
+  buildProgram,
+  CALL,
+  CATCH,
+  COMPANION_TYPE,
+  DUO_TYPE,
+  ENCOUNTER,
+  GAIN,
+  MAX_MISSED,
+  MAX_THROWS,
+  MON,
+  OUT_ROOM,
+  OV,
+  PARTY,
+  PHASE,
+  type Program,
+  type ProgramData,
+  TASK,
+  TYPE,
+} from './program';
 
 const SETUP = game.setup;
 const BATTLE_CTX = game.battleCtx;
@@ -127,7 +147,13 @@ class Machine {
           game('jumpTask', (a) => void this.log.push(`jump ${a[0].toString(16)} ${a[1] === (fn.blackout | 1) ? 'blackout' : '?'}`)),
           game('encounterTask', () => (this.log.push('game'), 0)),
           [WILD.fn.wildTask, () => (this.log.push('wild game'), 0)],
-          ...Object.entries(FAKE_OV).map(([name, at]) => [at, (a: Uint32Array) => (this.log.push(`${name} ${[...a.slice(0, 4)].map((v) => v.toString(16)).join(' ')}`), name === 'randomTarget' ? 1 : 0)] as [number, (r: Uint32Array) => number]),
+          ...Object.entries(FAKE_OV).map(
+            ([name, at]) =>
+              [
+                at,
+                (a: Uint32Array) => (this.log.push(`${name} ${[...a.slice(0, 4)].map((v) => v.toString(16)).join(' ')}`), name === 'randomTarget' ? 1 : 0),
+              ] as [number, (r: Uint32Array) => number],
+          ),
           [0x02001000, (a) => (this.log.push(`called ${[...a.slice(0, 4), this.r(a[13]), this.r(a[13] + 4), this.r(a[13] + 8)].join(' ')}`), 99)],
         ]),
       },
@@ -162,7 +188,11 @@ class Machine {
       this.w(at + PARTY.mons + i * PARTY.mon, pid);
     });
   }
-  mons = (at: number): [number, number][] => Array.from({ length: this.r(at + PARTY.count) }, (_, i) => [this.r(at + PARTY.mons + i * PARTY.mon), this.bytes(at + PARTY.mons + i * PARTY.mon + 235, 1)[0]]);
+  mons = (at: number): [number, number][] =>
+    Array.from({ length: this.r(at + PARTY.count) }, (_, i) => [
+      this.r(at + PARTY.mons + i * PARTY.mon),
+      this.bytes(at + PARTY.mons + i * PARTY.mon + 235, 1)[0],
+    ]);
 
   /** Una tarea de combate de la historia, en el paso `state`. */
   battle(type: number, state = 0, result = 0): void {
@@ -215,7 +245,10 @@ describe('mandar', () => {
   });
 });
 
-test.each([[0, [0, 2, 1, 1, 0]], [1, [1, 2, 1, 1, 0]]])('siendo el jugador %i, el juego cree que hay dos conectados', (side, expected) => {
+test.each([
+  [0, [0, 2, 1, 1, 0]],
+  [1, [1, 2, 1, 1, 0]],
+])('siendo el jugador %i, el juego cree que hay dos conectados', (side, expected) => {
   m.box(BOX.side, side);
   expect([m.call(fn.netId | 1), m.call(fn.connectedCount | 1), ...[0, 1, 2].map((i) => m.call(fn.isConnected | 1, i))]).toEqual(expected);
   expect(m.call(fn.sendRoom | 1)).toBe(264);
@@ -232,7 +265,11 @@ describe('cada fotograma', () => {
     m.receive([0, 23, [1, 2, 3]], [1, 17, [7]], [1, 23, []]);
     m.call(m.program.tick);
     m.call(m.program.tick);
-    expect(m.delivered).toEqual([{ from: 0, type: 23, data: [1, 2, 3] }, { from: 1, type: 17, data: [7] }, { from: 1, type: 23, data: [] }]);
+    expect(m.delivered).toEqual([
+      { from: 0, type: 23, data: [1, 2, 3] },
+      { from: 1, type: 17, data: [7] },
+      { from: 1, type: 23, data: [] },
+    ]);
     expect(m.log).toEqual(['sync', 'sync']);
     expect(m.box(BOX.beats)).toBe(2);
   });
@@ -330,9 +367,17 @@ describe('repartir la experiencia, cuando el combate acaba y antes de que el jue
   const mon = (side: number, i: number) => PARTIES[side * 2] + PARTY.mons + i * PARTY.mon;
 
   test.each([0, 1])('siendo el jugador %i, cada uno recibe lo suyo y sube los niveles que le tocan', (side) => {
-    m.stats.set(mon(side, 0), new Map([[MON.exp, 450], [161, 4]]));
+    m.stats.set(
+      mon(side, 0),
+      new Map([
+        [MON.exp, 450],
+        [161, 4],
+      ]),
+    );
     settle(side, [{ exp: 200 }, { exp: 0 }, { exp: 10, evs: [0, 0, 9, 0, 0, 0] }]);
-    expect(m.stats.get(mon(side, 0))).toEqual(new Map([[MON.exp, 650], [161, 6], ...[1, 2, 3, 4, 5, 6].map((v, i) => [MON.firstEv + i, v] as [number, number])]));
+    expect(m.stats.get(mon(side, 0))).toEqual(
+      new Map([[MON.exp, 650], [161, 6], ...[1, 2, 3, 4, 5, 6].map((v, i) => [MON.firstEv + i, v] as [number, number])]),
+    );
     expect(m.stats.has(mon(side, 1))).toBe(false);
     expect(m.stats.get(mon(side, 2))!.get(MON.firstEv + 2)).toBe(9);
     expect(m.log).toEqual(['sync', 'stats 6']);
@@ -352,7 +397,10 @@ describe('repartir la experiencia, cuando el combate acaba y antes de que el jue
   });
 
   test('aprende los movimientos de cada nivel, y apunta los que no caben', () => {
-    m.moves.set(1, [{ move: 33, room: true }, { move: 45, room: false }]);
+    m.moves.set(1, [
+      { move: 33, room: true },
+      { move: 45, room: false },
+    ]);
     m.moves.set(2, [{ move: 75, room: false }]);
     settle(0, [{ exp: 0 }, { exp: 250 }]);
     expect(m.log.filter((l) => l.startsWith('move'))).toEqual(['move 33', 'move 45', 'move 75']);
@@ -360,7 +408,10 @@ describe('repartir la experiencia, cuando el combate acaba y antes de que el jue
   });
 
   test('más movimientos sin hueco de los que caben en la lista no pisan nada', () => {
-    m.moves.set(1, Array.from({ length: MAX_MISSED + 4 }, (_, i) => ({ move: i + 1, room: false })));
+    m.moves.set(
+      1,
+      Array.from({ length: MAX_MISSED + 4 }, (_, i) => ({ move: i + 1, room: false })),
+    );
     const after = m.program.missed + (MAX_MISSED + 1) * 4;
     m.w(after, 0xabcd);
     settle(0, [{ exp: 100 }]);
@@ -371,15 +422,32 @@ describe('repartir la experiencia, cuando el combate acaba y antes de que el jue
   // Los que no han entrado en el combate, si ganan su parte (ADR 0044).
   describe.each([0, 1])('siendo el jugador %i, los que se quedaron fuera', (side) => {
     beforeEach(() => {
-      m.party(SAVE_PARTY, [[1, 10], [2, 10], [3, 10], [4, 14], [5, 15], [6, 16]]);
-      m.party(PARTIES[side * 2], [[1, 77], [2, 78], [3, 79]]);
+      m.party(SAVE_PARTY, [
+        [1, 10],
+        [2, 10],
+        [3, 10],
+        [4, 14],
+        [5, 15],
+        [6, 16],
+      ]);
+      m.party(PARTIES[side * 2], [
+        [1, 77],
+        [2, 78],
+        [3, 79],
+      ]);
       m.box(BOX.party, SAVE_PARTY);
     });
 
     test('se ponen detrás de los que lucharon, cobran y suben de nivel', () => {
       m.put(m.program.joins, [4 + 1, 5 + 1, 0]); // los huecos 4 y 5 del equipo
       settle(side, [{ exp: 10 }, { exp: 0 }, { exp: 0 }, { exp: 120 }, { exp: 30 }]);
-      expect(m.mons(PARTIES[side * 2])).toEqual([[1, 77], [2, 78], [3, 79], [5, 15], [6, 16]]);
+      expect(m.mons(PARTIES[side * 2])).toEqual([
+        [1, 77],
+        [2, 78],
+        [3, 79],
+        [5, 15],
+        [6, 16],
+      ]);
       expect([0, 3, 4].map((i) => m.stats.get(mon(side, i))?.get(MON.exp))).toEqual([10, 120, 30]);
       expect(m.stats.has(mon(side, 5))).toBe(false);
       // El bit es el del sitio en el que el juego mira quién evoluciona.
@@ -400,7 +468,14 @@ describe('repartir la experiencia, cuando el combate acaba y antes de que el jue
 });
 
 describe('cerrar el combate', () => {
-  const MINE = [[1, 10], [2, 10], [3, 10], [4, 10], [5, 10], [6, 10]] as [number, number][];
+  const MINE = [
+    [1, 10],
+    [2, 10],
+    [3, 10],
+    [4, 10],
+    [5, 10],
+    [6, 10],
+  ] as [number, number][];
   const after = (side: number, result: number) => {
     m.battle(DUO_TYPE, 3, result);
     m.box(BOX.side, side);
@@ -412,14 +487,28 @@ describe('cerrar el combate', () => {
     m.put(SAVE_PROFILE, new Uint8Array(32).fill(0xaa));
     PROFILES.forEach((p, i) => m.put(p, new Uint8Array(32).fill(i + 1)));
     // Han luchado los tres primeros de cada uno; `side * 2` es el sitio de los míos.
-    m.party(PARTIES[side * 2], [[1, 77], [2, 78], [3, 79]]);
-    m.party(PARTIES[2 - side * 2], [[91, 50], [92, 50]]);
+    m.party(PARTIES[side * 2], [
+      [1, 77],
+      [2, 78],
+      [3, 79],
+    ]);
+    m.party(PARTIES[2 - side * 2], [
+      [91, 50],
+      [92, 50],
+    ]);
     return m.encounter();
   };
 
   test.each([0, 1])('siendo el jugador %i, la partida sigue con sus seis, su ficha, y los que han luchado al día', (side) => {
     after(side, 1);
-    const expected = [[1, 77], [2, 78], [3, 79], [4, 10], [5, 10], [6, 10]];
+    const expected = [
+      [1, 77],
+      [2, 78],
+      [3, 79],
+      [4, 10],
+      [5, 10],
+      [6, 10],
+    ];
     // El juego copia a la partida lo que haya en el primer sitio: tiene que ser justo lo suyo.
     expect(m.mons(SAVE_PARTY)).toEqual(expected);
     expect(m.mons(PARTIES[0])).toEqual(expected);
@@ -430,7 +519,15 @@ describe('cerrar el combate', () => {
 
   test('si ya se ha repartido la experiencia, el equipo del compañero está en el primer sitio', () => {
     m.battle(DUO_TYPE, 3, 1);
-    for (const [field, value] of [[BOX.side, 1], [BOX.phase, PHASE.fight], [BOX.task, TASK_AT], [BOX.party, SAVE_PARTY], [BOX.profile, SAVE_PROFILE], [BOX.settled, 1]]) m.box(field, value);
+    for (const [field, value] of [
+      [BOX.side, 1],
+      [BOX.phase, PHASE.fight],
+      [BOX.task, TASK_AT],
+      [BOX.party, SAVE_PARTY],
+      [BOX.profile, SAVE_PROFILE],
+      [BOX.settled, 1],
+    ])
+      m.box(field, value);
     m.party(SAVE_PARTY, MINE);
     m.party(PARTIES[0], [[2, 99]]);
     m.party(PARTIES[2], [[91, 50]]);
@@ -460,7 +557,15 @@ describe('cerrar el combate', () => {
   describe('ganar sin nadie en pie: el primero se queda con 1 PS antes de volver al mapa, que en HG/SS se cuelga si no', () => {
     /** Los PS con los que acaba cada uno en la partida (null, un huevo), y con cuáles los copia el juego a ella. */
     const closing = (side: number, result: number, before: (number | null)[]) => {
-      before.forEach((hp, i) => m.stats.set(SAVE_PARTY + PARTY.mons + i * PARTY.mon, new Map([[MON.isEgg, hp === null ? 1 : 0], [game.monData.hp, hp ?? 0]])));
+      before.forEach((hp, i) =>
+        m.stats.set(
+          SAVE_PARTY + PARTY.mons + i * PARTY.mon,
+          new Map([
+            [MON.isEgg, hp === null ? 1 : 0],
+            [game.monData.hp, hp ?? 0],
+          ]),
+        ),
+      );
       after(side, result);
       return [SAVE_PARTY, PARTIES[0]].map((party) => before.map((_, i) => m.stats.get(party + PARTY.mons + i * PARTY.mon)?.get(game.monData.hp)));
     };
@@ -483,7 +588,10 @@ describe('cerrar el combate', () => {
       expect(closing(0, 1, [0, 0, 0, 0, 0, 7])).toEqual(both([0, 0, 0, 0, 0, 7]));
     });
 
-    test.each([['perder', 2], ['empatar', 3]])('%s: al Centro Pokémon, como están', (_what, result) => {
+    test.each([
+      ['perder', 2],
+      ['empatar', 3],
+    ])('%s: al Centro Pokémon, como están', (_what, result) => {
       expect(closing(0, result, [0, 0, 0, 0, 0, 0])).toEqual(both([0, 0, 0, 0, 0, 0]));
     });
   });
@@ -597,8 +705,18 @@ describe('los salvajes en pareja', () => {
   describe('abandonar: el modo por conexión lo da por perdido, pero con alguien en pie es huir', () => {
     const fled = (side: number, hp: number[]) => {
       m.battle(DUO_TYPE & ~TYPE.trainer, 3, 2);
-      for (const [field, value] of [[BOX.side, side], [BOX.phase, PHASE.fight], [BOX.task, TASK_AT], [BOX.party, SAVE_PARTY], [BOX.profile, SAVE_PROFILE]]) m.box(field, value);
-      m.party(SAVE_PARTY, [[1, 10], [2, 10]]);
+      for (const [field, value] of [
+        [BOX.side, side],
+        [BOX.phase, PHASE.fight],
+        [BOX.task, TASK_AT],
+        [BOX.party, SAVE_PARTY],
+        [BOX.profile, SAVE_PROFILE],
+      ])
+        m.box(field, value);
+      m.party(SAVE_PARTY, [
+        [1, 10],
+        [2, 10],
+      ]);
       m.party(PARTIES[0], [[1, 77]]);
       m.party(PARTIES[2], [[91, 50]]);
       [PARTIES[0], PARTIES[2]].forEach((at, i) => m.stats.set(at + PARTY.mons, new Map([[game.monData.hp, hp[i]]])));
@@ -619,7 +737,14 @@ describe('los salvajes en pareja', () => {
 
     test('contra entrenadores no cambia nada', () => {
       m.battle(DUO_TYPE, 3, 2);
-      for (const [field, value] of [[BOX.side, 0], [BOX.phase, PHASE.fight], [BOX.task, TASK_AT], [BOX.party, SAVE_PARTY], [BOX.profile, SAVE_PROFILE]]) m.box(field, value);
+      for (const [field, value] of [
+        [BOX.side, 0],
+        [BOX.phase, PHASE.fight],
+        [BOX.task, TASK_AT],
+        [BOX.party, SAVE_PARTY],
+        [BOX.profile, SAVE_PROFILE],
+      ])
+        m.box(field, value);
       m.party(PARTIES[0], [[1, 77]]);
       m.stats.set(PARTIES[0] + PARTY.mons, new Map([[game.monData.hp, 9]]));
       m.encounter();
@@ -629,9 +754,26 @@ describe('los salvajes en pareja', () => {
 
   test('el retado: lo que el juego ha metido en su equipo del combate al capturar pasa a la lista de capturados', () => {
     m.wildBattle(DUO_TYPE & ~TYPE.trainer, 3, 4);
-    for (const [field, value] of [[BOX.side, 0], [BOX.phase, PHASE.fight], [BOX.task, TASK_AT], [BOX.party, SAVE_PARTY], [BOX.profile, SAVE_PROFILE]]) m.box(field, value);
-    m.party(SAVE_PARTY, [[1, 10], [2, 10], [3, 10], [4, 10]]);
-    m.party(PARTIES[0], [[1, 77], [2, 78], [3, 79], [99, 33]]);
+    for (const [field, value] of [
+      [BOX.side, 0],
+      [BOX.phase, PHASE.fight],
+      [BOX.task, TASK_AT],
+      [BOX.party, SAVE_PARTY],
+      [BOX.profile, SAVE_PROFILE],
+    ])
+      m.box(field, value);
+    m.party(SAVE_PARTY, [
+      [1, 10],
+      [2, 10],
+      [3, 10],
+      [4, 10],
+    ]);
+    m.party(PARTIES[0], [
+      [1, 77],
+      [2, 78],
+      [3, 79],
+      [99, 33],
+    ]);
     m.wild();
     expect(m.r(m.program.catches)).toBe(1);
     const entry = m.program.catches + 4;
@@ -641,21 +783,52 @@ describe('los salvajes en pareja', () => {
 
   test('contra entrenadores, nada pasa a la lista', () => {
     m.battle(DUO_TYPE, 3, 1);
-    for (const [field, value] of [[BOX.side, 0], [BOX.phase, PHASE.fight], [BOX.task, TASK_AT], [BOX.party, SAVE_PARTY], [BOX.profile, SAVE_PROFILE]]) m.box(field, value);
+    for (const [field, value] of [
+      [BOX.side, 0],
+      [BOX.phase, PHASE.fight],
+      [BOX.task, TASK_AT],
+      [BOX.party, SAVE_PARTY],
+      [BOX.profile, SAVE_PROFILE],
+    ])
+      m.box(field, value);
     m.party(SAVE_PARTY, [[1, 10]]);
-    m.party(PARTIES[0], [[1, 77], [99, 33]]);
+    m.party(PARTIES[0], [
+      [1, 77],
+      [99, 33],
+    ]);
     m.encounter();
     expect(m.r(m.program.catches)).toBe(0);
   });
 
   test('al acabar, el retado se queda con lo suyo antes de que el juego lo copie a la partida', () => {
     m.wildBattle(DUO_TYPE & ~TYPE.trainer, 3, 4);
-    for (const [field, value] of [[BOX.side, 0], [BOX.phase, PHASE.fight], [BOX.task, TASK_AT], [BOX.party, SAVE_PARTY], [BOX.profile, SAVE_PROFILE]]) m.box(field, value);
-    m.party(SAVE_PARTY, [[1, 10], [2, 10], [3, 10], [4, 10]]);
-    m.party(PARTIES[0], [[1, 77], [2, 78], [3, 79]]);
+    for (const [field, value] of [
+      [BOX.side, 0],
+      [BOX.phase, PHASE.fight],
+      [BOX.task, TASK_AT],
+      [BOX.party, SAVE_PARTY],
+      [BOX.profile, SAVE_PROFILE],
+    ])
+      m.box(field, value);
+    m.party(SAVE_PARTY, [
+      [1, 10],
+      [2, 10],
+      [3, 10],
+      [4, 10],
+    ]);
+    m.party(PARTIES[0], [
+      [1, 77],
+      [2, 78],
+      [3, 79],
+    ]);
     m.put(SAVE_PROFILE, new Uint8Array(32).fill(0xaa));
     m.wild();
-    expect(m.mons(PARTIES[0])).toEqual([[1, 77], [2, 78], [3, 79], [4, 10]]);
+    expect(m.mons(PARTIES[0])).toEqual([
+      [1, 77],
+      [2, 78],
+      [3, 79],
+      [4, 10],
+    ]);
     expect(m.bytes(PROFILES[0], 32)).toEqual(new Array(32).fill(0xaa));
     expect(m.log).toEqual(['wild game']);
     expect([m.box(BOX.phase), m.box(BOX.result), m.box(BOX.task)]).toEqual([PHASE.done, 4, 0]);
@@ -679,7 +852,13 @@ describe('capturar en los salvajes en pareja', () => {
 
   test('al mirar si hay sitio para capturar, cuenta el equipo de la partida, no el del combate', () => {
     m.box(BOX.party, SAVE_PARTY);
-    m.party(SAVE_PARTY, [[1, 1], [2, 1], [3, 1], [4, 1], [5, 1]]);
+    m.party(SAVE_PARTY, [
+      [1, 1],
+      [2, 1],
+      [3, 1],
+      [4, 1],
+      [5, 1],
+    ]);
     expect(m.call(m.program.catchCount, 0x022d0000)).toBe(5);
   });
 

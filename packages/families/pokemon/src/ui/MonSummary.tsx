@@ -20,9 +20,6 @@ import { MonBanner } from './MonBanner';
  */
 export type MonCard = WireMonDetails & { generation?: MarkedGeneration; species: number; item?: number; moves?: readonly MonMove[] };
 
-/** Los nombres de la app, para quien no pasa los de la ROM. */
-const APP_NAMES = gameNames();
-
 /** El IV más alto de una estadística. */
 export const IV_MAX = 31;
 
@@ -53,7 +50,7 @@ export function MonHead({ locale, mon, name, level, sprite, hidden }: MonHeadPro
   return (
     <MonBanner locale={locale} types={hidden?.includes('types') ? [] : speciesTypes(mon.species, mon.form, mon.generation)} sprite={sprite}>
       <p className="mon-card-title">{name}</p>
-      <small>{[speciesName(mon.species), !hidden?.includes('level') && texts[locale].level(level)].filter(Boolean).join(', ')}</small>
+      <small>{[speciesName(mon.species, locale), !hidden?.includes('level') && texts[locale].level(level)].filter(Boolean).join(', ')}</small>
     </MonBanner>
   );
 }
@@ -62,7 +59,14 @@ export function MonHead({ locale, mon, name, level, sprite, hidden }: MonHeadPro
  * Tarjeta con el resumen de un Pokémon de un equipo (el propio o el de un amigo): quién es, con sus tipos, y sus datos
  * (`MonFacts`). `hidden` quita los que no se deben enseñar (ver `MON_FIELDS`). Todo el texto va como texto.
  */
-export function MonSummary({ id, hint, name, level, sprite, ...facts }: { id: string; /** La línea de abajo: qué más se puede hacer. */ hint?: string } & MonHeadProps & MonFactsProps) {
+export function MonSummary({
+  id,
+  hint,
+  name,
+  level,
+  sprite,
+  ...facts
+}: { id: string; /** La línea de abajo: qué más se puede hacer. */ hint?: string } & MonHeadProps & MonFactsProps) {
   return (
     <div className="mon-card" role="tooltip" id={id}>
       <MonHead locale={facts.locale} mon={facts.mon} name={name} level={level} sprite={sprite} hidden={facts.hidden} />
@@ -75,7 +79,7 @@ export function MonSummary({ id, hint, name, level, sprite, ...facts }: { id: st
 }
 
 /** Lo de dentro de la tarjeta, sin su cabecera: también es la pestaña «Datos» de la fija (`PinnedCard`). */
-export function MonFacts({ locale, mon, hidden, names = APP_NAMES, evYield = false }: MonFactsProps) {
+export function MonFacts({ locale, mon, hidden, names = gameNames({}, locale), evYield = false }: MonFactsProps) {
   const t = texts[locale].facts;
   const shows = (f: MonField) => !hidden?.includes(f);
   return (

@@ -27,7 +27,10 @@ function show(items: MapItem[], player: { x: number; y: number } | null = at(10,
   if (all && unfold) fireEvent.click(all);
   return { send, container, near };
 }
-const rows = (group: string) => within(screen.getByRole('list', { name: group })).getAllByRole('listitem').map((li) => li.textContent);
+const rows = (group: string) =>
+  within(screen.getByRole('list', { name: group }))
+    .getAllByRole('listitem')
+    .map((li) => li.textContent);
 
 test('un grupo por clase con los que quedan, el nombre del juego y a cuántos pasos', () => {
   show([
@@ -107,9 +110,21 @@ test('a la vista, los dos más cercanos de los que quedan, sin decir qué es un 
   expect(screen.getByRole('button', { name: 'Todos los objetos: quedan 0 de 1' })).toBeTruthy();
 });
 
+test('en francés, una MT dice su movimiento con el espacio que llevan sus dos puntos', () => {
+  const { near } = show([item({ item: 328, x: 11 })], at(10, 10), 'Route 32', true, 'fr');
+  expect(near()).toEqual(['CT01\u00a0: Mitra-Poing1 pas à droite']);
+});
+
 test('en inglés, los grupos, lo que queda y hacia dónde salen en inglés', () => {
   const { near } = show(
-    [item({ x: 14, y: 7 }), item({ x: 11 }), item({ taken: true }), item({ kind: 'hidden', x: 10, y: 10 }), item({ kind: 'gift', x: null, y: null }), item({ kind: 'trade' as never, x: null, y: null })],
+    [
+      item({ x: 14, y: 7 }),
+      item({ x: 11 }),
+      item({ taken: true }),
+      item({ kind: 'hidden', x: 10, y: 10 }),
+      item({ kind: 'gift', x: null, y: null }),
+      item({ kind: 'trade' as never, x: null, y: null }),
+    ],
     at(10, 10),
     'Route 32',
     true,
@@ -117,18 +132,19 @@ test('en inglés, los grupos, lo que queda y hacia dónde salen en inglés', () 
   );
   expect(near()).toEqual(['Hidden itemhere', expect.stringMatching(/1 step to the right$/)]);
   expect(screen.getByRole('button', { name: 'All items: 5 of 6 left' })).toBeTruthy();
-  expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['On the ground · 2 of 3 left', 'Hidden · 1 of 1 left', 'Gifts · 1 of 1 left', 'Other · 1 of 1 left']);
+  expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual([
+    'On the ground · 2 of 3 left',
+    'Hidden · 1 of 1 left',
+    'Gifts · 1 of 1 left',
+    'Other · 1 of 1 left',
+  ]);
   expect(rows('On the ground').slice(1)).toEqual([expect.stringMatching(/7 steps up and to the right$/), expect.stringMatching(/taken$/)]);
   expect(rows('Gifts')[0]).toMatch(/gift$/);
   expect(screen.getByRole('checkbox', { name: 'Name hidden items' })).toBeTruthy();
 });
 
 test('las bayas van en su grupo, dicen si no hay y no salen entre los más cercanos', () => {
-  const { near } = show([
-    item({ kind: 'berry', item: 149, count: 2, x: 10, y: 11 }),
-    item({ kind: 'berry', item: 150, taken: true }),
-    item({ x: 30 }),
-  ]);
+  const { near } = show([item({ kind: 'berry', item: 149, count: 2, x: 10, y: 11 }), item({ kind: 'berry', item: 150, taken: true }), item({ x: 30 })]);
   expect(rows('Bayas')).toEqual(['Baya Zreza ×21 paso abajo', 'Baya Ataniasin bayas']);
   expect(near()).toHaveLength(1);
   expect(near()[0]).toContain('Poción');

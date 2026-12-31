@@ -65,10 +65,12 @@ export class Talk implements FriendInteraction {
     if (f.busy || !steady || this.pressed.at !== at) return void (this.pressed = null);
     if (this.pressed.frames++ < LATE) return;
     this.pressed = null;
-    const [nearest] = [...shown].flatMap(([player, c]) => {
-      const far = ahead(f, c);
-      return far === null ? [] : [{ player, far }];
-    }).sort((a, b) => a.far - b.far);
+    const [nearest] = [...shown]
+      .flatMap(([player, c]) => {
+        const far = ahead(f, c);
+        return far === null ? [] : [{ player, far }];
+      })
+      .sort((a, b) => a.far - b.far);
     if (nearest && commands?.hold(f.events)) this.peer = nearest.player;
   }
 }

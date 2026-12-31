@@ -1,6 +1,29 @@
 import { type ExpProgram, dataForMatch, hasDuo, hasExp, hasField, hasFree, hasMap, hasRepel, hasStory, hasWildDuo } from './game';
 import { type Disposable, type EngineMatch, type EnginePlugin, EMULATOR, isUnavailable, type Key, MEMORY, ROM, unavailable, WIDE_VIEW } from '@ss-link/core';
-import { BATTLE, DUO_BATTLE, PLAYER_BATTLE, EXP_SHARE, FRIEND_INTERACTION, GAME_TEXT, INSTANT_TEXT, LEARNSETS, LEVEL_CAP, MAP_ITEMS, ON_SCREEN, OVERWORLD, PARTY, PARTY_CARE, POKEDEX, POSITION, REMATCH, REPEL, scanParty, SPRITES, STORY, WILD_ENCOUNTERS } from '@ss-link/family-pokemon';
+import {
+  BATTLE,
+  DUO_BATTLE,
+  PLAYER_BATTLE,
+  EXP_SHARE,
+  FRIEND_INTERACTION,
+  GAME_TEXT,
+  INSTANT_TEXT,
+  LEARNSETS,
+  LEVEL_CAP,
+  MAP_ITEMS,
+  ON_SCREEN,
+  OVERWORLD,
+  PARTY,
+  PARTY_CARE,
+  POKEDEX,
+  POSITION,
+  REMATCH,
+  REPEL,
+  scanParty,
+  SPRITES,
+  STORY,
+  WILD_ENCOUNTERS,
+} from '@ss-link/family-pokemon';
 import { GameCaller, openArm9, openOverlay } from '@ss-link/system-nds';
 import { type BattleData, battleReader, type BattleLocator, battleVia, searchBattle } from './battle';
 import { partyReader, positionReader } from './capabilities';
@@ -108,7 +131,10 @@ export const gen4Engine: EnginePlugin = {
     const memory = ctx.ports.get(MEMORY);
     const region = memory?.regions()[0]?.name;
     // El texto instantáneo (ADR 0068): cambia el código fijo del juego, que se busca en la ROM.
-    if (memory && region !== undefined && romFile && hasFree(game)) provided.push(ctx.capabilities.provide(INSTANT_TEXT, new GameInstantText({ texts: t, program: game, memory, region, code: () => openArm9(romFile) }), 'engine'));
+    if (memory && region !== undefined && romFile && hasFree(game))
+      provided.push(
+        ctx.capabilities.provide(INSTANT_TEXT, new GameInstantText({ texts: t, program: game, memory, region, code: () => openArm9(romFile) }), 'engine'),
+      );
     // El mapa no depende de los datos de la versión: encuentra solo lo que necesita (ADR 0028). Lo vigila uno solo, que
     // comparten los amigos del mapa, la historia (ADR 0030) y los salvajes. Leerlo pide menos datos que poner personajes.
     const map = hasMap(game) ? game : null;
@@ -131,16 +157,41 @@ export const gen4Engine: EnginePlugin = {
     provided.push(ctx.capabilities.provide(REPEL, repel ?? unavailable(t.notYet), 'engine'));
     // La revancha contra un vencido (ADR 0071): lleva su guion a uno nuestro en la memoria libre, solo mientras se pide.
     const again = rematchData(game);
-    const rematch = memory && region !== undefined && watch && again && hasStory(game) && hasFree(game) ? new GameRematch({ program: game, data: again, memory, region, field: () => watch.read(), save: block }) : null;
+    const rematch =
+      memory && region !== undefined && watch && again && hasStory(game) && hasFree(game)
+        ? new GameRematch({ program: game, data: again, memory, region, field: () => watch.read(), save: block })
+        : null;
     provided.push(ctx.capabilities.provide(REMATCH, rematch ?? unavailable(t.notYet), 'engine'));
     // Los salvajes del mapa (ADR 0060): de la tabla que el juego tiene cargada, sin datos de la versión. Solo lee.
-    const wild = memory && region !== undefined && watch ? wildOf(game, { texts: t, memory, region, rom: romFile, field: () => watch.read()?.at ?? null, block, hour, original: (table) => repel?.original(table, watch.read()?.map ?? -1) ?? table }) : null;
+    const wild =
+      memory && region !== undefined && watch
+        ? wildOf(game, {
+            texts: t,
+            memory,
+            region,
+            rom: romFile,
+            field: () => watch.read()?.at ?? null,
+            block,
+            hour,
+            original: (table) => repel?.original(table, watch.read()?.map ?? -1) ?? table,
+          })
+        : null;
     if (wild) provided.push(ctx.capabilities.provide(WILD_ENCOUNTERS, wild.encounters, 'engine'));
     // Los objetos del mapa (ADR 0067): de la ROM y de las marcas de la partida. Solo lee.
-    const items = romFile && watch ? mapItemsOf(game, { texts: t, rom: romFile, map: () => watch.read()?.map ?? null, block, read: (address, length) => ctx.memory()?.bytes(address, length) ?? null }) : null;
+    const items =
+      romFile && watch
+        ? mapItemsOf(game, {
+            texts: t,
+            rom: romFile,
+            map: () => watch.read()?.map ?? null,
+            block,
+            read: (address, length) => ctx.memory()?.bytes(address, length) ?? null,
+          })
+        : null;
     if (items) provided.push(ctx.capabilities.provide(MAP_ITEMS, items, 'engine'));
     // Más mundo a los lados (ADR 0064): solo cambia datos de la cámara del mapa, y solo cuando se pide.
-    if (watch && memory && region !== undefined && hasField(game)) provided.push(ctx.capabilities.provide(WIDE_VIEW, createWideView(memory, region, game, watch), 'engine'));
+    if (watch && memory && region !== undefined && hasField(game))
+      provided.push(ctx.capabilities.provide(WIDE_VIEW, createWideView(memory, region, game, watch), 'engine'));
     const dispose = () => provided.forEach((d) => d.dispose());
     // Los dos ejecutan funciones del juego desde la misma tarea: se turnan en el mismo sitio.
     const caller = memory && region !== undefined && map ? new GameCaller(memory, region, map) : undefined;
@@ -168,15 +219,23 @@ export const gen4Engine: EnginePlugin = {
       if (watch) provided.push(ctx.capabilities.provide(ON_SCREEN, overworld, 'engine'));
     } else provided.push(ctx.capabilities.provide(OVERWORLD, unavailable(t.notYet), 'engine'));
     if (map && watch && memory && region !== undefined) {
-      provided.push(ctx.capabilities.provide(FRIEND_INTERACTION, {
-        listen() {
-          if (!watch.read()) return false;
-          installed = installInteraction(memory, region, map);
-          return installed !== null;
-        },
-        get peer() { return talk.peer; },
-        cancel: () => talk.cancel(),
-      }, 'engine'));
+      provided.push(
+        ctx.capabilities.provide(
+          FRIEND_INTERACTION,
+          {
+            listen() {
+              if (!watch.read()) return false;
+              installed = installInteraction(memory, region, map);
+              return installed !== null;
+            },
+            get peer() {
+              return talk.peer;
+            },
+            cancel: () => talk.cancel(),
+          },
+          'engine',
+        ),
+      );
       provided.push({ dispose: () => talk.cancel() });
     }
     // La historia en pareja (ADR 0030): con los datos de la partida y las tablas de su programa, aunque le falte lo demás.
@@ -195,7 +254,7 @@ export const gen4Engine: EnginePlugin = {
       const badges = () => {
         const profile = save()?.profile;
         const data = profile && memory.read(region, { address: profile, length: exp.profile.size })?.raw;
-        return data ? readBadges(exp, offset => data[offset]) : null;
+        return data ? readBadges(exp, (offset) => data[offset]) : null;
       };
       const cap = romFile && new GameLevelCap(exp, memory, region, badges, romFile, overlay, t);
       if (cap) provided.push(ctx.capabilities.provide(LEVEL_CAP, cap, 'engine'));
@@ -208,7 +267,8 @@ export const gen4Engine: EnginePlugin = {
     const tablesOfDuo = duoTables(game);
     const provideBattles = () => {
       if (!inBattle) {
-        for (const key of [DUO_BATTLE, PLAYER_BATTLE, PARTY_CARE] as Key<unknown>[]) provided.push(ctx.capabilities.provide(key, unavailable(t.notYet), 'engine'));
+        for (const key of [DUO_BATTLE, PLAYER_BATTLE, PARTY_CARE] as Key<unknown>[])
+          provided.push(ctx.capabilities.provide(key, unavailable(t.notYet), 'engine'));
         return;
       }
       if (!tablesOfDuo || !hasDuo(game)) {
@@ -240,7 +300,9 @@ export const gen4Engine: EnginePlugin = {
         expRoom: (species, level, exp) => cap?.room(species, level, exp),
         percent: () => share?.percent ?? 0,
         // Las pantallas de los retos y lo de capturar: solo donde se ofrece alguno.
-        ...(romFile && hasWildDuo(game) ? { battleCode: () => openOverlay(romFile, game.battleOverlay), bagCode: () => openOverlay(romFile, game.bagOverlay) } : {}),
+        ...(romFile && hasWildDuo(game)
+          ? { battleCode: () => openOverlay(romFile, game.battleOverlay), bagCode: () => openOverlay(romFile, game.bagOverlay) }
+          : {}),
       });
       provided.push(ctx.capabilities.provide(DUO_BATTLE, duel, 'engine'));
       // Los retos cambian el código de combate de la ROM (ADR 0058).
@@ -250,23 +312,32 @@ export const gen4Engine: EnginePlugin = {
       // mirarlos por primera vez; sin ellos, nunca se da el equipo por curado.
       let basePp: ReadonlyMap<number, number> | null = null;
       let askedPp = false;
-      provided.push(ctx.capabilities.provide(PARTY_CARE, new GamePartyCare({
-        read: (address, length) => memory.read(region, { address, length }),
-        field: () => watch.read(),
-        caller,
-        party: () => save()?.party ?? null,
-        fighting() {
-          const battle = ctx.capabilities.get(BATTLE);
-          return !isUnavailable(battle) && !isUnavailable(battle.read());
-        },
-        basePp(move) {
-          if (!askedPp && romFile) {
-            askedPp = true;
-            loadBasePp(romFile, archives.moves).then((pp) => (basePp = pp), () => undefined);
-          }
-          return basePp?.get(move) ?? null;
-        },
-      }), 'engine'));
+      provided.push(
+        ctx.capabilities.provide(
+          PARTY_CARE,
+          new GamePartyCare({
+            read: (address, length) => memory.read(region, { address, length }),
+            field: () => watch.read(),
+            caller,
+            party: () => save()?.party ?? null,
+            fighting() {
+              const battle = ctx.capabilities.get(BATTLE);
+              return !isUnavailable(battle) && !isUnavailable(battle.read());
+            },
+            basePp(move) {
+              if (!askedPp && romFile) {
+                askedPp = true;
+                loadBasePp(romFile, archives.moves).then(
+                  (pp) => (basePp = pp),
+                  () => undefined,
+                );
+              }
+              return basePp?.get(move) ?? null;
+            },
+          }),
+          'engine',
+        ),
+      );
     };
     provideBattles();
     return { dispose };

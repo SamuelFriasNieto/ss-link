@@ -1,7 +1,26 @@
 import { type EnginePlugin, MEMORY, ROM, unavailable, WIDE_VIEW } from '@ss-link/core';
 import {
-  BATTLE, DUO_BATTLE, EXP_SHARE, FRIEND_INTERACTION, GAME_TEXT, INSTANT_TEXT, LEARNSETS, LEVEL_CAP, MAP_ITEMS, ON_SCREEN, OVERWORLD, PARTY, PARTY_CARE,
-  PLAYER_BATTLE, POKEDEX, POSITION, REMATCH, REPEL, SPRITES, STORY, WILD_ENCOUNTERS,
+  BATTLE,
+  DUO_BATTLE,
+  EXP_SHARE,
+  FRIEND_INTERACTION,
+  GAME_TEXT,
+  INSTANT_TEXT,
+  LEARNSETS,
+  LEVEL_CAP,
+  MAP_ITEMS,
+  ON_SCREEN,
+  OVERWORLD,
+  PARTY,
+  PARTY_CARE,
+  PLAYER_BATTLE,
+  POKEDEX,
+  POSITION,
+  REMATCH,
+  REPEL,
+  SPRITES,
+  STORY,
+  WILD_ENCOUNTERS,
 } from '@ss-link/family-pokemon';
 import { gbaSystem } from '@ss-link/system-gba';
 import { battleReader } from './battle';
@@ -12,7 +31,10 @@ import { GameInstantText } from './instant-text';
 import { mapItems } from './items/map-items';
 import { learnsetReader } from './learnsets';
 import { partyReader, pokedex, positionReader } from './readers';
+import { GameCode } from './overworld/code';
 import { createOverworld } from './overworld/overworld';
+import { partyCare } from './party-care';
+import { gameRepel } from './repel';
 import { spriteReader } from './sprites';
 import { gameText } from './text';
 import { texts } from './texts';
@@ -24,11 +46,8 @@ export { type GameVersion, loadVersions } from './versions';
 
 const versions = loadVersions();
 
-/** Lo que aún no hace este motor (#488 y #490 a #492). */
-const NOT_YET = [
-  DUO_BATTLE, EXP_SHARE, LEVEL_CAP, PARTY_CARE, PLAYER_BATTLE,
-  REMATCH, REPEL, STORY,
-];
+/** Lo que aún no hace este motor (#490 a #492). */
+const NOT_YET = [DUO_BATTLE, EXP_SHARE, LEVEL_CAP, PLAYER_BATTLE, REMATCH, STORY];
 
 /** Motor Pokémon (3.ª generación): Esmeralda. */
 export const gen3Engine: EnginePlugin = {
@@ -46,7 +65,9 @@ export const gen3Engine: EnginePlugin = {
     const memory = ctx.ports.get(MEMORY);
     const region = memory?.regions()[0]?.name;
     const game = !version ? unavailable(t.cannotRead) : memory && region !== undefined ? { memory, region, version, texts: t } : unavailable(t.noMemory);
-    const overworld = 'version' in game ? createOverworld(game) : game;
+    // Los amigos y la cura piden las cosas al juego por el mismo buzón.
+    const code = 'version' in game ? new GameCode(game.memory, game.region, game.version) : null;
+    const overworld = 'version' in game ? createOverworld(game, code!) : game;
     const file = ctx.ports.get(ROM);
     const rom = !version ? unavailable(t.cannotRead) : file ? new Cartridge(file, version) : unavailable(t.noRom);
     const provided = [
@@ -57,6 +78,8 @@ export const gen3Engine: EnginePlugin = {
       ctx.capabilities.provide(OVERWORLD, overworld, 'engine'),
       ctx.capabilities.provide(ON_SCREEN, overworld, 'engine'),
       ctx.capabilities.provide(FRIEND_INTERACTION, 'talk' in overworld ? overworld.talk : overworld, 'engine'),
+      ctx.capabilities.provide(PARTY_CARE, 'version' in game ? partyCare(game, code!, rom instanceof Cartridge ? rom : null) : game, 'engine'),
+      ctx.capabilities.provide(REPEL, 'version' in game ? gameRepel(game, ctx.locale) : game, 'engine'),
       ctx.capabilities.provide(GAME_TEXT, rom instanceof Cartridge ? gameText(rom) : rom, 'engine'),
       ctx.capabilities.provide(SPRITES, rom instanceof Cartridge ? spriteReader(rom) : rom, 'engine'),
       ctx.capabilities.provide(LEARNSETS, rom instanceof Cartridge ? learnsetReader(rom) : rom, 'engine'),

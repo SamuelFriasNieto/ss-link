@@ -29,34 +29,46 @@ const GROUPS: readonly { method: WildMethod; head: number; from: number; chances
   { method: 'super-rod', head: 9, from: 76, chances: ROD },
 ];
 
+/** Un hueco: la especie en 11 bits, con su forma encima, sus niveles y lo que sale. Uno vacío tiene la especie a 0. */
+export interface Slot {
+  species: number;
+  form: number;
+  min: number;
+  max: number;
+  chance: number;
+}
+
+/** Los huecos de cada grupo que hay, seguidos: en una horda, los cinco de cada una. `kind`, su byte de la cabecera. */
+export function groupSlots(wild: Uint8Array): { method: WildMethod; kind: number; slots: Slot[] }[] {
+  const view = new DataView(wild.buffer, wild.byteOffset, wild.byteLength);
+  return GROUPS.filter(({ head }) => wild[head] !== 0).map(({ method, head, from, chances }) => {
+    const each = method === 'horde' ? HORDE_SIZE : 1;
+    const slots = Array.from({ length: chances.length * each }, (_, i) => {
+      const at = TABLE.slots + (from + i) * 4;
+      const species = view.getUint16(at, true);
+      return { species: species & 0x7ff, form: species >> 11, min: wild[at + 2], max: wild[at + 3], chance: chances[Math.floor(i / each)] };
+    });
+    return { method, kind: wild[head], slots };
+  });
+}
+
 /** Los de la tabla de un mapa, sin lo que llevan; vacío si no tiene. Null si no cuadra. */
 export function tableGroups({ wild }: MapFile): WildGroup[] | null {
   if (wild.length < TABLE.size) return [];
-  const view = new DataView(wild.buffer, wild.byteOffset, wild.byteLength);
 
   const groups: WildGroup[] = [];
-  for (const { method, head, from, chances } of GROUPS) {
-    const kind = wild[head];
-    if (!kind) continue;
+  for (const { method, kind, slots } of groupSlots(wild)) {
     const horde = method === 'horde';
-    const each = horde ? HORDE_SIZE : 1;
     const mons = new Map<number, WildMon>();
-    for (const [i, chance] of chances.entries()) {
-      /** En una horda, una especie cuenta una vez aunque salgan cinco. */
-      const counted = new Set<number>();
-      for (let j = 0; j < each; j++) {
-        const at = TABLE.slots + (from + i * each + j) * 4;
-        // La especie en 11 bits, con su forma encima, y sus niveles.
-        const species = view.getUint16(at, true) & 0x7ff;
-        const [min, max] = [wild[at + 2], wild[at + 3]];
-        if (!species || species > MAX_SPECIES_GEN6 || !min || min > max || max > 100) return null;
-        const seen = mons.get(species) ?? { species, min, max, chance: 0, items: [] };
-        mons.set(species, seen);
-        seen.min = Math.min(seen.min, min);
-        seen.max = Math.max(seen.max, max);
-        if (!counted.has(species)) seen.chance += chance;
-        counted.add(species);
-      }
+    for (const [i, { species, min, max, chance }] of slots.entries()) {
+      if (!species || species > MAX_SPECIES_GEN6 || !min || min > max || max > 100) return null;
+      const seen = mons.get(species) ?? { species, min, max, chance: 0, items: [] };
+      mons.set(species, seen);
+      seen.min = Math.min(seen.min, min);
+      seen.max = Math.max(seen.max, max);
+      // En una horda, una especie cuenta una vez aunque salgan cinco.
+      const mates = horde ? slots.slice(i - (i % HORDE_SIZE), i) : [];
+      if (!mates.some((mate) => mate.species === species)) seen.chance += chance;
     }
     groups.push({ method, ...(horde && { rate: kind }), mons: [...mons.values()].sort((a, b) => b.chance - a.chance) });
   }

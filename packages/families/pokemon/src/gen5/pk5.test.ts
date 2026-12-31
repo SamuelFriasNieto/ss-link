@@ -19,7 +19,10 @@ const snivy = partyMon({
   ivs: { hp: 1, atk: 2, def: 3, spa: 4, spd: 5, spe: 31 },
   evs: { hp: 6, atk: 7, def: 8, spa: 9, spd: 10, spe: 252 },
   stats: { hp: 20, atk: 11, def: 12, spa: 13, spd: 14, spe: 15 },
-  moves: [{ id: 33, pp: 35 }, { id: 559, pp: 5 }],
+  moves: [
+    { id: 33, pp: 35 },
+    { id: 559, pp: 5 },
+  ],
 });
 
 /** El Pokémon con sus datos descifrados, para mirar o cambiar bytes por su sitio en el formato. */
@@ -95,7 +98,16 @@ describe('PK5', () => {
     crypt(raw, 0x88, PK5_PARTY_SIZE, snivy.pid);
     raw[0x88] = 8; // envenenado
     crypt(raw, 0x88, PK5_PARTY_SIZE, snivy.pid);
-    expect(monCare5(raw)).toEqual({ egg: false, hp: 18, maxHp: 20, status: 8, moves: [{ id: 33, pp: 35, ppUps: 0 }, { id: 559, pp: 5, ppUps: 0 }] });
+    expect(monCare5(raw)).toEqual({
+      egg: false,
+      hp: 18,
+      maxHp: 20,
+      status: 8,
+      moves: [
+        { id: 33, pp: 35, ppUps: 0 },
+        { id: 559, pp: 5, ppUps: 0 },
+      ],
+    });
     expect(monCare5(new Uint8Array(PK5_PARTY_SIZE).fill(3))).toBeNull();
   });
 

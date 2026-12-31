@@ -16,7 +16,7 @@ type TabsProps = {
 /** «Datos», lo mismo que enseña `MonSummary`, y «Movimientos», lo que aprende por nivel. Se desplaza lo de dentro. */
 function CardTabs({ level, learnsets, note, ...facts }: TabsProps) {
   const [tab, setTab] = useState<(typeof TABS)[number]>('moves');
-  const { mon, locale, names = gameNames() } = facts;
+  const { mon, locale, names = gameNames({}, locale) } = facts;
   const t = texts[locale].card;
   return (
     <>
@@ -29,14 +29,24 @@ function CardTabs({ level, learnsets, note, ...facts }: TabsProps) {
       </div>
       {tab === 'moves' && note && <p className="mon-card-note">{note}</p>}
       <div className={tab === 'moves' ? 'mon-card-scroll mon-card-moves-tab' : 'mon-card-scroll'}>
-        {tab === 'data' ? <MonFacts {...facts} /> : <MoveList key={`${mon.species}.${mon.form}`} locale={locale} channel={learnsets} species={mon.species} form={mon.form} level={level} names={names} />}
+        {tab === 'data' ? (
+          <MonFacts {...facts} />
+        ) : (
+          <MoveList key={`${mon.species}.${mon.form}`} locale={locale} channel={learnsets} species={mon.species} form={mon.form} level={level} names={names} />
+        )}
       </div>
     </>
   );
 }
 
 /** La tarjeta de un Pokémon, fija tras un clic: la cabecera de siempre con una ✕, siempre a la vista, y sus pestañas. Se abre por los movimientos. */
-export function PinnedCard({ title, onClose, name, sprite, ...tabs }: { title: string; onClose: () => void } & Pick<MonHeadProps, 'name' | 'sprite'> & TabsProps) {
+export function PinnedCard({
+  title,
+  onClose,
+  name,
+  sprite,
+  ...tabs
+}: { title: string; onClose: () => void } & Pick<MonHeadProps, 'name' | 'sprite'> & TabsProps) {
   const { close } = texts[tabs.locale];
   return (
     <div className="mon-card mon-card-pinned" role="dialog" aria-label={title}>

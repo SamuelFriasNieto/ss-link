@@ -10,8 +10,17 @@ const accept = { ...route, t: 'accept', money: 123, options: { wager: 100, exp: 
 
 test('equipo completo con los límites de su formato', () => {
   expect(parseChallenge(accept)).toEqual(accept);
-  for (const team of [[], Array(7).fill(last), [last, null], [mon(MAX_SPECIES + 1, 0)], [mon(1, itemMax(4) + 1)],
-    [{ ...last, format: 'pk5' }], [{ ...last, protocol: 2 }], [{ ...last, data: '!!!!' }], [{ ...last, data: last.data.slice(4) }]]) {
+  for (const team of [
+    [],
+    Array(7).fill(last),
+    [last, null],
+    [mon(MAX_SPECIES + 1, 0)],
+    [mon(1, itemMax(4) + 1)],
+    [{ ...last, format: 'pk5' }],
+    [{ ...last, protocol: 2 }],
+    [{ ...last, data: '!!!!' }],
+    [{ ...last, data: last.data.slice(4) }],
+  ]) {
     expect(parseChallenge({ ...accept, team })).toBeNull();
   }
 });
@@ -23,18 +32,27 @@ test('un equipo de la 5.ª generación, pero no uno mezclado', () => {
 });
 
 test('descarta mensajes y rutas inválidos sin entregar partes al motor', () => {
-  for (const change of [{ v: 2 }, { source: '' }, { target: 'abc' }, { owner: 'otro' }, { n: 0 }, { n: 1.5 },
-    { money: -1 }, { money: 1000000 }, { t: 'offer', options: { wager: 100, double: 1, exp: false } },
-    { t: 'result', result: 'win' }, { t: 'data', data: { n: 0, ack: 0, p: [[0, 1, '!!!!']] } },
-    { t: 'data', data: { n: 0, ack: 0, p: Array(10).fill([0, 1, 'A'.repeat(2000)]) } }]) {
+  for (const change of [
+    { v: 2 },
+    { source: '' },
+    { target: 'abc' },
+    { owner: 'otro' },
+    { n: 0 },
+    { n: 1.5 },
+    { money: -1 },
+    { money: 1000000 },
+    { t: 'offer', options: { wager: 100, double: 1, exp: false } },
+    { t: 'result', result: 'win' },
+    { t: 'data', data: { n: 0, ack: 0, p: [[0, 1, '!!!!']] } },
+    { t: 'data', data: { n: 0, ack: 0, p: Array(10).fill([0, 1, 'A'.repeat(2000)]) } },
+  ]) {
     expect(parseChallenge({ ...accept, ...change })).toBeNull();
   }
   expect(parseChallenge(null)).toBeNull();
 });
 
 test('el anuncio acepta los ids de la sala y descarta versiones y contadores inválidos', () => {
-  const msg = { v: 1, t: 'ready', you: 'ana.1', revision: 1, source: 'abc',
-    status: { format: 'pk4', rules: 'hgss', money: 500, fighters: 2, busy: null } };
+  const msg = { v: 1, t: 'ready', you: 'ana.1', revision: 1, source: 'abc', status: { format: 'pk4', rules: 'hgss', money: 500, fighters: 2, busy: null } };
   expect(parseChallenge(msg)).toEqual(msg);
   const gen5 = { ...msg, status: { ...msg.status, format: 'pk5', rules: 'bw' } };
   expect(parseChallenge(gen5)).toEqual(gen5);

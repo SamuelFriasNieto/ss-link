@@ -13,9 +13,18 @@ const ALWAYS = 14;
 const CONDITION = `(${CONDITIONS.join('|')})?`;
 /** Las de calcular, por su número: `d`, las que guardan en un registro sin partir de otro; `n`, las que solo comparan. */
 const DATA: Record<string, { op: number; kind?: 'd' | 'n' }> = {
-  and: { op: 0 }, eor: { op: 1 }, sub: { op: 2 }, rsb: { op: 3 }, add: { op: 4 }, orr: { op: 12 }, bic: { op: 14 },
-  mov: { op: 13, kind: 'd' }, mvn: { op: 15, kind: 'd' },
-  tst: { op: 8, kind: 'n' }, cmp: { op: 10, kind: 'n' }, cmn: { op: 11, kind: 'n' },
+  and: { op: 0 },
+  eor: { op: 1 },
+  sub: { op: 2 },
+  rsb: { op: 3 },
+  add: { op: 4 },
+  orr: { op: 12 },
+  bic: { op: 14 },
+  mov: { op: 13, kind: 'd' },
+  mvn: { op: 15, kind: 'd' },
+  tst: { op: 8, kind: 'n' },
+  cmp: { op: 10, kind: 'n' },
+  cmn: { op: 11, kind: 'n' },
 };
 const SHIFTS = ['lsl', 'lsr', 'asr'];
 
@@ -61,7 +70,10 @@ const split = (text: string) => (text ? text.split(/,(?![^[{]*[\]}])/).map((part
  */
 export function assemble(source: string, origin: number, symbols: Record<string, number> = {}): Assembled {
   if (origin % 4) throw new Error('el código tiene que empezar en un múltiplo de 4');
-  const lines = source.split('\n').map((l) => l.replace(/;.*/, '').trim()).filter(Boolean);
+  const lines = source
+    .split('\n')
+    .map((l) => l.replace(/;.*/, '').trim())
+    .filter(Boolean);
   if (lines.at(-1) !== POOL) lines.push(POOL);
   const labels: Record<string, number> = {};
   /** Cada tabla de constantes: dónde empieza y qué lleva, tal como se escribe. */
@@ -118,7 +130,7 @@ export function assemble(source: string, origin: number, symbols: Record<string,
     };
     const word = (condition: string | undefined, bits: number) => ((conditionOf(condition) << 28) | bits) >>> 0;
 
-    if (op === 'nop') return count(0), NOP;
+    if (op === 'nop') return (count(0), NOP);
 
     const calc = CALC.exec(op);
     if (calc) {

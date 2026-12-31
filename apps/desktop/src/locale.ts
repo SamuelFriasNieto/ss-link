@@ -13,8 +13,10 @@ export interface LanguageState {
   locale: Locale;
 }
 
-/** El primer idioma del sistema (`es-ES`, `en-GB`…, por orden de preferencia) que tenga la app. */
+const language = (tag: string) => tag.toLowerCase().split('-')[0];
+
+/** El primer idioma del sistema (`es-ES`, `en-GB`…, por orden de preferencia) que tenga la app. No mira el país: `pt-PT` es `pt-BR`. */
 export function systemLocale(system: readonly string[]): Locale {
-  const known = system.map((tag) => LOCALES.find((l) => l === tag.toLowerCase().split('-')[0]));
+  const known = system.map((tag) => LOCALES.find((l) => language(l) === language(tag)));
   return known.find((l) => l !== undefined) ?? DEFAULT_LOCALE;
 }

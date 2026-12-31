@@ -14,7 +14,24 @@ import {
   type SessionContext,
   type UiBridge,
 } from '@ss-link/core';
-import { FRIEND_INTERACTION, type FriendInteraction, DUO_BATTLE, GAME_TEXT, type GameText, PLAYER_BATTLE, type PlayerBattle, type DuoBattle, lookOf, PARTY, POSITION, spriteKey, SPRITES, STORY, type PartyMon, type Story } from '@ss-link/family-pokemon';
+import {
+  FRIEND_INTERACTION,
+  type FriendInteraction,
+  DUO_BATTLE,
+  GAME_TEXT,
+  type GameText,
+  PLAYER_BATTLE,
+  type PlayerBattle,
+  type DuoBattle,
+  lookOf,
+  PARTY,
+  POSITION,
+  spriteKey,
+  SPRITES,
+  STORY,
+  type PartyMon,
+  type Story,
+} from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { describe, expect, test } from 'vitest';
 import type { FriendPanelMsg } from '../messages';
@@ -77,7 +94,7 @@ function fakeNetwork() {
     duoSent: sentOn.get(DUO_CHANNEL)!,
     challengeSent: sentOn.get(CHALLENGE_CHANNEL)!,
     battleSent: sentOn.get(BATTLE_CHANNEL)!,
-    challenge: (msg: unknown, from = 'p1') => msgCbs.get(CHALLENGE_CHANNEL)?.forEach(cb => cb(from, msg)),
+    challenge: (msg: unknown, from = 'p1') => msgCbs.get(CHALLENGE_CHANNEL)?.forEach((cb) => cb(from, msg)),
     receiveBattle: (from: string, msg: unknown) => msgCbs.get(BATTLE_CHANNEL)?.forEach((cb) => cb(from, msg)),
     setPeers: (p: RoomPeer[]) => ((peers = p), peerCbs.forEach((cb) => cb(p))),
     receive: (from: string, msg: unknown) => msgCbs.get(FRIEND_PANEL_ID)?.forEach((cb) => cb(from, msg)),
@@ -106,11 +123,26 @@ const ROMS: Record<string, readonly [systemId: string, gameCode: string]> = {
   'pokemon-gen6': ['3ds', 'EKJA'],
 };
 
-function setup({ locale = 'es' as Locale, gameId = null as string | null, engineId = 'pokemon-gen4', talk = null as FriendInteraction | null, player = null as PlayerBattle | null, noPlayer = '', story = false, sprites = false, names = false, places = null as Record<number, string> | null, duel = null as DuoBattle | null } = {}) {
+function setup({
+  locale = 'es' as Locale,
+  gameId = null as string | null,
+  engineId = 'pokemon-gen4',
+  talk = null as FriendInteraction | null,
+  player = null as PlayerBattle | null,
+  noPlayer = '',
+  story = false,
+  sprites = false,
+  names = false,
+  places = null as Record<number, string> | null,
+  duel = null as DuoBattle | null,
+} = {}) {
   const posted: FriendPanelMsg[] = [];
   let fromUi: (m: unknown) => void = () => {};
   const bridge: UiBridge = {
-    channel: <M>() => ({ post: (m: M) => void posted.push(m as FriendPanelMsg), on: (cb: (m: M) => void) => ((fromUi = cb as (m: unknown) => void), { dispose() {} }) }),
+    channel: <M>() => ({
+      post: (m: M) => void posted.push(m as FriendPanelMsg),
+      on: (cb: (m: M) => void) => ((fromUi = cb as (m: unknown) => void), { dispose() {} }),
+    }),
   };
   const room = fakeNetwork();
   const ports = new PortRegistry();
@@ -136,7 +168,10 @@ function setup({ locale = 'es' as Locale, gameId = null as string | null, engine
   const playing: { started: boolean; waits?: string } = { started: true };
   if (sprites) ctx.capabilities.provide(SPRITES, { icon: async (l) => ({ width: 1, height: 1, rgba: new Uint8Array([l.species, 0, 0, 255]) }) }, 'engine');
   const asked: number[] = [];
-  const text: GameText = { names: async (kind) => [kind + '0', kind + '1'], ...(places ? { place: async (map: number) => (asked.push(map), places[map] ?? null) } : {}) };
+  const text: GameText = {
+    names: async (kind) => [kind + '0', kind + '1'],
+    ...(places ? { place: async (map: number) => (asked.push(map), places[map] ?? null) } : {}),
+  };
   if (names || places) ctx.capabilities.provide(GAME_TEXT, text, 'engine');
   if (talk) ctx.capabilities.provide(FRIEND_INTERACTION, talk, 'engine');
   if (player) ctx.capabilities.provide(PLAYER_BATTLE, player, 'engine');
@@ -229,7 +264,13 @@ describe('friendPanelLogic: un equipo de la 5.ª generación', () => {
   // #364: entre generaciones solo sirve el chat.
   describe('con alguien de otra generación', () => {
     const white: RoomPeer = { ...pablo, game: { ...game, engineId: 'pokemon-gen5', versionId: 'white-es', label: 'Blanco' } };
-    const only = { id: 'p1', name: 'Pablo', game: 'Blanco', otherGeneration: true, party: { reason: 'Juega a otra generación: solo podéis hablar por el chat' } };
+    const only = {
+      id: 'p1',
+      name: 'Pablo',
+      game: 'Blanco',
+      otherGeneration: true,
+      party: { reason: 'Juega a otra generación: solo podéis hablar por el chat' },
+    };
 
     test('solo su nombre, su juego y el aviso, desde que entra y aunque mande su estado', () => {
       const s = setup({ gameId: 'soul-silver', story: true });
@@ -344,7 +385,12 @@ describe('friendPanelLogic: el sitio donde está cada uno (#135)', () => {
 
   test('pregunta una vez por cada mapa, aunque vuelva a él o ande dentro', async () => {
     const s = setup({ places: { 61: 'Ciudad Malva', 62: 'Ruta 32' } });
-    for (const [mapId, x] of [[61, 4], [61, 5], [62, 1], [61, 4]]) {
+    for (const [mapId, x] of [
+      [61, 4],
+      [61, 5],
+      [62, 1],
+      [61, 4],
+    ]) {
       s.mine.position = { world: 'johto', mapId, x, y: 8 };
       s.frames(10);
       await settle();
@@ -392,7 +438,13 @@ describe('friendPanelLogic: lo que se muestra', () => {
     s.frames(10);
     s.setPeers([pablo]);
     const details = chikoritaWire.details;
-    s.receive('p1', state(herePosition, [{ ...cyndaquil, details: { ...details, stats: { ...details.stats, hp: 24 } } }, { ...cyndaquil, pid: 9, details: { ...details, nature: 99 } }]));
+    s.receive(
+      'p1',
+      state(herePosition, [
+        { ...cyndaquil, details: { ...details, stats: { ...details.stats, hp: 24 } } },
+        { ...cyndaquil, pid: 9, details: { ...details, nature: 99 } },
+      ]),
+    );
     const party = s.last().friends[0].party as { pid: number; details?: unknown }[];
     expect(party.map((m) => m.pid)).toEqual([8, 9]);
     expect(party[0].details).toEqual({ ...details, stats: { ...details.stats, hp: 24 } });
@@ -571,7 +623,9 @@ describe('friendPanelLogic: la historia en pareja (ADR 0030 y 0031)', () => {
     const s = setup({ story: true });
     s.playing.waits = 'el gimnasio de Ciudad Canal';
     s.frames(60);
-    expect(s.posted.filter((m) => 'notice' in (m as object))).toEqual([{ notice: 'Para seguir la historia, entra en el gimnasio de Ciudad Canal y vuelve a salir.' }]);
+    expect(s.posted.filter((m) => 'notice' in (m as object))).toEqual([
+      { notice: 'Para seguir la historia, entra en el gimnasio de Ciudad Canal y vuelve a salir.' },
+    ]);
   });
 
   test('sin la historia de la partida (otro juego), ni manda nada por su canal ni hay botones', () => {
@@ -755,10 +809,19 @@ test('el anuncio de reto exige capacidad y juego compatible, sin pareja ni cambi
   older.setPeers([pablo]);
   expect(older.challengeSent).toEqual([]);
   const status = { format: 'pk4' as const, rules: 'hgss', fighters: 2, money: 123, busy: null as string | null };
-  const s = setup({ player: {
-    status: () => status, reserve: () => null, prepare: () => false, start() {}, cancel() {},
-    exchange: () => [], surrender() {}, opponentLeft() {}, outcome: () => null,
-  } });
+  const s = setup({
+    player: {
+      status: () => status,
+      reserve: () => null,
+      prepare: () => false,
+      start() {},
+      cancel() {},
+      exchange: () => [],
+      surrender() {},
+      opponentLeft() {},
+      outcome: () => null,
+    },
+  });
   s.setPeers([pablo, { ...pablo, id: 'sin', game: null }, { ...pablo, id: 'viejo', game: { ...game, familyWire: 0 } }]);
   s.frames(5);
   expect(s.challengeSent).toHaveLength(1);
@@ -853,10 +916,21 @@ describe('friendPanelLogic: los combates a solas (ADR 0047)', () => {
 
 function readyRoom(talk: FriendInteraction | null = null, gameId: string | null = null) {
   const status = { format: 'pk4' as const, rules: 'hgss', fighters: 2, money: 500, busy: null };
-  const s = setup({ gameId, talk, player: {
-    status: () => status, reserve: () => null, prepare: () => false, start() {}, cancel() {},
-    exchange: () => [], surrender() {}, opponentLeft() {}, outcome: () => null,
-  } });
+  const s = setup({
+    gameId,
+    talk,
+    player: {
+      status: () => status,
+      reserve: () => null,
+      prepare: () => false,
+      start() {},
+      cancel() {},
+      exchange: () => [],
+      surrender() {},
+      opponentLeft() {},
+      outcome: () => null,
+    },
+  });
   s.setPeers([pablo]);
   const hello = { v: 1, t: 'ready', source: 'other', you: 'me', revision: 1, status: { ...status, money: 350 } };
   s.challenge(hello);
@@ -902,7 +976,13 @@ describe('si cambia a otra generación con su diálogo abierto (#364), se cierra
   });
 
   test('en el menú de hablar con él', () => {
-    const talk = { peer: null as string | null, listen: () => true, cancel() { this.peer = null; } };
+    const talk = {
+      peer: null as string | null,
+      listen: () => true,
+      cancel() {
+        this.peer = null;
+      },
+    };
     const s = readyRoom(talk, 'soul-silver');
     talk.peer = 'p1';
     s.frames(10);
@@ -914,7 +994,13 @@ describe('si cambia a otra generación con su diálogo abierto (#364), se cierra
 });
 
 test('A abre Combate, suelta la pausa y permite enviar y cancelar el mismo reto', () => {
-  const talk = { peer: null as string | null, listen: () => true, cancel() { this.peer = null; } };
+  const talk = {
+    peer: null as string | null,
+    listen: () => true,
+    cancel() {
+      this.peer = null;
+    },
+  };
   const s = readyRoom(talk);
   talk.peer = 'p1';
   s.frames(10);
@@ -934,7 +1020,16 @@ test('A abre Combate, suelta la pausa y permite enviar y cancelar el mismo reto'
 });
 
 test('sin combates entre jugadores, A abre el menú con el motivo y solo se puede cerrar', () => {
-  const talk = { peer: null as string | null, listened: 0, listen() { return ++this.listened > 0; }, cancel() { this.peer = null; } };
+  const talk = {
+    peer: null as string | null,
+    listened: 0,
+    listen() {
+      return ++this.listened > 0;
+    },
+    cancel() {
+      this.peer = null;
+    },
+  };
   const s = setup({ talk, noPlayer: 'Todavía no está hecho para este juego' });
   s.frames(10);
   expect(talk.listened).toBe(0); // sin nadie en la sala, la A es la de siempre
@@ -960,7 +1055,7 @@ test('una respuesta tardía no acepta el reto de otro jugador con el mismo ident
   s.setPeers([pablo, { ...pablo, id: 'p2', name: 'Ana' }]);
   s.challenge(s.hello, 'p2');
   const offer = (id: string, wager: number) => {
-    const ready = s.challengeSent.find(m => m.to === id)?.msg as { source: string };
+    const ready = s.challengeSent.find((m) => m.to === id)?.msg as { source: string };
     const route = { v: 1, source: 'other', owner: 'other', target: ready.source, n: 1 };
     s.challenge({ ...route, t: 'offer', options: { wager, double: false, exp: false } }, id);
     return route;

@@ -25,8 +25,5 @@ export function keepOnly(present: ReadonlySet<string>): void {
 export const resetFollowed = (): void => set([]);
 
 export function useFollowed(): readonly string[] {
-  return useSyncExternalStore(
-    (l) => (listeners.add(l), () => listeners.delete(l)),
-    followed,
-  );
+  return useSyncExternalStore((l) => (listeners.add(l), () => listeners.delete(l)), followed);
 }

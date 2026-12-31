@@ -1,6 +1,19 @@
 // Lo que el motor saca de la ROM de Esmeralda: que esté todo, y que los iconos sean los que pinta el juego.
 import type { Memory, VideoFrame } from '@ss-link/core';
-import { type GameNames, gameNames, type GameText, type Learnsets, lookOf, MAX_SPECIES_GEN3, type MonLook, type NameKind, type PartyMon, speciesName, type Sprite, type SpriteReader } from '@ss-link/family-pokemon';
+import {
+  type GameNames,
+  gameNames,
+  type GameText,
+  type Learnsets,
+  lookOf,
+  MAX_SPECIES_GEN3,
+  type MonLook,
+  type NameKind,
+  type PartyMon,
+  speciesName,
+  type Sprite,
+  type SpriteReader,
+} from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { join } from 'node:path';
 import { setEmeraldTeam } from '../engines';
@@ -13,25 +26,44 @@ const COLUMNS = 25;
 /** Torchic. */
 const SAMPLE = 255;
 /** Los números que Esmeralda no usa se quedan sin nombre: solo hay en los objetos. */
-const COUNT: Record<NameKind, { last: number; named: number }> = { move: { last: 354, named: 354 }, ability: { last: 76, named: 76 }, item: { last: 376, named: 309 } };
+const COUNT: Record<NameKind, { last: number; named: number }> = {
+  move: { last: 354, named: 354 },
+  ability: { last: 76, named: 76 },
+  item: { last: 376, named: 309 },
+};
 /** Los iconos se mueven: se mira un rato, hasta ver cada uno en su primer fotograma. */
 const LOOKS = 40;
 
-const mon = (species: number, over: Partial<PartyMon> = {}) => partyMon({ pid: 0x0100_0000 * (species & 7), species, nickname: 'PRUEBA', level: 20, hp: 50, maxHp: 50, ...over });
+const mon = (species: number, over: Partial<PartyMon> = {}) =>
+  partyMon({ pid: 0x0100_0000 * (species & 7), species, nickname: 'PRUEBA', level: 20, hp: 50, maxHp: 50, ...over });
 /** Equipos para buscar sus iconos en el menú: con las tres paletas, el huevo, letras de Unown y Deoxys. La letra sale del PID. */
 const TEAMS: readonly PartyMon[][] = [
-  [mon(201, { pid: 0, form: 0 }), mon(201, { pid: 1, form: 1 }), mon(201, { pid: 0x1_0203, form: 27 }), mon(386, { form: 3 }), mon(252, { egg: true }), mon(382)],
+  [
+    mon(201, { pid: 0, form: 0 }),
+    mon(201, { pid: 1, form: 1 }),
+    mon(201, { pid: 0x1_0203, form: 27 }),
+    mon(386, { form: 3 }),
+    mon(252, { egg: true }),
+    mon(382),
+  ],
   [mon(1), mon(252), mon(277), mon(351), mon(358), mon(385)],
 ];
 /** Las especies con más de un icono, y cuántos. */
-const FORMS: readonly (readonly [species: number, forms: number])[] = [[201, 28], [386, 4]];
+const FORMS: readonly (readonly [species: number, forms: number])[] = [
+  [201, 28],
+  [386, 4],
+];
 
 function check(what: string, ok: boolean): void {
   if (!ok) throw new Error(`Mal: ${what}`);
 }
 
 /** Todos los nombres, los sitios de esos mapas, las listas por nivel y los iconos. Las hojas, para mirarlas, llevan dibujos del juego. */
-export async function checkRom(from: { text: GameText; sprites: SpriteReader; learnsets: Learnsets }, maps: readonly number[], outDir: string): Promise<{ names: GameNames; places: Map<number, string> }> {
+export async function checkRom(
+  from: { text: GameText; sprites: SpriteReader; learnsets: Learnsets },
+  maps: readonly number[],
+  outDir: string,
+): Promise<{ names: GameNames; places: Map<number, string> }> {
   const { text, sprites, learnsets } = from;
   const list = async (kind: NameKind) => {
     const names = await text.names(kind);
@@ -46,14 +78,19 @@ export async function checkRom(from: { text: GameText; sprites: SpriteReader; le
 
   const places = new Map<number, string>();
   for (const map of maps) places.set(map, (await text.place!(map)) ?? '');
-  check(`sitios sin nombre: ${JSON.stringify([...places])}`, [...places.values()].every((p) => p && !p.includes('?')));
+  check(
+    `sitios sin nombre: ${JSON.stringify([...places])}`,
+    [...places.values()].every((p) => p && !p.includes('?')),
+  );
   console.log(`sitios: ${[...new Set(places.values())].join(', ')}`);
 
   const species = Array.from({ length: MAX_SPECIES_GEN3 }, (_, i) => i + 1);
   const learned = await Promise.all(species.map((s) => learnsets.of(s, 0)));
   const bad = species.filter((_, i) => !learned[i]?.every((m) => m.description && m.level >= 1 && m.level <= 100 && m.pp > 0 && names.move(m.id)));
   check(`sin movimientos por nivel, o con alguno sin datos: ${bad.map((s) => speciesName(s)).join(', ')}`, !bad.length);
-  console.log(`${speciesName(SAMPLE)}: ${learned[SAMPLE - 1]!.map((m) => `${m.level} ${names.move(m.id)} (${m.type}, ${m.category}, ${m.power ?? '-'}/${m.accuracy ?? '-'}/${m.pp})`).join(' · ')}`);
+  console.log(
+    `${speciesName(SAMPLE)}: ${learned[SAMPLE - 1]!.map((m) => `${m.level} ${names.move(m.id)} (${m.type}, ${m.category}, ${m.power ?? '-'}/${m.accuracy ?? '-'}/${m.pp})`).join(' · ')}`,
+  );
   console.log(`  ${learned[SAMPLE - 1]![0].description}`);
 
   const looks: MonLook[] = [
@@ -83,7 +120,13 @@ function sheet(file: string, sprites: readonly (Sprite | null)[]): void {
 }
 
 /** Con otro equipo en la memoria, busca el icono de cada uno, píxel a píxel, en el menú. Se llama desde la ficha de un Pokémon. */
-export async function checkIcons(player: Player, emu: Memory, sprites: SpriteReader, frame: () => VideoFrame | null, shot: (name: string) => void): Promise<void> {
+export async function checkIcons(
+  player: Player,
+  emu: Memory,
+  sprites: SpriteReader,
+  frame: () => VideoFrame | null,
+  shot: (name: string) => void,
+): Promise<void> {
   for (const [t, team] of TEAMS.entries()) {
     player.until('el mapa', () => player.onField, ['B'], 1_000);
     player.talk(3); // y cierra el menú de Start, que sale encima del mapa

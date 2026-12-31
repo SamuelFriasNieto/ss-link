@@ -844,7 +844,13 @@ test('al hablar se queda mirando al jugador aunque se mueva en remoto y al irse 
   const ports = new PortRegistry();
   ports.set(MEMORY, game.memory);
   let active = false;
-  const talk = { current: () => active ? game.friends[0]?.id ?? null : null, cancel: vi.fn(() => { active = false; }), peer: null as string | null };
+  const talk = {
+    current: () => (active ? (game.friends[0]?.id ?? null) : null),
+    cancel: vi.fn(() => {
+      active = false;
+    }),
+    peer: null as string | null,
+  };
   const map = createOverworld({ locale: 'es', ports }, hgss, { talk });
   const play = (name: string, actor: Actor) => {
     for (let i = 0; i < 20; i++) {
@@ -986,7 +992,10 @@ describe('Diamante: como Platino, con sus números (#272)', () => {
   });
 
   test('al hablar siguen, salvo con un guion que guarda', () => {
-    for (const [number, left] of [[2, 1], [2006, 0]] as const) {
+    for (const [number, left] of [
+      [2, 1],
+      [2006, 0],
+    ] as const) {
       const { play, game } = start(undefined, undefined, dp);
       play(15, { lucas });
       game.talk({ number, files: ['16 00 2c 00 05 00 31 00 02 00'] });
@@ -996,7 +1005,12 @@ describe('Diamante: como Platino, con sus números (#272)', () => {
   });
 
   // Perla Europa (721) no trae la última orden de Diamante España (722); las demás son las mismas (#276).
-  test.each([[721, 1], [722, 1], [720, 0], [723, 0]])('al hablar en una edición con %i órdenes quedan %i', (commands, left) => {
+  test.each([
+    [721, 1],
+    [722, 1],
+    [720, 0],
+    [723, 0],
+  ])('al hablar en una edición con %i órdenes quedan %i', (commands, left) => {
     const { play, game } = start(undefined, undefined, dp);
     play(15, { lucas });
     game.talk({ number: 2, files: ['16 00 2c 00 05 00 31 00 02 00'] });

@@ -65,6 +65,13 @@ export function MonSprite({ sprite, centered = false }: { sprite: Sprite | null;
     if (sprite) canvas.current?.getContext('2d')?.putImageData(new ImageData(new Uint8ClampedArray(sprite.rgba), sprite.width, sprite.height), 0, 0);
   }, [sprite]);
   // Lo que mide: el tamaño de cada punto lo pone el hueco (`--dot`, en el CSS).
-  const style = useMemo(() => sprite && ({ '--sprite-width': sprite.width, '--sprite-height': sprite.height, ...(centered && { translate: toCenter(sprite) }) } as CSSProperties), [sprite, centered]);
-  return <span className="mon-sprite">{sprite && <canvas ref={canvas} width={sprite.width} height={sprite.height} style={style ?? undefined} aria-hidden="true" />}</span>;
+  const style = useMemo(
+    () => sprite && ({ '--sprite-width': sprite.width, '--sprite-height': sprite.height, ...(centered && { translate: toCenter(sprite) }) } as CSSProperties),
+    [sprite, centered],
+  );
+  return (
+    <span className="mon-sprite">
+      {sprite && <canvas ref={canvas} width={sprite.width} height={sprite.height} style={style ?? undefined} aria-hidden="true" />}
+    </span>
+  );
 }

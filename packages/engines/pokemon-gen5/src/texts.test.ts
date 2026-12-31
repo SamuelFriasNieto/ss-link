@@ -1,12 +1,12 @@
 // Lo que escribe el motor sale en el idioma de la sesión (ADR 0075).
-import { CapabilityRegistry, type CoreEvents, EventBus, isUnavailable, type Key, PortRegistry } from '@ss-link/core';
+import { CapabilityRegistry, type CoreEvents, EventBus, isUnavailable, type Key, type Locale, PortRegistry } from '@ss-link/core';
 import { DUO_BATTLE, GAME_TEXT, PARTY, POKEDEX, POSITION, REPEL, STORY, nameBosses } from '@ss-link/family-pokemon';
 import { expect, test } from 'vitest';
 import { gen5Engine } from './index';
 import { BOSSES } from './story/bosses';
 import { texts } from './texts';
 
-function activate(locale: 'es' | 'en') {
+function activate(locale: Locale) {
   const capabilities = new CapabilityRegistry(locale);
   const rom = { sha1: '0', header: { title: 'T', gameCode: 'IRBS' }, systemId: 'nds' };
   const match = gen5Engine.identify(rom)!;
@@ -33,7 +33,21 @@ test('los motivos salen en el idioma de la sesión', () => {
 
 test('los jefes, en inglés; lo demás de ellos no cambia', () => {
   const [es, en] = [nameBosses(BOSSES, texts.es.story), nameBosses(BOSSES, texts.en.story)];
-  expect(en.find((b) => b.key === 'gym-lenora')).toMatchObject({ name: 'Lenora', badge: { name: 'Basic Badge' }, tm: { name: 'TM67' }, exit: { place: 'the Nacrene City Gym' } });
+  expect(en.find((b) => b.key === 'gym-lenora')).toMatchObject({
+    name: 'Lenora',
+    badge: { name: 'Basic Badge' },
+    tm: { name: 'TM67' },
+    exit: { place: 'the Nacrene City Gym' },
+  });
   const withoutNames = (x: unknown) => JSON.stringify(x, (k, v) => (k === 'name' || k === 'place' ? undefined : v));
   expect(withoutNames(en)).toBe(withoutNames(es));
+});
+
+test('los jefes, en francés', () => {
+  expect(nameBosses(BOSSES, texts.fr.story).find((b) => b.key === 'gym-lenora')).toMatchObject({
+    name: 'Aloé',
+    badge: { name: 'Badge Basique' },
+    tm: { name: 'CT67' },
+    exit: { place: "l'Arène de Maillard" },
+  });
 });

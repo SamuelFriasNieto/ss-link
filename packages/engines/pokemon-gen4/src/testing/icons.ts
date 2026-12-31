@@ -23,7 +23,17 @@ export interface IconTest {
 
 export const iconTest = (match: EngineMatch): IconTest => ({
   species: MAX_SPECIES,
-  forms: [[201, 28], [386, 4], [412, 3], [413, 3], [422, 2], [423, 2], [492, 2], [479, 6], [487, 2]],
+  forms: [
+    [201, 28],
+    [386, 4],
+    [412, 3],
+    [413, 3],
+    [422, 2],
+    [423, 2],
+    [492, 2],
+    [479, 6],
+    [487, 2],
+  ],
   females: [],
   teams: [
     [mon(152), mon(25), mon(249), mon(130), mon(201, { form: 27 }), mon(152, { egg: true })],

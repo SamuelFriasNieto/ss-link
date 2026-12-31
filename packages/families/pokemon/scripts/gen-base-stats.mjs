@@ -17,7 +17,26 @@ const GAMES = [
 const toStatSet = ([hp, atk, def, spe, spa, spd]) => [hp, atk, def, spa, spd, spe];
 
 /** Los tipos, en 0x06 y 0x07 (el mismo dos veces si solo tiene uno), con la numeración de PKHeX, que no tiene «???». */
-const TYPES = ['normal', 'fighting', 'flying', 'poison', 'ground', 'rock', 'bug', 'ghost', 'steel', 'fire', 'water', 'grass', 'electric', 'psychic', 'ice', 'dragon', 'dark', 'fairy'];
+const TYPES = [
+  'normal',
+  'fighting',
+  'flying',
+  'poison',
+  'ground',
+  'rock',
+  'bug',
+  'ghost',
+  'steel',
+  'fire',
+  'water',
+  'grass',
+  'electric',
+  'psychic',
+  'ice',
+  'dragon',
+  'dark',
+  'fairy',
+];
 const ARCEUS = 493;
 
 for (const game of GAMES) {
@@ -57,7 +76,8 @@ for (const game of GAMES) {
     const file = `data/${name}-gen${game.gen}.json`;
     const t = table(entry);
     // La tabla no da los de las formas de Arceus: cada una es de un tipo, con la numeración del juego (en Gen 4, «???» en el 9).
-    if (entry === types && game.gen > 3) t.forms[ARCEUS] = [...TYPES.slice(1, 9), ...(game.gen === 4 ? ['unknown'] : []), ...TYPES.slice(9, game.gen === 6 ? 18 : 17)].map((type) => [type]);
+    if (entry === types && game.gen > 3)
+      t.forms[ARCEUS] = [...TYPES.slice(1, 9), ...(game.gen === 4 ? ['unknown'] : []), ...TYPES.slice(9, game.gen === 6 ? 18 : 17)].map((type) => [type]);
     writeFileSync(file, JSON.stringify(t) + '\n');
     console.log(`${file}: ${game.max} especies y ${Object.keys(t.forms).length} con formas propias`);
   }

@@ -8,7 +8,7 @@ Todos los colaboradores trabajan con Claude Code y deben seguir el mismo método
 
 ## Decisión
 
-El harness vive en el repositorio: `CLAUDE.md` (y uno por paquete), ganchos en `.claude/settings.json` y `tools/harness/`, el agente `revisor`, skills de proyecto (`/adr`, `/nueva-funcionalidad`, `/nuevo-juego`), ADRs en `docs/adr/` e integración continua en GitHub. No depende de plugins externos de Claude Code.
+El harness vive en el repositorio: `CLAUDE.md` (y uno por paquete), ganchos en `.claude/settings.json` y `tools/harness/`, el agente `revisor`, skills de proyecto (`/adr`, `/crear-issue`, `/nueva-funcionalidad`, `/nuevo-juego`, `/revisar-pr-externo`, `/trabajar-issue`), ADRs en `docs/adr/` e integración continua en GitHub. No depende de plugins externos de Claude Code.
 
 ## Alternativas consideradas
 

@@ -16,7 +16,7 @@ describe('outsidePaths: lo que un archivo nombra fuera de su paquete', () => {
   test('un import o una ruta relativa', () => {
     expect(paths(`import { x } from '../../../../apps/web/src/x';`)).toEqual(['apps/web/src/x']);
     expect(paths(`import { x } from './x'; import y from '../y';`)).toEqual([]);
-    expect(paths("readFileSync(`../../../../docs/${name}.md`)")).toEqual(['docs']);
+    expect(paths('readFileSync(`../../../../docs/${name}.md`)')).toEqual(['docs']);
   });
 
   test('una ruta hecha con join o resolve, por trozos', () => {
@@ -44,7 +44,8 @@ describe('undeclaredReads: lo que la caché no vería', () => {
   ];
   const tasks = { transit: { dependsOn: ['^transit'] }, typecheck: { dependsOn: ['transit'] }, test: { dependsOn: ['transit'] } };
   const read = (path, file = 'apps/web/a.test.ts') => [{ package: 'web', file, path }];
-  const check = (reads, more = {}, globalDependencies = []) => undeclaredReads({ packages, reads, turbo: { globalDependencies, tasks: { ...tasks, ...more } } });
+  const check = (reads, more = {}, globalDependencies = []) =>
+    undeclaredReads({ packages, reads, turbo: { globalDependencies, tasks: { ...tasks, ...more } } });
 
   test('lo de un paquete del que depende no hace falta declararlo; lo de otro, sí', () => {
     expect(check(read('packages/core/src/a'))).toEqual([]);
@@ -77,7 +78,8 @@ test('en este repositorio, todo lo que se lee fuera del paquete está declarado'
 
 test('ninguna tarea que depende de otros paquetes se guarda sin seguirlos', () => {
   const { tasks } = JSON.parse(readFileSync(join(ROOT, 'turbo.json'), 'utf8'));
-  for (const [name, task] of Object.entries(tasks)) if (task.cache !== false) expect(task.dependsOn, name).toContain(name === 'transit' ? '^transit' : 'transit');
+  for (const [name, task] of Object.entries(tasks))
+    if (task.cache !== false) expect(task.dependsOn, name).toContain(name === 'transit' ? '^transit' : 'transit');
 });
 
 test('una tarea con inputs propios sigue mirando los archivos del paquete', () => {

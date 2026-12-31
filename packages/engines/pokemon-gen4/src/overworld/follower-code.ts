@@ -17,7 +17,13 @@ export interface FollowerCode {
 }
 
 /** `FollowMon_GetSpriteID`, con sus tres saltos a las funciones que leen las tablas. */
-const GET_SPRITE = [{ print: 'b5f8 1c05 1c0e 1c17 2d00 dd02 4910 428d dd02 246b 00a4 e019 .... .... 216b 0089 1844 1c28 .... .... 2800 d003 2f01 d108 1c64 e006 1c28 .... .... 4286 dd00 2600 19a4 4804 4284 dd01 246b 00a4 1c20 bdf8', reads: { offset: 0x18, female: 0x24, forms: 0x36 } }];
+const GET_SPRITE = [
+  {
+    print:
+      'b5f8 1c05 1c0e 1c17 2d00 dd02 4910 428d dd02 246b 00a4 e019 .... .... 216b 0089 1844 1c28 .... .... 2800 d003 2f01 d108 1c64 e006 1c28 .... .... 4286 dd00 2600 19a4 4804 4284 dd01 246b 00a4 1c20 bdf8',
+    reads: { offset: 0x18, female: 0x24, forms: 0x36 },
+  },
+];
 /** `SpeciesToOverworldModelIndexOffset`: la tabla, por especie. */
 const OFFSET = [{ print: '0041 4801 5a40 4770', reads: 2 }];
 /** `OverworldModelLookupFormCount` y `…HasFemaleForm`: la tabla, por especie menos uno. */
@@ -29,7 +35,6 @@ const REDRAW = [{ print: 'b538 1c05 1c0c .... .... 2801 d102 1c28 .... .... 1c28
 const FIRST_SPRITE = 428;
 const LAST_SPRITE = 993;
 const SPECIES = 493;
-
 
 /** Null si algo no aparece exactamente una vez o no tiene la forma esperada: entonces no se pone ningún Pokémon. */
 export function findFollowerCode(view: MemoryView): FollowerCode | null {

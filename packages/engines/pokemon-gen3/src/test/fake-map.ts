@@ -2,7 +2,8 @@
 // tocan. `step` hace un fotograma ejecutando de verdad nuestro código; lo que hace el juego se imita en `calls`.
 import { type Cpu, runThumb } from '@ss-link/system-nds/testing';
 import { COPIES, FINGERPRINTS, fingerprint, FIRST_ID } from '../overworld/code';
-import { MAP_FUNCTIONS, type MapFunction, type GameVersion } from '../versions';
+import { HEAL } from '../party-care';
+import { type GameFunction, MAP_FUNCTIONS, type MapFunction, type GameVersion } from '../versions';
 import { BLOCK1, FakeGame } from './fake-game';
 
 const ROM = 0x0800_0000;
@@ -33,8 +34,12 @@ function forge(size: number, hash: number): Uint8Array {
   }
   throw new Error('no sale');
 }
-let forged: Map<MapFunction, Uint8Array> | null = null;
-const functionBytes = () => (forged ??= new Map(MAP_FUNCTIONS.map((name) => [name, forge(...FINGERPRINTS[name])])));
+let forged: Map<GameFunction, Uint8Array> | null = null;
+const functionBytes = () =>
+  (forged ??= new Map<GameFunction, Uint8Array>([
+    ...MAP_FUNCTIONS.map((name) => [name, forge(...FINGERPRINTS[name])] as const),
+    ['healParty', forge(HEAL.size, HEAL.hash)],
+  ]));
 
 export interface Person {
   id: number;
@@ -62,10 +67,11 @@ export class FakeMap extends FakeGame {
     for (const [name, bytes] of functionBytes()) this.set(this.version.functions[name], bytes);
     this.tables();
     const { functions } = this.version;
-    const on = (name: MapFunction, does: (r: Uint32Array) => number | void) => this.calls.set(functions[name], (r) => {
-      if (name !== 'fieldStep') this.made.push(name);
-      return does(r) ?? 0;
-    });
+    const on = (name: GameFunction, does: (r: Uint32Array) => number | void) =>
+      this.calls.set(functions[name], (r) => {
+        if (name !== 'fieldStep') this.made.push(name);
+        return does(r) ?? 0;
+      });
     on('fieldStep', (r) => {
       this.keys = [r[0], r[1]];
       this.onKeys();
@@ -74,13 +80,21 @@ export class FakeMap extends FakeGame {
       const [id, height] = [r[2], this.u32(r[13] + 4)];
       const slot = Array.from({ length: 16 }, (_, i) => i).find((i) => !(this.object(i)[0] & 1));
       if (slot === undefined) return 16;
-      this.person(slot, { id, graphic: r[0], x: (r[3] << 16 >> 16) - 7, y: (this.u32(r[13]) << 16 >> 16) - 7, height, facing: { 8: 1, 7: 2, 9: 3, 10: 4 }[r[1]] });
+      this.person(slot, {
+        id,
+        graphic: r[0],
+        x: ((r[3] << 16) >> 16) - 7,
+        y: ((this.u32(r[13]) << 16) >> 16) - 7,
+        height,
+        facing: { 8: 1, 7: 2, 9: 3, 10: 4 }[r[1]],
+      });
       return slot;
     });
     on('remove', (r) => this.set(r[0], [0]));
     on('surfMount', () => this.mount(5, this.u32(this.version.effectArguments + 8)));
     on('destroySprite', (r) => this.set(r[0] + 0x3e, [0]));
     on('tintPalette', () => {});
+    on('healParty', () => {});
     this.playing(0, MAP.north & 0xff, 10, 10);
     this.word(this.version.main + 4, functions.fieldScreen | 1);
     this.set(this.version.avatar, [0x21, 0, 0, 0, 0, 0, 0, 0]);
@@ -90,7 +104,10 @@ export class FakeMap extends FakeGame {
 
   u32 = (address: number) => this.memory.read('main', { address, length: 4 })!.u32(address)!;
   object = (slot: number) => this.memory.read('main', { address: this.version.objects + slot * OBJECT, length: OBJECT })!.raw;
-  ids = () => Array.from({ length: 16 }, (_, i) => this.object(i)).filter((o) => o[0] & 1).map((o) => o[8]);
+  ids = () =>
+    Array.from({ length: 16 }, (_, i) => this.object(i))
+      .filter((o) => o[0] & 1)
+      .map((o) => o[8]);
   friends = () => this.ids().filter((id) => id >= FIRST_ID && id < FIRST_ID + 7);
   slotOf = (id: number) => Array.from({ length: 16 }, (_, i) => i).find((i) => this.object(i)[0] & 1 && this.object(i)[8] === id)!;
 
@@ -186,9 +203,19 @@ export class FakeMap extends FakeGame {
         this.set(at + 0x88 + i * 12, [to >> 8, to & 0xff]);
       });
     };
-    map(MAP.north, 3, [[1, -SHIFT, MAP.south], [5, 0, MAP.deep], [4, 0, MAP.east]]);
-    map(MAP.south, 3, [[2, SHIFT, MAP.north], [4, -28, MAP.east]]);
-    map(MAP.east, 3, [[3, 0, MAP.north], [3, 28, MAP.south]]);
+    map(MAP.north, 3, [
+      [1, -SHIFT, MAP.south],
+      [5, 0, MAP.deep],
+      [4, 0, MAP.east],
+    ]);
+    map(MAP.south, 3, [
+      [2, SHIFT, MAP.north],
+      [4, -28, MAP.east],
+    ]);
+    map(MAP.east, 3, [
+      [3, 0, MAP.north],
+      [3, 28, MAP.south],
+    ]);
     map(MAP.inside, 8, []);
     map(MAP.deep, 5, []);
   }

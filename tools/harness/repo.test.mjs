@@ -80,7 +80,9 @@ describe('formatos de red', () => {
       'git',
       ['grep', '-lE', 'function parse[A-Za-z]+\\((x: unknown|text: string)', '--', 'packages/*.ts', 'apps/*.ts', ':!*.test.ts'],
       { cwd: ROOT, encoding: 'utf8' },
-    ).trim().split('\n');
+    )
+      .trim()
+      .split('\n');
     expect(files).toContain('packages/adapters/network-websocket/src/protocol.ts');
     expect(files).toContain('apps/desktop/src/renderer/room-chat.ts');
     for (const path of files) expect(classifyChange([{ path, added: 1, removed: 0, status: 'M' }]).level, path).toBe('full');
@@ -94,6 +96,14 @@ describe('ganchos de la puerta (ADR 0034)', () => {
     const hooks = read('package.json')['simple-git-hooks'];
     expect(hooks['pre-commit']).toBe('node tools/harness/gate.mjs git-hook');
     expect(hooks['pre-push']).toBe('node tools/harness/gate.mjs push');
+  });
+
+  test('la puerta, la CI y `pnpm ready` comprueban el formato, y solo la puerta formatea', () => {
+    const text = (path) => readFileSync(join(ROOT, path), 'utf8');
+    expect(text('tools/harness/gate.mjs')).toMatch(/const QUICK = \['format:check'/);
+    expect(text('tools/ready/cli.ts')).toMatch(/const CHECKS = \['format:check'/);
+    const runs = Array.from(text('.github/workflows/ci.yml').matchAll(/run: (pnpm format.*)/g), (m) => m[1].trim());
+    expect(runs).toEqual(['pnpm format:check']);
   });
 
   test('Claude Code no ejecuta comprobaciones al final de cada turno', () => {

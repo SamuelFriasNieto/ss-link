@@ -7,15 +7,20 @@ import { findAlternative } from '../patterns';
 import type { MemoryView } from '@ss-link/core';
 import { CodeFinder } from '@ss-link/system-nds';
 
-export const HEAL_PARTY = [{ // HG/SS y Platino
-  print:
-  'b5f0 b083 9000 .... .... 2700 9001 2800 dd30 267f 9800 1c39 .... .... 21ac 2200 1c05 .... .... 2800 d020 1c28 21a4 2200 .... .... 9002 1c28 21a3 aa02 .... .... 2000 9002 1c28 21a0 aa02',
-  reads: 0,
-}, { // Diamante y Perla
-  print:
-  'b5f0 b083 9000 .... .... 2700 9001 2800 dd30 267f 9800 1c39 .... .... 21ab 2200 1c05 .... .... 2800 d020 1c28 21a3 2200 .... .... 9002 1c28 21a2 aa02 .... .... 2000 9002 1c28 219f aa02',
-  reads: 0,
-}];
+export const HEAL_PARTY = [
+  {
+    // HG/SS y Platino
+    print:
+      'b5f0 b083 9000 .... .... 2700 9001 2800 dd30 267f 9800 1c39 .... .... 21ac 2200 1c05 .... .... 2800 d020 1c28 21a4 2200 .... .... 9002 1c28 21a3 aa02 .... .... 2000 9002 1c28 21a0 aa02',
+    reads: 0,
+  },
+  {
+    // Diamante y Perla
+    print:
+      'b5f0 b083 9000 .... .... 2700 9001 2800 dd30 267f 9800 1c39 .... .... 21ab 2200 1c05 .... .... 2800 d020 1c28 21a3 2200 .... .... 9002 1c28 21a2 aa02 .... .... 2000 9002 1c28 219f aa02',
+    reads: 0,
+  },
+];
 
 /** `HealParty(party)`, o null si no aparece exactamente una vez. */
 export const findHealParty = (code: MemoryView): number | null => findAlternative(new CodeFinder(code), HEAL_PARTY)?.at ?? null;

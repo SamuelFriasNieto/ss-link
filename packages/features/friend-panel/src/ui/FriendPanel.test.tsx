@@ -48,7 +48,13 @@ describe('FriendPanel', () => {
   test('el sitio donde está cada amigo, como texto y tal como lo escribe su juego; sin él, a qué juega (#135)', () => {
     const { ch, send } = channel();
     const { container } = render(<InRoom channel={ch} />);
-    send({ friends: [{ id: 'p1', name: 'Pablo', game: 'SoulSilver', place: 'Route 31', party: [fuego] }, { id: 'p2', name: 'Ana', game: 'SoulSilver', place: '<b>Ruta</b>', party: [] }, { id: 'p3', name: 'Eva', game: 'SoulSilver', party: [] }] });
+    send({
+      friends: [
+        { id: 'p1', name: 'Pablo', game: 'SoulSilver', place: 'Route 31', party: [fuego] },
+        { id: 'p2', name: 'Ana', game: 'SoulSilver', place: '<b>Ruta</b>', party: [] },
+        { id: 'p3', name: 'Eva', game: 'SoulSilver', party: [] },
+      ],
+    });
     expect(screen.getByText('Route 31')).toBeTruthy();
     expect(screen.getByText('<b>Ruta</b>')).toBeTruthy();
     expect(container.querySelector('b')).toBeNull();
@@ -75,7 +81,12 @@ describe('FriendPanel', () => {
     const { ch, send } = channel();
     render(<InRoom channel={ch} actions={(p) => <button>{`Seguir a ${p.name}`}</button>} />);
     const friend = { game: 'SoulSilver', party: [fuego], duo: { state: 'none' as const }, challenge: { reason: null, max: 0, double: false } };
-    send({ friends: [{ ...friend, id: 'p1', name: 'Pablo' }, { ...friend, id: 'p2', name: 'Ana' }] });
+    send({
+      friends: [
+        { ...friend, id: 'p1', name: 'Pablo' },
+        { ...friend, id: 'p2', name: 'Ana' },
+      ],
+    });
     expect(screen.queryByText('Brasita')).toBeNull();
     expect(screen.getAllByRole('button')).toHaveLength(2);
     open('Pablo');
@@ -188,7 +199,8 @@ describe('FriendPanel: la historia en pareja', () => {
       'Los entrenadores que venza cada uno contarán en la partida del otro.',
       undone,
       map,
-    ]) expect(within(dialog).getByText(line)).toBeTruthy();
+    ])
+      expect(within(dialog).getByText(line)).toBeTruthy();
     expect(asked).toEqual([]);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Pedírselo' }));
     expect(asked).toEqual([{ t: 'duo-ask', id: 'p1' }]);
@@ -454,7 +466,10 @@ describe('FriendPanel: los combates en pareja (ADR 0038)', () => {
   const start = (battle: NonNullable<FriendPanelMsg['duo']>['battle'], extra = {}) => {
     const { ch, asked, send } = channel();
     render(<InRoom channel={ch} />);
-    send({ friends: [{ id: 'a1', name: 'Ana', game: 'SoulSilver', party: [], duo: { state: 'partner' } }], duo: { asked: null, partner: { ...partner, ...extra }, battle } });
+    send({
+      friends: [{ id: 'a1', name: 'Ana', game: 'SoulSilver', party: [], duo: { state: 'partner' } }],
+      duo: { asked: null, partner: { ...partner, ...extra }, battle },
+    });
     return asked;
   };
   const click = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
@@ -492,7 +507,10 @@ describe('FriendPanel: los combates en pareja (ADR 0038)', () => {
   test('si tu pareja te espera ante un miembro de la Liga, el panel lo avisa sin diálogo y deja unirse desde aquí', () => {
     const { ch, asked, send } = channel();
     render(<InRoom channel={ch} />);
-    const msg = (join: boolean): FriendPanelMsg => ({ friends: [{ id: 'a1', name: 'Ana', game: 'SoulSilver', party: [], duo: { state: 'partner' } }], duo: { asked: null, partner, awaits: { names: ['Mento'], join } } });
+    const msg = (join: boolean): FriendPanelMsg => ({
+      friends: [{ id: 'a1', name: 'Ana', game: 'SoulSilver', party: [], duo: { state: 'partner' } }],
+      duo: { asked: null, partner, awaits: { names: ['Mento'], join } },
+    });
     send(msg(false));
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.getByText('Ana te espera ante Mento.')).toBeTruthy();
@@ -501,6 +519,14 @@ describe('FriendPanel: los combates en pareja (ADR 0038)', () => {
     send(msg(true));
     click('Unirme desde aquí');
     expect(asked.at(-1)).toEqual({ t: 'battle-join-now' });
+  });
+
+  test('sin los nombres de la ROM, los movimientos salen en el idioma de la app', () => {
+    const { ch, send } = channel();
+    render(<FriendPanel locale="fr" channel={ch} people={[]} />);
+    send({ friends: [], duo: { asked: null, partner, battle: { state: 'move', pokemon: 'BAYLEEF', move: 115, knows: [33, 235, 75, 77] } } });
+    expect(screen.getByRole('dialog', { name: 'BAYLEEF veut apprendre Protection' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Charge' })).toBeTruthy();
   });
 
   test('elegir qué movimiento olvida, o ninguno', () => {
@@ -606,7 +632,7 @@ test('Retar y Combate usan las mismas opciones, recortadas al saldo y al equipo'
   expect(asked.at(-1)).toEqual({ t: 'challenge-open', id: 'p1' });
   send({ friends, dialog: { peer: 'p1', step: 'options' } });
   expect(screen.getByText('Sin apuesta')).toBeTruthy();
-  expect(screen.getAllByRole('checkbox').every(c => !(c as HTMLInputElement).checked)).toBe(true);
+  expect(screen.getAllByRole('checkbox').every((c) => !(c as HTMLInputElement).checked)).toBe(true);
   const slider = screen.getByRole('slider', { name: 'Apuesta' });
   expect(fireEvent.mouseDown(slider)).toBe(true);
   fireEvent.change(slider, { target: { value: '800' } });
@@ -676,7 +702,6 @@ describe('lo que aprende por nivel el equipo de un amigo', () => {
     expect(pin({ otherGame: true }).getByText(NOTE)).toBeTruthy();
   });
 });
-
 
 describe('con alguien de otra generación (#364)', () => {
   const NOTE = 'Juega a otra generación: solo podéis hablar por el chat';
