@@ -39,7 +39,7 @@ export const fr: Texts = {
   tradeMail: "Retirez-lui d'abord sa lettre",
   tradeItem: "Il tient un objet qui n'existe pas dans ce jeu",
   tradeForm: 'Ce jeu ne connaît pas cette forme',
-  tradeOtherSave: 'La cartouche contient une autre partie : le jeu refuse de sauvegarder',
+  tradeOtherSave: 'La cartouche contient une autre partie : le jeu refuse de sauvegarder',
   leaders: {
     striaton: 'Rachid, Armando ou Noa',
     lenora: 'Aloé',
