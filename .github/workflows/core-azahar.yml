@@ -31,6 +31,9 @@ jobs:
     name: Compilar y probar el de 3DS
     runs-on: windows-latest
     timeout-minutes: 120
+    permissions:
+      contents: read
+      pull-requests: read # las etiquetas del PR
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
@@ -44,19 +47,14 @@ jobs:
           source <(tr -d '\r' < tools/core/azahar/source.env)
           echo "version=azahar-${AZAHAR_VERSION}-sslink.${SSLINK_BUILD}" >> "$GITHUB_OUTPUT"
 
-      # Una release publicada no se cambia: si el PR cambia el núcleo y esa versión ya existe, al unirlo no se publicaría
-      # nada y la app seguiría con el núcleo de antes sin que nadie lo notara.
+      # Una release publicada no se cambia: el porqué, y cuándo vale la etiqueta core-unchanged, en el script.
       - name: El núcleo cambiado lleva versión nueva
         if: github.event_name == 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: core-${{ steps.version.outputs.version }}
-        run: |
-          changed=$(git diff --name-only "origin/${GITHUB_BASE_REF}...HEAD" -- tools/core/azahar/patches tools/core/azahar/source.env tools/core/azahar/build.sh)
-          if [ -n "$changed" ] && gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-            echo "::error::$TAG ya está publicada y este PR cambia el núcleo: sube SSLINK_BUILD en tools/core/azahar/source.env."
-            exit 1
-          fi
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: node tools/release/core-version.mjs azahar
 
       - uses: msys2/setup-msys2@66cd2cce69caa17b53920067426061ca1de3a884 # v2.32.0
         id: msys2

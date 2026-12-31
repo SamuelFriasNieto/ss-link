@@ -62,6 +62,17 @@ describe('las pruebas que tocan', () => {
     expect(tests('tools/overworld/cli.ts')).toEqual(['IPGS:overworld', 'EK2A:overworld-xy']);
   });
 
+  test('la ropa de los amigos de Kalos se comprueba en X y en Y, en dos partes que corren a la vez', () => {
+    const both = ['EK2A:ropa-xy', 'EK2A:ropa-mas-xy', 'EKJA:ropa-xy', 'EKJA:ropa-mas-xy'];
+    expect(tests('tools/overworld/outfits.ts')).toEqual(both);
+    for (const file of ['engines/pokemon-gen6/src/overworld/wardrobe.ts', 'engines/pokemon-gen6/src/game.ts', 'systems/3ds/src/heap.ts'])
+      expect(tests(`packages/${file}`), file).toEqual(expect.arrayContaining(both));
+    for (const id of both) {
+      expect(systemOf(id)).toBe('3ds');
+      expect(exists(id)).toBe(true);
+    }
+  });
+
   test('la experiencia de Kalos se comprueba en X y en Y, en dos partes que corren a la vez', () => {
     const both = ['EK2A:reparto-xy', 'EK2A:tope-xy', 'EKJA:reparto-xy', 'EKJA:tope-xy'];
     for (const file of ['packages/engines/pokemon-gen6/src/exp/code.ts', 'tools/n3ds/exp.ts']) expect(tests(file), file).toEqual(both);
@@ -175,6 +186,9 @@ describe('las pruebas que tocan', () => {
     expect(tests(gen4 + 'testing/rematch-test.ts')).toEqual(got);
     for (const file of ['rematch/script.ts', 'games/bw/rematch.ts', 'testing/rematch-test.ts'])
       expect(tests(gen5 + file)).toEqual(['IRBS:revancha', 'IRBS:revancha-mas']);
+    const xy = ['EK2A', 'EKJA'].flatMap((code) => [`${code}:revancha-xy`, `${code}:revancha-mas-xy`]);
+    for (const file of ['packages/engines/pokemon-gen6/src/rematch/program.ts', 'tools/rematch/xy.ts']) expect(tests(file), file).toEqual(xy);
+    expect(tests('tools/rematch/cli.ts')).toEqual(expect.arrayContaining(['IPGS:revancha', 'IRBS:revancha', 'EK2A:revancha-xy', 'EKJA:revancha-xy']));
   });
 
   test('los textos de la 5.ª, que también usa la 6.ª, en las dos', () => {

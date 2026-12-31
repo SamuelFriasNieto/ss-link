@@ -23,6 +23,9 @@ como estaba hasta que el juego lo vuelva a escribir. Al reiniciar, vuelve a lo n
 la release `core-mgba-<versión>`. Una versión publicada no se cambia nunca. La app usa el que fija
 `tools/core/pinned-core.mjs`, en otro cambio.
 
+Si un PR solo cambia `build.sh` y el núcleo sale igual, no hace falta subir `SSLINK_BUILD`: quien mantiene el repositorio
+le pone la etiqueta `core-unchanged` y relanza el job que falló.
+
 Las pruebas (`mgba.test.ts`, `mgba-memory.test.ts` y `mgba-sound.test.ts`, del adaptador) comprueban que el núcleo carga, que es el nuestro, que
 ejecuta un programa hecho allí mismo y que su memoria se lee, se cambia y vuelve atrás, y que el sonido del chip se frena. Un juego de verdad se prueba a mano, con el núcleo que deja el PR.
 

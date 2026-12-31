@@ -34,6 +34,7 @@ import { inputState } from '../headless/input';
 import { png } from '../headless/png';
 import type { FriendPanelMsg, FriendPanelRequest } from '../../packages/features/friend-panel/src/messages';
 import { closeGame, play } from '../n3ds/play';
+import { traveller } from '../n3ds/travel';
 import { type App, openApp } from './app';
 
 /** Cómo empieza el equipo: gana de un golpe, a los dos rivales o a uno; con uno solo en pie, que cae en el primer turno o que gana; con uno que megaevoluciona;
@@ -117,7 +118,9 @@ const isPupil = (team: Team): team is keyof typeof PUPILS => team in PUPILS;
 const [LUCARIO, LUCARIONITE] = [448, 673];
 
 async function main() {
-  const { cap, ctx, onFrame, press, run, emu, image, party, position, rom, touch } = await play(romPath, readFileSync(savPath), work);
+  const opened = await play(romPath, readFileSync(savPath), work);
+  const { cap, ctx, onFrame, press, run, emu, image, party, rom, touch } = opened;
+  const { at, goTo, held, toShop } = traveller(opened);
   const end = (await programTails(rom))!.code.from;
   const duel = cap.get(DUO_BATTLE);
   if (isUnavailable(duel)) throw new Error(duel.reason);
@@ -139,7 +142,6 @@ async function main() {
     editTeamXY(emu, (m) => void all.push(m.exp()));
     return all;
   };
-  const at = () => position() ?? { mapId: -1, x: 0, y: 0 };
 
   /** Espera a que haya leído la ROM, buscado las funciones y puesto su código en la memoria que le da la consola. */
   const ready = async () => {
@@ -151,12 +153,6 @@ async function main() {
     return duel.available();
   };
 
-  /** Pulsa eso hasta que pase lo que se espera, o hasta esos fotogramas. */
-  const held = async (buttons: string[], until: () => boolean, most: number) => {
-    emu.setInput(inputState(buttons));
-    for (let i = 0; i < most && !until(); i++) await run(1);
-    emu.setInput(inputState([]));
-  };
   /** Sin salvajes por el camino. */
   const quietly = async (what: () => Promise<void>) => {
     const repel = cap.get(REPEL);
@@ -164,21 +160,11 @@ async function main() {
     await what();
     stop();
   };
-  /** De la Ruta 2 a la tienda de Pueblo Acuarela, y su puerta lleva a donde se quiera (tools/story/xy-scenes.ts). */
   const travel = (map: number, vars: [number, number][]) =>
     quietly(async () => {
-      await held(['DOWN', 'B'], () => at().mapId !== 259, 600);
-      await held(['DOWN', 'B'], () => at().y >= 531, 400);
-      await held(['RIGHT', 'B'], () => at().x >= 468, 200);
-      await run(20);
+      await toShop();
       progressXY(emu).put({ vars });
-      const from = at().mapId;
-      if (!scenes.doorsTo(map)) throw new Error(`No hay puertas en ${JSON.stringify(at())}`);
-      for (let i = 0; i < 6 && at().mapId === from; i++) {
-        await held(['DOWN'], () => at().mapId !== from, 14);
-        await held(['RIGHT'], () => at().mapId !== from, 20);
-        await run(60);
-      }
+      await goTo(map);
       // En las salas grandes, la posición tarda en ser la de la sala.
       for (let i = 0; i < 100 && (at().mapId !== map || scenes.busy()); i++) await run(20);
       if (at().mapId !== map) throw new Error(`No llega: ${JSON.stringify(at())}`);

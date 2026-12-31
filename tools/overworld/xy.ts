@@ -35,7 +35,7 @@ export async function countXY(rom: string, sav: string): Promise<void> {
 }
 
 /** Abre esa partida en otro proceso: en este ya no se puede cargar otra vez el juego (ADR 0005). */
-function reopened(rom: string, saved: Uint8Array, dir: string): Promise<string> {
+export function reopened(rom: string, saved: Uint8Array, dir: string): Promise<string> {
   const copy = join(dir, 'guardada.main');
   writeFileSync(copy, saved);
   const args = [...process.execArgv, join(__dirname, 'cli.ts'), COUNT_ONLY, rom, copy];
@@ -106,7 +106,8 @@ async function friendsOnTheMap(game: Game3ds, rom: string, dir: string, check: (
   };
   /** Un amigo a tantas casillas del jugador, como lo mandaría su app. */
   const beside = (dx: number, dy: number, change: Partial<Actor> = {}): Actor => {
-    const from = me();
+    // Sin la ropa: con ella, que tarda en cargar, los prueba outfits.ts.
+    const { outfit: _, ...from } = me();
     const [x, y] = [from.x + dx, from.y + dy];
     return { ...from, x, y, facing: 'down', look: 'girl', pace: 'walk', exact: { x: x * 16 + 8, y: y * 16 + 8, height: from.exact!.height }, ...change };
   };

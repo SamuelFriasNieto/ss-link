@@ -36,9 +36,14 @@ const TOOLS: Record<string, (rom: string, sav: string, out: string) => [cli: str
   names: (rom) => ['names/cli.ts', rom],
   overworld: (rom, sav) => ['overworld/cli.ts', rom, sav, '--dialogo', '--interaccion'],
   'overworld-xy': (rom, sav, out) => ['overworld/cli.ts', rom, sav, out],
+  // Los amigos con su ropa, en dos partes, para que corran a la vez.
+  'ropa-xy': (rom, sav, out) => ['overworld/outfits.ts', rom, sav, out, '--casos=aparecen,cambian,nadan,hablan,zonas,luminalia'],
+  'ropa-mas-xy': (rom, sav, out) => ['overworld/outfits.ts', rom, sav, out, '--casos=puerta,boutique,combate,pantalla,estados,estados-llenos,guardar'],
   // En dos partes, para que corran a la vez.
   revancha: (rom, sav) => ['rematch/cli.ts', rom, sav, '--casos', 'ganar,no,sin-app'],
   'revancha-mas': (rom, sav) => ['rematch/cli.ts', rom, sav, '--casos', 'perder,estado,pareja,hermanos'],
+  'revancha-xy': (rom, sav, out) => ['rematch/cli.ts', rom, sav, '--casos', 'primera,ganar,no,sin-app,guardar', '--capturas', out],
+  'revancha-mas-xy': (rom, sav, out) => ['rematch/cli.ts', rom, sav, '--casos', 'perder,estado,pareja,hermanos', '--capturas', out],
   saves: (rom, sav) => ['story/saves.ts', rom, sav],
   'story-xy': (rom, sav, out) => ['story/cli.ts', rom, sav, '--capturas', out],
   sprites: (rom, sav, out) => ['sprites/cli.ts', rom, sav, out],

@@ -42,7 +42,7 @@ Cuando un juego no carga, el tipo del error dice por qué, y el mensaje, lo que 
 | Tipo | Qué es |
 | --- | --- |
 | `NO_VULKAN` | El equipo no tiene Vulkan 1.1, o su controlador es viejo (solo 3DS) |
-| `ROM_ENCRYPTED` | El emulador ve la ROM como cifrada, aunque la app no: suele ser una copia descifrada que conserva la marca (solo 3DS) |
+| `ROM_ENCRYPTED` | El emulador ve la ROM como cifrada, aunque la app no (solo 3DS). Hasta la 0.16.0, casi siempre una copia descifrada que conserva la marca; desde entonces el emulador las abre |
 | `OLD_CPU` | El procesador no tiene SSE4.2 (solo 3DS) |
 | `ROM_REJECTED` | Cualquier otro motivo; casi siempre, un archivo cortado o dañado |
 | `CORE_BLOCKED` | Windows no deja abrir el emulador: el Control inteligente de aplicaciones o un antivirus |

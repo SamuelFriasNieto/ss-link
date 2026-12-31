@@ -48,6 +48,8 @@ Sin dibujar el 3D el juego se cuelga: melonDS espera al hilo que lo dibuja.
 - **`.github/workflows/core.yml` lo compila y lo prueba** en cada PR que toque `tools/core/melonds/`: ejecuta los tests de
   `adapter-libretro-desktop` con ese núcleo. Al unir a `main`, publica la release `core-<versión>` si aún no existe, con
   `--latest=false` (la «última release» es la de la app, ADR 0016 y 0017). Una release del núcleo no se cambia nunca.
+  Por eso un PR que cambia el núcleo sin subir su versión falla (`tools/release/core-version.mjs`), salvo que solo toque
+  `build.sh` y quien mantiene el repositorio diga, con la etiqueta `core-unchanged`, que el núcleo sale igual.
 - **El zip lleva lo que pide la GPL:** el DLL, su licencia, los parches y `FUENTES.txt` con los commits y cómo compilarlo.
 - **`LibretroCore` contesta `GET_AUDIO_VIDEO_ENABLE`:** el sonido siempre, y la imagen solo si `runFrame(draw)` la pide
   (ADR 0027). Con el núcleo oficial no cambia nada, porque no pregunta.

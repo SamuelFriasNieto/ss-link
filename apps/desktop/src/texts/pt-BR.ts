@@ -400,7 +400,7 @@ export const ptBR: Texts = {
 
   library: {
     chooseRom: 'Escolha sua ROM',
-    rom: 'ROM de Nintendo DS, 3DS ou Game Boy Advance',
+    rom: (consoles) => `ROM de ${new Intl.ListFormat('pt-BR', { type: 'disjunction' }).format(consoles)}`,
     noList: 'A lista de ROMs está faltando',
     damagedList: 'A lista de ROMs está danificada',
     damagedEntry: 'Entrada danificada em rom-library.json',
