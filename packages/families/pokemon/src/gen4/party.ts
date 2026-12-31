@@ -16,11 +16,12 @@ function header(view: MemoryView, addr: number, anyCapacity = false): number | n
 }
 
 /**
- * Lee el equipo en `addr`. Devuelve null si la cabecera no cuadra; omite los Pokémon que no se descifran.
+ * Lee el equipo en `addr`. Devuelve null si la cabecera no cuadra; omite los Pokémon que no se pueden leer.
  *
  * El juego descifra un Pokémon en su sitio, lo usa y lo vuelve a cifrar, y con varios en el equipo es fácil mirar justo a
- * medias (comprobado con seis: 4 de cada 10 fotogramas). Con `before`, la lectura anterior, ese Pokémon sigue como estaba en ella:
- * se reconoce por su PID, que no va cifrado.
+ * medias (comprobado con seis en HeartGold: uno de cada dos fotogramas, alternos). Casi siempre se puede recomponer; si no, con
+ * `before`, la lectura anterior, sigue como estaba en ella: se reconoce por su PID, que no va cifrado. Que se lea no quiere
+ * decir que se pueda escribir encima: para eso, `decodePartyPk4` con los bytes de cada uno.
  *
  * Con `anyCapacity`, vale también una capacidad de 1 a 6 (el sitio siempre es el de 6): en un combate de dos
  * entrenadores de un lado, el juego crea con capacidad 3 el equipo de combate del segundo. Sin ella, solo 6, que es lo

@@ -51,10 +51,10 @@ export function crypt(buf: Uint8Array, start: number, end: number, seed: number)
   }
 }
 
-export function checksum(buf: Uint8Array, end = BLOCKS_END): number {
+export function checksum(buf: Uint8Array, end = BLOCKS_END, start = BLOCKS_START): number {
   const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
   let sum = 0;
-  for (let i = BLOCKS_START; i < end; i += 2) sum = (sum + dv.getUint16(i, true)) & 0xffff;
+  for (let i = start; i < end; i += 2) sum = (sum + dv.getUint16(i, true)) & 0xffff;
   return sum;
 }
 
@@ -222,8 +222,47 @@ const FLAGS = 4;
 const BROKEN = 0b100;
 
 /**
- * Los `count` Pokémon seguidos desde `first`. Omite los que no se descifran, salvo los que estaban en `before`, la lectura
- * anterior: el juego los tiene a medias, y siguen como estaban en ella (se reconocen por su PID, que no va cifrado).
+ * Los bytes cifrados de un Pokémon que el juego tiene a medio descifrar o a medio cifrar, o null si no se sabe cómo eran.
+ *
+ * El juego lo hace en su sitio, palabra a palabra y en orden, así que de los cuatro bloques una parte está cifrada y la otra
+ * no: dónde está el corte lo dice la suma de comprobación, y si cuadra con dos contenidos distintos no se adivina. Con los
+ * bloques a medias, la zona de combate está entera, cifrada o no: es lo primero que el juego abre y lo primero que cierra.
+ * Con ellos abiertos del todo puede ser ella la que esté a medias, y no tiene suma: solo vale si también está abierta.
+ *
+ * No sirve para saber si se puede escribir encima ni para mandar esos bytes a nadie: los de la memoria siguen a medias.
+ */
+function mendMon(raw: Uint8Array): Uint8Array | null {
+  const dv = new DataView(raw.buffer, raw.byteOffset, raw.byteLength);
+  const sum = dv.getUint16(OFF.checksum, true);
+  const flipped = raw.slice(); // descifrado lo que está cifrado, y al revés
+  crypt(flipped, BLOCKS_START, BLOCKS_END, sum);
+  if (checksum(flipped) === sum) return null; // los bloques están bien: lo que está a medias es la zona de combate
+
+  let blocks: Uint8Array | null = null; // descifrados
+  for (let cut = BLOCKS_START + 2; cut <= BLOCKS_END; cut += 2) {
+    // Abriéndolo, lo descifrado es el principio; cerrándolo, el final.
+    for (const [start, end] of [[raw, flipped], [flipped, raw]]) {
+      const found = end.slice(BLOCKS_START, BLOCKS_END);
+      found.set(start.subarray(BLOCKS_START, cut));
+      if (checksum(found, found.length, 0) !== sum) continue;
+      if (blocks?.some((byte, i) => byte !== found[i])) return null;
+      blocks = found;
+    }
+  }
+  if (!blocks) return null;
+
+  const open = dv.getUint32(OFF.status, true) <= STATUS_MAX;
+  if (!open && checksum(raw) === sum) return null;
+  const mended = raw.slice();
+  mended.set(blocks, BLOCKS_START);
+  crypt(mended, BLOCKS_START, BLOCKS_END, sum);
+  if (open) crypt(mended, BLOCKS_END, raw.length, dv.getUint32(OFF.pid, true));
+  return mended;
+}
+
+/**
+ * Los `count` Pokémon seguidos desde `first`. Al que el juego tiene a medias lo recompone (`mendMon`). Si no puede, sigue
+ * como estaba en `before`, la lectura anterior (se reconoce por su PID, que no va cifrado), y si tampoco estaba, lo omite.
  */
 export function readMons(
   view: MemoryView,
@@ -238,7 +277,11 @@ export function readMons(
     const at = first + i * size;
     const raw = view.bytes(at, size);
     const broken = raw !== null && (raw[FLAGS] & BROKEN) !== 0;
-    const mon = raw && (decode(raw) ?? (broken ? null : before.find((m) => m.pid === view.u32(at))));
+    let mon = raw && decode(raw);
+    if (raw && !mon && !broken) {
+      const mended = mendMon(raw);
+      mon = (mended && decode(mended)) ?? before.find((m) => m.pid === view.u32(at)) ?? null;
+    }
     if (mon) mons.push(mon);
   }
   return mons;

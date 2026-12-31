@@ -1,5 +1,5 @@
 import type { Emulator, Memory } from '@ss-link/core';
-import { type PartyMon, encodePartyPk4, PK4_PARTY_SIZE, readParty } from '@ss-link/family-pokemon';
+import { decodePartyPk4, type PartyMon, encodePartyPk4, PK4_PARTY_SIZE } from '@ss-link/family-pokemon';
 import { findBlockPointer } from '../save-block';
 import { SAVE_LAYOUT, type SaveLayout } from '../versions';
 
@@ -13,7 +13,8 @@ export function setTeam(emu: Emulator & Memory, team: PartyMon[], layout: SaveLa
       const block = pointer && view?.u32(pointer);
       if (!view || !block) continue;
       const at = block + layout.party;
-      if (readParty(view, at)?.length === view.u32(at + 4)) return at;
+      const slots = Array.from({ length: view.u32(at + 4)! }, (_, i) => view.bytes(at + 8 + i * PK4_PARTY_SIZE, PK4_PARTY_SIZE));
+      if (slots.length && slots.every((raw) => raw && decodePartyPk4(raw))) return at;
     }
     throw new Error('No se encuentra el equipo: la partida no ha llegado al mapa');
   };

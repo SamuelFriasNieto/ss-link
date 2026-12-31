@@ -2,6 +2,7 @@ import { MemoryView } from '@ss-link/core';
 import { describe, expect, test } from 'vitest';
 import { encodePartyPk4 } from '../gen4/pk4';
 import type { PartyMon } from '../mon';
+import { crypt } from '../pk45';
 import { partyMon } from '../testing';
 import { findParties5, readParty5 } from './party';
 import { encodePartyPk5, PK5_PARTY_SIZE } from './pk5';
@@ -30,6 +31,15 @@ describe('readParty5', () => {
   test('omite el que está a medio descifrar, o lo deja como estaba en la lectura anterior', () => {
     expect(readParty5(ram({ half: true }), AT)).toEqual([tepig]);
     expect(readParty5(ram({ half: true }), AT, [patrat, tepig])).toEqual([tepig, patrat]);
+  });
+
+  test('recompone el que está a medio cifrar, sin haberlo visto antes', () => {
+    const view = ram();
+    const raw = view.raw.subarray(OFF + 8 + PK5_PARTY_SIZE, OFF + 8 + 2 * PK5_PARTY_SIZE);
+    const plain = raw.slice();
+    crypt(plain, 0x08, 0x88, new DataView(plain.buffer).getUint16(6, true));
+    raw.set(plain.subarray(0x40, 0x88), 0x40);
+    expect(readParty5(view, AT)).toEqual([tepig, patrat]);
   });
 
   test.each([0, 7])('una cantidad de %i no es un equipo', (count) => {
