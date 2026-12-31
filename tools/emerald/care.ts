@@ -9,7 +9,7 @@ import { spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { emeraldPlay, setEmeraldTeam } from '../engines';
-import { check, ready } from './game';
+import { check, fromRom, ready } from './game';
 import { openSave } from './travel';
 
 const CASES = ['curar', 'repelente', 'cueva', 'agua'] as const;
@@ -48,9 +48,6 @@ async function heal(romPath: string, outDir: string): Promise<void> {
   first[MON.status] = POISON;
   write(emeraldPlay.party, first);
   write(emeraldPlay.party + 2 * MON.size + MON.status, Uint8Array.of(SLEEP));
-  // Los PP base se leen de la ROM, y aquí el juego avanza sin soltar el hilo.
-  care.blocked();
-  await new Promise((done) => setTimeout(done, 200));
   const told = () =>
     ready(party.read())
       .mons.map((m) => `${m.hp}/${m.maxHp} PS y ${m.moves.map((move) => move.pp).join('+')} PP`)
@@ -73,6 +70,7 @@ async function heal(romPath: string, outDir: string): Promise<void> {
   player.talk(3);
   check(`no se pide la cura: ${care.blocked()}`, care.heal() === 'started');
   player.run(2);
+  await fromRom(() => care.blocked() === 'healthy'); // los PP base
   const { mons } = ready(party.read());
   const pp = mons.map((m) => m.moves.map((move) => move.pp).join('+')).join(' ');
   check(
@@ -91,8 +89,7 @@ async function healthy(romPath: string, outDir: string): Promise<void> {
   const { game, player, arrive } = await openSave(romPath, outDir, HEALED);
   const care = game.capability(PARTY_CARE);
   arrive(ROUTE_102);
-  care.blocked();
-  await new Promise((done) => setTimeout(done, 200));
+  await fromRom(() => care.blocked() === 'healthy'); // los PP base
   player.run(2);
   const team = ready(game.capability(PARTY).read()).mons;
   check(`equipo ${care.blocked()}`, care.blocked() === 'healthy' && team.length === 3 && team[0].moves[0].pp === WITH_UPS);

@@ -20,7 +20,7 @@ import {
   setEmeraldTeam,
   waitRematchEmerald,
 } from '../engines';
-import { check, ready } from './game';
+import { check, fromRom, ready } from './game';
 import { openSave } from './travel';
 
 export const EMERALD_CASES = ['ganar', 'perder', 'no', 'sin-app', 'estado', 'hermanas', 'pokenav'] as const;
@@ -113,8 +113,7 @@ async function play(what: string, romPath: string, outDir: string, save: string,
       return isUnavailable(b) ? null : b;
     };
     player.until('el combate', () => (now()?.foes[0]?.active.length ?? 0) > 0, ['A'], 3_000);
-    // El nombre se lee de la ROM, y aquí el juego avanza sin soltar el hilo.
-    await new Promise((done) => setTimeout(done, 200));
+    await fromRom(() => !!now()?.foes[0]?.trainer); // el nombre
     const [side] = now()!.foes;
     console.log(`      ${side.trainer}: ${side.mons.map((m) => `${m.species} al ${m.level}`).join(', ')}`);
     good('es un combate de entrenador, con un rival', now()!.kind === 'trainer' && !!side.trainer);

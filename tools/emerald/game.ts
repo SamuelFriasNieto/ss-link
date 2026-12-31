@@ -49,3 +49,12 @@ export async function openGame(romPath: string, outDir: string) {
     shot: (name: string) => frame && png(join(outDir, `${name}.png`), frame),
   };
 }
+
+/**
+ * Espera a lo que el motor lee de la ROM: aquí el juego avanza sin soltar el hilo, y con el PC cargado tarda más de lo normal.
+ * Si no llega, sigue, y lo dice la comprobación que viene detrás.
+ */
+export async function fromRom(arrived: () => boolean): Promise<void> {
+  const end = Date.now() + 10_000;
+  while (!arrived() && Date.now() < end) await new Promise((done) => setTimeout(done, 20));
+}
