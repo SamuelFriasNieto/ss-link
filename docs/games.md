@@ -39,7 +39,7 @@ They do [almost everything the others do](playing.md#pokémon-x-and-y). They als
 
 **They aren't in the installed app yet**: for now, only in the development version.
 
-They work like [X and Y](#pokémon-x-and-y), and need the same. We've only tested the **European** cartridges, **revision 2**, playing in English and in Spanish.
+They work like [X and Y](#pokémon-x-and-y), and need the same. We've only tested the **European** cartridges, **revision 2**: Omega Ruby playing in English and in Spanish, and Alpha Sapphire in Spanish.
 
 With your partner, you share the eight Gym Leaders and the Trainers on the maps: each of you beats the rival, Wally, Team Aqua, Team Magma and the League on your own. Rematches and the items on each map aren't there yet.
 
