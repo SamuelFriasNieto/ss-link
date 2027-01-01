@@ -94,6 +94,50 @@ describe('un juego que dibuja 30 imágenes por segundo, en una pantalla de 60', 
   });
 });
 
+describe('una pantalla que no va al compás del juego', () => {
+  /** Un juego de `fps` imágenes en una pantalla de `hz`; la 3 llega `late` milisegundos tarde. Lo que dura cada una, en refrescos. */
+  const play = (fps: number, hz: number, { images = 600, late = 0, most = TOUCH_WAITING } = {}) => {
+    const { q, dropped } = queue(most);
+    const held: number[] = [];
+    let sent = 0;
+    for (let i = 0; held.length < images; i++) {
+      const at = (i * 1000) / hz;
+      while ((sent * 1000) / fps + (sent === 3 ? late : 0) <= at + 1e-6) q.push(sent++, 1000 / fps);
+      if (q.next(at) !== null) held.push(1);
+      else if (held.length) held[held.length - 1]++;
+    }
+    return { held: held.slice(0, -1), dropped };
+  };
+
+  test.each([
+    [90, [1, 2]],
+    [144, [2, 3]],
+    [165, [2, 3]],
+  ])('60 imágenes por segundo a %i Hz: salen todas, y cada una dura lo que más se acerca', (hz, near) => {
+    for (const late of [0, 15]) {
+      const { held, dropped } = play(60, hz, { late });
+      expect(dropped).toEqual([]);
+      // Si una llegó tarde, al rato se devuelve un refresco de la reserva: esa vez, una dura menos.
+      expect(held.slice(10).filter((n) => !near.includes(n)).length).toBeLessThanOrEqual(late ? 1 : 0);
+      expect(held.slice(10).reduce((sum, n) => sum + n, 0) / (held.length - 10)).toBeCloseTo(hz / 60, 1);
+    }
+  });
+
+  test('lo que dice cada imagen no cuadra justo con los refrescos, y la diferencia no se va juntando', () => {
+    // La 3DS va a 59,83 fotogramas por segundo, pero en una pantalla de 60 el motor hace uno por refresco.
+    for (const after of [(2 * 1000) / 59.83, (2 * 1000) / 60.2]) {
+      const { q, dropped } = queue(TOUCH_WAITING);
+      const shownAt: number[] = [];
+      for (let i = 0; i < 4000; i++) {
+        if (i % 2 === 0) q.push(i, after);
+        if (q.next((i * 1000) / 60) !== null) shownAt.push(i);
+      }
+      expect(shownAt).toEqual(Array.from({ length: 2000 }, (_, n) => n * 2));
+      expect(dropped).toEqual([]);
+    }
+  });
+});
+
 test('si el juego ha estado parado, la siguiente imagen no espera', () => {
   const { q } = queue();
   q.push(1, 1000 / 60);
