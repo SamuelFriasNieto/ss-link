@@ -36,6 +36,10 @@ Citra) la tiene, es GPL-3.0 y arranca con nuestro `LibretroCore`. Como lo public
 - **Abre las copias descifradas que conservan la marca de cifradas.** Azahar se fía de la marca; nosotros, de si se lee el
   identificador del título que va en la parte que se cifra, igual que `system-3ds`. Si uno acepta una ROM y el otro no, la
   app la da por buena y luego no carga.
+- **Android lleva su propia receta** (`apps/desktop/prototype-tauri/android/azahar/`, prototipo de #548): parte de un Azahar más nuevo, que ya
+  trae mejoras para los móviles, con estos mismos parches rehechos. Lo que añade es para que el juego no espere en un
+  procesador de móvil: la imagen se recoge cuando la gráfica la acaba y solo si es nueva, y el código del juego que ya se usó
+  otras veces se traduce antes de que haga falta (`KnownCode`). Cuando el escritorio pase a esa versión, habrá una sola.
 - **Sin Vulkan 1.1 rechaza el juego** con un mensaje, sin cerrar el proceso. Qué hace entonces la app se decide en #405.
 
 ## Alternativas consideradas
