@@ -146,6 +146,9 @@ const isPupil = (team: Team): team is keyof typeof PUPILS => team in PUPILS;
 /** Lucario con su piedra. */
 const [LUCARIO, LUCARIONITE] = [448, 673];
 
+/** En QuickJS la traza no lleva el mensaje. */
+const failure = (e: Error) => `${e.message}\n${e.stack}`;
+
 async function main() {
   const opened = await play(romPath, readFileSync(savPath), work);
   const { cap, ctx, onFrame, press, run, emu, image, party, rom, touch } = opened;
@@ -388,10 +391,10 @@ async function main() {
   process.on('message', ({ id, order }: { id: number; order: Order }) => {
     obey(order).then(
       (result) => process.send!({ id, result: result ?? null }),
-      (e: Error) => process.send!({ id, error: e.stack }),
+      (e: Error) => process.send!({ id, error: failure(e) }),
     );
   });
   process.on('disconnect', () => (closeGame(), process.exit()));
   process.send!({ id: 0, result: null });
 }
-void main().catch((e: Error) => process.send!({ id: 0, error: e.stack }));
+void main().catch((e: Error) => process.send!({ id: 0, error: failure(e) }));
