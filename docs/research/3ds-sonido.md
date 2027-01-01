@@ -94,9 +94,11 @@ Las escenas de vídeo no se portan todas igual:
 - **La pantalla de título también se queda en negro** a 3×: más de 30 s, frente a menos de 1 s a 1×.
 - La melodía de subir de nivel suena encima de la música de victoria y no se ha podido medir sola.
 
+**Escuchado por una persona** el 2027-01-01, con las grabaciones a 1× y a 3×: lo da por bueno.
+
 ## Sin comprobar
 
-- **Nadie lo ha escuchado todavía**: son medidas. Las canciones por partes solo se han visto en las músicas de arriba.
+- Las canciones por partes: solo se han visto en las músicas de arriba.
 - En Pokémon Y, los gritos por separado, los vídeos y las melodías que el juego espera (curar, recibir un objeto).
 - En Pokémon X, los vídeos, los gritos y las melodías que el juego espera, con la función del parche: el cambio en memoria hace lo mismo, pero no
   es ese código.
