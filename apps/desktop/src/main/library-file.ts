@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { identifyRom, type Locale, type Plugins, systemFor } from '@ss-link/core';
-import { romFile } from '../engine/rom-file';
+import { rememberSha1 } from '../engine/rom-file';
 import { gameName, texts, type Texts } from '../texts';
 import { RomLibrary, type Entry, type LibraryStore } from './rom-library';
 
@@ -61,6 +61,8 @@ export function desktopLibrary(
   const t = () => texts[locale()].library;
   const file = join(root, 'rom-library.json');
   const saves = join(root, 'saves');
+  // Las mismas notas que el motor: al abrir un juego lo miran los dos.
+  const open = rememberSha1(join(root, 'huellas.json'));
   return new RomLibrary(
     {
       ask,
@@ -122,7 +124,7 @@ export function desktopLibrary(
         return system && games.length === 1 ? t().onlyGame(system.name, name(games[0])) : t().unsupported;
       },
       async inspect(path) {
-        const id = await identifyRom(romFile(path), path, plugins, locale());
+        const id = await identifyRom(open(path), path, plugins, locale());
         if (!id) throw Error(texts[locale()].engine.unknownRom);
         return {
           path,

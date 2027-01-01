@@ -44,12 +44,15 @@ export class FakeEmulator implements Emulator, Memory {
   }
   /** Los fotogramas que se han pedido con imagen. */
   drawn: number[] = [];
+  /** El juego solo dibuja uno de cada tantos. */
+  drawsOneIn = 1;
   runFrame(draw = true) {
     this.frames++;
     this.onRun();
     this.audio(new Int16Array(547 * 2).fill(1000)); // lo que suena en un fotograma
     if (!draw) return;
     this.drawn.push(this.frames);
+    if (this.frames % this.drawsOneIn) return;
     this.video({ rgba: new Uint8ClampedArray([this.frames, 0, 0, 255]), width: 1, height: 1 });
   }
   setInput(s: InputState) {

@@ -1,0 +1,775 @@
+diff --git a/externals/dynarmic/src/dynarmic/backend/arm64/a32_address_space.cpp b/externals/dynarmic/src/dynarmic/backend/arm64/a32_address_space.cpp
+index bbdf925ff..032280c93 100644
+--- a/externals/dynarmic/src/dynarmic/backend/arm64/a32_address_space.cpp
++++ b/externals/dynarmic/src/dynarmic/backend/arm64/a32_address_space.cpp
+@@ -182,7 +182,26 @@ IR::Block A32AddressSpace::GenerateIR(IR::LocationDescriptor descriptor) const {
+ }
+ 
+ void A32AddressSpace::InvalidateCacheRanges(const boost::icl::interval_set<u32>& ranges) {
+-    InvalidateBasicBlocks(block_ranges.InvalidateRanges(ranges));
++    SetAsideBasicBlocks(block_ranges.InvalidateRanges(ranges));
++}
++
++std::optional<u64> A32AddressSpace::HashGuestCode(IR::LocationDescriptor begin, IR::LocationDescriptor end) const {
++    const u32 first = A32::LocationDescriptor{begin}.PC() & ~u32(3);
++    const u32 last = (A32::LocationDescriptor{end}.PC() + 3) & ~u32(3);
++    if (first >= last) {
++        return std::nullopt;
++    }
++
++    u64 hash = last - first;
++    for (u32 vaddr = first; vaddr < last; vaddr += 4) {
++        const std::optional<u32> word = conf.callbacks->MemoryReadCode(vaddr);
++        if (!word) {
++            return std::nullopt;
++        }
++        hash = (hash ^ *word) * 0x9E3779B97F4A7C15;
++        hash ^= hash >> 32;
++    }
++    return hash;
+ }
+ 
+ void A32AddressSpace::EmitPrelude() {
+diff --git a/externals/dynarmic/src/dynarmic/backend/arm64/a32_address_space.h b/externals/dynarmic/src/dynarmic/backend/arm64/a32_address_space.h
+index 3b9e9fb2f..af3fcc79b 100644
+--- a/externals/dynarmic/src/dynarmic/backend/arm64/a32_address_space.h
++++ b/externals/dynarmic/src/dynarmic/backend/arm64/a32_address_space.h
+@@ -26,6 +26,7 @@ protected:
+ 
+     void EmitPrelude();
+     EmitConfig GetEmitConfig() override;
++    std::optional<u64> HashGuestCode(IR::LocationDescriptor begin, IR::LocationDescriptor end) const override;
+     void RegisterNewBasicBlock(const IR::Block& block, const EmittedBlockInfo& block_info) override;
+ 
+     const A32::UserConfig conf;
+diff --git a/externals/dynarmic/src/dynarmic/backend/arm64/a32_interface.cpp b/externals/dynarmic/src/dynarmic/backend/arm64/a32_interface.cpp
+index 6b38c4109..42684d63d 100644
+--- a/externals/dynarmic/src/dynarmic/backend/arm64/a32_interface.cpp
++++ b/externals/dynarmic/src/dynarmic/backend/arm64/a32_interface.cpp
+@@ -72,6 +72,16 @@ struct Jit::Impl final {
+         HaltExecution(HaltReason::CacheInvalidation);
+     }
+ 
++    bool Prepare(std::uint64_t location) {
++        ASSERT(!jit_interface->is_executing);
++        PerformRequestedCacheInvalidation(static_cast<HaltReason>(Atomic::Load(&halt_reason)));
++        return current_address_space.Prepare(IR::LocationDescriptor{location});
++    }
++
++    std::vector<std::uint64_t> TakeTranslated() {
++        return current_address_space.TakeEmitted();
++    }
++
+     void Reset() {
+         current_state = {};
+     }
+@@ -184,6 +194,14 @@ void Jit::InvalidateCacheRange(std::uint32_t start_address, std::size_t length)
+     impl->InvalidateCacheRange(start_address, length);
+ }
+ 
++bool Jit::Prepare(std::uint64_t location) {
++    return impl->Prepare(location);
++}
++
++std::vector<std::uint64_t> Jit::TakeTranslated() {
++    return impl->TakeTranslated();
++}
++
+ void Jit::Reset() {
+     impl->Reset();
+ }
+diff --git a/externals/dynarmic/src/dynarmic/backend/arm64/address_space.cpp b/externals/dynarmic/src/dynarmic/backend/arm64/address_space.cpp
+index 2c7ae777a..1c5263259 100644
+--- a/externals/dynarmic/src/dynarmic/backend/arm64/address_space.cpp
++++ b/externals/dynarmic/src/dynarmic/backend/arm64/address_space.cpp
+@@ -64,12 +64,58 @@ CodePtr AddressSpace::GetOrEmit(IR::LocationDescriptor descriptor) {
+     if (CodePtr block_entry = Get(descriptor)) {
+         return block_entry;
+     }
++    if (CodePtr block_entry = Recover(descriptor)) {
++        return block_entry;
++    }
+ 
++    emitted.push_back(descriptor.Value());
+     IR::Block ir_block = GenerateIR(descriptor);
+     const EmittedBlockInfo block_info = Emit(std::move(ir_block));
+     return block_info.entry_point;
+ }
+ 
++bool AddressSpace::Prepare(IR::LocationDescriptor descriptor) {
++    if (Get(descriptor) || Recover(descriptor)) {
++        return true;
++    }
++    if (GetRemainingSize() < code_cache_size / 2) {
++        return false;
++    }
++    Emit(GenerateIR(descriptor));
++    return true;
++}
++
++CodePtr AddressSpace::Recover(IR::LocationDescriptor descriptor) {
++    const auto iter = set_aside.find(descriptor);
++    if (iter == set_aside.end()) {
++        return nullptr;
++    }
++
++    auto& candidates = iter.value();
++    for (auto candidate = candidates.begin(); candidate != candidates.end(); ++candidate) {
++        const CodePtr entry_point = *candidate;
++        EmittedBlockInfo& block_info = block_infos.find(entry_point).value();
++        if (HashGuestCode(descriptor, IR::LocationDescriptor{block_info.guest_end}) != block_info.guest_hash) {
++            continue;
++        }
++
++        candidates.erase(candidate);
++        block_info.set_aside = false;
++        block_entries.insert({descriptor, entry_point});
++
++        // Its links have not been kept up to date
++        UnprotectCodeMemory();
++        for (const auto& [target_descriptor, list] : block_info.block_relocations) {
++            LinkBlockLinks(entry_point, Get(target_descriptor), list);
++        }
++        mem.invalidate(reinterpret_cast<u32*>(entry_point), block_info.size);
++        RelinkForDescriptor(descriptor, entry_point);
++        ProtectCodeMemory();
++        return entry_point;
++    }
++    return nullptr;
++}
++
+ void AddressSpace::InvalidateBasicBlocks(const tsl::robin_set<IR::LocationDescriptor>& descriptors) {
+     UnprotectCodeMemory();
+ 
+@@ -89,7 +135,32 @@ void AddressSpace::InvalidateBasicBlocks(const tsl::robin_set<IR::LocationDescri
+     ProtectCodeMemory();
+ }
+ 
++void AddressSpace::SetAsideBasicBlocks(const tsl::robin_set<IR::LocationDescriptor>& descriptors) {
++    std::vector<IR::LocationDescriptor> gone;
++    for (const auto& descriptor : descriptors) {
++        const auto iter = block_entries.find(descriptor);
++        if (iter == block_entries.end()) {
++            continue;
++        }
++
++        if (EmittedBlockInfo& block_info = block_infos.find(iter->second).value(); block_info.guest_hash) {
++            block_info.set_aside = true;
++            set_aside[descriptor].push_back(iter->second);
++        }
++        block_entries.erase(iter);
++        gone.push_back(descriptor);
++    }
++
++    // Once it is known which ones go: most of the links are between them, and those can stay as they are
++    UnprotectCodeMemory();
++    for (const auto& descriptor : gone) {
++        RelinkForDescriptor(descriptor, nullptr);
++    }
++    ProtectCodeMemory();
++}
++
+ void AddressSpace::ClearCache() {
++    set_aside.clear();
+     block_entries.clear();
+     reverse_block_entries.clear();
+     block_infos.clear();
+@@ -115,6 +186,8 @@ EmittedBlockInfo AddressSpace::Emit(IR::Block block) {
+     UnprotectCodeMemory();
+ 
+     EmittedBlockInfo block_info = EmitArm64(code, std::move(block), GetEmitConfig(), fastmem_manager);
++    block_info.guest_end = block.EndLocation().Value();
++    block_info.guest_hash = HashGuestCode(block.Location(), block.EndLocation());
+ 
+     ASSERT(block_entries.insert({block.Location(), block_info.entry_point}).second);
+     ASSERT(reverse_block_entries.insert({block_info.entry_point, block.Location()}).second);
+@@ -304,6 +377,9 @@ void AddressSpace::RelinkForDescriptor(IR::LocationDescriptor target_descriptor,
+     for (auto code_ptr : block_references[target_descriptor]) {
+         if (auto block_iter = block_infos.find(code_ptr); block_iter != block_infos.end()) {
+             const EmittedBlockInfo& block_info = block_iter->second;
++            if (block_info.set_aside) {
++                continue;
++            }
+ 
+             if (auto relocation_iter = block_info.block_relocations.find(target_descriptor); relocation_iter != block_info.block_relocations.end()) {
+                 LinkBlockLinks(block_info.entry_point, target_ptr, relocation_iter->second);
+diff --git a/externals/dynarmic/src/dynarmic/backend/arm64/address_space.h b/externals/dynarmic/src/dynarmic/backend/arm64/address_space.h
+index 835566bdf..d92697048 100644
+--- a/externals/dynarmic/src/dynarmic/backend/arm64/address_space.h
++++ b/externals/dynarmic/src/dynarmic/backend/arm64/address_space.h
+@@ -39,8 +39,18 @@ public:
+ 
+     CodePtr GetOrEmit(IR::LocationDescriptor descriptor);
+ 
++    // ss-link: emits it if it was not already, before it is needed. False if there is not enough room
++    bool Prepare(IR::LocationDescriptor descriptor);
++
++    // ss-link: what GetOrEmit has had to emit since the last call
++    std::vector<u64> TakeEmitted() { return std::exchange(emitted, {}); }
++
+     void InvalidateBasicBlocks(const tsl::robin_set<IR::LocationDescriptor>& descriptors);
+ 
++    // ss-link: for when the guest code changes. Games load and unload the same modules all the time, and
++    // emitting thousands of blocks again is a stutter: they are kept, and used if the same code comes back
++    void SetAsideBasicBlocks(const tsl::robin_set<IR::LocationDescriptor>& descriptors);
++
+     void ClearCache();
+ 
+     void DumpDisassembly() const;
+@@ -49,6 +59,9 @@ protected:
+     virtual EmitConfig GetEmitConfig() = 0;
+     virtual void RegisterNewBasicBlock(const IR::Block& block, const EmittedBlockInfo& block_info) = 0;
+ 
++    // ss-link: of what there is now in guest memory. Without it, blocks are never set aside
++    virtual std::optional<u64> HashGuestCode(IR::LocationDescriptor /*begin*/, IR::LocationDescriptor /*end*/) const { return std::nullopt; }
++
+     void ProtectCodeMemory() {
+ #if defined(DYNARMIC_ENABLE_NO_EXECUTE_SUPPORT) || defined(__APPLE__) || defined(__OpenBSD__)
+         mem.protect();
+@@ -62,6 +75,7 @@ protected:
+     }
+ 
+     size_t GetRemainingSize();
++    CodePtr Recover(IR::LocationDescriptor descriptor);
+     EmittedBlockInfo Emit(IR::Block ir_block);
+     void Link(EmittedBlockInfo& block);
+     void LinkBlockLinks(const CodePtr entry_point, const CodePtr target_ptr, const std::vector<BlockRelocation>& block_relocations_list);
+@@ -80,6 +94,9 @@ protected:
+     tsl::robin_map<CodePtr, EmittedBlockInfo> block_infos;
+     tsl::robin_map<IR::LocationDescriptor, tsl::robin_set<CodePtr>> block_references;
+ 
++    std::vector<u64> emitted;
++    tsl::robin_map<IR::LocationDescriptor, std::vector<CodePtr>> set_aside;
++
+     ExceptionHandler exception_handler;
+     FastmemManager fastmem_manager;
+ 
+diff --git a/externals/dynarmic/src/dynarmic/backend/arm64/emit_arm64.h b/externals/dynarmic/src/dynarmic/backend/arm64/emit_arm64.h
+index 58ccb0e47..ea117d74f 100644
+--- a/externals/dynarmic/src/dynarmic/backend/arm64/emit_arm64.h
++++ b/externals/dynarmic/src/dynarmic/backend/arm64/emit_arm64.h
+@@ -8,6 +8,7 @@
+ #include <array>
+ #include <cstddef>
+ #include <memory>
++#include <optional>
+ #include <vector>
+ 
+ #include <mcl/stdint.hpp>
+@@ -104,6 +105,11 @@ struct EmittedBlockInfo {
+     std::vector<Relocation> relocations;
+     tsl::robin_map<IR::LocationDescriptor, std::vector<BlockRelocation>> block_relocations;
+     tsl::robin_map<std::ptrdiff_t, FastmemPatchInfo> fastmem_patch_info;
++
++    // ss-link: to know if the guest code it comes from is there again. See AddressSpace::SetAsideBasicBlocks
++    u64 guest_end = 0;
++    std::optional<u64> guest_hash;
++    bool set_aside = false;
+ };
+ 
+ struct EmitConfig {
+diff --git a/externals/dynarmic/src/dynarmic/backend/x64/a32_interface.cpp b/externals/dynarmic/src/dynarmic/backend/x64/a32_interface.cpp
+index d690aadad..d5236f39d 100644
+--- a/externals/dynarmic/src/dynarmic/backend/x64/a32_interface.cpp
++++ b/externals/dynarmic/src/dynarmic/backend/x64/a32_interface.cpp
+@@ -124,6 +124,23 @@ struct Jit::Impl {
+         HaltExecution(HaltReason::CacheInvalidation);
+     }
+ 
++    bool Prepare(std::uint64_t location) {
++        ASSERT(!jit_interface->is_executing);
++        PerformRequestedCacheInvalidation(static_cast<HaltReason>(Atomic::Load(&jit_state.halt_reason)));
++        if (block_of_code.SpaceRemaining() < conf.code_cache_size / 2) {
++            return false;
++        }
++        const IR::LocationDescriptor descriptor{location};
++        if (!emitter.GetBasicBlock(descriptor)) {
++            Emit(descriptor);
++        }
++        return true;
++    }
++
++    std::vector<std::uint64_t> TakeTranslated() {
++        return std::exchange(translated, {});
++    }
++
+     void Reset() {
+         ASSERT(!jit_interface->is_executing);
+         jit_state = {};
+@@ -206,6 +223,11 @@ private:
+         if (block)
+             return *block;
+ 
++        translated.push_back(descriptor.Value());
++        return Emit(descriptor);
++    }
++
++    A32EmitX64::BlockDescriptor Emit(IR::LocationDescriptor descriptor) {
+         constexpr size_t MINIMUM_REMAINING_CODESIZE = 1 * 1024 * 1024;
+         if (block_of_code.SpaceRemaining() < MINIMUM_REMAINING_CODESIZE) {
+             invalidate_entire_cache = true;
+@@ -252,6 +274,8 @@ private:
+         }
+     }
+ 
++    std::vector<std::uint64_t> translated; // ss-link: to run, and not before by Prepare
++
+     A32JitState jit_state;
+     BlockOfCode block_of_code;
+     A32EmitX64 emitter;
+@@ -288,6 +312,14 @@ void Jit::InvalidateCacheRange(std::uint32_t start_address, std::size_t length)
+     impl->InvalidateCacheRange(start_address, length);
+ }
+ 
++bool Jit::Prepare(std::uint64_t location) {
++    return impl->Prepare(location);
++}
++
++std::vector<std::uint64_t> Jit::TakeTranslated() {
++    return impl->TakeTranslated();
++}
++
+ void Jit::Reset() {
+     impl->Reset();
+ }
+diff --git a/externals/dynarmic/src/dynarmic/interface/A32/a32.h b/externals/dynarmic/src/dynarmic/interface/A32/a32.h
+index e1c5b40fd..25f3463c9 100644
+--- a/externals/dynarmic/src/dynarmic/interface/A32/a32.h
++++ b/externals/dynarmic/src/dynarmic/interface/A32/a32.h
+@@ -47,6 +47,17 @@ public:
+      */
+     void InvalidateCacheRange(std::uint32_t start_address, std::size_t length);
+ 
++    /**
++     * ss-link: translates the block at a location, without running it, if it was not already.
++     * Cannot be called from a callback.
++     * Returns false, without doing it, if the code cache is half full: when it fills up it is
++     * cleared, and what is running matters more.
++     */
++    bool Prepare(std::uint64_t location);
++
++    /// ss-link: the locations that have had to be translated to run since the last call.
++    std::vector<std::uint64_t> TakeTranslated();
++
+     /**
+      * Reset CPU state to state at startup. Does not clear code cache.
+      * Cannot be called from a callback.
+diff --git a/src/citra_libretro/citra_libretro.cpp b/src/citra_libretro/citra_libretro.cpp
+index 0b1a17470..caa044df5 100644
+--- a/src/citra_libretro/citra_libretro.cpp
++++ b/src/citra_libretro/citra_libretro.cpp
+@@ -357,6 +357,7 @@ void retro_run() {
+     }
+ 
+     UpdateVideoViews();
++    const auto frame_start = std::chrono::steady_clock::now(); // ss-link
+ 
+ #ifdef ENABLE_OPENGL
+     if (Settings::values.graphics_api.GetValue() == Settings::GraphicsAPI::OpenGL) {
+@@ -402,6 +403,13 @@ void retro_run() {
+             LibRetro::DisplayMessage(msg.c_str());
+         }
+     }
++
++    // ss-link: a frame has 16.7 ms, and the frontend needs some of them. In what is left, the code
++    // that other times has been needed later
++    constexpr auto BUSY = std::chrono::milliseconds{11};
++    constexpr auto MOST = std::chrono::milliseconds{4};
++    Core::System::GetInstance().PrepareCode(
++        std::min(frame_start + BUSY, std::chrono::steady_clock::now() + MOST));
+ }
+ 
+ static void setup_memory_maps() {
+diff --git a/src/core/CMakeLists.txt b/src/core/CMakeLists.txt
+index 76859be63..a452eba3b 100644
+--- a/src/core/CMakeLists.txt
++++ b/src/core/CMakeLists.txt
+@@ -565,6 +565,8 @@ if ("x86_64" IN_LIST ARCHITECTURE OR "arm64" IN_LIST ARCHITECTURE)
+         arm/dynarmic/arm_dynarmic_cp15.h
+         arm/dynarmic/arm_exclusive_monitor.cpp
+         arm/dynarmic/arm_exclusive_monitor.h
++        arm/dynarmic/known_code.cpp
++        arm/dynarmic/known_code.h
+     )
+     target_link_libraries(citra_core PRIVATE dynarmic)
+ endif()
+diff --git a/src/core/arm/arm_interface.h b/src/core/arm/arm_interface.h
+index 7e92df8e7..63e696eba 100644
+--- a/src/core/arm/arm_interface.h
++++ b/src/core/arm/arm_interface.h
+@@ -4,6 +4,7 @@
+ 
+ #pragma once
+ 
++#include <chrono>
+ #include <cstddef>
+ #include <memory>
+ #include <boost/serialization/shared_ptr.hpp>
+@@ -85,6 +86,10 @@ public:
+      */
+     virtual void InvalidateCacheRange(u32 start_address, std::size_t length) = 0;
+ 
++    /// ss-link: gets the code that will be needed ready until that time, if there is anything to do.
++    /// Not while it runs
++    virtual void PrepareCode([[maybe_unused]] std::chrono::steady_clock::time_point until) {}
++
+     /// Clears the exclusive monitor's state.
+     virtual void ClearExclusiveState() = 0;
+ 
+diff --git a/src/core/arm/dynarmic/arm_dynarmic.cpp b/src/core/arm/dynarmic/arm_dynarmic.cpp
+index 24a569d42..03c3a6a4b 100644
+--- a/src/core/arm/dynarmic/arm_dynarmic.cpp
++++ b/src/core/arm/dynarmic/arm_dynarmic.cpp
+@@ -12,12 +12,14 @@
+ #include "core/arm/dynarmic/arm_dynarmic_cp15.h"
+ #include "core/arm/dynarmic/arm_exclusive_monitor.h"
+ #include "core/arm/dynarmic/arm_tick_counts.h"
++#include "core/arm/dynarmic/known_code.h"
+ #include "core/arm/exception_handler.h"
+ #include "core/core.h"
+ #include "core/core_timing.h"
+ #ifdef ENABLE_GDBSTUB
+ #include "core/gdbstub/gdbstub.h"
+ #endif
++#include "core/hle/kernel/process.h"
+ #include "core/hle/kernel/svc.h"
+ #include "core/memory.h"
+ 
+@@ -317,10 +319,38 @@ void ARM_Dynarmic::ClearInstructionCache() {
+     for (const auto& j : jits) {
+         j.second->ClearCache();
+     }
++    for (const auto& k : known_code) {
++        k.second->Changed(0, 0x1'0000'0000); // ss-link
++    }
+ }
+ 
+ void ARM_Dynarmic::InvalidateCacheRange(u32 start_address, std::size_t length) {
+     jit->InvalidateCacheRange(start_address, length);
++    if (const auto it = known_code.find(jit); it != known_code.end() && length > 0) {
++        it->second->Changed(start_address, length); // ss-link
++    }
++}
++
++void ARM_Dynarmic::PrepareCode(std::chrono::steady_clock::time_point until) {
++    if (!current_page_table || break_flag) {
++        return;
++    }
++    auto it = known_code.find(jit);
++    if (it == known_code.end()) {
++        for (const auto& process : system.Kernel().GetProcessList()) {
++            if (process->vm_manager.page_table == current_page_table && process->codeset) {
++                it = known_code
++                         .emplace(jit, std::make_unique<KnownCode>(process->codeset->program_id,
++                                                                   GetID()))
++                         .first;
++                break;
++            }
++        }
++        if (it == known_code.end()) {
++            return;
++        }
++    }
++    it->second->Prepare(*jit, *current_page_table, until);
+ }
+ 
+ void ARM_Dynarmic::ClearExclusiveState() {
+@@ -361,7 +391,10 @@ void ARM_Dynarmic::UnregisterPageTable(const std::shared_ptr<Memory::PageTable>&
+         ASSERT_MSG(!jit->IsExecuting(), "Unregistering the page table of a running JIT");
+         SetPageTable(nullptr);
+     }
+-    jits.erase(page_table);
++    if (const auto it = jits.find(page_table); it != jits.end()) {
++        known_code.erase(it->second.get()); // ss-link
++        jits.erase(it);
++    }
+ }
+ 
+ void ARM_Dynarmic::ServeBreak([[maybe_unused]] int signal) {
+diff --git a/src/core/arm/dynarmic/arm_dynarmic.h b/src/core/arm/dynarmic/arm_dynarmic.h
+index a877c29de..74e132b4d 100644
+--- a/src/core/arm/dynarmic/arm_dynarmic.h
++++ b/src/core/arm/dynarmic/arm_dynarmic.h
+@@ -19,6 +19,7 @@ class MemorySystem;
+ namespace Core {
+ 
+ class DynarmicUserCallbacks;
++class KnownCode;
+ class DynarmicExclusiveMonitor;
+ class ExclusiveMonitor;
+ class System;
+@@ -53,6 +54,7 @@ public:
+ 
+     void ClearInstructionCache() override;
+     void InvalidateCacheRange(u32 start_address, std::size_t length) override;
++    void PrepareCode(std::chrono::steady_clock::time_point until) override;
+     void ClearExclusiveState() override;
+     void SetPageTable(const std::shared_ptr<Memory::PageTable>& page_table) override;
+     void UnregisterPageTable(const std::shared_ptr<Memory::PageTable>& page_table) override;
+@@ -80,6 +82,7 @@ private:
+     Dynarmic::A32::Jit* jit = nullptr;
+     std::shared_ptr<Memory::PageTable> current_page_table = nullptr;
+     std::map<std::shared_ptr<Memory::PageTable>, std::unique_ptr<Dynarmic::A32::Jit>> jits;
++    std::map<Dynarmic::A32::Jit*, std::unique_ptr<KnownCode>> known_code; // ss-link
+ };
+ 
+ } // namespace Core
+diff --git a/src/core/arm/dynarmic/known_code.cpp b/src/core/arm/dynarmic/known_code.cpp
+new file mode 100644
+index 000000000..be975577e
+--- /dev/null
++++ b/src/core/arm/dynarmic/known_code.cpp
+@@ -0,0 +1,164 @@
++// Copyright ss-link contributors
++// Licensed under GPLv2 or any later version
++// Refer to the license.txt file included.
++
++#include <algorithm>
++#include <array>
++#include <cstring>
++#include <optional>
++#include <fmt/format.h>
++#include <dynarmic/interface/A32/a32.h>
++#include "common/common_paths.h"
++#include "common/file_util.h"
++#include "common/logging/log.h"
++#include "core/arm/dynarmic/known_code.h"
++#include "core/memory.h"
++
++namespace Core {
++
++namespace {
++
++using namespace std::chrono_literals;
++
++/// Of the format, and of the version of dynarmic that gives its meaning to a location
++constexpr std::array<char, 8> MAGIC{'s', 's', 'c', 'o', 'd', 'e', '0', '1'};
++constexpr std::size_t ENTRY = sizeof(u64) + sizeof(u32);
++/// A whole playthrough does not get near. Only so that the file cannot grow forever
++constexpr std::size_t MOST = 400'000;
++/// Some kilobytes at the end of a file. Android can end the process at any time
++constexpr auto SAVE_EVERY = 5s;
++
++u32 AddressOf(u64 location) {
++    return static_cast<u32>(location);
++}
++
++std::optional<u32> WordAt(Memory::PageTable& table, u32 address) {
++    const u32 aligned = address & ~3U;
++    const u8* const page = table.GetPointerArray()[aligned >> Memory::CITRA_PAGE_BITS];
++    if (!page) {
++        return std::nullopt;
++    }
++    u32 word;
++    std::memcpy(&word, page + (aligned & Memory::CITRA_PAGE_MASK), sizeof(word));
++    return word;
++}
++
++} // namespace
++
++KnownCode::KnownCode(u64 program_id, u32 core_id) {
++    path = fmt::format("{}code" DIR_SEP "{:016X}-{}.bin",
++                       FileUtil::GetUserPath(FileUtil::UserPath::ShaderDir), program_id, core_id);
++
++    std::vector<u8> bytes;
++    if (FileUtil::IOFile file{path, "rb"}; file) {
++        bytes.resize(file.GetSize());
++        bytes.resize(file.ReadBytes(bytes.data(), bytes.size()));
++    }
++    if (bytes.size() < MAGIC.size() || std::memcmp(bytes.data(), MAGIC.data(), MAGIC.size()) != 0) {
++        return;
++    }
++    for (std::size_t at = MAGIC.size(); at + ENTRY <= bytes.size(); at += ENTRY) {
++        Block block;
++        std::memcpy(&block.location, bytes.data() + at, sizeof(block.location));
++        std::memcpy(&block.word, bytes.data() + at + sizeof(block.location), sizeof(block.word));
++        Add(block);
++    }
++    // If it was cut while writing, the last one is incomplete: what came after it would be misplaced
++    has_file = (bytes.size() - MAGIC.size()) % ENTRY == 0;
++    saved = has_file ? blocks.size() : 0;
++    LOG_INFO(Core_ARM11, "{} blocks of known code", blocks.size());
++}
++
++KnownCode::~KnownCode() {
++    Save();
++}
++
++void KnownCode::Add(const Block& block) {
++    const u64 key = block.location ^ (u64{block.word} * 0x9E3779B97F4A7C15);
++    if (blocks.size() < MOST && known.insert(key).second) {
++        blocks.push_back(block);
++    }
++}
++
++void KnownCode::Changed(u32 start, std::size_t length) {
++    changed_start = std::min(changed_start, start);
++    changed_end = std::max(changed_end, static_cast<u32>(start + length - 1));
++}
++
++void KnownCode::Prepare(Dynarmic::A32::Jit& jit, Memory::PageTable& table,
++                        Clock::time_point until) {
++    // The ones that are new are already translated: they do not have to be looked at
++    const bool up_to_date = next == blocks.size();
++    for (const u64 location : jit.TakeTranslated()) {
++        if (const auto word = WordAt(table, AddressOf(location))) {
++            Add({location, *word});
++        }
++    }
++    if (up_to_date) {
++        next = blocks.size();
++    }
++
++    // A module that is loaded changes thousands of places one by one: they are looked at together
++    if (again.empty()) {
++        again_start = UINT32_MAX;
++        again_end = 0;
++    }
++    if (changed_start <= changed_end) {
++        // Along with what was left of the previous ones
++        again_start = std::min(again_start, changed_start);
++        again_end = std::max(again_end, changed_end);
++        again.clear();
++        for (std::size_t i = next; i-- > 0;) {
++            const u32 address = AddressOf(blocks[i].location);
++            if (address >= again_start && address <= again_end) {
++                again.push_back(i); // backwards: they are taken from the end
++            }
++        }
++        changed_start = UINT32_MAX;
++        changed_end = 0;
++    }
++
++    while ((!again.empty() || next < blocks.size()) && Clock::now() < until) {
++        std::size_t i;
++        if (again.empty()) {
++            i = next++;
++        } else {
++            i = again.back();
++            again.pop_back();
++        }
++        const Block& block = blocks[i];
++        if (WordAt(table, AddressOf(block.location)) == block.word &&
++            !jit.Prepare(block.location)) {
++            again.clear();
++            next = blocks.size();
++        }
++    }
++
++    if (const auto now = Clock::now(); now - last_save > SAVE_EVERY) {
++        last_save = now;
++        Save();
++    }
++}
++
++void KnownCode::Save() {
++    if (saved == blocks.size()) {
++        return;
++    }
++    const std::size_t header = has_file ? 0 : MAGIC.size();
++    std::vector<u8> bytes(header + (blocks.size() - saved) * ENTRY);
++    std::memcpy(bytes.data(), MAGIC.data(), header);
++    u8* out = bytes.data() + header;
++    for (std::size_t i = saved; i < blocks.size(); i++, out += ENTRY) {
++        std::memcpy(out, &blocks[i].location, sizeof(blocks[i].location));
++        std::memcpy(out + sizeof(blocks[i].location), &blocks[i].word, sizeof(blocks[i].word));
++    }
++    FileUtil::CreateFullPath(path);
++    FileUtil::IOFile file{path, has_file ? "ab" : "wb"};
++    if (!file || file.WriteBytes(bytes.data(), bytes.size()) != bytes.size()) {
++        LOG_ERROR(Core_ARM11, "Could not write {}", path);
++    }
++    has_file = true;
++    saved = blocks.size();
++}
++
++} // namespace Core
+diff --git a/src/core/arm/dynarmic/known_code.h b/src/core/arm/dynarmic/known_code.h
+new file mode 100644
+index 000000000..140e06ad7
+--- /dev/null
++++ b/src/core/arm/dynarmic/known_code.h
+@@ -0,0 +1,65 @@
++// Copyright ss-link contributors
++// Licensed under GPLv2 or any later version
++// Refer to the license.txt file included.
++
++#pragma once
++
++#include <chrono>
++#include <string>
++#include <unordered_set>
++#include <vector>
++#include "common/common_types.h"
++
++namespace Dynarmic::A32 {
++class Jit;
++}
++
++namespace Memory {
++struct PageTable;
++}
++
++namespace Core {
++
++/**
++ * ss-link: the code a title has used before, kept on disk, to translate it before it is needed
++ * again. A phone takes some 30 us per block, and a new scene (a battle, a menu) needs a thousand of
++ * them at once: that is a stutter. It is to the CPU what the shader cache is to the GPU.
++ */
++class KnownCode {
++public:
++    using Clock = std::chrono::steady_clock;
++
++    KnownCode(u64 program_id, u32 core_id);
++    ~KnownCode();
++
++    /// Takes note of what has been translated, and translates what is known until that time. Not
++    /// while the JIT is running.
++    void Prepare(Dynarmic::A32::Jit& jit, Memory::PageTable& table, Clock::time_point until);
++
++    /// The code in that range is not the same any more: what is known about it is looked at again.
++    void Changed(u32 start, std::size_t length);
++
++private:
++    struct Block {
++        u64 location; ///< As dynarmic names it: the address, and the modes of the CPU
++        u32 word;     ///< What was there. Another module may have been loaded at the same address
++    };
++
++    void Add(const Block& block);
++    void Save();
++
++    std::string path;
++    bool has_file{}; ///< With its header. If not, it is written from the start
++    std::vector<Block> blocks; ///< In the order in which they were needed
++    std::unordered_set<u64> known;
++    std::size_t saved{}; ///< How many are on disk
++    std::size_t next{};  ///< The next one to look at. Everything before it has been
++    u32 changed_start = UINT32_MAX;
++    u32 changed_end{};
++    std::vector<std::size_t> again; ///< The ones between these two that are left to look at
++    u32 again_start = UINT32_MAX;
++    u32 again_end{};
++    Clock::time_point last_save{};
++};
++
++} // namespace Core
+diff --git a/src/core/core.h b/src/core/core.h
+index d97358db9..4815e11bf 100644
+--- a/src/core/core.h
++++ b/src/core/core.h
+@@ -278,6 +278,13 @@ public:
+         }
+     }
+ 
++    /// ss-link: uses what is left of a frame to translate code that will be needed later
++    void PrepareCode(std::chrono::steady_clock::time_point until) {
++        for (const auto& cpu : cpu_cores) {
++            cpu->PrepareCode(until);
++        }
++    }
++
+     /**
+      * Gets a reference to the emulated DSP.
+      * @returns A reference to the emulated DSP.

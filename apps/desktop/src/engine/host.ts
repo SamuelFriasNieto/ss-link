@@ -182,6 +182,9 @@ export class EngineHost {
   private wideView: WideView | null = null;
   private wide: number | null = null;
   private drawnWide: number | null = null;
+  /** El fotograma del juego de la última imagen dibujada, y el de la última enviada. */
+  private drawnAt = 0;
+  private shownAt = 0;
   /** Quien sabe reparar la partida si el juego se atasca al cargarla (ADR 0077), y si lo está. */
   private saveRepair: SaveRepair | null = null;
   private stuck = false;
@@ -205,7 +208,10 @@ export class EngineHost {
   constructor(private readonly deps: EngineHostDeps) {
     this.t = texts[deps.locale].engine;
     this.now = deps.now ?? (() => performance.now());
-    deps.emulator.onVideo((f) => this.mailbox.put(f));
+    deps.emulator.onVideo((f) => {
+      this.mailbox.put(f);
+      this.drawnAt = this.emulated;
+    });
     deps.emulator.onAudio((s) => {
       const out = this.sound?.process(s, this.governor.target, this.slowed);
       if (!out?.length) return;
@@ -730,7 +736,9 @@ export class EngineHost {
     this.unconfirmed++;
     this.sentAt = t;
     const copy = f.rgba.slice(); // el núcleo reutiliza su búfer: se envía una copia
-    this.deps.post({ t: 'frame', rgba: copy.buffer, width: f.width, height: f.height, wide: this.drawnWide }, [copy.buffer]);
+    const after = (this.drawnAt - this.shownAt) / this.framesPerMs();
+    this.shownAt = this.drawnAt;
+    this.deps.post({ t: 'frame', rgba: copy.buffer, width: f.width, height: f.height, wide: this.drawnWide, after }, [copy.buffer]);
     return true;
   }
 

@@ -16,5 +16,9 @@ const timed = (name: 'runFrame' | 'read' | 'write', ms: 'coreMs' | 'readMs', n: 
   };
 };
 timed('runFrame', 'coreMs', 'frames');
-timed('read', 'readMs', 'reads');
-timed('write', 'readMs', 'reads');
+// En Android no: nadie las mira, y con una consola de 3DS son miles por segundo.
+const env = (globalThis as { native?: { env(): string[] } }).native?.env() ?? [];
+if (!env.includes('ANDROID_ROOT')) {
+  timed('read', 'readMs', 'reads');
+  timed('write', 'readMs', 'reads');
+}

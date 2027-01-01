@@ -1,0 +1,133 @@
+diff --git a/src/citra_libretro/citra_libretro.cpp b/src/citra_libretro/citra_libretro.cpp
+index 90b7a4cb0..a0192f731 100644
+--- a/src/citra_libretro/citra_libretro.cpp
++++ b/src/citra_libretro/citra_libretro.cpp
+@@ -312,6 +312,10 @@ void retro_run() {
+         emu_instance->emu_window->UpdateLayout();
+     }
+ 
++#ifdef ENABLE_VULKAN
++    LibRetro::SetVulkanFrameSeen(LibRetro::IsFrameSeen()); // ss-link
++#endif
++
+     // Poll microphone input from the frontend and buffer it for the emulator
+     // This must be done from the main thread as LibRetro's mic interface is not thread-safe
+     if (auto* mic_input = AudioCore::GetLibRetroInput()) {
+diff --git a/src/citra_libretro/emu_window/libretro_window.cpp b/src/citra_libretro/emu_window/libretro_window.cpp
+index 8afe4b340..aa09b9f17 100644
+--- a/src/citra_libretro/emu_window/libretro_window.cpp
++++ b/src/citra_libretro/emu_window/libretro_window.cpp
+@@ -92,6 +92,10 @@ void EmuWindow_LibRetro::SwapBuffers() {
+ #ifdef ENABLE_VULKAN
+         // Cursor is drawn inside the Vulkan render pass (RendererVulkan::DrawCursor)
+         // ss-link: the frame is already in memory (LibRetro::ReadVulkanFrame)
++        if (!LibRetro::IsVulkanFrameSeen()) {
++            LibRetro::UploadVideoFrame(nullptr, width, height, 0); // the last one stays
++            break;
++        }
+         const auto& frame = LibRetro::GetVulkanFrame();
+         LibRetro::UploadVideoFrame(frame.pixels.data(), frame.width, frame.height,
+                                    static_cast<size_t>(frame.width) * 4);
+diff --git a/src/citra_libretro/environment.cpp b/src/citra_libretro/environment.cpp
+index 311d42d4c..f73b18b41 100644
+--- a/src/citra_libretro/environment.cpp
++++ b/src/citra_libretro/environment.cpp
+@@ -46,6 +46,12 @@ void UploadVideoFrame(const void* data, unsigned width, unsigned height, size_t
+     return video_cb(data, width, height, pitch);
+ }
+ 
++bool IsFrameSeen() {
++    int enabled = 0;
++    return !environ_cb(RETRO_ENVIRONMENT_GET_AUDIO_VIDEO_ENABLE, &enabled) ||
++           (enabled & RETRO_AV_ENABLE_VIDEO);
++}
++
+ bool SetHWSharedContext() {
+     return environ_cb(RETRO_ENVIRONMENT_SET_HW_SHARED_CONTEXT, NULL);
+ }
+diff --git a/src/citra_libretro/environment.h b/src/citra_libretro/environment.h
+index 7bb208f9e..89970a34e 100644
+--- a/src/citra_libretro/environment.h
++++ b/src/citra_libretro/environment.h
+@@ -25,6 +25,10 @@ bool GetSoftwareFramebuffer(retro_framebuffer* fb, int width, int height);
+ /// @see retro_video_refresh_t
+ void UploadVideoFrame(const void* data, unsigned width, unsigned height, size_t pitch);
+ 
++/// ss-link: false if the frontend is not going to show the frame of this retro_run.
++/// @see RETRO_ENVIRONMENT_GET_AUDIO_VIDEO_ENABLE
++bool IsFrameSeen();
++
+ /// Calls back to LibRetro to poll input.
+ /// @see retro_input_poll_t
+ void PollInput();
+diff --git a/src/citra_libretro/libretro_vk.cpp b/src/citra_libretro/libretro_vk.cpp
+index d2f4d9c37..800e4f68a 100644
+--- a/src/citra_libretro/libretro_vk.cpp
++++ b/src/citra_libretro/libretro_vk.cpp
+@@ -364,6 +364,7 @@ struct OwnVulkan {
+     const u32* mapped{};
+     vk::DeviceSize size{};
+     VulkanFrame frame;
++    bool seen = true;
+ };
+ 
+ // Never destroyed: the device lives as long as the process, as if it were the frontend's
+@@ -484,6 +485,14 @@ bool OpenVulkan() {
+     return true;
+ }
+ 
++void SetVulkanFrameSeen(bool seen) {
++    Own().seen = seen;
++}
++
++bool IsVulkanFrameSeen() {
++    return Own().seen;
++}
++
+ const VulkanFrame& GetVulkanFrame() {
+     return Own().frame;
+ }
+diff --git a/src/citra_libretro/libretro_vk.h b/src/citra_libretro/libretro_vk.h
+index 84c35ea9e..63667b06e 100644
+--- a/src/citra_libretro/libretro_vk.h
++++ b/src/citra_libretro/libretro_vk.h
+@@ -38,6 +38,10 @@ const VulkanFrame& GetVulkanFrame();
+ /// ss-link: copies to GetVulkanFrame() an image whose drawing has already been submitted.
+ void ReadVulkanFrame(vk::Image image, u32 width, u32 height);
+ 
++/// ss-link: whether the frame being emulated is going to be shown. If not, it is not brought to memory.
++void SetVulkanFrameSeen(bool seen);
++bool IsVulkanFrameSeen();
++
+ /// Returns VkApplicationInfo for negotiation interface
+ const VkApplicationInfo* GetVulkanApplicationInfo();
+ 
+diff --git a/src/video_core/renderer_vulkan/renderer_vulkan.cpp b/src/video_core/renderer_vulkan/renderer_vulkan.cpp
+index 943c00d53..57d4bcbf1 100644
+--- a/src/video_core/renderer_vulkan/renderer_vulkan.cpp
++++ b/src/video_core/renderer_vulkan/renderer_vulkan.cpp
+@@ -15,6 +15,9 @@
+ #include "video_core/renderer_vulkan/vk_memory_util.h"
+ #include "video_core/renderer_vulkan/vk_shader_util.h"
+ 
++#ifdef HAVE_LIBRETRO
++#include "citra_libretro/libretro_vk.h" // ss-link
++#endif
+ #include "video_core/host_shaders/vulkan_present_anaglyph_frag.h"
+ #include "video_core/host_shaders/vulkan_present_frag.h"
+ #include "video_core/host_shaders/vulkan_present_interlaced_frag.h"
+@@ -237,6 +240,14 @@ void RendererVulkan::RenderToWindow(PresentWindow& window, const Layout::Framebu
+                                     bool flipped) {
+     if (!Settings::values.use_skip_duplicate_frames.GetValue() ||
+         Core::PerfStats::game_frames_updated) {
++#ifdef HAVE_LIBRETRO
++        // ss-link: nobody is going to see it. The game's own drawing is submitted at the end of SwapBuffers
++        if (!LibRetro::IsVulkanFrameSeen()) {
++            render_window.SwapBuffers();
++            Core::PerfStats::game_frames_updated = false;
++            return;
++        }
++#endif
+         Frame* frame = window.GetRenderFrame();
+ 
+         if (layout.width != frame->width || layout.height != frame->height) {

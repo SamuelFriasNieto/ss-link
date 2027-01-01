@@ -88,7 +88,7 @@ fn fork(id: u64, me: Inbox) -> Sender<String> {
 fn inside(id: u64, me: &Inbox, orders: Receiver<String>) -> i32 {
     let tell = me.clone();
     let host = move |m: String| tell.tell(format!(r#"{{"t":"child","id":{id},"m":{m}}}"#));
-    let engine = launch(Start { script: engine_script(), config: "{}".into(), host: Box::new(host), keep: false, worker: true });
+    let engine = launch(Start { script: engine_script(), config: "{}".into(), host: Box::new(host), keep: true, worker: true });
     me.tell(format!(r#"{{"t":"hello","id":{id},"hello":{}}}"#, engine.hello));
     let inbox = engine.inbox.clone();
     std::thread::spawn(move || {
@@ -158,7 +158,7 @@ pub fn serve() -> bool {
     let say = move |line: &str| { let _ = writeln!(out.lock().unwrap(), "{line}"); };
     say(key);
     let tell = say.clone();
-    let engine = launch(Start { script: engine_script(), config: "{}".into(), host: Box::new(move |m| tell(&m)), keep: false, worker: true });
+    let engine = launch(Start { script: engine_script(), config: "{}".into(), host: Box::new(move |m| tell(&m)), keep: true, worker: true });
     say(&engine.hello);
     let inbox = engine.inbox.clone();
     std::thread::spawn(move || {

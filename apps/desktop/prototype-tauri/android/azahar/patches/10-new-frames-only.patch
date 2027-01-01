@@ -1,0 +1,598 @@
+diff --git a/src/citra_libretro/citra_libretro.cpp b/src/citra_libretro/citra_libretro.cpp
+index e9631065a..0b1a17470 100644
+--- a/src/citra_libretro/citra_libretro.cpp
++++ b/src/citra_libretro/citra_libretro.cpp
+@@ -64,7 +64,7 @@
+ 
+ class CitraLibRetro {
+ public:
+-    CitraLibRetro() : log_filter(Common::Log::Level::Debug) {}
++    CitraLibRetro() : log_filter(Common::Log::Level::Info) {}
+ 
+     Common::Log::Filter log_filter;
+     std::unique_ptr<EmuWindow_LibRetro> emu_window;
+diff --git a/src/citra_libretro/emu_window/libretro_window.cpp b/src/citra_libretro/emu_window/libretro_window.cpp
+index aa09b9f17..0f1702543 100644
+--- a/src/citra_libretro/emu_window/libretro_window.cpp
++++ b/src/citra_libretro/emu_window/libretro_window.cpp
+@@ -91,14 +91,14 @@ void EmuWindow_LibRetro::SwapBuffers() {
+     case Settings::GraphicsAPI::Vulkan: {
+ #ifdef ENABLE_VULKAN
+         // Cursor is drawn inside the Vulkan render pass (RendererVulkan::DrawCursor)
+-        // ss-link: the frame is already in memory (LibRetro::ReadVulkanFrame)
+-        if (!LibRetro::IsVulkanFrameSeen()) {
++        // ss-link: what is shown is what the GPU has already finished, if there is something new
++        const auto* const frame = LibRetro::TakeVulkanFrame();
++        if (!frame) {
+             LibRetro::UploadVideoFrame(nullptr, width, height, 0); // the last one stays
+             break;
+         }
+-        const auto& frame = LibRetro::GetVulkanFrame();
+-        LibRetro::UploadVideoFrame(frame.pixels.data(), frame.width, frame.height,
+-                                   static_cast<size_t>(frame.width) * 4);
++        LibRetro::UploadVideoFrame(frame->pixels.data(), frame->width, frame->height,
++                                   static_cast<size_t>(frame->width) * 4);
+ #endif
+         break;
+     }
+diff --git a/src/citra_libretro/libretro_vk.cpp b/src/citra_libretro/libretro_vk.cpp
+index 5b6012a37..28e85838f 100644
+--- a/src/citra_libretro/libretro_vk.cpp
++++ b/src/citra_libretro/libretro_vk.cpp
+@@ -3,6 +3,7 @@
+ // Refer to the LICENSE.txt file included.
+ 
+ #include <algorithm>
++#include <array>
+ #include <memory>
+ #include <mutex>
+ #include <stdexcept>
+@@ -18,6 +19,7 @@
+ #include "common/logging/log.h"
+ #include "common/settings.h"
+ #include "core/frontend/emu_window.h"
++#include "video_core/renderer_vulkan/vk_memory_util.h"
+ #include "video_core/renderer_vulkan/vk_scheduler.h"
+ 
+ #include <vk_mem_alloc.h>
+@@ -359,25 +361,30 @@ namespace {
+ 
+ /// A frame on its way from the GPU to memory
+ struct FrameCopy {
+-    vk::CommandBuffer cmdbuf;
+-    vk::Fence fence;
+     vk::Buffer buffer;
+     vk::DeviceMemory memory;
+     const u32* mapped{};
+     vk::DeviceSize size{};
++    bool coherent{};
+     u32 width{};
+     u32 height{};
+-    bool submitted{};
++    u64 tick{};     ///< When the scheduler gets here, the GPU has copied it
++    bool pending{}; ///< Copied, or on its way, and not taken yet
+ };
+ 
++/// VBlanks without a new image from the game before drawing it anyway. The games that go at 30 or
++/// 20 images per second never get here; the ones that draw without telling, always.
++constexpr u32 STILL = 4;
++
+ struct OwnVulkan {
+     retro_hw_render_interface_vulkan intf{};
+     std::mutex queue_mutex;
+-    vk::CommandPool pool;
++    Vulkan::Scheduler* scheduler{};
+     std::array<FrameCopy, 2> copies;
+     std::size_t turn{};
+     VulkanFrame frame;
+     bool seen = true;
++    u32 still = STILL;
+ };
+ 
+ // Never destroyed: the device lives as long as the process, as if it were the frontend's
+@@ -418,23 +425,6 @@ VkPhysicalDevice PickGpu(VkInstance instance, PFN_vkGetInstanceProcAddr gipa) {
+     return picked;
+ }
+ 
+-u32 FindMemoryType(vk::PhysicalDevice gpu, u32 allowed) {
+-    using Flag = vk::MemoryPropertyFlagBits;
+-    const auto properties = gpu.getMemoryProperties();
+-    // Cached memory is much faster to read, but not every GPU has it
+-    for (const vk::MemoryPropertyFlags wanted :
+-         {Flag::eHostVisible | Flag::eHostCoherent | Flag::eHostCached,
+-          Flag::eHostVisible | Flag::eHostCoherent}) {
+-        for (u32 i = 0; i < properties.memoryTypeCount; i++) {
+-            if ((allowed >> i & 1) &&
+-                (properties.memoryTypes[i].propertyFlags & wanted) == wanted) {
+-                return i;
+-            }
+-        }
+-    }
+-    throw std::runtime_error("No host visible memory to read the frame");
+-}
+-
+ } // namespace
+ 
+ bool OpenVulkan() {
+@@ -482,7 +472,7 @@ bool OpenVulkan() {
+     }
+ 
+     // The rest of the core still talks to a frontend interface. This one has a single frame in
+-    // flight and nothing to wait for: ReadVulkanFrame waits for the GPU
++    // flight and nothing to wait for: TakeVulkanFrame waits for the GPU
+     auto& intf = own.intf;
+     intf.interface_type = RETRO_HW_RENDER_INTERFACE_VULKAN;
+     intf.interface_version = RETRO_HW_RENDER_INTERFACE_VULKAN_VERSION;
+@@ -510,134 +500,136 @@ void SetVulkanFrameSeen(bool seen) {
+     Own().seen = seen;
+ }
+ 
+-bool IsVulkanFrameSeen() {
+-    return Own().seen;
+-}
+-
+-const VulkanFrame& GetVulkanFrame() {
+-    return Own().frame;
++bool NeedsVulkanFrame(bool& updated) {
++    auto& own = Own();
++    own.still = updated ? 0 : own.still + 1;
++    const bool repeated = own.still > 0 && own.still < STILL;
++    if (!own.seen || repeated) {
++        return false; // if nobody sees it, `updated` stays: the next one that is seen has to be drawn
++    }
++    updated = false;
++    return true;
+ }
+ 
+-void ReadVulkanFrame(vk::Image image, u32 width, u32 height) {
++void CopyVulkanFrame(Vulkan::Scheduler& scheduler, vk::Image image, u32 width, u32 height) {
+     auto& own = Own();
+     const vk::Device device{own.intf.device};
+-    if (!own.pool) {
+-        own.pool = device.createCommandPool({
+-            .flags = vk::CommandPoolCreateFlagBits::eResetCommandBuffer,
+-            .queueFamilyIndex = own.intf.queue_index,
+-        });
+-        for (FrameCopy& copy : own.copies) {
+-            copy.cmdbuf = device.allocateCommandBuffers({
+-                .commandPool = own.pool,
+-                .level = vk::CommandBufferLevel::ePrimary,
+-                .commandBufferCount = 1,
+-            })[0];
+-            copy.fence = device.createFence({});
+-        }
+-    }
+-
+-    // A phone's GPU takes as long as its CPU, so the game does not wait for this frame: it hands
+-    // over the previous one and goes on while the GPU draws. Only the first one is waited for
+-    FrameCopy& next = own.copies[own.turn];
++    own.scheduler = &scheduler;
++    FrameCopy& copy = own.copies[own.turn]; // TakeVulkanFrame always leaves it free
+     own.turn = (own.turn + 1) % own.copies.size();
+-    FrameCopy& previous = own.copies[own.turn];
+ 
+     const vk::DeviceSize size = vk::DeviceSize{width} * height * 4;
+-    if (next.size < size) {
+-        device.destroyBuffer(next.buffer);
+-        device.freeMemory(next.memory); // also unmaps it
+-        next.size = 0;
+-        next.memory = nullptr;
+-        next.buffer = nullptr;
+-        next.buffer = device.createBuffer({
++    if (copy.size < size) {
++        device.destroyBuffer(copy.buffer);
++        device.freeMemory(copy.memory); // also unmaps it
++        copy = {};
++        copy.buffer = device.createBuffer({
+             .size = size,
+             .usage = vk::BufferUsageFlagBits::eTransferDst,
+         });
+-        const auto needs = device.getBufferMemoryRequirements(next.buffer);
+-        next.memory = device.allocateMemory({
++        const auto needs = device.getBufferMemoryRequirements(copy.buffer);
++        const auto properties = vk::PhysicalDevice{own.intf.gpu}.getMemoryProperties();
++        // Vulkan guarantees one that is at least visible and coherent
++        const u32 type = *Vulkan::FindReadbackMemoryType(properties, needs.memoryTypeBits);
++        const auto flags = properties.memoryTypes[type].propertyFlags;
++        copy.memory = device.allocateMemory({
+             .allocationSize = needs.size,
+-            .memoryTypeIndex =
+-                FindMemoryType(vk::PhysicalDevice{own.intf.gpu}, needs.memoryTypeBits),
++            .memoryTypeIndex = type,
+         });
+-        device.bindBufferMemory(next.buffer, next.memory, 0);
+-        next.mapped = static_cast<const u32*>(device.mapMemory(next.memory, 0, VK_WHOLE_SIZE));
+-        next.size = size;
+-    }
+-
+-    next.cmdbuf.begin({.flags = vk::CommandBufferUsageFlagBits::eOneTimeSubmit});
+-    const vk::ImageMemoryBarrier to_copy = {
+-        .srcAccessMask = vk::AccessFlagBits::eColorAttachmentWrite,
+-        .dstAccessMask = vk::AccessFlagBits::eTransferRead,
+-        .oldLayout = vk::ImageLayout::eShaderReadOnlyOptimal,
+-        .newLayout = vk::ImageLayout::eTransferSrcOptimal,
+-        .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+-        .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+-        .image = image,
+-        .subresourceRange = {vk::ImageAspectFlagBits::eColor, 0, 1, 0, 1},
+-    };
+-    next.cmdbuf.pipelineBarrier(vk::PipelineStageFlagBits::eAllCommands,
++        device.bindBufferMemory(copy.buffer, copy.memory, 0);
++        copy.mapped = static_cast<const u32*>(device.mapMemory(copy.memory, 0, VK_WHOLE_SIZE));
++        copy.coherent = bool(flags & vk::MemoryPropertyFlagBits::eHostCoherent);
++        copy.size = size;
++    }
++    copy.width = width;
++    copy.height = height;
++    copy.tick = scheduler.CurrentTick();
++    copy.pending = true;
++
++    // It goes with the drawing, in the same submission: nobody waits for anybody
++    scheduler.Record([image, width, height, buffer = copy.buffer](vk::CommandBuffer cmdbuf) {
++        const vk::ImageMemoryBarrier to_copy = {
++            .srcAccessMask = vk::AccessFlagBits::eColorAttachmentWrite,
++            .dstAccessMask = vk::AccessFlagBits::eTransferRead,
++            .oldLayout = vk::ImageLayout::eShaderReadOnlyOptimal,
++            .newLayout = vk::ImageLayout::eTransferSrcOptimal,
++            .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
++            .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
++            .image = image,
++            .subresourceRange = {vk::ImageAspectFlagBits::eColor, 0, 1, 0, 1},
++        };
++        cmdbuf.pipelineBarrier(vk::PipelineStageFlagBits::eColorAttachmentOutput,
+                                vk::PipelineStageFlagBits::eTransfer, {}, {}, {}, to_copy);
+-    const vk::BufferImageCopy region = {
+-        .imageSubresource = {vk::ImageAspectFlagBits::eColor, 0, 0, 1},
+-        .imageExtent = {width, height, 1},
+-    };
+-    next.cmdbuf.copyImageToBuffer(image, vk::ImageLayout::eTransferSrcOptimal, next.buffer, region);
+-    const vk::BufferMemoryBarrier to_host = {
+-        .srcAccessMask = vk::AccessFlagBits::eTransferWrite,
+-        .dstAccessMask = vk::AccessFlagBits::eHostRead,
+-        .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+-        .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+-        .buffer = next.buffer,
+-        .offset = 0,
+-        .size = VK_WHOLE_SIZE,
+-    };
+-    next.cmdbuf.pipelineBarrier(vk::PipelineStageFlagBits::eTransfer,
++        const vk::BufferImageCopy region = {
++            .imageSubresource = {vk::ImageAspectFlagBits::eColor, 0, 0, 1},
++            .imageExtent = {width, height, 1},
++        };
++        cmdbuf.copyImageToBuffer(image, vk::ImageLayout::eTransferSrcOptimal, buffer, region);
++        const vk::BufferMemoryBarrier to_host = {
++            .srcAccessMask = vk::AccessFlagBits::eTransferWrite,
++            .dstAccessMask = vk::AccessFlagBits::eHostRead,
++            .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
++            .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
++            .buffer = buffer,
++            .offset = 0,
++            .size = VK_WHOLE_SIZE,
++        };
++        cmdbuf.pipelineBarrier(vk::PipelineStageFlagBits::eTransfer,
+                                vk::PipelineStageFlagBits::eHost, {}, {}, to_host, {});
+-    // The next frame is drawn on this same image: not before it has been copied
+-    const vk::MemoryBarrier to_draw = {
+-        .srcAccessMask = vk::AccessFlagBits::eTransferRead,
+-        .dstAccessMask = vk::AccessFlagBits::eColorAttachmentWrite,
+-    };
+-    next.cmdbuf.pipelineBarrier(vk::PipelineStageFlagBits::eTransfer,
+-                                vk::PipelineStageFlagBits::eAllCommands, {}, to_draw, {}, {});
+-    next.cmdbuf.end();
+-    device.resetFences(next.fence);
+-    {
+-        std::scoped_lock lock{own.queue_mutex};
+-        vk::Queue{own.intf.queue}.submit(
+-            vk::SubmitInfo{
+-                .commandBufferCount = 1,
+-                .pCommandBuffers = &next.cmdbuf,
+-            },
+-            next.fence);
+-    }
+-    next.width = width;
+-    next.height = height;
+-    next.submitted = true;
++        // The next frame is drawn on this same image: not before it has been copied
++        const vk::MemoryBarrier to_draw = {
++            .srcAccessMask = vk::AccessFlagBits::eTransferRead,
++            .dstAccessMask = vk::AccessFlagBits::eColorAttachmentWrite,
++        };
++        cmdbuf.pipelineBarrier(vk::PipelineStageFlagBits::eTransfer,
++                               vk::PipelineStageFlagBits::eColorAttachmentOutput, {}, to_draw, {},
++                               {});
++    });
++}
+ 
+-    FrameCopy& ready = previous.submitted ? previous : next;
+-    if (device.waitForFences(ready.fence, true, UINT64_MAX) != vk::Result::eSuccess) {
+-        LOG_ERROR(Render_Vulkan, "Could not wait for the frame");
++const VulkanFrame* TakeVulkanFrame() {
++    auto& own = Own();
++    if (!own.seen) {
++        return nullptr;
++    }
++    // The next one to be written is the oldest. If it is still pending there are two on their way,
++    // and it has to be freed: that is as far as the game gets ahead of the GPU
++    FrameCopy* copy = &own.copies[own.turn];
++    if (copy->pending) {
++        own.scheduler->Wait(copy->tick);
++    } else {
++        copy = &own.copies[(own.turn + 1) % own.copies.size()];
++        if (!copy->pending || !own.scheduler->IsFree(copy->tick)) {
++            return nullptr;
++        }
++    }
++    copy->pending = false;
++    if (!copy->coherent) {
++        vk::Device{own.intf.device}.invalidateMappedMemoryRanges(vk::MappedMemoryRange{
++            .memory = copy->memory,
++            .offset = 0,
++            .size = VK_WHOLE_SIZE,
++        });
+     }
+ 
+     auto& frame = own.frame;
+-    frame.width = ready.width;
+-    frame.height = ready.height;
+-    frame.pixels.resize(static_cast<std::size_t>(ready.width) * ready.height);
+-    std::transform(ready.mapped, ready.mapped + frame.pixels.size(), frame.pixels.begin(),
++    frame.width = copy->width;
++    frame.height = copy->height;
++    frame.pixels.resize(static_cast<std::size_t>(copy->width) * copy->height);
++    std::transform(copy->mapped, copy->mapped + frame.pixels.size(), frame.pixels.begin(),
+                    [](u32 c) {
+                        return (c & 0xFF00FF00) | (c & 0xFF) << 16 | (c >> 16 & 0xFF); // RGBA to BGRA
+                    });
++    return &frame;
+ }
+ 
+-void WaitVulkanFrames() {
++void ForgetVulkanFrames() {
+     auto& own = Own();
+-    for (const FrameCopy& copy : own.copies) {
+-        if (copy.submitted && vk::Device{own.intf.device}.waitForFences(
+-                                  copy.fence, true, UINT64_MAX) != vk::Result::eSuccess) {
+-            LOG_ERROR(Render_Vulkan, "Could not wait for the frame");
+-        }
++    for (FrameCopy& copy : own.copies) {
++        copy.pending = false;
+     }
++    own.scheduler = nullptr;
++    own.still = STILL;
+ }
+ 
+ void VulkanResetContext() {
+@@ -810,6 +802,7 @@ PresentWindow::PresentWindow(Frontend::EmuWindow& emu_window_, const Instance& i
+ }
+ 
+ PresentWindow::~PresentWindow() {
++    LibRetro::ForgetVulkanFrames(); // ss-link
+     const vk::Device device = instance.GetDevice();
+ 
+     LOG_DEBUG(Render_Vulkan, "Destroying LibRetro PresentWindow");
+@@ -1087,8 +1080,6 @@ void PresentWindow::RecreateFrame(Frame* frame, u32 width, u32 height) {
+     LOG_DEBUG(Render_Vulkan, "Recreating LibRetro frame: {}x{} -> {}x{}", frame->width,
+               frame->height, width, height);
+ 
+-    LibRetro::WaitVulkanFrames(); // ss-link: it may still be being copied
+-
+     // Wait for frame to be idle
+     const vk::Device device = instance.GetDevice();
+     [[maybe_unused]] const vk::Result wait_result =
+@@ -1124,10 +1115,6 @@ void PresentWindow::Present(Frame* frame) {
+     vulkan_intf->set_image(vulkan_intf->handle, &persistent_libretro_image, 0, nullptr,
+                            instance.GetGraphicsQueueFamilyIndex());
+ 
+-    // ss-link: bring the picture to memory once everything drawn has been submitted
+-    scheduler.WaitWorker();
+-    LibRetro::ReadVulkanFrame(frame->image, frame->width, frame->height);
+-
+     // Call EmuWindow SwapBuffers to trigger LibRetro video frame submission
+     emu_window.SwapBuffers();
+ 
+diff --git a/src/citra_libretro/libretro_vk.h b/src/citra_libretro/libretro_vk.h
+index a6bf788b0..7a876cfb8 100644
+--- a/src/citra_libretro/libretro_vk.h
++++ b/src/citra_libretro/libretro_vk.h
+@@ -20,6 +20,10 @@
+ 
+ VK_DEFINE_HANDLE(VmaAllocation)
+ 
++namespace Vulkan {
++class Scheduler;
++}
++
+ namespace LibRetro {
+ 
+ extern void VulkanResetContext();
+@@ -33,18 +37,23 @@ struct VulkanFrame {
+     u32 width{};
+     u32 height{};
+ };
+-const VulkanFrame& GetVulkanFrame();
+-
+-/// ss-link: takes an image whose drawing has already been submitted, and leaves the previous one in
+-/// GetVulkanFrame().
+-void ReadVulkanFrame(vk::Image image, u32 width, u32 height);
+-
+-/// ss-link: waits until no image is still being copied.
+-void WaitVulkanFrames();
+ 
+ /// ss-link: whether the frame being emulated is going to be shown. If not, it is not brought to memory.
+ void SetVulkanFrameSeen(bool seen);
+-bool IsVulkanFrameSeen();
++
++/// ss-link: once per VBlank, whether the screens have to be drawn again. `updated`: the game has
++/// changed something on them since they were drawn; it is cleared if they are going to be.
++bool NeedsVulkanFrame(bool& updated);
++
++/// ss-link: copies to memory an image that has just been drawn, together with its drawing.
++void CopyVulkanFrame(Vulkan::Scheduler& scheduler, vk::Image image, u32 width, u32 height);
++
++/// ss-link: the oldest frame that has been copied and nobody has taken. nullptr if there is none, if
++/// the GPU has not finished it, or if it is not going to be shown.
++const VulkanFrame* TakeVulkanFrame();
++
++/// ss-link: the renderer is being closed: nobody is going to take what it had pending.
++void ForgetVulkanFrames();
+ 
+ /// Returns VkApplicationInfo for negotiation interface
+ const VkApplicationInfo* GetVulkanApplicationInfo();
+diff --git a/src/video_core/gpu.cpp b/src/video_core/gpu.cpp
+index 5d7669fbe..255189e66 100644
+--- a/src/video_core/gpu.cpp
++++ b/src/video_core/gpu.cpp
+@@ -10,6 +10,7 @@
+ #include "core/hle/service/gsp/gsp_gpu.h"
+ #include "core/hle/service/plgldr/plgldr.h"
+ #include "core/loader/loader.h"
++#include "core/perf_stats.h"
+ #include "video_core/debug_utils/debug_utils.h"
+ #include "video_core/gpu.h"
+ #include "video_core/gpu_debugger.h"
+@@ -368,11 +369,13 @@ void GPU::SetBufferSwap(u32 screen_id, const Service::GSP::FrameBufferInfo& info
+         MicroProfileFlip();
+         impl->system.perf_stats->EndGameFrame();
+     }
++    Core::PerfStats::game_frames_updated = true; // ss-link: the bottom screen counts too
+ }
+ 
+ void GPU::SetColorFill(const Pica::ColorFill& fill) {
+     impl->pica.regs_lcd.color_fill_top = fill;
+     impl->pica.regs_lcd.color_fill_bottom = fill;
++    Core::PerfStats::game_frames_updated = true; // ss-link: it also changes what is seen
+ }
+ 
+ u32 GPU::ReadReg(VAddr addr) {
+diff --git a/src/video_core/renderer_vulkan/renderer_vulkan.cpp b/src/video_core/renderer_vulkan/renderer_vulkan.cpp
+index 57d4bcbf1..3dab8131b 100644
+--- a/src/video_core/renderer_vulkan/renderer_vulkan.cpp
++++ b/src/video_core/renderer_vulkan/renderer_vulkan.cpp
+@@ -241,10 +241,10 @@ void RendererVulkan::RenderToWindow(PresentWindow& window, const Layout::Framebu
+     if (!Settings::values.use_skip_duplicate_frames.GetValue() ||
+         Core::PerfStats::game_frames_updated) {
+ #ifdef HAVE_LIBRETRO
+-        // ss-link: nobody is going to see it. The game's own drawing is submitted at the end of SwapBuffers
+-        if (!LibRetro::IsVulkanFrameSeen()) {
++        // ss-link: most games draw 30 images per second, and there are 60 VBlanks. The game's own
++        // drawing is submitted at the end of SwapBuffers
++        if (!LibRetro::NeedsVulkanFrame(Core::PerfStats::game_frames_updated)) {
+             render_window.SwapBuffers();
+-            Core::PerfStats::game_frames_updated = false;
+             return;
+         }
+ #endif
+@@ -262,6 +262,9 @@ void RendererVulkan::RenderToWindow(PresentWindow& window, const Layout::Framebu
+         clear_color.float32[3] = 1.0f;
+ 
+         DrawScreens(frame, layout, flipped);
++#ifdef HAVE_LIBRETRO
++        LibRetro::CopyVulkanFrame(scheduler, frame->image, frame->width, frame->height); // ss-link
++#endif
+         scheduler.Flush(frame->render_ready);
+         window.Present(frame);
+         if ((secondaryWindowEnabled && isSecondaryWindow) || (!secondaryWindowEnabled)) {
+diff --git a/src/video_core/renderer_vulkan/vk_instance.cpp b/src/video_core/renderer_vulkan/vk_instance.cpp
+index 925c33e79..746481130 100644
+--- a/src/video_core/renderer_vulkan/vk_instance.cpp
++++ b/src/video_core/renderer_vulkan/vk_instance.cpp
+@@ -507,9 +507,11 @@ bool Instance::CreateDevice() {
+                       "it is broken on Qualcomm drivers");
+     const bool has_portability_subset = add_extension(VK_KHR_PORTABILITY_SUBSET_EXTENSION_NAME);
+     const bool has_extended_dynamic_state =
+-        add_extension(VK_EXT_EXTENDED_DYNAMIC_STATE_EXTENSION_NAME);
++        add_extension(VK_EXT_EXTENDED_DYNAMIC_STATE_EXTENSION_NAME, is_qualcomm,
++                      "it is broken on Qualcomm drivers"); // ss-link, and the next two
+     const bool has_extended_dynamic_state3 =
+-        add_extension(VK_EXT_EXTENDED_DYNAMIC_STATE_3_EXTENSION_NAME);
++        add_extension(VK_EXT_EXTENDED_DYNAMIC_STATE_3_EXTENSION_NAME, is_qualcomm,
++                      "it is broken on Qualcomm drivers");
+     const u32 nvidia_version = (properties.driverVersion >> 22) << 16 |
+                                ((properties.driverVersion >> 14) & 0xff) << 8 |
+                                ((properties.driverVersion >> 6) & 0xff);
+@@ -517,8 +519,9 @@ bool Instance::CreateDevice() {
+         is_nvidia && nvidia_version < (580 << 16 | 119 << 8 | 2);
+     const bool has_vertex_input_dynamic_state =
+         add_extension(VK_EXT_VERTEX_INPUT_DYNAMIC_STATE_EXTENSION_NAME,
+-                      is_intel_windows || is_nvidia_before_580_119_02,
+-                      "it is broken on Intel Windows and Nvidia drivers older than 580.119.02");
++                      is_intel_windows || is_nvidia_before_580_119_02 || is_qualcomm,
++                      "it is broken on Intel Windows, Qualcomm and Nvidia drivers older than "
++                      "580.119.02");
+     const bool has_custom_border_color =
+         add_extension(VK_EXT_CUSTOM_BORDER_COLOR_EXTENSION_NAME, is_qualcomm,
+                       "it is broken on most Qualcomm driver versions");
+diff --git a/src/video_core/renderer_vulkan/vk_memory_util.cpp b/src/video_core/renderer_vulkan/vk_memory_util.cpp
+index 6e8c06b49..eef709a64 100644
+--- a/src/video_core/renderer_vulkan/vk_memory_util.cpp
++++ b/src/video_core/renderer_vulkan/vk_memory_util.cpp
+@@ -20,4 +20,19 @@ std::optional<u32> FindMemoryType(const vk::PhysicalDeviceMemoryProperties& prop
+     }
+     return std::nullopt;
+ }
++
++std::optional<u32> FindReadbackMemoryType(const vk::PhysicalDeviceMemoryProperties& properties,
++                                          std::bitset<32> memory_type_mask) {
++    using Flag = vk::MemoryPropertyFlagBits;
++    const vk::MemoryPropertyFlags cached = Flag::eHostVisible | Flag::eHostCached;
++    if (const auto type = FindMemoryType(properties, cached, memory_type_mask,
++                                         Flag::eProtected | Flag::eHostCoherent)) {
++        return type;
++    }
++    if (const auto type = FindMemoryType(properties, cached, memory_type_mask)) {
++        return type;
++    }
++    return FindMemoryType(properties, Flag::eHostVisible | Flag::eHostCoherent, memory_type_mask);
++}
++
+ } // namespace Vulkan
+diff --git a/src/video_core/renderer_vulkan/vk_memory_util.h b/src/video_core/renderer_vulkan/vk_memory_util.h
+index ae12624f1..6ee1bcacb 100644
+--- a/src/video_core/renderer_vulkan/vk_memory_util.h
++++ b/src/video_core/renderer_vulkan/vk_memory_util.h
+@@ -18,4 +18,10 @@ std::optional<u32> FindMemoryType(
+     std::bitset<32> memory_type_mask = 0xFFFFFFFF,
+     vk::MemoryPropertyFlags excluded = vk::MemoryPropertyFlagBits::eProtected);
+ 
++/// ss-link: find the memory type the CPU reads the fastest what the GPU has written. On Adreno the
++/// one that is both cached and coherent is as slow as uncached memory, so the one that needs to be
++/// invalidated goes first
++std::optional<u32> FindReadbackMemoryType(const vk::PhysicalDeviceMemoryProperties& properties,
++                                          std::bitset<32> memory_type_mask = 0xFFFFFFFF);
++
+ } // namespace Vulkan
+diff --git a/src/video_core/renderer_vulkan/vk_stream_buffer.cpp b/src/video_core/renderer_vulkan/vk_stream_buffer.cpp
+index 3a1c03a06..8439dda0a 100644
+--- a/src/video_core/renderer_vulkan/vk_stream_buffer.cpp
++++ b/src/video_core/renderer_vulkan/vk_stream_buffer.cpp
+@@ -55,6 +55,12 @@ vk::MemoryPropertyFlags MakePropertyFlags(BufferType type) {
+ /// Get the preferred host visible memory type among those allowed by memory_type_mask.
+ u32 GetMemoryType(const vk::PhysicalDeviceMemoryProperties& properties, BufferType type,
+                   std::bitset<32> memory_type_mask) {
++    if (type == BufferType::Download) { // ss-link
++        if (const auto readback = FindReadbackMemoryType(properties, memory_type_mask)) {
++            return *readback;
++        }
++    }
++
+     vk::MemoryPropertyFlags flags = MakePropertyFlags(type);
+     std::optional<u32> preferred_type;
+ 
+@@ -154,10 +160,14 @@ void StreamBuffer::Commit(u32 size) {
+     ASSERT_MSG(size <= mapped_size, "Reserved size {} is too small compared to {}", mapped_size,
+                size);
+ 
++    // ss-link: the ranges of the memory that is not coherent go in whole atoms
++    const u64 atom = instance.NonCoherentAtomSize();
++    const u64 range_begin = Common::AlignDown(offset, atom);
++    const u64 range_end = Common::AlignUp(offset + size, atom);
+     const vk::MappedMemoryRange range = {
+         .memory = memory,
+-        .offset = offset,
+-        .size = size,
++        .offset = range_begin,
++        .size = range_end >= stream_buffer_size ? VK_WHOLE_SIZE : range_end - range_begin,
+     };
+ 
+     if (!is_coherent && type == BufferType::Download) {

@@ -4,7 +4,7 @@ use crate::clock;
 use crate::gl::{Gl, HwRender};
 use crate::pace::{self, Pace};
 use libloading::Library;
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::ffi::{c_char, c_void, CStr, CString};
 use std::ptr::{addr_of_mut, null, null_mut};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -211,14 +211,16 @@ fn why(e: libloading::Error) -> String {
     match std::error::Error::source(&e) { Some(cause) => format!("{e}: {cause}"), None => e.to_string() }
 }
 
-pub struct Core { lib: Library, rom: Vec<u8>, loaded: bool, pub name: String, pub version: String, pub need_fullpath: bool, ram: Cell<(*mut u8, usize)>, ran: Cell<bool>, pace: Pace,
+pub struct Core { lib: Library, rom: Vec<u8>, loaded: bool, pub name: String, pub version: String, pub need_fullpath: bool, ram: Cell<(*mut u8, usize)>, ran: Cell<bool>, inside: Cell<std::time::Duration>, pace: Pace,
     /// Con OpenGL, tras cargar el juego y hasta el primer fotograma: ver `wake`.
     asleep: Cell<bool>,
+    /// Dónde está cada función del núcleo que ya se ha usado.
+    found: RefCell<Vec<(&'static [u8], *const c_void)>>,
 }
 
 macro_rules! call {
     ($core:expr, $name:literal, fn($($t:ty),*) $(-> $r:ty)?, $($a:expr),*) => {
-        unsafe { ($core.lib.get::<unsafe extern "C" fn($($t),*) $(-> $r)?>($name).expect("falta una función en el núcleo"))($($a),*) }
+        unsafe { std::mem::transmute::<*const c_void, unsafe extern "C" fn($($t),*) $(-> $r)?>($core.function($name))($($a),*) }
     };
 }
 
@@ -230,7 +232,7 @@ impl Core {
         // Los perfiles de los núcleos nombran los de Windows.
         let dll = if cfg!(target_os = "android") { dll.replace("_libretro.dll", "_libretro_android.so") } else { dll.to_string() };
         let lib = unsafe { Library::new(dll) }.map_err(why)?;
-        let mut core = Core { lib, rom: vec![], loaded: false, name: String::new(), version: String::new(), need_fullpath: false, ram: Cell::new((null_mut(), 0)), ran: Cell::new(false), pace: Pace::new(), asleep: Cell::new(false) };
+        let mut core = Core { lib, rom: vec![], loaded: false, name: String::new(), version: String::new(), need_fullpath: false, ram: Cell::new((null_mut(), 0)), ran: Cell::new(false), inside: Cell::default(), pace: Pace::new(), asleep: Cell::new(false), found: RefCell::default() };
         call!(core, b"retro_set_environment", fn(unsafe extern "C" fn(u32, *mut c_void) -> bool), environment);
         call!(core, b"retro_init", fn(),);
         call!(core, b"retro_set_video_refresh", fn(unsafe extern "C" fn(*const c_void, u32, u32, usize)), video);
@@ -264,6 +266,14 @@ impl Core {
         }
         Ok(Some([av.fps, av.sample_rate, av.base_width.into(), av.base_height.into()]))
     }
+    /// Buscarla cuesta más que casi todo lo que se le pide, y la memoria del juego se lee miles de veces por segundo: solo la primera vez.
+    fn function(&self, name: &'static [u8]) -> *const c_void {
+        let mut found = self.found.borrow_mut();
+        if let Some((_, at)) = found.iter().find(|(n, _)| *n == name) { return *at }
+        let at = *unsafe { self.lib.get::<*const c_void>(name) }.expect("falta una función en el núcleo");
+        found.push((name, at));
+        at
+    }
     pub fn message(&self) -> Option<String> { state().message.clone() }
     pub fn input(&self, i: Input) { state().input = i }
     /// El tamaño de la imagen nueva, si la hay.
@@ -279,7 +289,9 @@ impl Core {
         (s.size, s.rendered) = (None, false);
         self.ram.set((null_mut(), 0));
         let west = s.west;
+        let from = std::time::Instant::now();
         clock::during(west, || call!(self, b"retro_run", fn(),));
+        self.inside.set(self.inside.get() + from.elapsed());
         let s = state();
         if let (true, Some((width, height)), Some(gl)) = (s.rendered, s.size, s.gl.as_mut()) {
             gl.read(width, height, &mut s.frame)?;
@@ -297,7 +309,7 @@ impl Core {
     }
     /// Lo que ha tardado el motor en atender un mensaje, por si en él ha emulado algo.
     pub fn worked(&mut self, took: std::time::Duration) {
-        if self.ran.take() { self.pace.batch(took) }
+        if self.ran.take() { self.pace.batch(took, self.inside.take()) }
     }
     pub fn take_audio(&self) -> Vec<i16> { std::mem::take(&mut state().audio) }
     pub fn take_frame(&self) -> Vec<u8> { std::mem::take(&mut state().frame) }
@@ -325,11 +337,12 @@ impl Core {
         let mut out = vec![0u8; call!(self, b"retro_serialize_size", fn() -> usize,)];
         (!out.is_empty() && call!(self, b"retro_serialize", fn(*mut c_void, usize) -> bool, out.as_mut_ptr().cast(), out.len())).then_some(out)
     }
-    pub fn unserialize(&self, data: &[u8]) -> bool {
+    pub fn unserialize(&mut self, data: &[u8]) -> bool {
         if self.loaded && !data.is_empty() {
             self.wake();
         }
         self.ram.set((null_mut(), 0));
+        self.pace.look_again();
         self.loaded && !data.is_empty() && call!(self, b"retro_unserialize", fn(*const c_void, usize) -> bool, data.as_ptr().cast(), data.len())
     }
     // Lo que nuestro Azahar añade a libretro (tools/core/azahar/LEEME.md): la memoria por las direcciones del juego, y la hora.

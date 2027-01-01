@@ -52,6 +52,21 @@ describe('EngineHost: el ritmo lo marca la pantalla', () => {
     expect(images() - before).toBe(120);
   });
 
+  // La 3DS: el juego dibuja uno de cada dos fotogramas, y la ventana tiene que saberlo para que todas duren lo mismo.
+  test.each([
+    [1, 2],
+    [2, 1],
+    [1, 1],
+  ])('a %s×, si el juego dibuja uno de cada %s fotogramas, cada imagen dice cuánto va después de la anterior', async (speed, every) => {
+    const { refresh, emulator, posted } = await screenAt(60, speed);
+    emulator.drawsOneIn = every;
+    await refresh(10);
+    const from = posted.length;
+    await refresh(60);
+    const after = posted.slice(from).flatMap((m) => (m.t === 'frame' ? [Math.round(m.after * 10) / 10] : []));
+    expect(only(after)).toEqual([Math.round((Math.max(every, speed) / speed) * (1000 / 60) * 10) / 10]);
+  });
+
   test('al acelerar solo se dibuja lo que se va a ver: el último fotograma de cada refresco', async () => {
     const { refresh, images, emulator, posted } = await screenAt(60, 4);
     const [before, drawn, first] = [images(), emulator.drawn.length, emulator.frames];

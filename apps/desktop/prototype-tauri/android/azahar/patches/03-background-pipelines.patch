@@ -1,0 +1,140 @@
+diff --git a/src/video_core/renderer_vulkan/vk_graphics_pipeline.cpp b/src/video_core/renderer_vulkan/vk_graphics_pipeline.cpp
+index f5585b344..5195d8d14 100644
+--- a/src/video_core/renderer_vulkan/vk_graphics_pipeline.cpp
++++ b/src/video_core/renderer_vulkan/vk_graphics_pipeline.cpp
+@@ -158,8 +158,8 @@ Shader::~Shader() {
+ GraphicsPipeline::GraphicsPipeline(const Instance& instance_, RenderManager& renderpass_cache_,
+                                    const PipelineInfo& info_, vk::PipelineCache pipeline_cache_,
+                                    vk::PipelineLayout layout_, std::array<Shader*, 3> stages_,
+-                                   Common::ThreadWorker* worker_)
+-    : instance{instance_}, renderpass_cache{renderpass_cache_}, worker{worker_},
++                                   Common::ThreadWorker* worker_, Common::ThreadWorker* urgent_)
++    : instance{instance_}, renderpass_cache{renderpass_cache_}, worker{worker_}, urgent{urgent_},
+       pipeline_layout{layout_}, pipeline_cache{pipeline_cache_}, info{info_}, stages{stages_} {}
+ 
+ GraphicsPipeline::~GraphicsPipeline() = default;
+@@ -183,8 +183,9 @@ bool GraphicsPipeline::TryBuild(bool wait_built) {
+         return true;
+     }
+ 
+-    // Fallback to (a)synchronous compilation
+-    worker->QueueWork([this] { Build(); });
++    // Fallback to (a)synchronous compilation. ss-link: what the game is going to wait for does not
++    // queue behind the background work
++    (wait_built ? urgent : worker)->QueueWork([this] { Build(); });
+     is_pending = true;
+     return wait_built;
+ }
+diff --git a/src/video_core/renderer_vulkan/vk_graphics_pipeline.h b/src/video_core/renderer_vulkan/vk_graphics_pipeline.h
+index d10672638..2bd65c8a3 100644
+--- a/src/video_core/renderer_vulkan/vk_graphics_pipeline.h
++++ b/src/video_core/renderer_vulkan/vk_graphics_pipeline.h
+@@ -331,7 +331,7 @@ public:
+     explicit GraphicsPipeline(const Instance& instance, RenderManager& renderpass_cache,
+                               const PipelineInfo& info, vk::PipelineCache pipeline_cache,
+                               vk::PipelineLayout layout, std::array<Shader*, 3> stages,
+-                              Common::ThreadWorker* worker);
++                              Common::ThreadWorker* worker, Common::ThreadWorker* urgent);
+     ~GraphicsPipeline();
+ 
+     bool TryBuild(bool wait_built);
+@@ -346,6 +346,7 @@ private:
+     const Instance& instance;
+     RenderManager& renderpass_cache;
+     Common::ThreadWorker* worker;
++    Common::ThreadWorker* urgent;
+ 
+     vk::UniquePipeline pipeline;
+     vk::PipelineLayout pipeline_layout;
+diff --git a/src/video_core/renderer_vulkan/vk_pipeline_cache.cpp b/src/video_core/renderer_vulkan/vk_pipeline_cache.cpp
+index affaab893..339340989 100644
+--- a/src/video_core/renderer_vulkan/vk_pipeline_cache.cpp
++++ b/src/video_core/renderer_vulkan/vk_pipeline_cache.cpp
+@@ -93,6 +93,7 @@ PipelineCache::PipelineCache(const Instance& instance_, Scheduler& scheduler_,
+       num_worker_threads{std::max(std::thread::hardware_concurrency(), 2U) / 2},
+       pipeline_workers{num_worker_threads, "Pipeline workers"},
+       shader_workers{num_worker_threads, "Shader workers"},
++      urgent_workers{num_worker_threads, "Urgent workers"},
+       descriptor_heaps{
+           DescriptorHeap{instance, scheduler.GetMasterSemaphore(), BUFFER_BINDINGS, 32},
+           DescriptorHeap{instance, scheduler.GetMasterSemaphore(), TEXTURE_BINDINGS},
+@@ -155,6 +156,7 @@ void PipelineCache::BuildLayout() {
+ PipelineCache::~PipelineCache() {
+     pipeline_workers.WaitForRequests();
+     shader_workers.WaitForRequests();
++    urgent_workers.WaitForRequests();
+     SaveDriverPipelineDiskCache();
+ }
+ 
+diff --git a/src/video_core/renderer_vulkan/vk_pipeline_cache.h b/src/video_core/renderer_vulkan/vk_pipeline_cache.h
+index b420d6c1d..5e939aafc 100644
+--- a/src/video_core/renderer_vulkan/vk_pipeline_cache.h
++++ b/src/video_core/renderer_vulkan/vk_pipeline_cache.h
+@@ -171,6 +171,7 @@ private:
+     std::size_t num_worker_threads;
+     Common::ThreadWorker pipeline_workers;
+     Common::ThreadWorker shader_workers;
++    Common::ThreadWorker urgent_workers; // ss-link: work the game waits for
+     PipelineInfo current_info{};
+     GraphicsPipeline* current_pipeline{};
+     std::array<DescriptorHeap, NumDescriptorHeaps> descriptor_heaps;
+diff --git a/src/video_core/renderer_vulkan/vk_rasterizer.cpp b/src/video_core/renderer_vulkan/vk_rasterizer.cpp
+index 82196c9e3..747ad34c4 100644
+--- a/src/video_core/renderer_vulkan/vk_rasterizer.cpp
++++ b/src/video_core/renderer_vulkan/vk_rasterizer.cpp
+@@ -77,7 +77,7 @@ RasterizerVulkan::RasterizerVulkan(Memory::MemorySystem& memory, Pica::PicaCore&
+                      TextureBufferSize(instance)},
+       texture_lf_buffer{instance, scheduler, vk::BufferUsageFlagBits::eUniformTexelBuffer,
+                         TextureBufferSize(instance)},
+-      async_shaders{Settings::values.async_shader_compilation.GetValue()} {
++      async_shaders{true} { // ss-link: always, see AccelerateDrawBatchInternal
+ 
+     vertex_buffers.fill(stream_buffer.Handle());
+ 
+@@ -521,9 +521,10 @@ bool RasterizerVulkan::AccelerateDrawBatchInternal(bool is_indexed) {
+         SetupIndexArray();
+     }
+ 
+-    const bool wait_built = !async_shaders || regs.pipeline.num_vertices <= 6;
+-    if (!pipeline_cache.BindPipeline(pipeline_info, wait_built)) {
+-        return true;
++    // ss-link: neither wait nor skip the draw. While the pipeline is being built, returning false
++    // makes the caller process the vertices of this draw on the CPU, which needs far fewer pipelines
++    if (!pipeline_cache.BindPipeline(pipeline_info, !async_shaders)) {
++        return false;
+     }
+ 
+     const DrawParams params = {
+diff --git a/src/video_core/renderer_vulkan/vk_shader_disk_cache.cpp b/src/video_core/renderer_vulkan/vk_shader_disk_cache.cpp
+index 0077e47bf..732100298 100644
+--- a/src/video_core/renderer_vulkan/vk_shader_disk_cache.cpp
++++ b/src/video_core/renderer_vulkan/vk_shader_disk_cache.cpp
+@@ -165,7 +165,7 @@ std::optional<std::pair<u64, Shader* const>> ShaderDiskCache::UseFragmentShader(
+     if (new_shader) {
+         LOG_NEW_OBJECT(Render_Vulkan, "New FS config {:016X}", fs_config_hash);
+ 
+-        parent.shader_workers.QueueWork([fs_config, user, this, &shader, fs_config_hash]() {
++        parent.urgent_workers.QueueWork([fs_config, user, this, &shader, fs_config_hash]() {
+             std::vector<u32> spirv;
+             const bool use_spirv = parent.profile.vk_use_spirv_generator;
+             if (use_spirv && !fs_config.UsesSpirvIncompatibleConfig()) {
+@@ -260,7 +260,8 @@ GraphicsPipeline* ShaderDiskCache::GetPipeline(const PipelineInfo& info) {
+         }
+         it.value() = std::make_unique<GraphicsPipeline>(
+             parent.instance, parent.renderpass_cache, info, *parent.driver_pipeline_cache,
+-            *parent.pipeline_layout, parent.current_shaders, &parent.pipeline_workers);
++            *parent.pipeline_layout, parent.current_shaders, &parent.pipeline_workers,
++            &parent.urgent_workers);
+     }
+ 
+     if (known_graphic_pipelines.emplace(hash).second) {
+@@ -1477,7 +1478,8 @@ bool ShaderDiskCache::InitPLCache(const std::atomic_bool& stop_loading,
+             auto [it_pl, _] = graphics_pipelines.try_emplace(pl_hash_opt);
+             it_pl.value() = std::make_unique<GraphicsPipeline>(
+                 parent.instance, parent.renderpass_cache, info, *parent.driver_pipeline_cache,
+-                *parent.pipeline_layout, shaders, &parent.pipeline_workers);
++                *parent.pipeline_layout, shaders, &parent.pipeline_workers,
++                &parent.urgent_workers);
+ 
+             // The cached shaders are compiled above, so a pipeline that is not built yet was queued
+             if (!it_pl.value()->TryBuild(false)) {

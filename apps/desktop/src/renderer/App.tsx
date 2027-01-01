@@ -208,7 +208,7 @@ export function App() {
       ...(DEV_VERSION === null ? [] : [exposeDrive(client)]),
       client.on('av', (m) => sound.start(m.av.sampleRate)),
       client.on('audio', (m) => sound.push(new Int16Array(m.samples))),
-      client.on('frame', (m) => images.push(m)),
+      client.on('frame', (m) => images.push(m, m.after)),
       client.on('session', (m) => {
         screens.current = m.screens;
         setSession(m);
@@ -246,7 +246,7 @@ export function App() {
     let next = 0;
     const refresh = (at: number) => {
       next = requestAnimationFrame(refresh); // lo primero: si algo de lo que sigue falla, el próximo refresco llega igual
-      const image = images.next();
+      const image = images.next(at);
       // En este mismo refresco: si la imagen y su tamaño no cambiaran a la vez, se vería un salto.
       if (image) flushSync(() => setShownWide(image.wide));
       if (image) {

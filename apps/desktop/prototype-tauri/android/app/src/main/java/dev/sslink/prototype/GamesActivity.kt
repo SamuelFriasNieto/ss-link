@@ -27,22 +27,22 @@ class GamesActivity : AppCompatActivity() {
     private var copying = false
 
     private val addGame = registerForActivityResult(OpenDocument()) { uri ->
-        copy(uri, ".nds", "no es un juego de DS (.nds)") { from, name ->
+        copy(uri, GameFiles.ENDINGS, "no es un juego de DS (.nds) ni de 3DS (.3ds o .cci)") { from, name, ending ->
             // La partida va con el nombre: otro archivo en su lugar podría ser otro juego, y la app no lo abriría.
-            check(!files.rom(name).exists()) { "ya tienes un juego que se llama así. Cámbiale el nombre al archivo" }
-            GameFiles.put(contentResolver.openInputStream(from)!!, files.rom(name))
+            check(files.rom(name) == null) { "ya tienes un juego que se llama así. Cámbiale el nombre al archivo" }
+            GameFiles.put(contentResolver.openInputStream(from)!!, files.newRom(name, ending))
         }
     }
     private val putSave = registerForActivityResult(OpenDocument()) { uri ->
         val save = files.save(chosen ?: return@registerForActivityResult)
-        copy(uri, ".sav", "no es una partida (.sav)") { from, _ ->
+        copy(uri, listOf(".sav"), "no es una partida (.sav)") { from, _, _ ->
             if (save.exists()) save.copyTo(File("${save.path}.antes"), overwrite = true)
             GameFiles.put(contentResolver.openInputStream(from)!!, save)
         }
     }
     private val takeSave = registerForActivityResult(CreateDocument("application/octet-stream")) { uri ->
         val save = files.save(chosen ?: return@registerForActivityResult)
-        copy(uri, "", "") { to, _ -> contentResolver.openOutputStream(to, "wt")!!.use { out -> save.inputStream().use { it.copyTo(out) } } }
+        copy(uri, listOf(""), "") { to, _, _ -> contentResolver.openOutputStream(to, "wt")!!.use { out -> save.inputStream().use { it.copyTo(out) } } }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -74,7 +74,7 @@ class GamesActivity : AppCompatActivity() {
     private fun show(note: String? = null) {
         val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         page.text("ss-link, app de prueba", 24f)
-        page.text("Solo juegos de DS. Usa una copia de tu partida: esto es un prototipo.", 16f)
+        page.text("Juegos de DS y de 3DS. Usa una copia de tu partida: esto es un prototipo.", 16f)
         note?.let { page.text(it, 16f) }
         for (game in files.games()) {
             page.text(game, 18f)
@@ -82,7 +82,7 @@ class GamesActivity : AppCompatActivity() {
             page.button("Poner una partida (.sav)") { chosen = game; putSave.launch(arrayOf("*/*")) }
             if (files.save(game).exists()) page.button("Sacar la partida") { chosen = game; takeSave.launch("$game.sav") }
         }
-        if (!copying) page.button("Añadir un juego (.nds)") { addGame.launch(arrayOf("*/*")) }
+        if (!copying) page.button("Añadir un juego (.nds, .3ds o .cci)") { addGame.launch(arrayOf("*/*")) }
         val gap = (16 * resources.displayMetrics.density).toInt()
         val scroll = ScrollView(this).apply { addView(page); clipToPadding = false }
         ViewCompat.setOnApplyWindowInsetsListener(scroll) { view, insets ->
@@ -97,15 +97,15 @@ class GamesActivity : AppCompatActivity() {
     private fun ViewGroup.text(what: String, size: Float) = addView(TextView(context).apply { text = what; textSize = size; setPadding(0, size.toInt(), 0, size.toInt()) })
     private fun ViewGroup.button(what: String, action: () -> Unit) = addView(Button(context).apply { text = what; isAllCaps = false; isEnabled = !copying; setOnClickListener { action() } })
 
-    /** Copia lo elegido sin parar la pantalla. `ending`: cómo tiene que acabar su nombre. */
-    private fun copy(uri: Uri?, ending: String, wrong: String, work: (Uri, String) -> Unit) {
+    /** Copia lo elegido sin parar la pantalla. `endings`: cómo puede acabar su nombre. */
+    private fun copy(uri: Uri?, endings: List<String>, wrong: String, work: (Uri, String, String) -> Unit) {
         if (uri == null) return
         val name = nameOf(uri)
-        if (!name.endsWith(ending, ignoreCase = true)) return show("«$name» $wrong.")
+        val ending = endings.find { name.endsWith(it, ignoreCase = true) } ?: return show("«$name» $wrong.")
         copying = true
         show("Copiando «$name»…")
         thread {
-            val note = runCatching { work(uri, name.dropLast(ending.length)) }.fold({ "Listo." }, { "No se ha podido copiar: ${it.message}" })
+            val note = runCatching { work(uri, name.dropLast(ending.length), ending) }.fold({ "Listo." }, { "No se ha podido copiar: ${it.message}" })
             runOnUiThread { copying = false; show(note) }
         }
     }

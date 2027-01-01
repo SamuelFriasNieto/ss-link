@@ -57,6 +57,50 @@ test('la región entera, con sus huecos, es null, y ni se le pide al emulador', 
   expect(asked).toEqual([]);
 });
 
+test('lo que ya se ha leído, o que no se podía leer, no se vuelve a pedir hasta que el juego avanza', () => {
+  const { memory, asked } = fake();
+  const [used, hole] = [
+    { address: 0x0800_0004, length: 4 },
+    { address: 0x0800_000e, length: 4 },
+  ];
+  const first = memory.read(used);
+  expect(memory.read({ ...used })).toBe(first);
+  expect([memory.read(hole), memory.read(hole)]).toEqual([null, null]);
+  expect(memory.read({ ...used, length: 2 })!.size).toBe(2); // otro tamaño es otro trozo
+  expect(asked).toEqual([
+    [0x0800_0004, 4],
+    [0x0800_000e, 4],
+    [0x0800_0004, 2],
+  ]);
+  memory.changed();
+  expect(memory.read(used)).not.toBe(first);
+  expect(asked).toHaveLength(4);
+});
+
+test('una lista grande, como la de los personajes de un mapa, tampoco se vuelve a pedir', () => {
+  const asked: number[] = [];
+  const access = { zones: () => [], write: () => false, read: (_: number, length: number) => (asked.push(length), new Uint8Array(length)) };
+  const memory = new MappedMemory({ serialize: () => null, unserialize: () => false }, access, REGION);
+  const characters = { address: 0x0800_0000, length: 32 * 0xaa8 };
+  expect(memory.read({ ...characters })).toBe(memory.read(characters));
+  expect(asked).toEqual([characters.length]);
+});
+
+test('después de escribir o de volver a otro momento se lee lo que hay, y quien ya lo tuviera conserva lo suyo', () => {
+  const { memory } = fake();
+  const part = { address: 0x0800_0000, length: 2 };
+  const now = () => [...memory.read(part)!.raw];
+  const first = memory.read(part)!;
+  const moment = memory.checkpoint()!;
+  memory.write(part.address, Uint8Array.of(7, 8));
+  expect(now()).toEqual([7, 8]);
+  memory.writeCode([{ address: part.address, bytes: Uint8Array.of(9) }]);
+  expect(now()).toEqual([9, 8]);
+  expect(moment.back()).toBe(true);
+  expect(now()).toEqual([0, 1]);
+  expect([...first.raw]).toEqual([0, 1]);
+});
+
 test('se escribe un trozo en uso y se lee lo escrito; uno que cruza un hueco no escribe nada', () => {
   const { memory, all } = fake();
   expect(memory.write(0x0800_0004, Uint8Array.of(0xa1, 0xa2))).toBe(true);

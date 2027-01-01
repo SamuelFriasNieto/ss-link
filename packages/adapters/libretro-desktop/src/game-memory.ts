@@ -115,10 +115,22 @@ export interface MappedAccess {
 }
 
 /**
+ * Lo más que mide un trozo para guardarlo mientras el juego no cambie. Cabe la lista de personajes de un mapa de la 3DS (87 KB),
+ * que varias funcionalidades leen en cada fotograma; los más grandes son para buscar algo, una sola vez.
+ */
+const SHARED_SIZE = 0x2_0000;
+
+/**
  * Zonas sueltas, por las direcciones que ve el juego: la 3DS y la GBA. La región las abarca todas, así que entera nunca se puede
  * leer.
  */
 export class MappedMemory implements GameMemory {
+  /**
+   * Lo leído mientras el juego no cambie, por su dirección y su tamaño: en un fotograma, varias funcionalidades siguen los
+   * mismos punteros, y son decenas de lecturas. Todo lo que cambie la memoria del juego tiene que soltarlo.
+   */
+  private readonly shared = new Map<number, MemoryView | null>();
+
   constructor(
     private readonly core: Pick<LibretroCore, 'serialize' | 'unserialize'>,
     private readonly access: MappedAccess,
@@ -128,12 +140,18 @@ export class MappedMemory implements GameMemory {
   read(part?: MemoryPart): MemoryView | null {
     if (!part || !Number.isInteger(part.length) || part.length <= 0) return null; // el tamaño puede salir de la memoria del juego
     if (offsetInRegion(this.region, part.address, part.length) === null) return null;
+    const key = part.length <= SHARED_SIZE ? part.address * (SHARED_SIZE + 1) + part.length : null;
+    const known = key === null ? undefined : this.shared.get(key);
+    if (known !== undefined) return known;
     const bytes = this.access.read(part.address, part.length);
-    return bytes && new MemoryView({ name: this.region.name, base: part.address, size: part.length }, bytes);
+    const view = bytes && new MemoryView({ name: this.region.name, base: part.address, size: part.length }, bytes);
+    if (key !== null) this.shared.set(key, view);
+    return view;
   }
 
   write(address: number, bytes: Uint8Array): boolean {
     if (bytes.length === 0 || offsetInRegion(this.region, address, bytes.length) === null) return false;
+    this.changed(); // no se cambia: quien ya lo tenga conserva lo que leyó
     return this.access.write(address, bytes);
   }
 
@@ -152,6 +170,7 @@ export class MappedMemory implements GameMemory {
     const putBack = this.access.keepOutside?.();
     return {
       back: () => {
+        this.changed();
         if (!this.core.unserialize(state)) return false;
         putBack?.();
         return true;
@@ -163,5 +182,7 @@ export class MappedMemory implements GameMemory {
     return this.access.zones();
   }
 
-  changed(): void {}
+  changed(): void {
+    this.shared.clear();
+  }
 }

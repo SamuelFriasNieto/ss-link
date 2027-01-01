@@ -1,7 +1,7 @@
-// PROTOTIPO (#548). Hace la APK de prueba: el proyecto de Android de Tauri con nuestras pantallas (app/), el motor y melonDS DS.
+// PROTOTIPO (#548). Hace la APK de prueba: el proyecto de Android de Tauri con nuestras pantallas (app/), el motor y los núcleos.
 // Antes, una vez: node ../build.mjs (deja la ventana en dist-web/ y el TypeScript del motor en dist-quickjs/).
 // Uso: node build.mjs --nucleos=<carpeta> --tauri=<carpeta> --salida=<archivo.apk> [--abi=arm64-v8a,x86_64]
-//   --nucleos: con melondsds-<abi>.so de cada procesador. No va ningún juego dentro de la APK.
+//   --nucleos: con melondsds-<abi>.so de cada procesador y, para la 3DS, azahar-<abi>.so (azahar/build.sh). No va ningún juego dentro de la APK.
 //   --tauri: donde esté instalado @tauri-apps/cli.
 // En el entorno: ANDROID_HOME, ANDROID_NDK_HOME, JAVA_HOME y LIBCLANG_PATH, la carpeta de libclang.dll (la trae Visual Studio
 // en VC/Tools/Llvm/x64/bin; el NDK de Windows, no).
@@ -114,7 +114,12 @@ for (const { abi, triple } of abis) {
   const libs = join(main, 'jniLibs', abi);
   mkdirSync(libs, { recursive: true });
   copyFileSync(join(process.env.CARGO_TARGET_DIR ?? join(rust, 'target'), triple, `release/lib${LIBRARY}.so`), join(libs, `lib${LIBRARY}.so`));
-  run(join(llvm, 'bin/llvm-strip.exe'), ['--strip-unneeded', join(resolve(option('nucleos')), `melondsds-${abi}.so`), '-o', join(libs, 'libmelondsds.so')]);
+  for (const core of ['melondsds', 'azahar']) {
+    const from = join(resolve(option('nucleos')), `${core}-${abi}.so`);
+    // El de 3DS (azahar/build.sh) tarda en compilarse: sin él, la APK solo abre juegos de DS.
+    if (core === 'azahar' && !existsSync(from)) console.warn(`Sin ${from}: no abrirá juegos de 3DS`);
+    else run(join(llvm, 'bin/llvm-strip.exe'), ['--strip-unneeded', from, '-o', join(libs, `lib${core}.so`)]);
+  }
 }
 
 // «debug» es la firma de pruebas y poder mirar la ventana con adb; el Rust va siempre optimizado, y ya está compilado.

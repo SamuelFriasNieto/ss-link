@@ -80,8 +80,11 @@ export type ToEngine = FromMain | FromWindow;
 
 export type FromEngine =
   | { t: 'av'; av: AvInfo }
-  /** `wide`: la proporción con la que hay que enseñar la pantalla principal (ADR 0064); null, la suya. */
-  | { t: 'frame'; rgba: ArrayBuffer; width: number; height: number; wide: number | null }
+  /**
+   * `wide`: la proporción con la que hay que enseñar la pantalla principal (ADR 0064); null, la suya. `after`: cuánto va
+   * después de la anterior, en milisegundos a la velocidad del juego.
+   */
+  | { t: 'frame'; rgba: ArrayBuffer; width: number; height: number; wide: number | null; after: number }
   | { t: 'audio'; samples: ArrayBuffer }
   /** Una vez por segundo: a qué velocidad va de verdad el juego (puede no llegar a la elegida). */
   | { t: 'speed'; real: number }

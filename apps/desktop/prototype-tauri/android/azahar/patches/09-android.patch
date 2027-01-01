@@ -1,0 +1,473 @@
+diff --git a/src/citra_libretro/libretro_vk.cpp b/src/citra_libretro/libretro_vk.cpp
+index 800e4f68a..5b6012a37 100644
+--- a/src/citra_libretro/libretro_vk.cpp
++++ b/src/citra_libretro/libretro_vk.cpp
+@@ -22,9 +22,13 @@
+ 
+ #include <vk_mem_alloc.h>
+ 
++#ifdef _WIN32
+ #include <windows.h>
+ #undef CreateSemaphore
+ #undef CreateEvent
++#else
++#include <dlfcn.h>
++#endif
+ 
+ static const struct retro_hw_render_interface_vulkan* vulkan_intf;
+ 
+@@ -353,16 +357,25 @@ bool CreateVulkanDevice(struct retro_vulkan_context* context, VkInstance instanc
+ 
+ namespace {
+ 
+-struct OwnVulkan {
+-    retro_hw_render_interface_vulkan intf{};
+-    std::mutex queue_mutex;
+-    vk::CommandPool pool;
++/// A frame on its way from the GPU to memory
++struct FrameCopy {
+     vk::CommandBuffer cmdbuf;
+     vk::Fence fence;
+     vk::Buffer buffer;
+     vk::DeviceMemory memory;
+     const u32* mapped{};
+     vk::DeviceSize size{};
++    u32 width{};
++    u32 height{};
++    bool submitted{};
++};
++
++struct OwnVulkan {
++    retro_hw_render_interface_vulkan intf{};
++    std::mutex queue_mutex;
++    vk::CommandPool pool;
++    std::array<FrameCopy, 2> copies;
++    std::size_t turn{};
+     VulkanFrame frame;
+     bool seen = true;
+ };
+@@ -429,13 +442,21 @@ bool OpenVulkan() {
+     if (own.intf.device) {
+         return true;
+     }
++#ifdef _WIN32
+     const HMODULE library = LoadLibraryA("vulkan-1.dll");
++#else
++    void* const library = dlopen("libvulkan.so", RTLD_NOW);
++#endif
+     if (!library) {
+-        LOG_CRITICAL(Render_Vulkan, "vulkan-1.dll not found");
++        LOG_CRITICAL(Render_Vulkan, "The Vulkan library was not found");
+         return false;
+     }
+-    const auto gipa = reinterpret_cast<PFN_vkGetInstanceProcAddr>(
+-        reinterpret_cast<void*>(GetProcAddress(library, "vkGetInstanceProcAddr")));
++#ifdef _WIN32
++    void* const symbol = reinterpret_cast<void*>(GetProcAddress(library, "vkGetInstanceProcAddr"));
++#else
++    void* const symbol = dlsym(library, "vkGetInstanceProcAddr");
++#endif
++    const auto gipa = reinterpret_cast<PFN_vkGetInstanceProcAddr>(symbol);
+     // Vulkan 1.0 loaders do not have it, and refuse to create a 1.1 instance
+     if (!gipa || !gipa(nullptr, "vkEnumerateInstanceVersion")) {
+         LOG_CRITICAL(Render_Vulkan, "The Vulkan loader is too old");
+@@ -505,37 +526,45 @@ void ReadVulkanFrame(vk::Image image, u32 width, u32 height) {
+             .flags = vk::CommandPoolCreateFlagBits::eResetCommandBuffer,
+             .queueFamilyIndex = own.intf.queue_index,
+         });
+-        own.cmdbuf = device.allocateCommandBuffers({
+-            .commandPool = own.pool,
+-            .level = vk::CommandBufferLevel::ePrimary,
+-            .commandBufferCount = 1,
+-        })[0];
+-        own.fence = device.createFence({});
++        for (FrameCopy& copy : own.copies) {
++            copy.cmdbuf = device.allocateCommandBuffers({
++                .commandPool = own.pool,
++                .level = vk::CommandBufferLevel::ePrimary,
++                .commandBufferCount = 1,
++            })[0];
++            copy.fence = device.createFence({});
++        }
+     }
+ 
++    // A phone's GPU takes as long as its CPU, so the game does not wait for this frame: it hands
++    // over the previous one and goes on while the GPU draws. Only the first one is waited for
++    FrameCopy& next = own.copies[own.turn];
++    own.turn = (own.turn + 1) % own.copies.size();
++    FrameCopy& previous = own.copies[own.turn];
++
+     const vk::DeviceSize size = vk::DeviceSize{width} * height * 4;
+-    if (own.size < size) {
+-        device.destroyBuffer(own.buffer);
+-        device.freeMemory(own.memory); // also unmaps it
+-        own.size = 0;
+-        own.memory = nullptr;
+-        own.buffer = nullptr;
+-        own.buffer = device.createBuffer({
++    if (next.size < size) {
++        device.destroyBuffer(next.buffer);
++        device.freeMemory(next.memory); // also unmaps it
++        next.size = 0;
++        next.memory = nullptr;
++        next.buffer = nullptr;
++        next.buffer = device.createBuffer({
+             .size = size,
+             .usage = vk::BufferUsageFlagBits::eTransferDst,
+         });
+-        const auto needs = device.getBufferMemoryRequirements(own.buffer);
+-        own.memory = device.allocateMemory({
++        const auto needs = device.getBufferMemoryRequirements(next.buffer);
++        next.memory = device.allocateMemory({
+             .allocationSize = needs.size,
+             .memoryTypeIndex =
+                 FindMemoryType(vk::PhysicalDevice{own.intf.gpu}, needs.memoryTypeBits),
+         });
+-        device.bindBufferMemory(own.buffer, own.memory, 0);
+-        own.mapped = static_cast<const u32*>(device.mapMemory(own.memory, 0, VK_WHOLE_SIZE));
+-        own.size = size;
++        device.bindBufferMemory(next.buffer, next.memory, 0);
++        next.mapped = static_cast<const u32*>(device.mapMemory(next.memory, 0, VK_WHOLE_SIZE));
++        next.size = size;
+     }
+ 
+-    own.cmdbuf.begin({.flags = vk::CommandBufferUsageFlagBits::eOneTimeSubmit});
++    next.cmdbuf.begin({.flags = vk::CommandBufferUsageFlagBits::eOneTimeSubmit});
+     const vk::ImageMemoryBarrier to_copy = {
+         .srcAccessMask = vk::AccessFlagBits::eColorAttachmentWrite,
+         .dstAccessMask = vk::AccessFlagBits::eTransferRead,
+@@ -546,46 +575,69 @@ void ReadVulkanFrame(vk::Image image, u32 width, u32 height) {
+         .image = image,
+         .subresourceRange = {vk::ImageAspectFlagBits::eColor, 0, 1, 0, 1},
+     };
+-    own.cmdbuf.pipelineBarrier(vk::PipelineStageFlagBits::eAllCommands,
++    next.cmdbuf.pipelineBarrier(vk::PipelineStageFlagBits::eAllCommands,
+                                vk::PipelineStageFlagBits::eTransfer, {}, {}, {}, to_copy);
+-    const vk::BufferImageCopy copy = {
++    const vk::BufferImageCopy region = {
+         .imageSubresource = {vk::ImageAspectFlagBits::eColor, 0, 0, 1},
+         .imageExtent = {width, height, 1},
+     };
+-    own.cmdbuf.copyImageToBuffer(image, vk::ImageLayout::eTransferSrcOptimal, own.buffer, copy);
++    next.cmdbuf.copyImageToBuffer(image, vk::ImageLayout::eTransferSrcOptimal, next.buffer, region);
+     const vk::BufferMemoryBarrier to_host = {
+         .srcAccessMask = vk::AccessFlagBits::eTransferWrite,
+         .dstAccessMask = vk::AccessFlagBits::eHostRead,
+         .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+         .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
+-        .buffer = own.buffer,
++        .buffer = next.buffer,
+         .offset = 0,
+         .size = VK_WHOLE_SIZE,
+     };
+-    own.cmdbuf.pipelineBarrier(vk::PipelineStageFlagBits::eTransfer,
++    next.cmdbuf.pipelineBarrier(vk::PipelineStageFlagBits::eTransfer,
+                                vk::PipelineStageFlagBits::eHost, {}, {}, to_host, {});
+-    own.cmdbuf.end();
++    // The next frame is drawn on this same image: not before it has been copied
++    const vk::MemoryBarrier to_draw = {
++        .srcAccessMask = vk::AccessFlagBits::eTransferRead,
++        .dstAccessMask = vk::AccessFlagBits::eColorAttachmentWrite,
++    };
++    next.cmdbuf.pipelineBarrier(vk::PipelineStageFlagBits::eTransfer,
++                                vk::PipelineStageFlagBits::eAllCommands, {}, to_draw, {}, {});
++    next.cmdbuf.end();
++    device.resetFences(next.fence);
+     {
+         std::scoped_lock lock{own.queue_mutex};
+         vk::Queue{own.intf.queue}.submit(
+             vk::SubmitInfo{
+                 .commandBufferCount = 1,
+-                .pCommandBuffers = &own.cmdbuf,
++                .pCommandBuffers = &next.cmdbuf,
+             },
+-            own.fence);
++            next.fence);
+     }
+-    if (device.waitForFences(own.fence, true, UINT64_MAX) != vk::Result::eSuccess) {
++    next.width = width;
++    next.height = height;
++    next.submitted = true;
++
++    FrameCopy& ready = previous.submitted ? previous : next;
++    if (device.waitForFences(ready.fence, true, UINT64_MAX) != vk::Result::eSuccess) {
+         LOG_ERROR(Render_Vulkan, "Could not wait for the frame");
+     }
+-    device.resetFences(own.fence);
+ 
+     auto& frame = own.frame;
+-    frame.width = width;
+-    frame.height = height;
+-    frame.pixels.resize(static_cast<std::size_t>(width) * height);
+-    std::transform(own.mapped, own.mapped + frame.pixels.size(), frame.pixels.begin(), [](u32 c) {
+-        return (c & 0xFF00FF00) | (c & 0xFF) << 16 | (c >> 16 & 0xFF); // RGBA to BGRA
+-    });
++    frame.width = ready.width;
++    frame.height = ready.height;
++    frame.pixels.resize(static_cast<std::size_t>(ready.width) * ready.height);
++    std::transform(ready.mapped, ready.mapped + frame.pixels.size(), frame.pixels.begin(),
++                   [](u32 c) {
++                       return (c & 0xFF00FF00) | (c & 0xFF) << 16 | (c >> 16 & 0xFF); // RGBA to BGRA
++                   });
++}
++
++void WaitVulkanFrames() {
++    auto& own = Own();
++    for (const FrameCopy& copy : own.copies) {
++        if (copy.submitted && vk::Device{own.intf.device}.waitForFences(
++                                  copy.fence, true, UINT64_MAX) != vk::Result::eSuccess) {
++            LOG_ERROR(Render_Vulkan, "Could not wait for the frame");
++        }
++    }
+ }
+ 
+ void VulkanResetContext() {
+@@ -1035,6 +1087,8 @@ void PresentWindow::RecreateFrame(Frame* frame, u32 width, u32 height) {
+     LOG_DEBUG(Render_Vulkan, "Recreating LibRetro frame: {}x{} -> {}x{}", frame->width,
+               frame->height, width, height);
+ 
++    LibRetro::WaitVulkanFrames(); // ss-link: it may still be being copied
++
+     // Wait for frame to be idle
+     const vk::Device device = instance.GetDevice();
+     [[maybe_unused]] const vk::Result wait_result =
+diff --git a/src/citra_libretro/libretro_vk.h b/src/citra_libretro/libretro_vk.h
+index 63667b06e..a6bf788b0 100644
+--- a/src/citra_libretro/libretro_vk.h
++++ b/src/citra_libretro/libretro_vk.h
+@@ -35,9 +35,13 @@ struct VulkanFrame {
+ };
+ const VulkanFrame& GetVulkanFrame();
+ 
+-/// ss-link: copies to GetVulkanFrame() an image whose drawing has already been submitted.
++/// ss-link: takes an image whose drawing has already been submitted, and leaves the previous one in
++/// GetVulkanFrame().
+ void ReadVulkanFrame(vk::Image image, u32 width, u32 height);
+ 
++/// ss-link: waits until no image is still being copied.
++void WaitVulkanFrames();
++
+ /// ss-link: whether the frame being emulated is going to be shown. If not, it is not brought to memory.
+ void SetVulkanFrameSeen(bool seen);
+ bool IsVulkanFrameSeen();
+diff --git a/src/common/error.cpp b/src/common/error.cpp
+index 45683c9ba..e87d2ecd1 100644
+--- a/src/common/error.cpp
++++ b/src/common/error.cpp
+@@ -35,7 +35,7 @@ std::string NativeErrorToString(int e) {
+ #else
+     char err_str[255];
+ #if defined(__GLIBC__) && (_GNU_SOURCE || (_POSIX_C_SOURCE < 200112L && _XOPEN_SOURCE < 600)) ||   \
+-    (defined(ANDROID) && !defined(HAVE_LIBRETRO))
++    (defined(ANDROID) && __ANDROID_API__ >= 23)
+     // Thread safe (GNU-specific)
+     const char* str = strerror_r(e, err_str, sizeof(err_str));
+     return std::string(str);
+diff --git a/src/video_core/renderer_vulkan/vk_graphics_pipeline.cpp b/src/video_core/renderer_vulkan/vk_graphics_pipeline.cpp
+index 5195d8d14..a64e66e1a 100644
+--- a/src/video_core/renderer_vulkan/vk_graphics_pipeline.cpp
++++ b/src/video_core/renderer_vulkan/vk_graphics_pipeline.cpp
+@@ -229,7 +229,9 @@ bool GraphicsPipeline::Build(bool fail_on_compile_required) {
+ 
+     const vk::PipelineMultisampleStateCreateInfo multisampling = {
+         .rasterizationSamples = vk::SampleCountFlagBits(info.state.attachments.sample_count),
+-        .sampleShadingEnable = true,
++        // ss-link: with a single sample it changes nothing, and Qualcomm's driver crashes with it on
++        // the fragment shaders that read no varying
++        .sampleShadingEnable = info.state.attachments.sample_count > 1,
+         .minSampleShading = 1.0f,
+     };
+ 
+diff --git a/src/video_core/renderer_vulkan/vk_instance.cpp b/src/video_core/renderer_vulkan/vk_instance.cpp
+index 5c92e7ec7..925c33e79 100644
+--- a/src/video_core/renderer_vulkan/vk_instance.cpp
++++ b/src/video_core/renderer_vulkan/vk_instance.cpp
+@@ -395,23 +395,64 @@ void Instance::CreateAttribTable() {
+ }
+ 
+ bool Instance::CreateDevice() {
+-    const vk::StructureChain feature_chain = physical_device.getFeatures2<
+-        vk::PhysicalDeviceFeatures2, vk::PhysicalDevicePortabilitySubsetFeaturesKHR,
+-        vk::PhysicalDeviceExtendedDynamicStateFeaturesEXT,
+-        vk::PhysicalDeviceExtendedDynamicState3FeaturesEXT,
+-        vk::PhysicalDeviceVertexInputDynamicStateFeaturesEXT,
+-        vk::PhysicalDeviceTimelineSemaphoreFeaturesKHR,
+-        vk::PhysicalDeviceCustomBorderColorFeaturesEXT, vk::PhysicalDeviceIndexTypeUint8FeaturesEXT,
+-        vk::PhysicalDeviceRobustness2FeaturesEXT,
+-        vk::PhysicalDeviceFragmentShaderInterlockFeaturesEXT,
+-        vk::PhysicalDevicePipelineCreationCacheControlFeaturesEXT,
+-        vk::PhysicalDeviceFragmentShaderBarycentricFeaturesKHR,
+-        vk::PhysicalDeviceShaderFloat16Int8FeaturesKHR>();
+-    const vk::StructureChain properties_chain =
+-        physical_device
+-            .getProperties2<vk::PhysicalDeviceProperties2, vk::PhysicalDeviceDriverProperties,
+-                            vk::PhysicalDevicePortabilitySubsetPropertiesKHR,
+-                            vk::PhysicalDeviceExternalMemoryHostPropertiesEXT>();
++    // ss-link: ask only about the extensions the driver has. Drivers must ignore the structures they
++    // do not know, but the Android emulator aborts on them
++    const auto has_extension = [this](std::string_view extension) {
++        return std::find(available_extensions.begin(), available_extensions.end(), extension) !=
++               available_extensions.end();
++    };
++    vk::StructureChain<vk::PhysicalDeviceFeatures2, vk::PhysicalDevicePortabilitySubsetFeaturesKHR,
++                       vk::PhysicalDeviceExtendedDynamicStateFeaturesEXT,
++                       vk::PhysicalDeviceExtendedDynamicState3FeaturesEXT,
++                       vk::PhysicalDeviceVertexInputDynamicStateFeaturesEXT,
++                       vk::PhysicalDeviceTimelineSemaphoreFeaturesKHR,
++                       vk::PhysicalDeviceCustomBorderColorFeaturesEXT,
++                       vk::PhysicalDeviceIndexTypeUint8FeaturesEXT,
++                       vk::PhysicalDeviceRobustness2FeaturesEXT,
++                       vk::PhysicalDeviceFragmentShaderInterlockFeaturesEXT,
++                       vk::PhysicalDevicePipelineCreationCacheControlFeaturesEXT,
++                       vk::PhysicalDeviceFragmentShaderBarycentricFeaturesKHR,
++                       vk::PhysicalDeviceShaderFloat16Int8FeaturesKHR>
++        feature_chain;
++    vk::StructureChain<vk::PhysicalDeviceProperties2, vk::PhysicalDeviceDriverProperties,
++                       vk::PhysicalDevicePortabilitySubsetPropertiesKHR,
++                       vk::PhysicalDeviceExternalMemoryHostPropertiesEXT>
++        properties_chain;
++#define ASK_ONLY_WITH(chain, structName, extension)                                                \
++    if (!has_extension(extension)) {                                                               \
++        chain.unlink<structName>();                                                                \
++    }
++    ASK_ONLY_WITH(feature_chain, vk::PhysicalDevicePortabilitySubsetFeaturesKHR,
++                  VK_KHR_PORTABILITY_SUBSET_EXTENSION_NAME)
++    ASK_ONLY_WITH(feature_chain, vk::PhysicalDeviceExtendedDynamicStateFeaturesEXT,
++                  VK_EXT_EXTENDED_DYNAMIC_STATE_EXTENSION_NAME)
++    ASK_ONLY_WITH(feature_chain, vk::PhysicalDeviceExtendedDynamicState3FeaturesEXT,
++                  VK_EXT_EXTENDED_DYNAMIC_STATE_3_EXTENSION_NAME)
++    ASK_ONLY_WITH(feature_chain, vk::PhysicalDeviceVertexInputDynamicStateFeaturesEXT,
++                  VK_EXT_VERTEX_INPUT_DYNAMIC_STATE_EXTENSION_NAME)
++    ASK_ONLY_WITH(feature_chain, vk::PhysicalDeviceTimelineSemaphoreFeaturesKHR,
++                  VK_KHR_TIMELINE_SEMAPHORE_EXTENSION_NAME)
++    ASK_ONLY_WITH(feature_chain, vk::PhysicalDeviceCustomBorderColorFeaturesEXT,
++                  VK_EXT_CUSTOM_BORDER_COLOR_EXTENSION_NAME)
++    ASK_ONLY_WITH(feature_chain, vk::PhysicalDeviceIndexTypeUint8FeaturesEXT,
++                  VK_EXT_INDEX_TYPE_UINT8_EXTENSION_NAME)
++    ASK_ONLY_WITH(feature_chain, vk::PhysicalDeviceRobustness2FeaturesEXT,
++                  VK_EXT_ROBUSTNESS_2_EXTENSION_NAME)
++    ASK_ONLY_WITH(feature_chain, vk::PhysicalDeviceFragmentShaderInterlockFeaturesEXT,
++                  VK_EXT_FRAGMENT_SHADER_INTERLOCK_EXTENSION_NAME)
++    ASK_ONLY_WITH(feature_chain, vk::PhysicalDevicePipelineCreationCacheControlFeaturesEXT,
++                  VK_EXT_PIPELINE_CREATION_CACHE_CONTROL_EXTENSION_NAME)
++    ASK_ONLY_WITH(feature_chain, vk::PhysicalDeviceFragmentShaderBarycentricFeaturesKHR,
++                  VK_KHR_FRAGMENT_SHADER_BARYCENTRIC_EXTENSION_NAME)
++    ASK_ONLY_WITH(feature_chain, vk::PhysicalDeviceShaderFloat16Int8FeaturesKHR,
++                  VK_KHR_SHADER_FLOAT16_INT8_EXTENSION_NAME)
++    ASK_ONLY_WITH(properties_chain, vk::PhysicalDevicePortabilitySubsetPropertiesKHR,
++                  VK_KHR_PORTABILITY_SUBSET_EXTENSION_NAME)
++    ASK_ONLY_WITH(properties_chain, vk::PhysicalDeviceExternalMemoryHostPropertiesEXT,
++                  VK_EXT_EXTERNAL_MEMORY_HOST_EXTENSION_NAME)
++#undef ASK_ONLY_WITH
++    physical_device.getFeatures2(&feature_chain.get<vk::PhysicalDeviceFeatures2>());
++    physical_device.getProperties2(&properties_chain.get<vk::PhysicalDeviceProperties2>());
+     const vk::PhysicalDeviceDriverProperties driver =
+         properties_chain.get<vk::PhysicalDeviceDriverProperties>();
+ 
+diff --git a/src/video_core/renderer_vulkan/vk_pipeline_cache.cpp b/src/video_core/renderer_vulkan/vk_pipeline_cache.cpp
+index 339340989..69db75a5c 100644
+--- a/src/video_core/renderer_vulkan/vk_pipeline_cache.cpp
++++ b/src/video_core/renderer_vulkan/vk_pipeline_cache.cpp
+@@ -165,6 +165,8 @@ void PipelineCache::LoadCache(const std::atomic_bool& stop_loading,
+     const bool flag_set = SetCacheLoadFlag(GetProgramID());
+     LoadDriverPipelineDiskCache(stop_loading, callback);
+     LoadDiskCache(stop_loading, callback);
++    has_unsaved_pipelines = true; // ss-link: the driver may not have had all of them
++    last_save = last_new_pipeline = std::chrono::steady_clock::now();
+     if (flag_set) {
+         QueueClearCacheLoadFlag(GetProgramID());
+     }
+@@ -317,7 +319,19 @@ void PipelineCache::LoadDriverPipelineDiskCache(
+     load_cache(true);
+ }
+ 
++void PipelineCache::SaveDriverPipelineDiskCacheWhenQuiet() {
++    using namespace std::chrono_literals;
++    const auto now = std::chrono::steady_clock::now();
++    if (!has_unsaved_pipelines || (now - last_new_pipeline < 5s && now - last_save < 20s)) {
++        return;
++    }
++    has_unsaved_pipelines = false;
++    last_save = now;
++    pipeline_workers.QueueWork([this] { SaveDriverPipelineDiskCache(); });
++}
++
+ void PipelineCache::SaveDriverPipelineDiskCache() {
++    std::scoped_lock lock{driver_cache_file_mutex};
+     // Save Vulkan pipeline cache
+     if (!Settings::values.use_disk_shader_cache || !driver_pipeline_cache) {
+         return;
+@@ -332,7 +346,9 @@ void PipelineCache::SaveDriverPipelineDiskCache() {
+     const auto cache_file_path =
+         fmt::format("{}{:016X}-{:X}{:X}.bin", cache_dir, program_id, vendor_id, device_id);
+ 
+-    FileUtil::IOFile cache_file{cache_file_path, "wb"};
++    // ss-link: written aside, so that killing the app halfway does not leave half a cache
++    const std::string aside = cache_file_path + ".tmp";
++    FileUtil::IOFile cache_file{aside, "wb"};
+     if (!cache_file.IsOpen()) {
+         LOG_ERROR(Render_Vulkan, "Unable to open pipeline cache for writing");
+         return;
+@@ -344,6 +360,9 @@ void PipelineCache::SaveDriverPipelineDiskCache() {
+         LOG_ERROR(Render_Vulkan, "Error during pipeline cache write");
+         return;
+     }
++    if (!cache_file.Close() || !FileUtil::Rename(aside, cache_file_path)) {
++        LOG_ERROR(Render_Vulkan, "Unable to replace the pipeline cache");
++    }
+ }
+ 
+ void PipelineCache::LoadDiskCache(const std::atomic_bool& stop_loading,
+@@ -422,9 +441,14 @@ bool PipelineCache::BindPipeline(PipelineInfo& info, bool wait_built) {
+     }
+ 
+     GraphicsPipeline* const pipeline = curr_disk_cache->GetPipeline(info);
+-    if (!pipeline->IsDone() && !pipeline->TryBuild(wait_built)) {
+-        return false;
++    if (!pipeline->IsDone()) {
++        has_unsaved_pipelines = true;
++        last_new_pipeline = std::chrono::steady_clock::now();
++        if (!pipeline->TryBuild(wait_built)) {
++            return false;
++        }
+     }
++    SaveDriverPipelineDiskCacheWhenQuiet();
+ 
+     const bool is_dirty = scheduler.IsStateDirty(StateFlags::Pipeline);
+     const bool pipeline_dirty = (current_pipeline != pipeline) || is_dirty;
+diff --git a/src/video_core/renderer_vulkan/vk_pipeline_cache.h b/src/video_core/renderer_vulkan/vk_pipeline_cache.h
+index 5e939aafc..fafd11546 100644
+--- a/src/video_core/renderer_vulkan/vk_pipeline_cache.h
++++ b/src/video_core/renderer_vulkan/vk_pipeline_cache.h
+@@ -5,6 +5,8 @@
+ #pragma once
+ 
+ #include <bitset>
++#include <chrono>
++#include <mutex>
+ #include <unordered_set>
+ 
+ #include "video_core/rasterizer_interface.h"
+@@ -123,6 +125,10 @@ private:
+     /// Stores the generated pipeline cache
+     void SaveDriverPipelineDiskCache();
+ 
++    /// ss-link: saves it a while after the last new pipeline, or every so often if they keep coming. Android kills the app without closing
++    /// the game, and the next time every pipeline would be compiled again
++    void SaveDriverPipelineDiskCacheWhenQuiet();
++
+     /// Loads the shader disk cache
+     void LoadDiskCache(const std::atomic_bool& stop_loading = std::atomic_bool{false},
+                        const VideoCore::DiskResourceLoadCallback& callback = {});
+@@ -167,6 +173,11 @@ private:
+     Pica::Shader::Profile profile{};
+     bool accurate_color_truncation{};
+     vk::UniquePipelineCache driver_pipeline_cache;
++    // ss-link: for SaveDriverPipelineDiskCacheWhenQuiet
++    std::mutex driver_cache_file_mutex;
++    std::chrono::steady_clock::time_point last_new_pipeline;
++    std::chrono::steady_clock::time_point last_save;
++    bool has_unsaved_pipelines{};
+     vk::UniquePipelineLayout pipeline_layout;
+     std::size_t num_worker_threads;
+     Common::ThreadWorker pipeline_workers;

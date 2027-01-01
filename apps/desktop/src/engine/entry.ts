@@ -3,12 +3,13 @@ import { openEmulator, separateCoreThreads } from '@ss-link/adapter-libretro-des
 import { FsStorage } from '@ss-link/adapter-storage-fs';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { toFailure, watchConsole, type Failure } from '../failure';
 import { plugins } from '../plugins';
 import { consoleFor } from './console-for';
 import { EngineHost } from './host';
 import { readGame } from './reading';
-import { romFile } from './rom-file';
+import { rememberSha1 } from './rom-file';
 import { runEngineProcess, type ParentLike } from './process';
 
 /** Null en desarrollo. Lo pone build.mjs al compilar. */
@@ -35,7 +36,7 @@ runEngineProcess(process.parentPort as unknown as ParentLike, (config, post, rom
     // MessagePortMain no transfiere ArrayBuffers: se copian (~0,4 MB por fotograma, y 3,5 al triple de resolución).
     post,
     readRom: async (path) => new Uint8Array(await readFile(path)),
-    romFile,
+    romFile: rememberSha1(join(config.storageRoot, 'huellas.json')),
     locale: config.locale,
     problem: (problem, details) => process.parentPort.postMessage({ t: 'problem', problem, details }),
     probe: release ? undefined : readGame,

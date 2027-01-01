@@ -28,9 +28,9 @@ class MainActivity : TauriActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val files = GameFiles(this)
-        val game = intent.getStringExtra(GAME)!!
+        val rom = files.rom(intent.getStringExtra(GAME)!!)!!
         // Antes de super.onCreate, que es quien arranca Rust.
-        setGame(files.rom(game).path, files.data.path, files.resources(applicationInfo.nativeLibraryDir).path)
+        setGame(rom.path, files.data.path, files.resources(applicationInfo.nativeLibraryDir).path)
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)

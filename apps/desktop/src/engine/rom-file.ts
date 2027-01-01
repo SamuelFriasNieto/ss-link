@@ -2,7 +2,7 @@
 // trozo que se pide, sin otra copia entera en memoria.
 import type { RomFile } from '@ss-link/core';
 import { createHash } from 'node:crypto';
-import { open } from 'node:fs/promises';
+import { open, readFile, stat, writeFile } from 'node:fs/promises';
 
 /** De cuánto en cuánto se lee el archivo para su huella. */
 export const HASH_CHUNK = 8 << 20;
@@ -34,4 +34,38 @@ export function romFile(path: string): RomFile {
       }
     },
   };
+}
+
+/** Desde qué tamaño se recuerda la huella: solo los juegos de 3DS, que tardan segundos en leerse enteros. */
+export const REMEMBER_FROM = 512 << 20;
+
+/**
+ * Como `romFile`, pero apunta en `notes` la huella de los juegos grandes y no los vuelve a leer mientras el archivo tenga el mismo
+ * tamaño y la misma fecha. Si no se puede leer o escribir `notes`, se calcula y ya está.
+ */
+export function rememberSha1(notes: string, from = REMEMBER_FROM): (path: string) => RomFile {
+  return (path) => {
+    const file = romFile(path);
+    return {
+      ...file,
+      async sha1() {
+        const { size, mtimeMs: modified } = await stat(path);
+        if (size < from) return file.sha1();
+        const known = await readNotes(notes);
+        const mine = known[path];
+        if (mine?.size === size && mine.modified === modified && /^[a-f0-9]{40}$/.test(mine.sha1)) return mine.sha1;
+        const sha1 = await file.sha1();
+        await writeFile(notes, JSON.stringify({ ...known, [path]: { size, modified, sha1 } })).catch(() => {});
+        return sha1;
+      },
+    };
+  };
+}
+
+async function readNotes(notes: string): Promise<Record<string, { size: number; modified: number; sha1: string } | undefined>> {
+  try {
+    return JSON.parse(String(await readFile(notes, 'utf8'))) ?? {};
+  } catch {
+    return {};
+  }
 }

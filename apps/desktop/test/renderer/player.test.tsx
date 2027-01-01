@@ -68,11 +68,12 @@ function fakeScreen() {
   const cancelled = vi.fn();
   vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => waiting.push(cb));
   vi.stubGlobal('cancelAnimationFrame', cancelled);
-  return { cancelled, refresh: (at = 0) => waiting.splice(0).forEach((cb) => cb(at)) };
+  let now = 0;
+  return { cancelled, refresh: (at = (now += 1000 / 60)) => waiting.splice(0).forEach((cb) => cb(at)) };
 }
 /** Las notificaciones que se ven sobre el juego, de arriba abajo. */
 const notices = () => Array.from(document.querySelectorAll('#game .notice'), (n) => n.textContent);
-const image = (n = 0) => ({ t: 'frame' as const, rgba: new Uint8Array(256 * 384 * 4).fill(n).buffer, width: 256, height: 384, wide: null });
+const image = (n = 0) => ({ t: 'frame' as const, rgba: new Uint8Array(256 * 384 * 4).fill(n).buffer, width: 256, height: 384, wide: null, after: 1000 / 60 });
 const choose = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 /** Lo que no son los cinco iconos está en el panel «Opciones», que se queda abierto. */
 const openOptions = () => {
@@ -209,7 +210,7 @@ describe('pantallas', () => {
     const { refresh } = fakeScreen();
     render(<App />);
     const e = engineArrives();
-    e.engine({ t: 'frame', rgba: new ArrayBuffer(4), width: 1, height: 1, wide: null });
+    e.engine({ t: 'frame', rgba: new ArrayBuffer(4), width: 1, height: 1, wide: null, after: 1000 / 60 });
     refresh();
     expect(e.sent('frame-ack')).toHaveLength(1);
   });

@@ -126,7 +126,9 @@ test('el motor entero, con todos los plugins, arranca sin nada de Node', { timeo
   const engine = join(__dirname, '../../prototype-tauri/quickjs/engine.ts');
   const { outputFiles } = await build({ ...forQuickjs, entryPoints: [engine], define: { __PRODUCT__: 'null' }, plugins: [quickjs], write: false });
   const said: string[] = [];
-  const context = createContext({ native: { config: '{}', log: (s: string) => said.push(s), now: () => 0, origin: () => 0, separateThreads: () => 0 } });
+  const context = createContext({
+    native: { config: '{}', log: (s: string) => said.push(s), now: () => 0, origin: () => 0, separateThreads: () => 0, env: () => [] },
+  });
   runInContext(outputFiles[0].text, context);
   expect(['__open', '__message', '__timers', '__done'].filter((name) => typeof context[name] !== 'function')).toEqual([]);
   expect(said).toEqual([]);

@@ -279,8 +279,13 @@ fn send(mut to: TcpStream, out: &Mutex<Outbox>, gone: &AtomicBool) {
             Ok(m) if gone.load(Relaxed) => return out.kept = Some(m), // ya es para la siguiente
             Ok(m) => m,
             Err(RecvTimeoutError::Timeout) => continue,
-            // Ha acabado. Si su proceso sigue (shell::inside), nadie más le cierra la puerta a la ventana.
-            Err(RecvTimeoutError::Disconnected) => { let _ = to.shutdown(std::net::Shutdown::Both); return }
+            // Ha acabado. Si su proceso sigue (shell::inside), nadie más le cierra la puerta a la ventana. Se despide (1000):
+            // un corte no dice nada, y la ventana vuelve a llamar (link.ts).
+            Err(RecvTimeoutError::Disconnected) => {
+                let _ = to.write_all(&[0x88, 2, 0x03, 0xE8]);
+                let _ = to.shutdown(std::net::Shutdown::Both);
+                return;
+            }
         };
         if !raw && b.len() > 100_000 {
             let small = lz4_flex::block::compress(&b);
@@ -308,7 +313,7 @@ pub struct Start {
     pub config: String,
     /// Lo que JavaScript le dice a quien lo ha arrancado, con `native.host`.
     pub host: Host,
-    /// La ventana se vuelve a cargar y sigue siendo el mismo. El motor, en cambio, es de una sola.
+    /// Si se va la ventana, sigue, y puede volver: se ha recargado, o Android le ha cortado la conexión. Sin esto, es de una sola.
     pub keep: bool,
     pub worker: bool,
 }
@@ -325,7 +330,10 @@ impl Engine {
     pub fn join(self) { let _ = self.thread.join(); }
 }
 
-pub fn engine_script() -> Vec<u8> { include_bytes!("../../dist-quickjs/engine.js").to_vec() }
+/// Con SS_JS, el de ese archivo: para probar o medir un cambio sin volver a compilar.
+pub fn engine_script() -> Vec<u8> {
+    std::env::var("SS_JS").ok().and_then(|p| std::fs::read(p).ok()).unwrap_or_else(|| include_bytes!("../../dist-quickjs/engine.js").to_vec())
+}
 
 /// El motor de un solo juego, sin quien lo mande: el de los tests y el que se mide.
 pub fn start(rom: String, data: String, cores: String, worker: bool) -> Engine {
@@ -334,7 +342,7 @@ pub fn start(rom: String, data: String, cores: String, worker: bool) -> Engine {
             std::fs::create_dir_all(format!("{data}/{d}")).unwrap();
         }
     }
-    let script = std::env::var("SS_JS").ok().and_then(|p| std::fs::read(p).ok()).unwrap_or_else(engine_script);
+    let script = engine_script();
     let config = serde_json::json!({ "rom": rom, "data": data, "cores": cores }).to_string();
     launch(Start { script, config, host: Box::new(|_| ()), keep: false, worker })
 }
@@ -432,6 +440,20 @@ mod tests {
         let parts: Vec<_> = [0, 125, 126, 65535, 65536].map(|n: usize| (vec![7u8; n / 2], vec![9u8; n - n / 2])).into();
         let whole: Vec<Vec<u8>> = parts.iter().map(|(a, b)| [a.clone(), b.clone()].concat()).collect();
         assert!(sent(parts) == whole);
+    }
+
+    /// Así la ventana sabe que no es un corte y no vuelve a llamar (link.ts).
+    #[test]
+    fn al_acabar_se_despide() {
+        let server = TcpListener::bind("127.0.0.1:0").unwrap();
+        let to = TcpStream::connect(server.local_addr().unwrap()).unwrap();
+        let (tcp, _) = server.accept().unwrap();
+        let (out, outbox) = channel();
+        drop(out);
+        send(to, &Mutex::new(Outbox { queue: outbox, kept: None }), &AtomicBool::new(false));
+        let mut socket = tungstenite::WebSocket::from_raw_socket(tcp, tungstenite::protocol::Role::Client, None);
+        let Ok(tungstenite::Message::Close(Some(said))) = socket.read() else { panic!("no se ha despedido") };
+        assert_eq!(u16::from(said.code), 1000);
     }
 
     #[test]

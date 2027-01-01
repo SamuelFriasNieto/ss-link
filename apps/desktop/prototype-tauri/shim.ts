@@ -5,6 +5,7 @@ import type { LanguageState } from '../src/locale';
 import type { RomRow, SslinkApi } from '../src/preload/preload';
 import { windowOptions } from './options';
 import { pipe } from './pipe';
+import { link } from './link';
 import { decode, encode } from './wire';
 
 interface Hello {
@@ -20,6 +21,16 @@ declare const window: Window & {
   sslink: SslinkApi;
   /** La app de Android (MainActivity.kt). */ sslinkAndroid?: { leave(): void; open(url: string): void };
 };
+// En Electron siempre está. En Android depende del WebView instalado: los anteriores al 116 no lo tienen, y la ventana saldría vacía.
+(AbortSignal as { any?: typeof AbortSignal.any }).any ??= (signals) => {
+  const joined = new AbortController();
+  for (const s of signals) {
+    if (s.aborted) joined.abort(s.reason);
+    else s.addEventListener('abort', () => joined.abort(s.reason), { once: true, signal: joined.signal });
+  }
+  return joined.signal;
+};
+
 const address = ({ port, token }: Hello) => `ws://127.0.0.1:${port}/${token}`;
 
 /** Une la ventana con un motor: le llega el puerto como en Electron. */
@@ -69,9 +80,7 @@ function ask({ id, message, detail, buttons, cancelId, defaultId }: Question): P
 }
 
 async function app(hello: Hello): Promise<void> {
-  const socket = new WebSocket(address(hello));
-  socket.binaryType = 'arraybuffer';
-  await new Promise((ok, fail) => ((socket.onopen = ok), (socket.onerror = () => fail(new Error('No se pudo hablar con la app')))));
+  const socket = await link(address(hello), (data) => said(data));
   const send = (channel: string, ...args: unknown[]) => socket.send(encode({ channel, args }));
   const waiting = new Map<number, { ok(value: unknown): void; fail(err: Error): void }>();
   let last = 0;
@@ -91,8 +100,8 @@ async function app(hello: Hello): Promise<void> {
   };
   on('engine-port')((next: Hello) => void connect(next).catch(console.error));
   on('ask')((question: Question) => void ask(question).then((answer) => send('answer', ...answer)));
-  socket.onmessage = (e: MessageEvent<ArrayBuffer>) => {
-    const m = decode(e.data) as { id: number; value?: unknown; error?: string } | { event: string; args: unknown[] };
+  function said(data: ArrayBuffer): void {
+    const m = decode(data) as { id: number; value?: unknown; error?: string } | { event: string; args: unknown[] };
     if ('event' in m) {
       const cb = heard.get(m.event);
       if (cb) cb(m.args[0] as never);
@@ -103,7 +112,7 @@ async function app(hello: Hello): Promise<void> {
     waiting.delete(m.id);
     if (m.error === undefined) mine?.ok(m.value);
     else mine?.fail(new Error(m.error));
-  };
+  }
   send('hello', navigator.languages);
   window.sslink = {
     library: {

@@ -1,0 +1,23 @@
+diff --git a/src/video_core/renderer_vulkan/vk_rasterizer.cpp b/src/video_core/renderer_vulkan/vk_rasterizer.cpp
+index 747ad34c4..6c279ceae 100644
+--- a/src/video_core/renderer_vulkan/vk_rasterizer.cpp
++++ b/src/video_core/renderer_vulkan/vk_rasterizer.cpp
+@@ -607,11 +607,16 @@ bool RasterizerVulkan::Draw(bool accelerate, bool is_indexed) {
+     const bool write_depth_fb = pipeline_info.IsDepthWriteEnabled();
+     const bool using_color_fb =
+         regs.framebuffer.framebuffer.GetColorBufferPhysicalAddress() != 0 && write_color_fb;
++    // ss-link: a test that always passes does not read the depth buffer. Some games leave it on to
++    // draw to a texture, with the depth buffer of another: it was brought from the GPU each time
++    const auto& output_merger = regs.framebuffer.output_merger;
++    const bool read_depth_fb =
++        output_merger.depth_test_enable != 0 &&
++        output_merger.depth_test_func != Pica::FramebufferRegs::CompareFunc::Always;
+     // Gas accumulation reads the depth buffer without testing or writing it
+     const bool using_depth_fb =
+         !shadow_rendering && regs.framebuffer.framebuffer.GetDepthBufferPhysicalAddress() != 0 &&
+-        (gas_accumulation || write_depth_fb ||
+-         regs.framebuffer.output_merger.depth_test_enable != 0 ||
++        (gas_accumulation || write_depth_fb || read_depth_fb ||
+          (has_stencil && pipeline_info.state.depth_stencil.stencil_test_enable));
+ 
+     const auto fb_helper = res_cache.GetFramebufferSurfaces(using_color_fb, using_depth_fb);
