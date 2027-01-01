@@ -90,6 +90,7 @@ describe('las pruebas que tocan', () => {
       [
         'pareja-xy',
         'pareja-mas-xy',
+        'pareja-unidos-xy',
         'pareja-historia-xy',
         'salvaje-xy',
         'salvaje-mas-xy',

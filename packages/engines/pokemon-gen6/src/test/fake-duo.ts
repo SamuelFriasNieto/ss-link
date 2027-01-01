@@ -274,6 +274,8 @@ export class FakeDuo extends FakeMap {
   }
   /** Un acompañante de la historia, en el puesto que sería del compañero. */
   companion = () => this.w32(SETUP_AT + SETUP.parties + 2 * 4, PARTIES);
+  /** Cómo juega cada entrenador de enfrente. */
+  ai = () => [1, 3].map((seat) => this.r32(this.r32(SETUP_AT + SETUP.trainers + seat * 4) + 0x0c));
   prizeTimes = () => new Float32Array(Uint32Array.of(this.r32(SETUP_AT + SETUP.prizeTimes)).buffer)[0];
 
   private against(first: number, second: number, rule: number): void {
@@ -286,6 +288,7 @@ export class FakeDuo extends FakeMap {
       this.w32(SETUP_AT + SETUP.trainers + seat * 4, id ? trainer : 0);
       if (!id) return;
       this.w32(trainer + 0x08, id);
+      this.w32(trainer + 0x0c, 7);
       this.put(trainer + 0x17, [RATE]);
       this.w32(trainer + 0x28, trainer + 0x40);
       this.w32(trainer + 0x44, trainer + 0x60);

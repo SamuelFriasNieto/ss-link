@@ -55,6 +55,7 @@ Motor Pokémon (6.ª generación): X e Y (capa `engine`: depende de `core`, `fam
   - Al perder sin guion, `goesHome` lleva al Centro Pokémon; con guion, lo hace la escena.
   - El compañero está en el puesto 2: `BATTLE` busca al jugador por su puesto (`SETUP.seat`).
   - Si solo hay un rival, `fit` cambia también quién ocupa los puestos (`oneFoePieces`).
+  - `teamUp`: la marca `0x80` de cómo juega un entrenador (`+0x0C` del suyo y de su ficha en la ROM) la llevan los de los combates dobles del juego. Sin ella, los dos de enfrente se atacan entre ellos. Los salvajes no la necesitan.
   - Lo que se puede megaevolucionar lo dice el bit 0 de `+0x14A` de los datos del entrenador, no el Mega-Aro.
   - **Dificultad** (`difficulty.ts`, ADR 0047): los jefes y de quién salen sus Pokémon de más; los líderes, del Castillo de Batalla. `grow` crea con la función del juego (`NEW_MON`, los datos que rellena el cargador de entrenadores, `0x4289F8`) y `raise` sube con otra; las dos, en el juego del retado. Lo que un entrenador paga es `TRAINER_AT.pays` × 4 × el nivel de su último Pokémon, y al acabar se multiplica por `SETUP.prizeTimes`, en coma flotante.
   - A solas, el juego solo enfrenta a dos entrenadores distintos si hay acompañante (`_CallTrainerBattleCore` en los guiones), y `BATTLE` lee a los dos. Los dos personajes que te ven a la vez son una pareja con un solo número de entrenador. Sin acompañante, `trainerEvent` con dos monta un combate individual en el que el segundo no sale (#474).

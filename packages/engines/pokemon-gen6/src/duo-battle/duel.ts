@@ -118,8 +118,10 @@ const PARTNER_SEAT = 2;
 const FOES = [1, 3] as const;
 /** De los datos con los que se crea el evento: los dos entrenadores. Lo demás, a cero. */
 const EVENT_DATA = { size: 0x14, trainer: 0x04, other: 0x06 };
-/** De un entrenador ya cargado: su número, lo que paga por cada nivel de su último Pokémon y el objeto con su nombre. */
-const TRAINER_AT = { id: 0x08, pays: 0x17, name: 0x28 };
+/** De un entrenador ya cargado: su número, cómo juega, lo que paga por cada nivel de su último Pokémon y el objeto con su nombre. */
+const TRAINER_AT = { id: 0x08, ai: 0x0c, pays: 0x17, name: 0x28 };
+/** En `ai`: elige pensando en un combate doble. La llevan los entrenadores de dobles del juego; sin ella, ataca también a su compañero (#602). */
+const DOUBLES_AI = 0x80;
 /** Lo más que admite el nombre de un rival al invitar (`parseBattleMsg`). */
 const NAME_MAX = 16;
 /** De un Pokémon, ya descifrado. */
@@ -1085,8 +1087,17 @@ export class Duel implements DuoBattle {
     if (harder && !wild) yield* this.toughen(setup, harder.settings, harder.level);
     yield* this.call(this.program!.convert, [setup, this.side * PARTNER_SEAT]);
     if (wild) yield* this.cleanSlots(setup);
+    else this.teamUp(setup);
     this.link();
     this.box('phase', PHASE.fight);
+  }
+
+  /** Los dos de enfrente saben que son compañeros. Va detrás de `refill`, que vuelve a poner lo de su ficha. */
+  private teamUp(setup: number): void {
+    for (const seat of FOES) {
+      const ai = this.u32(setup + SETUP.trainers + seat * 4) + TRAINER_AT.ai;
+      this.w32(ai, this.u32(ai) | DOUBLES_AI);
+    }
   }
 
   /** Los dos salvajes, en el mismo equipo de enfrente, como los de un entrenador solo. Los que valen son los del retado, que los manda su juego. */

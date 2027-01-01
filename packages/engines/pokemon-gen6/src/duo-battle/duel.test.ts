@@ -278,6 +278,15 @@ describe('juntos', () => {
   });
 });
 
+test.each([
+  ['dos entrenadores', [3, 4]],
+  ['uno solo', [2]],
+  ['uno solo, con un Pokémon prestado', [1]],
+])('los de enfrente juegan como en un combate doble, sin atacarse entre ellos (#602): %s', (_, [first, second]) => {
+  together(first, second);
+  for (const g of [a, b]) expect(g.ai()).toEqual([0x87, 0x87]);
+});
+
 describe('contra un entrenador solo', () => {
   test('los dos puestos de enfrente son suyos, con su equipo entero; quien decide, además, mueve los dos', () => {
     together(2);
