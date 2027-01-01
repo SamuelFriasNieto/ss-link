@@ -85,6 +85,8 @@ interface Case {
   taps?: [Tap[][], Tap[][]];
   /** Quién captura. `full`: con el equipo lleno, así que va a la caja. `ball`: con otra que la Poké Ball. */
   catches?: { by: 0 | 1; full?: true; ball?: number };
+  /** Los turnos del principio en los que nadie ataca a los rivales: si pierden PS, se los quitan entre ellos (#602). */
+  peace?: number;
   result: DuoOutcome['result'] | null;
   /** La dificultad (ADR 0047), en pareja o, con `answer`, a solas y sin pareja. */
   settings?: DuoSettings;
@@ -93,6 +95,13 @@ interface Case {
   /** Lo que se cobra: en pareja, lo de siempre; a solas, más, por el nivel de los rivales. */
   prize?: number;
 }
+/** Los dos, unos turnos sin hacer daño, y después a ganar. Los rivales no llevan nada que dé a su compañero ni que les quite PS a ellos. */
+const PEACE = 8;
+const PEACEFUL = {
+  taps: [0, 1].map(() => [...Array<Tap[]>(PEACE).fill(WHIP), HIT]) as [Tap[][], Tap[][]],
+  peace: PEACE,
+  result: 'won',
+} satisfies Partial<Case>;
 /** Malva, del Alto Mando, en su sala. Al nivel 100 los suyos no suben, que rehace sus estadísticas. */
 const MALVA = { trainers: [], scene: { map: 251, tile: 1, vars: [] }, veteran: 100, league: { seat: 'league-malva', beaten: 375 } } satisfies Partial<Case>;
 /** Entrenadores de verdad y de poco nivel, por su número en la ROM. El 573, de la historia, lleva varios; el 52, uno solo. */
@@ -105,6 +114,8 @@ const CASES: Record<string, Case> = {
   relevo: { trainers: [36, 50], team: ['one-weak', 'tackle'], fallen: true, result: 'won' },
   uno: { trainers: [573], weaken: true, result: 'won' },
   'tope-pareja': { trainers: [573], weaken: true, cap: [-4, -3], result: 'won' },
+  unidos: { ...PEACEFUL, trainers: [36, 50] },
+  'uno-unidos': { ...PEACEFUL, trainers: [36] },
   'uno-prestado': { trainers: [52], result: 'won' },
   // Con acompañante: a solas, el juego solo enfrenta así a dos entrenadores distintos. Sin él, `challenge` monta uno individual en el
   // que el segundo no sale (#474).
@@ -192,6 +203,8 @@ const ORAS_CASES: Record<string, Partial<Case>> = {
   relevo: { trainers: [16, 17] },
   uno: { trainers: [561] },
   'tope-pareja': { trainers: [561], cap: [-7, -6] },
+  unidos: { trainers: [7, 8] },
+  'uno-unidos': { trainers: [16] },
   'uno-prestado': { trainers: [20] },
   solo: { trainers: [7, 8], ally: 10, foes: ['263 4', '265 4'] },
   'se-va-a': { trainers: [16, 17] },
@@ -263,6 +276,8 @@ async function play(title: string, oras: boolean): Promise<void> {
 
     let [quiet, fought, answered, weakened, left] = [0, -1, false, false, false];
     let [f, moved] = [0, 0];
+    /** Con `peace`: cómo se ha visto a cada rival mientras nadie los ataca. */
+    const unhurt = new Set<string>();
     /** Con `taps`: desde cuándo le pide su juego una orden a cada uno, y por qué turno va. */
     const [asked, turns]: [(number | null)[], number[]] = [
       [null, null],
@@ -310,6 +325,8 @@ async function play(title: string, oras: boolean): Promise<void> {
         }
         if ((type & 15) === ANSWER) asked[from] = null;
       }
+      // Hasta que se elige el primer ataque, el que pierda PS los pierde por su compañero.
+      if (c.peace && turns[0] < c.peace) for (const side of steps[0].battle?.foes ?? []) if (side) unhurt.add(side);
       for (const [i, g] of games.entries()) {
         const s = steps[i];
         const battle = JSON.stringify(s.battle);
@@ -363,6 +380,11 @@ async function play(title: string, oras: boolean): Promise<void> {
       quiet = answered && steps.every((s) => s.phase === 'idle' && !s.busy) ? quiet + STEP : 0;
     }
     await shots('final');
+    if (c.peace)
+      check(
+        turns[0] >= c.peace && unhurt.size === c.trainers.length,
+        `${title}: en ${c.peace} turnos sin atacarlos, los rivales no pierden PS (${[...unhurt].join(' / ')})`,
+      );
     check(quiet > QUIET, `${title}: los dos acaban libres en el mapa (f${f})`);
     if (c.learns) {
       const asked = await each((g) => g.ask<DuoMove | null>({ op: 'learn', instead: 1 }));

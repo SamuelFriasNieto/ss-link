@@ -13,7 +13,7 @@
   "trainerScripts": 863,
   "story": {
     "id": "bw", "editions": { "20": "white", "21": "black" }, "trainerFlag": 1420, "badges": "0x21204",
-    "profile": { "name": "0x19404", "nameChars": 8, "trainerId": "0x19414", "edition": "0x1941F" },
+    "profile": { "name": "0x19404", "nameChars": 8, "trainerId": "0x19414", "edition": "0x1941F", "gender": "0x19421" },
     "card": { "at": "0x1C700", "size": 88, "dates": "0x1C704", "last": "0x1C724", "shine": "0x1C738", "newShine": 240 },
     "vars": { "at": "0x20100", "first": 16384 },
     "bag": {
@@ -30,6 +30,7 @@
   "wildTable": "0x810",
   "battleOverlay": 93,
   "eventOverlay": 10,
+  "tradeOverlay": 21,
   "map": {
     "event": "0x18", "manager": "0x1A8", "effects": "0x94", "kind": "0x108",
     "freeFrom": "0x023FFDA0", "freeTo": "0x023FFDC4",

@@ -206,6 +206,7 @@ puerto core.ui-bridge: @ss-link/core
 @ss-link/engine-pokemon-gen4 usa si está core.rom
 @ss-link/engine-pokemon-gen4 usa si está pokemon.battle
 @ss-link/engine-pokemon-gen5 da core.save-check
+@ss-link/engine-pokemon-gen5 da core.state-lock
 @ss-link/engine-pokemon-gen5 da core.wide-view
 @ss-link/engine-pokemon-gen5 da pokemon.battle
 @ss-link/engine-pokemon-gen5 da pokemon.duo-battle
@@ -227,6 +228,7 @@ puerto core.ui-bridge: @ss-link/core
 @ss-link/engine-pokemon-gen5 da pokemon.repel
 @ss-link/engine-pokemon-gen5 da pokemon.sprites
 @ss-link/engine-pokemon-gen5 da pokemon.story
+@ss-link/engine-pokemon-gen5 da pokemon.trade
 @ss-link/engine-pokemon-gen5 da pokemon.wild-encounters
 @ss-link/engine-pokemon-gen5 usa si está core.emulator
 @ss-link/engine-pokemon-gen5 usa si está core.memory

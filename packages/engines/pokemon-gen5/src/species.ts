@@ -9,6 +9,9 @@ const SAME_ICON = 0x80;
 
 export const isSpecies = (species: number) => Number.isInteger(species) && species >= 1 && species <= MAX_SPECIES_GEN5;
 
+/** Cuántas formas dicen esos datos que tiene la especie. */
+export const formCount = (bytes: Uint8Array | null) => (bytes && bytes.length > OFF.forms ? bytes[OFF.forms] : 1);
+
 /**
  * Dónde está lo de esa forma: `data`, el número con el que tiene datos y movimientos propios, detrás de las especies;
  * `icon`, su puesto entre los iconos de formas. Null lo que es como en su especie, y también si la forma no existe.

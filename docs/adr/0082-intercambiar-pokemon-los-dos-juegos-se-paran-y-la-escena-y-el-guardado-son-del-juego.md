@@ -18,7 +18,11 @@ La familia Pokémon define la capacidad **`TRADE`** (`trade.ts`): estado, equipo
 
 **En la 4.ª generación** todo lo hace el juego, con sus funciones encontradas por huella (ADR 0028): una tarea nuestra del mapa cambia el Pokémon, guarda, pone la escena del intercambio, evoluciona si toca, apunta la Pokédex y vuelve a guardar. **Se guarda dos veces**, como en el juego: la primera, antes de la escena, para que quien cierre la app a mitad no conserve el Pokémon que ya ha dado; la segunda, con la evolución.
 
-**Los cinco juegos de la 4.ª generación se cambian entre sí**, como en las consolas: `TradeStatus.rules` es el mismo en todos, y no el de los combates, que sí separa los programas. Cada motor rechaza al recibirlo lo que su juego no conoce (`refuses`), con el motivo: objetos que no existen en él y, en Diamante y Perla, las formas de Rotom, Giratina y Shaymin que llegaron con Platino. Lo ve quien lo recibiría, que no puede aceptar.
+**En Blanco y Negro** es igual, con un evento del mapa en lugar de una tarea. La escena es la de los intercambios con un personaje, que no necesita la conexión, con los dos Pokémon cambiados. Ese evento del juego nunca llega a mirar si el recibido evoluciona: lo pide el nuestro, con las funciones del juego y diciéndole por quién se cambia, porque Karrablast y Shelmet solo evolucionan el uno por el otro.
+
+Lo que hace la app es común a los motores (`GameTrade`, de la familia): qué se puede dar, escribir el bloque y seguirlo. Cada motor pone su código y lo que su juego no conoce.
+
+**Los cinco juegos de la 4.ª generación se cambian entre sí**, como en las consolas: `TradeStatus.rules` es el mismo en todos, y no el de los combates, que sí separa los programas. Cada motor rechaza al recibirlo lo que su juego no conoce (`refuses`), con el motivo: objetos que no existen en él y, en Diamante y Perla, las formas de Rotom, Giratina y Shaymin que llegaron con Platino; Blanco y Negro lo leen de su ROM. Lo ve quien lo recibiría, que no puede aceptar.
 
 **`STATE_LOCK`** (`state-lock.ts`, del núcleo) dice que hay algo en marcha con otro jugador. Mientras, la app no guarda ni carga estados, ni exporta ni importa la partida. Volver atrás después sí se puede: un estado de antes devuelve el Pokémon que se dio, como ya pasaba con las copias de la partida. No se intenta impedir: es entre amigos.
 
@@ -38,7 +42,8 @@ No se cambian, y se dice por qué: el último Pokémon capaz de luchar, los que 
 - **Queda un hueco.** Si, con los dos juegos ya parados, se corta la conexión, o uno cierra la app o sale de la sala, justo entre que el otro empieza y él se entera, uno lo hace y el otro no. Entre dos partes con una conexión que puede fallar no se puede cerrar del todo; dura lo que tarda un mensaje.
 - El primer guardado tarda unos 16 segundos a 1×, con el mapa quieto. Quien cierre la app en ese rato conserva su partida de antes, con el Pokémon que daba, y el otro se queda con el cambio hecho. La app avisa de que no se cierre.
 - Mientras dura no hay ningún diálogo de la app: la evolución necesita las teclas del juego.
-- Solo se cambia con quien tenga las mismas `rules` y el mismo `format`, en cualquier idioma: hoy, los cinco juegos de la 4.ª generación. Los demás no ofrecen `TRADE` todavía (#597), y el panel dice por qué.
+- Solo se cambia con quien tenga las mismas `rules` y el mismo `format`, en cualquier idioma: hoy, los cinco juegos de la 4.ª generación, y Blanco con Negro. Los demás no ofrecen `TRADE` todavía (#597), y el panel dice por qué.
+- Blanco y Negro no guardan si el cartucho tiene la partida de otro: entonces no se puede.
 - En el Subsuelo de Sinnoh no se puede: allí el juego ya usa la conexión para lo suyo.
 - Una app anterior no abre el canal: con ella, el botón sale apagado.
-- Probado con `tools/trade` en SoulSilver, Platino (española e inglesa), Diamante y Perla, y con dos apps en una sala. **Falta HeartGold**, sin ROM a mano: usa el mismo código y los mismos datos.
+- Probado con `tools/trade` en SoulSilver, Platino (española e inglesa), Diamante, Perla, Blanco (español e inglés) y Negro, y con dos apps en una sala. **Falta HeartGold**, sin ROM a mano: usa el mismo código y los mismos datos.

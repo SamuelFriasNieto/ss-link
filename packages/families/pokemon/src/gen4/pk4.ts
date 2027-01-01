@@ -1,6 +1,6 @@
 import type { PartyMon } from '../mon';
 import { careOf, type MonCare } from '../party-care';
-import { BLOCKS_END, BLOCKS_START, crypt, OFF, openMon, sealMon, shuffle } from '../pk45';
+import { BLOCKS_END, BLOCKS_START, crypt, isSoundMon, OFF, openMon, sealMon, shuffle } from '../pk45';
 import { decodeText4, encodeText4 } from './text4';
 
 /** Tamaño de un Pokémon del equipo en Gen 4: 136 bytes de datos + 100 de combate. */
@@ -43,39 +43,14 @@ export function monOrigin(raw: Uint8Array): MonOrigin | null {
 /** Lo que necesita curarse de un Pokémon del equipo. Null si no es un Pokémon o el juego lo tiene a medias. */
 export const monCare = (raw: Uint8Array): MonCare | null => careOf(openMon(raw, PK4_PARTY_SIZE, MAX_SPECIES));
 
-/** El entrenador original (8 letras con su final) y las dos Balls: la de siempre y la que HG/SS apunta aparte. */
-const TRAINER = { at: 0x68, units: 8 };
-const NICKNAME = { at: OFF.nickname, units: 11 };
-const BALLS = [0x83, 0x86];
+/** Las dos Balls: la de siempre y la que HG/SS apunta aparte. */
+const [BALL, JOHTO_BALL] = [0x83, 0x86];
 const BALL_MAX = 24;
-const LANGUAGE_MAX = 8;
-/** Las marcas de +0x04: descifrado a medias (los dos primeros bits) y datos rotos («Huevo malo»). */
-const UNFIT = 0b111;
 
-/**
- * Si un Pokémon que llega de otro jugador se puede quedar en la partida (ADR 0082). Mira lo que `decodePartyPk4` deja
- * pasar porque solo es para enseñarlo: textos sin final, niveles o Balls que no existen, y las marcas del juego. No dice si es legal.
- */
+/** Si un Pokémon que llega de otro jugador se puede quedar en la partida (ADR 0082, `isSoundMon`). */
 export function isSoundPk4(raw: Uint8Array): boolean {
   const open = openMon(raw, PK4_PARTY_SIZE, MAX_SPECIES);
-  if (!open || (raw[4] & UNFIT) !== 0) return false;
-  const { mon, data } = open;
-  const text = ({ at, units }: { at: number; units: number }) => Array.from({ length: units }, (_, i) => data.getUint16(at + i * 2, true)).indexOf(0xffff);
-  const language = data.getUint8(OFF.language);
-  const [ball, johtoBall] = BALLS.map((at) => data.getUint8(at));
-  return (
-    text(NICKNAME) > 0 &&
-    text(TRAINER) > 0 &&
-    language >= 1 &&
-    language <= LANGUAGE_MAX &&
-    ball >= 1 &&
-    ball <= BALL_MAX &&
-    johtoBall <= BALL_MAX &&
-    mon.level >= 1 &&
-    mon.level <= 100 &&
-    mon.hp <= mon.maxHp &&
-    mon.moves.length > 0
-  );
+  return !!open && isSoundMon(raw, open, { at: BALL, max: BALL_MAX }) && open.data.getUint8(JOHTO_BALL) <= BALL_MAX;
 }
 
 /** Codifica un Pokémon del equipo. La naturaleza no se escribe (en Gen 4 sale del PID) y `maxHp` manda sobre `stats.hp`. */

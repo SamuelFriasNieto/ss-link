@@ -31,6 +31,7 @@ const TOOLS: Record<string, (rom: string, sav: string, out: string) => [cli: str
   // Los combates en pareja, con el mismo juego en los dos lados. En partes, para que corran a la vez.
   'pareja-xy': (rom, sav, out) => ['duo-battle/xy.ts', rom, sav, out, '--casos=ganar,perder,uno-prestado,se-va-b'],
   'pareja-mas-xy': (rom, sav, out) => ['duo-battle/xy.ts', rom, sav, out, '--casos=relevo,uno,mega,aprende-lleno,evoluciona'],
+  'pareja-unidos-xy': (rom, sav, out) => ['duo-battle/xy.ts', rom, sav, out, '--casos=unidos,uno-unidos'],
   'pareja-historia-xy': (rom, sav, out) => ['duo-battle/xy.ts', rom, sav, out, '--casos=solo,se-va-a,acompanante,escena'],
   'salvaje-xy': (rom, sav, out) => ['duo-battle/xy.ts', rom, sav, out, '--casos=salvaje,salvaje-huir-b,salvaje-perder,salvaje-corte,salvaje-anular'],
   'salvaje-mas-xy': (rom, sav, out) => [
@@ -62,6 +63,8 @@ const TOOLS: Record<string, (rom: string, sav: string, out: string) => [cli: str
   // En dos partes, para que corran a la vez.
   intercambio: (rom, sav, out) => ['trade/cli.ts', rom, sav, '--casos', 'evoluciona,cierre,cancelar', '--capturas', out],
   'intercambio-mas': (rom, sav, out) => ['trade/cli.ts', rom, sav, '--casos', 'objeto,piedra,huevo,seguidos', '--capturas', out],
+  // Solo en Blanco y Negro.
+  'intercambio-mutuo': (rom, sav, out) => ['trade/cli.ts', rom, sav, '--casos', 'mutuo', '--capturas', out],
   saves: (rom, sav) => ['story/saves.ts', rom, sav],
   'story-xy': (rom, sav, out) => ['story/cli.ts', rom, sav, '--capturas', out],
   sprites: (rom, sav, out) => ['sprites/cli.ts', rom, sav, out],

@@ -191,6 +191,7 @@ export const mapSamples = () => ({ maps: program.maps, samples: SAMPLES });
 
 export { gameCommands } from './testing/commands';
 export { rematchTest } from './testing/rematch-test';
+export { tradeTest } from './testing/trade-test';
 
 /** Los papeles de cada prueba: entrenadores, casillas y mapas de muestra. */
 export const testData = (match: EngineMatch) => {
