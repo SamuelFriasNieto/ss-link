@@ -117,7 +117,8 @@ export class Wardrobe {
   /** Con qué conjunto hay que ver a ese amigo; null, sin vestir; `soon`, aún no se sabe. */
   outfitFor(id: number, actor: Actor, commands: MapCommands | null): Outfit | 'soon' | null {
     const key = keyOf(actor);
-    if (!outfitBytes(actor.outfit) || this.plain.get(id) === key || !commands?.loader || this.functions === null) return null;
+    if (!this.game.version.program.dress || !outfitBytes(actor.outfit) || this.plain.get(id) === key || !commands?.loader || this.functions === null)
+      return null;
     return this.known.get(key) ?? 'soon';
   }
 

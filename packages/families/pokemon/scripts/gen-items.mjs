@@ -10,7 +10,8 @@ const LANGUAGES = { es: '7', fr: '5' };
 const MAX = 536;
 /** El último de los textos y de los datos de las ROMs de España (comprobado en #344). */
 const MAX_GEN5 = 626;
-const MAX_XY = 717;
+/** El de Rubí Omega y Zafiro Alfa, que siguen la numeración de X e Y (717). */
+const MAX_GEN6 = 775;
 const MAX_GEN3 = 376;
 
 const rows = async (file) => (await (await fetch(`${BASE}/${file}`)).text()).split(/\r?\n/).slice(1).filter(Boolean);
@@ -48,12 +49,12 @@ for (const [locale, named] of Object.entries(namesIn)) {
   console.log(`data/items-gen5-${locale}.json: ${Object.keys(changed).length} objetos`);
 
   // Una tabla independiente: hay números de DS que X e Y dejan de usar o reutilizan.
-  const xy = Array.from({ length: MAX_XY + 1 }, (_, i) => {
+  const gen6 = Array.from({ length: MAX_GEN6 + 1 }, (_, i) => {
     const id = indices[6].get(i)?.at(-1);
     return id ? (named.get(id) ?? '') : '';
   });
-  writeFileSync(`data/items-gen6-${locale}.json`, JSON.stringify(xy) + '\n');
-  console.log(`data/items-gen6-${locale}.json: ${xy.filter(Boolean).length} objetos`);
+  writeFileSync(`data/items-gen6-${locale}.json`, JSON.stringify(gen6) + '\n');
+  console.log(`data/items-gen6-${locale}.json: ${gen6.filter(Boolean).length} objetos`);
 
   // Esmeralda, de la lista de PKHeX: lleva los nombres del propio juego, y a PokeAPI le faltan algunos. Uno sin usar es todo «?».
   const text = await (

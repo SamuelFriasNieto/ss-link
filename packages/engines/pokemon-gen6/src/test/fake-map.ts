@@ -1,19 +1,46 @@
-// El mapa de X e Y en marcha, de mentira: da vueltas a su bucle, ejecuta de verdad el código que le metemos (con el
+// El mapa de X e Y en marcha, o el de Rubí Omega, de mentira: da vueltas a su bucle, ejecuta de verdad el código que le metemos (con el
 // intérprete de ARM) y hace lo que las funciones suyas a las que llamamos.
 import type { MemoryPiece } from '@ss-link/core';
 import { assemble } from '@ss-link/system-3ds';
 import { runArm } from '@ss-link/system-3ds/testing';
-import { loadVersions } from '../versions';
-import { CONTROLLER, FakeGame, GAME_DATA, type Place, SNAPSHOT } from './fake-game';
+import { CONTROLLER, FakeGame, GAME_DATA, type Place, XY } from './fake-game';
 
-const version = loadVersions()[0];
 export const BLOCK = 0x0053_bedc;
 const STACK = 0x0fff_0000;
 const [MANAGER, POOL, CAMERA] = [0x08d0_1000, 0x08d1_0000, 0x08c0_0000];
-const [SLOTS, SIZE] = [32, 0xaa8];
+const SLOTS = 32;
+/** Dónde va en cada programa lo que no va en el mismo sitio: del mapa, de un personaje y los modelos y montones. */
+const LAYOUT = {
+  xy: {
+    size: 0xaa8,
+    action: 0x8fc,
+    facing: 0x8fe,
+    state: 0x900,
+    drawing: 0x97c,
+    worn: 0x998,
+    camera: 0x18,
+    matrix: 0xb94,
+    slots: 0x1490,
+    player: 2,
+    heaps: [0x14b, 0x14c],
+  },
+  oras: {
+    size: 0xab0,
+    action: 0x904,
+    facing: 0x906,
+    state: 0x908,
+    drawing: 0x98c,
+    worn: 0x9a0,
+    camera: 0x14,
+    matrix: 0xb80,
+    slots: 0x369c,
+    player: 172,
+    heaps: [0x159, 0x15a],
+  },
+};
 const EVENTS = 0x0848_0000;
 /** El juego en marcha, y la zona que tiene cargada. */
-const [GAME_OBJECT, ZONE, ZONE_FILE] = [0x08c6_705c, 0x08e0_0000, 0x08e1_0000];
+const [GAME_OBJECT, ZONE, ZONE_FILE, COUNTER] = [0x08c6_705c, 0x08e0_0000, 0x08e1_0000, 0x08e2_0000];
 /** Un evento del juego, y lo que recibe todo evento. */
 const [GAME_EVENT, GAME] = [0x0849_0000, 0x08c6_1a78];
 /** Quien lleva los guiones, el que hay en marcha y sus datos. */
@@ -38,6 +65,14 @@ const FUNCTIONS = {
   letter: [0x0038_e758, 0xe5d41024, 0xe5d40023, 0xe2811001, 0xe20110ff, 0xe1510000, 0xe5c41024, 0x9a00002f],
   letters: [0x0038_f07c, 0x1a000003, 0xe5d4102a, 0xe2855001, 0xe1550001, 0xbafffff0, 0xe5d41094],
 } as const;
+/** Las que en Rubí Omega empiezan de otra manera. */
+const ORAS_FUNCTIONS = {
+  spawn: [FUNCTIONS.spawn[0], 0xe92d41f0, 0xe1a04000, 0xe2847a03],
+  remove: [FUNCTIONS.remove[0], 0xe92d40f0, 0xe1a04000, 0xe3a01001, 0xe59008b4],
+  tread: [FUNCTIONS.tread[0], 0xe92d4070, 0xe1a04000, 0xed2d8b02, 0xe24ddf7e],
+  shade: [FUNCTIONS.shade[0], 0xe52d4004, 0xe59018b4, 0xe2802b02],
+  shadow: [FUNCTIONS.shadow[0], 0xe59018b4, 0xe2802b02, 0xe2822084, 0xe2811a03, 0xe2811e6b, 0xe3a03008],
+};
 
 /** Las de la ropa: pasar la de la partida a un conjunto, empezar a cargarlo y, en la pieza del mapa, pedirlo y soltarlo. */
 const DRESSING = {
@@ -75,6 +110,7 @@ export interface FakeCharacter {
 }
 
 export class FakeMap extends FakeGame {
+  private readonly spot = LAYOUT[this.version.programId];
   /** Cuántos ha creado y movido el juego a petición nuestra. */
   created = 0;
   placed = 0;
@@ -110,14 +146,14 @@ export class FakeMap extends FakeGame {
   private readonly models = new Set<number>();
 
   protected readonly calls = new Map<number, (r: Uint32Array) => number | void>([
-    [version.loopStep, () => 0],
+    [this.version.loopStep, () => 0],
     [FUNCTIONS.reserve[0], ([, at, , size]) => (this.put(at, new Uint8Array(size)), 0)],
     [FUNCTIONS.spawn[0], ([manager, header, zone, outfit]) => (manager === MANAGER ? this.spawn(header, zone, outfit) : 0)],
     [
       FUNCTIONS.remove[0],
       ([at]) => (
-        this.r32(at + 0x998 + 8) && this.returning.push(this.ticks + this.slowMemory),
-        this.removedAt.set(this.outfitAt(at + 0x998), this.ticks),
+        this.r32(at + this.spot.worn + 8) && this.returning.push(this.ticks + this.slowMemory),
+        this.removedAt.set(this.outfitAt(at + this.spot.worn), this.ticks),
         this.w32(at + 4, 0)
       ),
     ],
@@ -126,18 +162,22 @@ export class FakeMap extends FakeGame {
     [FUNCTIONS.heal[0], ([team]) => void this.healed.push(team)],
     [FUNCTIONS.shade[0], () => void this.shaded++],
     [FUNCTIONS.shadow[0], () => 0],
-    [FUNCTIONS.turn[0], ([at, facing]) => this.w16(at + 0x8fe, facing)],
+    [FUNCTIONS.turn[0], ([at, facing]) => this.w16(at + this.spot.facing, facing)],
     [
       FUNCTIONS.animate[0],
-      ([at, code, facing]) => (this.animated.push([code, facing]), this.w16(at + 0x8fc, code), this.w32(at + 0x900, code === 1 ? 2 : code ? 1 : 0)),
+      ([at, code, facing]) => (
+        this.animated.push([code, facing]),
+        this.w16(at + this.spot.action, code),
+        this.w32(at + this.spot.state, code === 1 ? 2 : code ? 1 : 0)
+      ),
     ],
   ]);
 
   /** El cuerpo que hace el juego con una ropa. Aquí, ella misma. */
   private convert = ([body, saved]: Uint32Array) => (this.put(body, this.bytes(saved, 16)), 1);
 
-  constructor() {
-    super();
+  constructor(version = XY) {
+    super(version);
     this.calls.set(DRESSING.boy[0], this.convert).set(DRESSING.girl[0], this.convert);
     this.calls.set(DRESSING.load[0], ([general, graphics, outfit]) => this.load(general, graphics, outfit));
     this.calls.set(DRESSING.request[0], ([system, outfit]) => this.request(system, outfit));
@@ -160,17 +200,20 @@ export class FakeMap extends FakeGame {
     this.put(LOADS, new Uint8Array(0x4000));
     this.w32(SYSTEM + 4, GENERAL);
     this.w32(SYSTEM + 0x0c, GRAPHICS);
-    for (const [at, ...words] of [...Object.values(FUNCTIONS), ...Object.values(DRESSING)]) words.forEach((w, i) => this.w32(at + i * 4, w));
+    const functions: Record<string, readonly number[]> = version.programId === 'oras' ? { ...FUNCTIONS, ...ORAS_FUNCTIONS } : { ...FUNCTIONS, ...DRESSING };
+    for (const [at, ...words] of Object.values(functions)) words.forEach((w, i) => this.w32(at + i * 4, w));
     this.put(version.loopSite - 8, assemble('push {r4, lr}\nmov r0, #7\nbl step\npop {r4, pc}', version.loopSite - 8, { step: version.loopStep }).bytes);
     this.put(BLOCK, new Uint8Array(0x53_c000 - BLOCK));
     this.put(STACK - 0x1000, new Uint8Array(0x2000));
-    this.put(MANAGER, new Uint8Array(0x2000));
-    this.w32(MANAGER + 0x18, CAMERA);
-    this.w32(MANAGER + 0x1490, POOL);
-    this.w16(MANAGER + 0x1494, SLOTS);
+    this.put(MANAGER, new Uint8Array(0x4000));
+    this.w32(MANAGER + this.spot.camera, CAMERA);
+    this.w32(MANAGER + this.spot.slots, POOL);
+    this.w16(MANAGER + this.spot.slots + 4, SLOTS);
     this.w32(MANAGER + 0x14b0, SYSTEM);
     // Desde arriba, sin perspectiva: 10 unidades son un píxel.
-    [1 / 2000, 0, 0, 0, 0, 0, -1 / 1200, 0, 0, 0, 0, 0, 0, 0, 0, 1].forEach((v, i) => this.f32(CAMERA + 0xb94 + i * 4, v));
+    [1 / 2000, 0, 0, 0, 0, 0, -1 / 1200, 0, 0, 0, 0, 0, 0, 0, 0, 1].forEach((v, i) => this.f32(CAMERA + this.spot.matrix + i * 4, v));
+    this.w32(GAME_OBJECT + 0x184, COUNTER);
+    this.steps = 0;
     this.heaps(900_000, 700_000);
     this.put(PAD, new Uint8Array(0x1000));
     this.enter({ map: 259, x: 459, y: 467 });
@@ -185,22 +228,22 @@ export class FakeMap extends FakeGame {
 
   /** Entra en un mapa con el jugador y otros dos personajes suyos. El juego quita a todos y crea a los de la zona. */
   enter(place: Place, others = 2) {
-    this.put(POOL, new Uint8Array(SLOTS * SIZE));
+    this.put(POOL, new Uint8Array(SLOTS * this.spot.size));
     this.closet();
     for (let i = 0; i <= others; i++) {
-      const at = POOL + i * SIZE;
+      const at = POOL + i * this.spot.size;
       this.w32(at + 4, 3);
       this.w32(at + 0x0c, (place.map << 16) | (i ? i : 0xff));
-      this.w16(at + 0x10, i ? 30 : 2);
-      this.w32(at + 0x97c, MODEL);
+      this.w16(at + 0x10, i ? 30 : this.spot.player);
+      this.w32(at + this.spot.drawing, MODEL);
     }
     this.place(place);
-    this.w32(SNAPSHOT + 0x14, CONTROLLER);
+    this.w32(this.snapshot + 0x14, CONTROLLER);
     this.w32(CONTROLLER + 8, MANAGER);
     this.w32(CONTROLLER + 0x0c, POOL);
     this.w32(CONTROLLER + 0x20, 0);
     this.w32(CONTROLLER + 0x24, 0);
-    this.w32(POOL, version.characterClass);
+    this.w32(POOL, this.version.characterClass);
     this.event(false);
     this.facing(1);
   }
@@ -225,13 +268,21 @@ export class FakeMap extends FakeGame {
     this.w32(ZONE + 0x94c0, ZONE_FILE);
     this.put(ZONE_FILE, file);
   }
+  /** En Rubí Omega, los pasos que se llevan andando desde el último encuentro, con las marcas y la probabilidad de ahora. */
+  set steps(n: number) {
+    this.w32(COUNTER, n);
+    this.put(COUNTER + 4, [1, 2, 9, 0]);
+  }
+  get steps(): number {
+    return this.r32(COUNTER);
+  }
   /** La tabla de salvajes de ese archivo. */
   get wildTable(): number {
     return ZONE_FILE + this.r32(ZONE_FILE + 0x10);
   }
   /** Uno que está al acecho, con lo que ve. */
   lurker(id: number, model: number, range: number, movement = 9): number {
-    const at = POOL + (id + 1) * SIZE;
+    const at = POOL + (id + 1) * this.spot.size;
     this.w32(at + 4, 3);
     this.w32(at + 0x0c, (259 << 16) | id);
     this.w16(at + 0x10, model);
@@ -239,8 +290,8 @@ export class FakeMap extends FakeGame {
     this.w16(at + 0x4e, range);
     return at;
   }
-  at = (x: number, height: number, z: number) => [x, height, z].forEach((v, i) => this.f32(SNAPSHOT + 0x38 + i * 4, v));
-  event = (on: boolean) => (this.w32(SNAPSHOT + 0x0c, EVENTS), this.w32(EVENTS, on ? GAME_EVENT : 0), this.w32(EVENTS + 4, GAME), this.w32(EVENTS + 8, 0));
+  at = (x: number, height: number, z: number) => [x, height, z].forEach((v, i) => this.f32(this.snapshot + 0x38 + i * 4, v));
+  event = (on: boolean) => (this.w32(this.snapshot + 0x0c, EVENTS), this.w32(EVENTS, on ? GAME_EVENT : 0), this.w32(EVENTS + 4, GAME), this.w32(EVENTS + 8, 0));
   /** El juego pone en marcha un evento suyo. */
   protected startEvent = (at: number) => (this.event(false), this.w32(EVENTS, at));
   /** El evento en marcha: el jugador no puede moverse mientras lo haya. */
@@ -275,7 +326,7 @@ export class FakeMap extends FakeGame {
     this.f32(POOL + 0xe8 + 0x14, x);
     this.f32(POOL + 0xe8 + 0x1c, z);
   }
-  facing = (n: number) => this.w16(SNAPSHOT + 0x1c, n);
+  facing = (n: number) => this.w16(this.snapshot + 0x1c, n);
   form = (n: number) => this.put(CONTROLLER + 0x24, [n]);
   running = (on: boolean) => this.w32(CONTROLLER + 0x20, on ? 0x20 : 0);
   look = (model: number) => this.w16(POOL + 0x10, model);
@@ -294,8 +345,8 @@ export class FakeMap extends FakeGame {
       ].forEach(([o, v]) => this.w32(at + o, v));
     };
     heap(HEAP, 0, 0, HEAP + 0x100, 0);
-    heap(HEAP + 0x100, 0x14b, HEAP + 0x200, 0, b);
-    heap(HEAP + 0x200, 0x14c, HEAP + 0x300, 0, c);
+    heap(HEAP + 0x100, this.spot.heaps[0], HEAP + 0x200, 0, b);
+    heap(HEAP + 0x200, this.spot.heaps[1], HEAP + 0x300, 0, c);
     heap(HEAP + 0x300, 0x5d, 0, 0, this.room[1]);
     heap(GENERAL + 0x38, 0x5a, 0, 0, this.room[0]);
   }
@@ -433,7 +484,7 @@ export class FakeMap extends FakeGame {
 
   /** Los personajes que hay, menos el jugador. */
   get characters(): FakeCharacter[] {
-    return Array.from({ length: SLOTS }, (_, i) => POOL + i * SIZE)
+    return Array.from({ length: SLOTS }, (_, i) => POOL + i * this.spot.size)
       .slice(1)
       .filter((at) => this.r32(at + 4) & 1)
       .map((at) => ({
@@ -444,12 +495,14 @@ export class FakeMap extends FakeGame {
         position: [0, 4, 8].map((o) => this.rf(at + 0xec + o)),
         tile: this.tileOf(at),
         ground: this.grounds.get(at),
-        facing: this.r16(at + 0x8fe),
-        action: this.r16(at + 0x8fc),
+        facing: this.r16(at + this.spot.facing),
+        action: this.r16(at + this.spot.action),
         saved: !(this.r32(at + 8) & 0x10_0000),
         collides: !(this.r32(at + 4) & 0x100),
-        drawn: this.r32(at + 0x97c) !== 0,
-        outfit: this.r32(at + 0x998 + 8) ? [...this.bytes(this.r32(at + 0x998 + 8), 16)].map((b) => b.toString(16).padStart(2, '0')).join('') : null,
+        drawn: this.r32(at + this.spot.drawing) !== 0,
+        outfit: this.r32(at + this.spot.worn + 8)
+          ? [...this.bytes(this.r32(at + this.spot.worn + 8), 16)].map((b) => b.toString(16).padStart(2, '0')).join('')
+          : null,
       }));
   }
   get friends(): FakeCharacter[] {
@@ -457,16 +510,16 @@ export class FakeMap extends FakeGame {
   }
 
   private spawn(header: number, zone: number, outfit = 0): number {
-    const slot = Array.from({ length: SLOTS }, (_, i) => POOL + i * SIZE).find((at) => !(this.r32(at + 4) & 1));
+    const slot = Array.from({ length: SLOTS }, (_, i) => POOL + i * this.spot.size).find((at) => !(this.r32(at + 4) & 1));
     if (!slot) throw new Error('el juego se para: no quedan huecos');
     this.created++;
-    this.put(slot, new Uint8Array(SIZE));
+    this.put(slot, new Uint8Array(this.spot.size));
     this.w32(slot + 4, this.slowModels ? 1 : 3);
     this.w16(slot + 0x0c, this.r16(header));
     this.w16(slot + 0x0e, zone);
     this.w16(slot + 0x10, this.r16(header + 2));
-    this.w16(slot + 0x8fe, this.r16(header + 0x0c));
-    this.w32(slot + 0x97c, MODEL);
+    this.w16(slot + this.spot.facing, this.r16(header + 0x0c));
+    this.w32(slot + this.spot.drawing, MODEL);
     const model = this.r16(header + 2);
     if (!outfit && !this.models.has(model)) {
       this.models.add(model);
@@ -478,9 +531,9 @@ export class FakeMap extends FakeGame {
       const first = model !== this.r16(POOL + 0x10) && !this.models.has(model);
       this.models.add(model);
       this.spend([COST.create[0], COST.create[1] + (first ? COST.firstOfModel : 0)]);
-      this.put(slot + 0x998, this.bytes(outfit, SHEET));
-      this.w32(slot + 0x998 + 8, slot + 0x9a4);
-      this.put(slot + 0x9a4, this.bytes(this.r32(outfit + 8), BODY));
+      this.put(slot + this.spot.worn, this.bytes(outfit, SHEET));
+      this.w32(slot + this.spot.worn + 8, slot + this.spot.worn + 0x0c);
+      this.put(slot + this.spot.worn + 0x0c, this.bytes(this.r32(outfit + 8), BODY));
     }
     this.f32(slot + 0xc0, this.r16(header + 0x28));
     this.f32(slot + 0xc8, this.r16(header + 0x2a));
@@ -495,10 +548,10 @@ export class FakeMap extends FakeGame {
   }
 
   /** La acción en marcha termina: no se repite sola. */
-  finish = () => this.friends.forEach(({ at, action }) => action && this.w32(at + 0x900, 2));
+  finish = () => this.friends.forEach(({ at, action }) => action && this.w32(at + this.spot.state, 2));
 
   /** Al volver de un combate, el juego solo carga los modelos de los suyos. */
-  undress = () => this.friends.forEach(({ at }) => this.w32(at + 0x97c, 0));
+  undress = () => this.friends.forEach(({ at }) => this.w32(at + this.spot.drawing, 0));
   /** Fuera de la pantalla el juego no los dibuja, y lo apunta. */
   cull = () => this.friends.forEach(({ at }) => this.w32(at + 8, this.r32(at + 8) | 0x80_0000));
 
@@ -507,7 +560,7 @@ export class FakeMap extends FakeGame {
     const r = new Uint32Array(16);
     r[13] = STACK;
     this.dressTick();
-    runArm({ r, load32: this.r32, store32: this.w32, calls: this.calls }, version.loopSite - 8, { maxSteps: 5000 });
+    runArm({ r, load32: this.r32, store32: this.w32, calls: this.calls }, this.version.loopSite - 8, { maxSteps: 5000 });
     this.runEvent();
   }
 
@@ -540,11 +593,11 @@ export class FakeMap extends FakeGame {
   /** Todo lo que hay en esos sitios, para volver a ello como con un estado guardado. */
   save() {
     const kept = [
-      [POOL, SLOTS * SIZE],
+      [POOL, SLOTS * this.spot.size],
       [SYSTEM + 0x1000, 0x1000],
       [LOADS, 0x4000],
       [BLOCK, 0x53_c000 - BLOCK],
-      [version.loopSite, 4],
+      [this.version.loopSite, 4],
       [EVENTS, 0x10],
       [0x0f00_0000, 0x1000],
       [0x0f20_0000, 0x1000],

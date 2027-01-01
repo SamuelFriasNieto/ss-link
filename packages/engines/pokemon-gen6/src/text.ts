@@ -2,13 +2,13 @@
 // idioma de la partida.
 import type { RomReader } from '@ss-link/core';
 import { decodeMessages6, type GameText } from '@ss-link/family-pokemon';
-import { archives } from './game';
 import type { Language } from './language';
+import type { Archives } from './programs';
 import { romStore } from './rom-files';
 
-export function gameText(rom: RomReader, language: Language): GameText {
+export function gameText(rom: RomReader, archives: Archives, language: Language): GameText {
   const store = romStore(rom);
-  const texts = (name: keyof typeof archives.texts, inLanguage: number) =>
+  const texts = (name: keyof Archives['texts'], inLanguage: number) =>
     store.once(`textos ${inLanguage} ${name}`, async () => {
       const { file, count } = archives.texts[name];
       const archive = archives.messages[inLanguage];

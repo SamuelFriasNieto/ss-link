@@ -74,9 +74,9 @@ const STATS = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'] as const satisfies reado
 const pickStats = (s: StatSet): StatSet => ({ hp: s.hp, atk: s.atk, def: s.def, spa: s.spa, spd: s.spd, spe: s.spe });
 
 /** En el PK4 y el PK5 ocupa un byte, y no se limita a las que conoce la app: un hack puede tener más. */
-const ABILITY_MAX: Record<Generation, number> = { 3: 76, 4: 255, 5: 255, 6: 188 };
+const ABILITY_MAX: Record<Generation, number> = { 3: 76, 4: 255, 5: 255, 6: 191 };
 /** El último movimiento, en las generaciones que lo limitan. */
-const MOVE_MAX: Partial<Record<Generation, number>> = { 3: 354, 6: 617 };
+const MOVE_MAX: Partial<Record<Generation, number>> = { 3: 354, 6: 621 };
 /** La habilidad, solo si es una de verdad: el 0 es no tener. */
 const abilityOf = (m: { ability?: unknown }, generation: Generation = 4) => (isInt(m.ability, 1, ABILITY_MAX[generation]) ? { ability: m.ability } : {});
 

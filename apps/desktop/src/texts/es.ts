@@ -15,6 +15,8 @@ export const es = {
     white: 'Pokémon Blanco',
     x: 'Pokémon X',
     y: 'Pokémon Y',
+    'omega-ruby': 'Pokémon Rubí Omega',
+    'alpha-sapphire': 'Pokémon Zafiro Alfa',
     emerald: 'Pokémon Esmeralda',
   },
   versions: {
@@ -29,6 +31,7 @@ export const es = {
     'white-es': 'Pokémon Edición Blanca (España)',
     'x-eu': 'Pokémon X (Europa)',
     'y-eu': 'Pokémon Y (Europa)',
+    'or-eu': 'Pokémon Rubí Omega (Europa, rev. 2)',
     'emerald-es': 'Pokémon Edición Esmeralda (España)',
     'emerald-en': 'Pokémon Emerald (EE. UU., inglés)',
   },

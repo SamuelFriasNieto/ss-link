@@ -35,7 +35,7 @@ import { program } from '../game';
 import type { Field as MapField } from '../overworld/field';
 import { bytes, flagReader, follow, type Game, loadedMap, modules, pokedex, pokemon, readProgram, started } from '../readers';
 import { loadedTable } from '../wild/loaded';
-import { TABLE } from '../wild/table';
+import { TABLES } from '../wild/table';
 import { BOSSES, extrasFor } from './difficulty';
 import { type DuoCode, findDeliver, findDuoCode, oneFoePieces, PATCH_SIZE, rollLinks, type RollQuestion, versusExpPieces } from './functions';
 import { aheadOf, CLEARED, seatOf } from './league';
@@ -861,7 +861,7 @@ export class Duel implements DuoBattle {
       this.nearby && this.u8(setup + SETUP.rule) === SINGLE && this.u32(event + EVENT.wilds) !== 0 && !(this.u32(setup + SETUP.marks) & (CAN_LOSE | SPECIAL));
     const first = usual ? this.monAt(this.partyAt(setup, FOES[0])) : null;
     const at = first && loadedTable(this.game)?.table;
-    const table = at ? this.read(at, TABLE.size) : null;
+    const table = at ? this.read(at, TABLES.xy.size) : null;
     this.second = first && table && secondWild(table, first, this.deps.random ?? Math.random);
     if (!first || !this.second) return void this.box('phase', PHASE.alone);
     this.event = event;

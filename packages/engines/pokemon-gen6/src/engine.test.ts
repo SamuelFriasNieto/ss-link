@@ -66,12 +66,12 @@ describe('identificación (ADR 0008)', () => {
   });
 
   test('ni otro juego de 3DS ni uno de DS con ese código', () => {
-    expect(gen6Engine.identify(rom('0', 'ECRA'))).toBeNull(); // Rubí Omega
+    expect(gen6Engine.identify(rom('0', 'BNDA'))).toBeNull(); // Sol
     expect(gen6Engine.identify(rom('0', 'EK2A', 'nds'))).toBeNull();
   });
 
   test('cada juego se anuncia con su carátula (ADR 0062)', () => {
-    expect(gen6Engine.games.map((g) => g.id)).toEqual(['x', 'y']);
+    expect(gen6Engine.games.map((g) => g.id)).toEqual(['x', 'y', 'omega-ruby', 'alpha-sapphire']);
     for (const g of gen6Engine.games) expect(g.coverUrl).toMatch(/^https:\/\/.*\.png$/);
   });
 
@@ -343,7 +343,7 @@ describe('los combates entre jugadores (ADR 0058)', () => {
 
 describe('lo que no hace falta', () => {
   test('la panorámica no hace falta: ya se ven a lo ancho', () => {
-    expect(open().capabilities.get(WIDE_VIEW)).toEqual(absent('ya se ven en panorámica'));
+    expect(open().capabilities.get(WIDE_VIEW)).toEqual(absent('ya se ve en panorámica'));
   });
 
   test('curar, el repelente, el texto instantáneo y la revancha se ofrecen con la ROM; sin ella, se dice', () => {

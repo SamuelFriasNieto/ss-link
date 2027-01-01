@@ -3,6 +3,7 @@ import type { Texts } from './es';
 export const ptBR: Texts = {
   noMemory: 'A memória do jogo não está disponível',
   cannotRead: 'Não é possível ler esta versão do jogo',
+  notHere: 'Ainda não funciona em Omega Ruby nem em Alpha Sapphire',
   notStarted: 'O jogo ainda não começou (você está na tela de título?)',
   noParty: 'Você ainda não tem uma equipe',
   noBattle: 'Nenhuma batalha em andamento',
@@ -31,8 +32,17 @@ export const ptBR: Texts = {
     olympia: 'Olympia',
     wulfric: 'Wulfric',
     diantha: 'Diantha',
+    roxanne: 'Roxanne',
+    brawly: 'Brawly',
+    wattson: 'Wattson',
+    flannery: 'Flannery',
+    norman: 'Norman',
+    winona: 'Winona',
+    tateLiza: 'Tate e Liza',
+    wallace: 'Wallace',
+    steven: 'Steven',
   },
-  alreadyWide: 'Pokémon X e Y já estão em widescreen',
+  alreadyWide: 'Este jogo já está em widescreen',
   lumioseStuck:
     'É um bug conhecido de Pokémon X e Y 1.0 ao salvar nas ruas de Lumiose City. Seu progresso não foi perdido: você pode continuar dentro de um prédio dessa mesma rua, com sua equipe e todo o resto como estava.',
   story: {

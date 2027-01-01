@@ -3,6 +3,7 @@ import type { Texts } from './es';
 export const en: Texts = {
   noMemory: "The game's memory isn't available",
   cannotRead: "This version of the game can't be read",
+  notHere: "Doesn't work in Omega Ruby or Alpha Sapphire yet",
   notStarted: "The save hasn't started yet (are you on the title screen?)",
   noParty: "You don't have a team yet",
   noBattle: 'No battle in progress',
@@ -30,8 +31,17 @@ export const en: Texts = {
     olympia: 'Olympia',
     wulfric: 'Wulfric',
     diantha: 'Diantha',
+    roxanne: 'Roxanne',
+    brawly: 'Brawly',
+    wattson: 'Wattson',
+    flannery: 'Flannery',
+    norman: 'Norman',
+    winona: 'Winona',
+    tateLiza: 'Tate and Liza',
+    wallace: 'Wallace',
+    steven: 'Steven',
   },
-  alreadyWide: 'Pokémon X and Y are already in widescreen',
+  alreadyWide: 'This game is already in widescreen',
   lumioseStuck:
     "This is a known bug in Pokémon X and Y 1.0 when you save on the streets of Lumiose City. Your save isn't lost: you can continue inside a building on that same street, with your team and everything else as it was.",
   story: {

@@ -3,31 +3,46 @@
 import type { Memory } from '@ss-link/core';
 import type { ActorLook } from '@ss-link/family-pokemon';
 import { ArmFinder, assemble, type CallPlace, CALLER_SIZE, controlMemory, fingerprint, GameCaller, OwnMemory, type Vec3 } from '@ss-link/system-3ds';
-import { program } from '../game';
+import { program as xy } from '../game';
+import type { Program, ProgramData } from '../programs';
+import type { Game } from '../readers';
 import type { MapCharacter } from './field';
 import { bodyOf, lookOf, type Outfit, outfitSheet } from './outfit';
 
-const { character: C, slots: SLOTS } = program.map;
-const { loader: LOADER, heaps: HEAPS, outfit: OUTFIT } = program.dress;
+/** La ropa es de X e Y: en los otros dos, las funciones de vestir no están. */
+const { loader: LOADER, heaps: HEAPS, outfit: OUTFIT } = xy.dress;
 
 /**
  * Las funciones, por sus primeras instrucciones: la que crea un personaje y carga su modelo si no lo está, como hace el
  * juego en sus escenas (la otra, `0x3D41D8`, se para si falta); la que lo quita, y el juego suelta su modelo poco después
  * (la que además lo descarga, `0x3D5818`, se queda esperando con uno cargado así); las que lo ponen en un sitio, lo
  * giran y le dan una acción; y las que miran el suelo de su casilla, dicen si ahí hay sombra (en la hierba alta, no) y se
- * la hacen si no tenía.
+ * la hacen si no tenía. En Rubí Omega y Zafiro Alfa son las mismas, con otros desplazamientos.
  */
-const PRINTS = {
-  create: fingerprint('e92d41f0 e1a04000 e2847b06'),
-  remove: fingerprint('e92d40f0 e1a04000 e3a01001 e59008ac'),
+const SHARED = {
   place: fingerprint('e92d4010 e1a04000 ec910a08 e28000e8'),
   turn: fingerprint('e92d4070 e1a04000 e1a05001 e2841028'),
-  tread: fingerprint('e92d40f0 e1a04000 e3e00000 ed2d8b02 e24dd084'),
-  shade: fingerprint('e52d4004 e59018ac e2802b02'),
-  shadow: fingerprint('e92d4010 e1a04000 e59f3080 e59418ac'),
   animate: fingerprint('e92d4070 e3520008 e1a04000'),
 };
-type Functions = Record<keyof typeof PRINTS | 'reserve', number>;
+const PRINTS = {
+  xy: {
+    ...SHARED,
+    create: fingerprint('e92d41f0 e1a04000 e2847b06'),
+    remove: fingerprint('e92d40f0 e1a04000 e3a01001 e59008ac'),
+    tread: fingerprint('e92d40f0 e1a04000 e3e00000 ed2d8b02 e24dd084'),
+    shade: fingerprint('e52d4004 e59018ac e2802b02'),
+    shadow: fingerprint('e92d4010 e1a04000 e59f3080 e59418ac'),
+  },
+  oras: {
+    ...SHARED,
+    create: fingerprint('e92d41f0 e1a04000 e2847a03'),
+    remove: fingerprint('e92d40f0 e1a04000 e3a01001 e59008b4'),
+    tread: fingerprint('e92d4070 e1a04000 ed2d8b02 e24ddf7e'),
+    shade: fingerprint('e52d4004 e59018b4 e2802b02'),
+    shadow: fingerprint('e59018b4 e2802b02 e2822084 e2811a03 e2811e6b e3a03008'),
+  },
+} satisfies Record<ProgramData['programId'], unknown>;
+type Functions = Record<keyof (typeof PRINTS)['xy'] | 'reserve', number>;
 /**
  * Las de vestir: las que pasan la ropa de la partida al cuerpo de un conjunto, una por aspecto, y la que empieza a cargar sus
  * piezas. Sin ellas no se viste a nadie, y lo demás sigue igual.
@@ -256,11 +271,15 @@ export interface Change {
   action: number | null;
 }
 
-function ourCode(functions: Functions, dressing: Dressing | null): { bytes: Uint8Array; create: number; update: number; wear: number; wait: Uint8Array } {
+function ourCode(
+  { map: { character: C, slots } }: Program,
+  functions: Functions,
+  dressing: Dressing | null,
+): { bytes: Uint8Array; create: number; update: number; wear: number; wait: Uint8Array } {
   const { status, used, ready, noCollision, stays, more, unsaved, id, tileX, tileZ } = C;
   const { size: entrySize, tag, facing, action, actionFacing, transform, newX, newZ } = ENTRY;
   const { bytes, labels } = assemble(`${CREATE}\n${UPDATE}\n${WAIT}\n${WEAR}`, OWN.at + OWN.code, {
-    slots: SLOTS,
+    slots,
     slotSize: C.size,
     status,
     used,
@@ -316,32 +335,38 @@ export class MapCommands {
   private readonly own: OwnMemory;
   private readonly code: ReturnType<typeof ourCode>;
 
+  private readonly memory: Memory;
+  private readonly region: string;
+  private readonly program: Program;
+
   private constructor(
-    private readonly memory: Memory,
-    private readonly region: string,
+    { memory, region, version: { program } }: Game,
     place: CallPlace,
     private readonly functions: Functions,
     private readonly dressing: Dressing | null,
   ) {
+    [this.memory, this.region, this.program] = [memory, region, program];
     this.caller = new GameCaller(memory, region, place);
     this.own = new OwnMemory(memory, region, place, { at: OWN.at, size: OWN.size, func: functions.reserve });
-    this.code = ourCode(functions, dressing);
+    this.code = ourCode(program, functions, dressing);
   }
 
   /** Con las funciones del juego en marcha, o null si falta alguna. `place.block` es donde acaba su programa. */
-  static find(memory: Memory, region: string, place: CallPlace): MapCommands | null {
+  static find(game: Game, place: CallPlace): MapCommands | null {
+    const { memory, region, version } = game;
+    const { program, programId } = version;
     const view = memory.read(region, { address: program.start, length: place.block - program.start });
     if (!view) return null;
     const finder = new ArmFinder(view);
     const found = {
-      ...Object.fromEntries(Object.entries(PRINTS).map(([name, print]) => [name, finder.only(print)])),
+      ...Object.fromEntries(Object.entries(PRINTS[programId]).map(([name, print]) => [name, finder.only(print)])),
       reserve: controlMemory(finder),
     } as Record<keyof Functions, number | null>;
     if (!Object.values(found).every((at) => at !== null)) return null;
     const load = finder.only(DRESS_PRINTS.load);
     // La segunda instrucción lee dónde está quien carga.
     const [boy, girl, loader] = [finder.only(DRESS_PRINTS.boy), finder.only(DRESS_PRINTS.girl), load && finder.constantAt(load + 4)];
-    return new MapCommands(memory, region, place, found as Functions, boy && girl && load && loader ? { boy, girl, load, loader } : null);
+    return new MapCommands(game, place, found as Functions, boy && girl && load && loader ? { boy, girl, load, loader } : null);
   }
 
   running = () => this.caller.running();
@@ -442,16 +467,16 @@ export class MapCommands {
       !this.running() &&
       this.memory.write(this.region, header, raw) &&
       (outfit === null || this.lay(outfit)) &&
-      this.caller.start({ func: this.code.create, args: [manager, header, zone, program.map.spare + 1, outfit === null ? 0 : OWN.at + OWN.outfit] })
+      this.caller.start({ func: this.code.create, args: [manager, header, zone, this.program.map.spare + 1, outfit === null ? 0 : OWN.at + OWN.outfit] })
     );
   }
 
   remove = (who: MapCharacter): boolean =>
-    this.caller.start({ func: this.functions.remove, args: [who.at], onlyIf: { address: who.at + C.id, value: who.tag } });
+    this.caller.start({ func: this.functions.remove, args: [who.at], onlyIf: { address: who.at + this.program.map.character.id, value: who.tag } });
 
   /** Para al jugador con un evento nuestro. Solo cuando el juego no tiene otro. */
   hold(events: number): boolean {
-    const event = new Uint8Array(program.event.size);
+    const event = new Uint8Array(this.program.event.size);
     event.set(words([OWN.at + OWN.functions]));
     return (
       this.ready() &&
@@ -478,9 +503,9 @@ export class MapCommands {
       view.setInt32(at + ENTRY.action, action ?? NOTHING, true);
       view.setUint32(at + ENTRY.actionFacing, OPPOSITE[facing ?? who.facing] ?? 0, true);
       raw.set(who.transform, at + ENTRY.transform);
-      position.forEach((v, axis) => view.setFloat32(at + ENTRY.transform + C.position + axis * 4, v, true));
-      view.setFloat32(at + ENTRY.newX, Math.floor(position[0] / program.tile), true);
-      view.setFloat32(at + ENTRY.newZ, Math.floor(position[2] / program.tile), true);
+      position.forEach((v, axis) => view.setFloat32(at + ENTRY.transform + this.program.map.character.position + axis * 4, v, true));
+      view.setFloat32(at + ENTRY.newX, Math.floor(position[0] / this.program.tile), true);
+      view.setFloat32(at + ENTRY.newZ, Math.floor(position[2] / this.program.tile), true);
     });
     const list = OWN.at + OWN.list;
     return !this.running() && this.memory.write(this.region, list, raw) && this.caller.start({ func: this.code.update, args: [list] });

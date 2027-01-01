@@ -24,6 +24,7 @@ export function outfitBytes(text: string | undefined): Uint8Array | null {
 
 /** La ropa del jugador, tal como viaja, o null si no se puede leer. */
 export function ownOutfit(game: Game): string | null {
+  if (!game.version.program.dress) return null;
   const at = started(game);
   const data = typeof at === 'number' && follow(game, at + program.gameData);
   const raw = data && bytes(game, data + blocks.trainer.memory + SAVED.at, SAVED.size);

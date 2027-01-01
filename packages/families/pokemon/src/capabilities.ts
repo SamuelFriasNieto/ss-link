@@ -543,6 +543,7 @@ export type WildMethod =
   | 'good-rod'
   | 'super-rod'
   | 'dark-grass'
+  | 'tall-grass'
   | 'shaking-grass'
   | 'dust-cloud'
   | 'bridge-shadow'
@@ -557,6 +558,7 @@ export type WildMethod =
   | 'ceiling'
   | 'sky-shadow'
   | 'trash-can'
+  | 'dex-nav'
   | 'any-rod';
 
 /** Un objeto que puede llevar un salvaje: su número en el juego y la probabilidad, en tanto por ciento. */
@@ -580,10 +582,10 @@ export interface WildMon {
 /**
  * Algo del juego que cambia unos cuantos huecos de un método (ADR 0060): un enjambre, el Pokéradar o los Pokémon del día. O que
  * se sale de sus tablas: lo que solo está en unas pocas casillas (Feebas), un errante, lo que pedía un evento de Nintendo y lo de
- * una instalación de combate, como la Pirámide Batalla.
+ * una instalación de combate, como la Pirámide Batalla. O lo que hay que atraer con Dulce Aroma, porque andando no sale.
  * Crece con cada juego, como los métodos: hace falta un nombre genérico para lo que no se conozca.
  */
-export type WildVariant = 'swarm' | 'poke-radar' | 'daily' | 'special-tiles' | 'roaming' | 'event' | 'battle-facility';
+export type WildVariant = 'swarm' | 'poke-radar' | 'daily' | 'special-tiles' | 'roaming' | 'event' | 'battle-facility' | 'sweet-scent';
 
 /**
  * Lo que solo se enseña si el jugador lo pide (ADR 0060), porque destripa o porque casi nadie lo busca: las casillas exactas, los

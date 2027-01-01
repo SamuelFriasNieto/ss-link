@@ -1,10 +1,10 @@
-// Genera data/moves-<idioma>.json (movimientos 1-617, hasta la 6.ª generación) desde los CSV de PokeAPI. En inglés salen los españoles (ADR 0042).
+// Genera data/moves-<idioma>.json (movimientos 1-621, hasta la 6.ª generación) desde los CSV de PokeAPI. En inglés salen los españoles (ADR 0042).
 import { writeFileSync } from 'node:fs';
 
 const URL = 'https://raw.githubusercontent.com/PokeAPI/pokeapi/master/data/v2/csv/move_names.csv';
 /** Cada idioma, con su número en PokeAPI. */
 const LANGUAGES = { es: '7', fr: '5' };
-const MAX = 617;
+const MAX = 621;
 
 const csv = await (await fetch(URL)).text();
 for (const [locale, language] of Object.entries(LANGUAGES)) {

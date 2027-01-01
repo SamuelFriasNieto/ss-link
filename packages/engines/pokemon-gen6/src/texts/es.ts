@@ -39,6 +39,8 @@ export interface StoryTexts {
 export interface Texts {
   noMemory: string;
   cannotRead: string;
+  /** Lo que de momento solo va en X e Y. */
+  notHere: string;
   notStarted: string;
   noParty: string;
   noBattle: string;
@@ -57,7 +59,27 @@ export interface Texts {
   unknownBattle: string;
   noneAble: string;
   /** A quién se espera con cada número de medallas (ADR 0056). */
-  leaders: Record<'viola' | 'grant' | 'korrina' | 'ramos' | 'clemont' | 'valerie' | 'olympia' | 'wulfric' | 'diantha', string>;
+  leaders: Record<
+    | 'viola'
+    | 'grant'
+    | 'korrina'
+    | 'ramos'
+    | 'clemont'
+    | 'valerie'
+    | 'olympia'
+    | 'wulfric'
+    | 'diantha'
+    | 'roxanne'
+    | 'brawly'
+    | 'wattson'
+    | 'flannery'
+    | 'norman'
+    | 'winona'
+    | 'tateLiza'
+    | 'wallace'
+    | 'steven',
+    string
+  >;
   alreadyWide: string;
   lumioseStuck: string;
   story: StoryTexts;
@@ -66,6 +88,7 @@ export interface Texts {
 export const es: Texts = {
   noMemory: 'La memoria del juego no está disponible',
   cannotRead: 'No se sabe leer esta versión del juego',
+  notHere: 'Todavía no funciona en Rubí Omega ni en Zafiro Alfa',
   notStarted: 'La partida aún no ha empezado (¿estás en la pantalla de título?)',
   noParty: 'Todavía no hay equipo',
   noBattle: 'No hay combate en curso',
@@ -93,8 +116,17 @@ export const es: Texts = {
     olympia: 'Ástrid',
     wulfric: 'Édel',
     diantha: 'Dianta',
+    roxanne: 'Petra',
+    brawly: 'Marcial',
+    wattson: 'Erico',
+    flannery: 'Candela',
+    norman: 'Norman',
+    winona: 'Alana',
+    tateLiza: 'Vito y Leti',
+    wallace: 'Plubio',
+    steven: 'Máximo',
   },
-  alreadyWide: 'Pokémon X e Y ya se ven en panorámica',
+  alreadyWide: 'Este juego ya se ve en panorámica',
   lumioseStuck:
     'Es un fallo conocido de Pokémon X e Y 1.0 al guardar en las calles de Ciudad Luminalia. Tu partida no se ha perdido: puedes seguir dentro de un edificio de esa misma calle, con tu equipo y todo lo demás como estaba.',
   story: {

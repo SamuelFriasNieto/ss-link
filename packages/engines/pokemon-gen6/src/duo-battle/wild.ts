@@ -1,7 +1,7 @@
 // El segundo salvaje de los salvajes en pareja (ADR 0050): de la tabla del mapa que el juego tiene cargada, del grupo del primero y
 // con sus probabilidades. No sigue Sincronía ni las demás habilidades que cambian lo que sale, y no lleva objeto.
 import { MAX_SPECIES_GEN6 } from '@ss-link/family-pokemon';
-import { groupSlots, type Slot, TABLE } from '../wild/table';
+import { groupSlots, type Slot, TABLES } from '../wild/table';
 
 export interface Wild {
   species: number;
@@ -13,9 +13,9 @@ const CHOSEN = 30;
 
 /** El segundo para un primero que ha salido de esa tabla, o null si no está en ella. Las hordas no cuentan. `random`, de 0 a 1. */
 export function secondWild(table: Uint8Array, first: Wild, random: () => number): Wild | null {
-  if (table.length < TABLE.size) return null;
+  if (table.length < TABLES.xy.size) return null;
   const isFirst = (s: Slot) => s.species === first.species && first.level >= s.min && first.level <= s.max;
-  const group = groupSlots(table).find(({ method, slots }) => method !== 'horde' && slots.some(isFirst));
+  const group = groupSlots(TABLES.xy, table).find(({ method, slots }) => method !== 'horde' && slots.some(isFirst));
   if (!group) return null;
   // La de uno que ha hecho el juego vale para otro de su especie; si no, no se sabe cuál le tocaría.
   const known = group.slots.filter((s) => s.form < CHOSEN || s.species === first.species);

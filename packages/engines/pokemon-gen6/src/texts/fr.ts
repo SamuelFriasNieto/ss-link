@@ -3,6 +3,7 @@ import type { Texts } from './es';
 export const fr: Texts = {
   noMemory: "La mémoire du jeu n'est pas disponible",
   cannotRead: "Cette version du jeu n'est pas lisible",
+  notHere: 'Ne fonctionne pas encore dans Rubis Oméga ni Saphir Alpha',
   notStarted: "La partie n'a pas encore commencé (êtes-vous sur l'écran titre ?)",
   noParty: "Il n'y a pas encore d'équipe",
   noBattle: 'Aucun combat en cours',
@@ -30,8 +31,17 @@ export const fr: Texts = {
     olympia: 'Astera',
     wulfric: 'Urup',
     diantha: 'Dianthéa',
+    roxanne: 'Roxanne',
+    brawly: 'Bastien',
+    wattson: 'Voltère',
+    flannery: 'Adriane',
+    norman: 'Norman',
+    winona: 'Alizée',
+    tateLiza: 'Lévy et Tatia',
+    wallace: 'Marc',
+    steven: 'Pierre',
   },
-  alreadyWide: 'Pokémon X et Y sont déjà en écran large',
+  alreadyWide: 'Ce jeu est déjà en écran large',
   lumioseStuck:
     "C'est un problème connu de Pokémon X et Y 1.0, qui survient quand vous sauvegardez dans les rues d'Illumis. Votre partie n'est pas perdue : vous pouvez reprendre à l'intérieur d'un bâtiment de la même rue, avec votre équipe et tout le reste comme avant.",
   story: {

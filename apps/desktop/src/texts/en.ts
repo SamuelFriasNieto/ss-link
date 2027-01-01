@@ -15,6 +15,8 @@ export const en: Texts = {
     white: 'Pokémon White',
     x: 'Pokémon X',
     y: 'Pokémon Y',
+    'omega-ruby': 'Pokémon Omega Ruby',
+    'alpha-sapphire': 'Pokémon Alpha Sapphire',
     emerald: 'Pokémon Emerald',
   },
   versions: {
@@ -29,6 +31,7 @@ export const en: Texts = {
     'white-es': 'Pokémon White (Spain)',
     'x-eu': 'Pokémon X (Europe)',
     'y-eu': 'Pokémon Y (Europe)',
+    'or-eu': 'Pokémon Omega Ruby (Europe, rev. 2)',
     'emerald-es': 'Pokémon Emerald (Spain)',
     'emerald-en': 'Pokémon Emerald (USA, English)',
   },

@@ -15,6 +15,8 @@ export const ptBR: Texts = {
     white: 'Pokémon White',
     x: 'Pokémon X',
     y: 'Pokémon Y',
+    'omega-ruby': 'Pokémon Omega Ruby',
+    'alpha-sapphire': 'Pokémon Alpha Sapphire',
     emerald: 'Pokémon Emerald',
   },
   versions: {
@@ -29,6 +31,7 @@ export const ptBR: Texts = {
     'white-es': 'Pokémon White (Espanha)',
     'x-eu': 'Pokémon X (Europa)',
     'y-eu': 'Pokémon Y (Europa)',
+    'or-eu': 'Pokémon Omega Ruby (Europa, rev. 2)',
     'emerald-es': 'Pokémon Emerald (Espanha)',
     'emerald-en': 'Pokémon Emerald (EUA, inglês)',
   },

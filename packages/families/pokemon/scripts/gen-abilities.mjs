@@ -1,10 +1,10 @@
-// Genera data/abilities-<idioma>.json (habilidades 1-188, hasta la 6.ª generación) desde los CSV de PokeAPI. En inglés salen las españolas (ADR 0042).
+// Genera data/abilities-<idioma>.json (habilidades 1-191, hasta la 6.ª generación) desde los CSV de PokeAPI. En inglés salen las españolas (ADR 0042).
 import { writeFileSync } from 'node:fs';
 
 const URL = 'https://raw.githubusercontent.com/PokeAPI/pokeapi/master/data/v2/csv/ability_names.csv';
 /** Cada idioma, con su número en PokeAPI. */
 const LANGUAGES = { es: '7', fr: '5' };
-const MAX = 188;
+const MAX = 191;
 
 const csv = await (await fetch(URL)).text();
 for (const [locale, language] of Object.entries(LANGUAGES)) {

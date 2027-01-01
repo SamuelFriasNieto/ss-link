@@ -1,21 +1,20 @@
-// El texto de golpe (ADR 0068). La letra a letra de X e Y son dos funciones: una cuenta la espera antes de pintar y la otra
-// repite, en el mismo fotograma, tantas letras como diga el texto. Aquí se les dice que no haya espera y que sean 255. Son dos
-// órdenes suyas, cada una en su sitio: no hace falta memoria libre. La segunda se para sola cuando el texto pide el botón o
-// una pausa, así que eso sigue igual.
+// El texto de golpe (ADR 0068). La letra a letra, igual en todos los de esta generación, son dos funciones: una cuenta la espera
+// antes de pintar y la otra repite, en el mismo fotograma, tantas letras como diga el texto. Aquí se les dice que no haya espera
+// y que sean 255. Son dos órdenes suyas, cada una en su sitio: no hace falta memoria libre. La segunda se para sola cuando el
+// texto pide el botón o una pausa, así que eso sigue igual.
 // Se mira en cada fotograma cómo está el juego: un estado guardado o un reinicio lo cambian.
 import { type MemoryPiece, type Unavailable, unavailable } from '@ss-link/core';
 import type { InstantText } from '@ss-link/family-pokemon';
 import { ArmFinder, fingerprint } from '@ss-link/system-3ds';
-import { program } from './game';
 import { bytes, type Game, readProgram } from './readers';
 
 /** Si el emulador no puede cambiar el código, cuántas llamadas se espera para volver a intentarlo: cada vez es una pausa. */
 const RETRY_AFTER = 60;
 /** Cada orden, con las que tiene alrededor: la que se cambia va la segunda, y libre, porque un estado guardado puede traer la nuestra. */
 const CHANGES = [
-  // ¿Ha pasado ya la espera? En `0x38E75C`, `ldrb r0, [r4, #0x23]` pasa a `mov r0, #0`.
+  // ¿Ha pasado ya la espera? En X, `0x38E75C`, `ldrb r0, [r4, #0x23]` pasa a `mov r0, #0`.
   { print: fingerprint('e5d41024 ........ e2811001 e20110ff e1510000 e5c41024 9a......'), game: 0xe5d40023, instant: 0xe3a00000 },
-  // ¿Cuántas letras tocan? En `0x38F080`, `ldrb r1, [r4, #0x2a]` pasa a `mov r1, #255`.
+  // ¿Cuántas letras tocan? En X, `0x38F080`, `ldrb r1, [r4, #0x2a]` pasa a `mov r1, #255`.
   { print: fingerprint('1a...... ........ e2855001 e1550001 ba...... e5d41094'), game: 0xe5d4102a, instant: 0xe3a010ff },
 ];
 const WORD = 4;
@@ -39,7 +38,7 @@ export function instantText(game: Game, end: () => number | null | undefined): I
   const find = (): Change[] | null | undefined => {
     const to = end();
     if (typeof to !== 'number') return to;
-    if (!word(program.start)) return undefined; // la consola aún no lo ha cargado
+    if (!word(game.version.program.start)) return undefined; // la consola aún no lo ha cargado
     const code = readProgram(game, to);
     if (!code) return undefined;
     const finder = new ArmFinder(code);

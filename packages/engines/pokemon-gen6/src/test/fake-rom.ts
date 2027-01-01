@@ -19,12 +19,12 @@ export const messages = (move: string, place: string) =>
     96: list(718, { 1: `${move} (objeto)` }),
   });
 
-/** Los datos de todos los mapas: su sitio va en 9 bits, con otra cosa en los demás. */
-export function maps(places: Record<number, number>, count = 360, files: Record<number, Uint8Array> = {}): Uint8Array {
+/** Los datos de todos los mapas, en el archivo `last`: su sitio va en 9 bits, con otra cosa en los demás. */
+export function maps(places: Record<number, number>, count = 360, files: Record<number, Uint8Array> = {}, last = 360): Uint8Array {
   const table = new Uint8Array(count * 56);
   const view = new DataView(table.buffer);
   for (let map = 0; map < count; map++) view.setUint16(map * 56 + 0x1c, 0x400 | (places[map] ?? 0), true);
-  return archive(361, { ...files, 360: table });
+  return archive(last + 1, { ...files, [last]: table });
 }
 
 /** Un hueco de la tabla de salvajes: la especie, con su forma, y sus niveles. */
@@ -43,6 +43,20 @@ const GROUPS = {
   superRod: [76, 9],
   horde: [79, 10],
 } as const;
+/** Lo mismo en Rubí Omega, que lleva otros. */
+const ORAS_GROUPS = {
+  grass: [0, 0],
+  tallGrass: [12, 1],
+  dexNav: [24, 2],
+  surf: [27, 3],
+  rock: [32, 4],
+  oldRod: [37, 5],
+  goodRod: [40, 6],
+  superRod: [43, 7],
+  horde: [46, 8],
+} as const;
+type Groups<G> = Partial<Record<keyof G, { kind: number; slots: readonly Slot[] }>>;
+const TABLES = { xy: { size: 0x188, slots: 0x10 }, oras: { size: 0x104, slots: 0x0e } };
 
 /** Un personaje del mapa: su modelo, cómo se mueve, su dato (de una emboscada, el número de su lista), la marca que lo esconde y su guion. */
 export type Character = {
@@ -60,17 +74,19 @@ export type Sign = { script: number; x: number; y: number };
 
 /** El archivo de un mapa, comprimido: lleva algo en el apartado de los salvajes y en el de los personajes. Sin grupos, no tiene tabla. */
 export function mapFile(
-  groups: Partial<Record<keyof typeof GROUPS, { kind: number; slots: readonly Slot[] }>> = {},
+  groups: Groups<typeof GROUPS> | Groups<typeof ORAS_GROUPS> = {},
   characters: readonly Character[] = [],
-  { signs = [], script = EMPTY }: { signs?: readonly Sign[]; script?: Uint8Array } = {},
+  { signs = [], script = EMPTY, oras = false }: { signs?: readonly Sign[]; script?: Uint8Array; oras?: boolean } = {},
 ): Uint8Array {
   const has = Object.keys(groups).length > 0;
+  const table = TABLES[oras ? 'oras' : 'xy'];
+  const places: Record<string, readonly [from: number, head: number]> = oras ? ORAS_GROUPS : GROUPS;
   /** Delante de los personajes van los carteles, que miden otra cosa: siempre hay uno, sin nada. */
   const board = [{ script: 0, x: 0, y: 0 }, ...signs];
   const people = 12 + board.length * 0x14;
   const [events, eventsSize] = [0x20, people + characters.length * 0x30];
   const scripts = events + eventsSize;
-  const [at, size] = [scripts + script.length, has ? 0x188 : 0];
+  const [at, size] = [scripts + script.length, has ? table.size : 0];
   const file = new Uint8Array(at + size + 4);
   const view = new DataView(file.buffer);
   view.setUint32(0, 0x00044f5a, true);
@@ -95,10 +111,10 @@ export function mapFile(
     view.setUint16(character + 0x12, param, true);
   });
   for (const [name, { kind, slots }] of Object.entries(groups)) {
-    const [from, head] = GROUPS[name as keyof typeof GROUPS];
+    const [from, head] = places[name];
     file[at + head] = kind;
     slots.forEach(([species, min, max = min, form = 0], i) => {
-      const slot = at + 0x10 + (from + i) * 4;
+      const slot = at + table.slots + (from + i) * 4;
       view.setUint16(slot, species | (form << 11), true);
       file.set([min, max], slot + 2);
     });
