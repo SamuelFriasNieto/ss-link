@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.18.1](https://github.com/SamuelFriasNieto/ss-link/compare/v0.18.0...v0.18.1) (2027-01-01)
+
+
+### Bug fixes
+
+* **pokemon-gen6:** stop rival Pokémon attacking each other in battles together ([#603](https://github.com/SamuelFriasNieto/ss-link/issues/603)) ([ec3e0ef](https://github.com/SamuelFriasNieto/ss-link/commit/ec3e0ef6421e23a2648f828f27dd2f1d498ff078))
+
 ## [0.18.0](https://github.com/SamuelFriasNieto/ss-link/compare/v0.17.0...v0.18.0) (2026-12-31)
 
 
