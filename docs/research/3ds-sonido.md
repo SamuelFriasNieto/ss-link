@@ -2,7 +2,7 @@
 
 **Se puede, con unas pocas líneas en el núcleo y para todos los juegos de 3DS.** Medido a 3× y a 5× con Pokémon X,
 dos veces: con el núcleo compilado con el parche, y con el núcleo publicado (`sslink.2`) y el mismo cambio hecho en memoria.
-**Pokémon Y no se ha probado.** La primera versión de este documento llamaba `EK2A` a Pokémon X; ese código es el de Y, y el de X es
+**Pokémon Y se ha medido después**, con la versión 0.18.0 (ver «Lo medido en Pokémon Y»). La primera versión de este documento llamaba `EK2A` a Pokémon X; ese código es el de Y, y el de X es
 `EKJA`. Quien hizo esas medidas dice en #568 y #594 que usó X y que no tenía Y. Tiene un límite: donde el juego espera a que acabe un sonido, espera lo mismo que a 1× (ver «Dónde espera el juego»).
 
 ## Cómo
@@ -80,11 +80,25 @@ Las escenas de vídeo no se portan todas igual:
   START la salta.
 - **Ese tráiler** no sigue al sonido: la imagen va a 3× y la música a 1×, así que **van desacompasadas**.
 
+## Lo medido en Pokémon Y
+
+`EK2A`, el 2027-01-01, con la versión 0.18.0: el núcleo publicado `sslink.4` y su función `sslink_set_sound_slowdown`, sin ventana.
+
+| Qué | 1× | 3× | 5× |
+| --- | --- | --- | --- |
+| `sonido-xy` de `pnpm ready`, música del título: parecido con el juego sin tocar (con la música acelerada, 0,21) | 0,96 | 0,98 | 0,98 |
+| Música del mapa (Ruta 2, 9 s), comparada con 1× | — | igual muestra a muestra | igual muestra a muestra |
+| Combate salvaje, del último ataque a volver al mapa: fotogramas, una pasada | 769 | 890 | 1030 |
+
+- Sube de nivel en el mismo fotograma (404 o 405) a las tres velocidades. El jugador espera unos 0,7 s más a 3× y 0,9 s más a 5×.
+- **La pantalla de título también se queda en negro** a 3×: más de 30 s, frente a menos de 1 s a 1×.
+- La melodía de subir de nivel suena encima de la música de victoria y no se ha podido medir sola.
+
 ## Sin comprobar
 
 - **Nadie lo ha escuchado todavía**: son medidas. Las canciones por partes solo se han visto en las músicas de arriba.
-- Pokémon Y, entero.
-- Los vídeos, los gritos y las melodías que el juego espera, con la función del parche: el cambio en memoria hace lo mismo, pero no
+- En Pokémon Y, los gritos por separado, los vídeos y las melodías que el juego espera (curar, recibir un objeto).
+- En Pokémon X, los vídeos, los gritos y las melodías que el juego espera, con la función del parche: el cambio en memoria hace lo mismo, pero no
   es ese código.
 - Ganar una medalla, evolucionar y capturar, y CSND por separado: no se sabe si el juego lo usa.
 - La app: todo se ha medido sin ventana, y la velocidad del jugador se calcula con los fotogramas.
