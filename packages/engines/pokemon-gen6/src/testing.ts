@@ -22,6 +22,9 @@ function gameOf(memory: Memory): Game {
   return games.find((game) => started(game) !== 'other') ?? games[0];
 }
 
+/** Qué programa es el juego en marcha: el de X e Y o el de Rubí Omega y Zafiro Alfa. */
+export const programInXY = (memory: Memory): 'xy' | 'oras' => gameOf(memory).version.programId;
+
 /** Los amigos que hay ahora mismo en el mapa del juego, o null si no hay mapa. */
 export const friendsInXY = (memory: Memory): MapCharacter[] | null => readField(gameOf(memory))?.characters.filter(isOurs) ?? null;
 
@@ -187,7 +190,11 @@ export function firstItemXY(memory: Memory, item: number): boolean {
   const at = started(game);
   const data = typeof at === 'number' && follow(game, at + program.gameData);
   const { blocks, pockets } = program.story;
-  return !!data && memory.write(game.region, data + blocks.bag.memory + pockets.items.at, Uint8Array.of(item & 0xff, item >> 8));
+  if (!data) return false;
+  const slot = data + blocks.bag.memory + pockets.items.at;
+  // Con la mochila vacía, sin una cantidad el objeto no sale.
+  const some = bytes(game, slot + 2, 2)?.some((x) => x) || memory.write(game.region, slot + 2, Uint8Array.of(10, 0));
+  return some && memory.write(game.region, slot, Uint8Array.of(item & 0xff, item >> 8));
 }
 
 /** Los pasos que le quedan a un Repelente. */
@@ -229,7 +236,7 @@ export async function challengeXY(
 ): Promise<boolean> {
   const game = gameOf(memory);
   const { loopSite: site, loopStep: to, gamePointer } = game.version;
-  const code = findDuoCode(readProgram(game, end)!);
+  const code = findDuoCode(readProgram(game, end)!, game.version.programId);
   const manager = follow(game, gamePointer);
   if (!code || !manager) return false;
   const data = new Uint8Array(0x14);
@@ -258,6 +265,7 @@ export function lendXY(memory: Memory, from: number, to: number): boolean {
 /** Pone delante del jugador, mirándole, a quien abre ese guion en el mapa en marcha, que no puede ir por raíles. `end` es donde acaba el programa. False si no está. */
 export async function bringXY(memory: Memory, end: number, script: number, run: (frames: number) => Promise<void>): Promise<boolean> {
   const game = gameOf(memory);
+  const { program } = game.version;
   const { loopSite: site, loopStep: to } = game.version;
   const at = started(game);
   const zone = typeof at === 'number' && follow(game, at + program.zone.at);
@@ -292,6 +300,7 @@ const MEGA_UNLOCKED = 0x14a;
 /** La partida en marcha ya puede megaevolucionar, como desde la Torre Maestra. */
 export function allowMegaXY(memory: Memory): boolean {
   const game = gameOf(memory);
+  const { program } = game.version;
   const run = started(game);
   const data = typeof run === 'number' && follow(game, run + program.gameData);
   const at = data && data + program.story.blocks.trainer.memory + MEGA_UNLOCKED;
@@ -302,6 +311,7 @@ export function allowMegaXY(memory: Memory): boolean {
 /** Los rivales del combate en marcha, a un PS. False si no lo hay. */
 export function weakenFoesXY(memory: Memory): boolean {
   const game = gameOf(memory);
+  const { program } = game.version;
   const { module: name, context: at, slots, perSide, mon } = program.battle;
   const module = modules(game).get(name);
   const data = module && moduleSegment(memory, game.region, module, 'data');
@@ -330,6 +340,7 @@ export interface Moment {
 /** La partida en marcha, sin pasar por el motor: para ponerla en un momento de la historia y ver qué cambia el juego. */
 export function progressXY(memory: Memory) {
   const game = gameOf(memory);
+  const { program } = game.version;
   const { blocks, badges, flags, vars } = program.story;
   const at = started(game);
   const data = typeof at === 'number' && follow(game, at + program.gameData);
@@ -367,6 +378,7 @@ const LIVE = { from: 0x9500, size: 0x18000 } as const;
 /** El mapa en marcha, para probar sus escenas: el juego lleva una copia suya de las puertas y las casillas, y aquí se cambian. */
 export function scenesXY(memory: Memory) {
   const game = gameOf(memory);
+  const { program } = game.version;
   const live = (kind: 'doors' | 'tiles') => {
     const at = started(game);
     const zone = typeof at === 'number' ? follow(game, at + program.zone.at) : null;

@@ -4,7 +4,7 @@
 import { type Unavailable, unavailable } from '@ss-link/core';
 import { decodePartyPk6, type Rematch, type RematchAsk } from '@ss-link/family-pokemon';
 import { ArmFinder, controlMemory, OwnMemory } from '@ss-link/system-3ds';
-import { GAME } from '../duo-battle/functions';
+import { EVENTS } from '../duo-battle/functions';
 import { program } from '../game';
 import type { Field } from '../overworld/field';
 import { bytes, flagReader, follow, type Game, pokemon, readProgram, started, teamSlots } from '../readers';
@@ -180,7 +180,7 @@ export class GameRematch implements Rematch {
     const view = readProgram(this.game, end);
     if (!view) return;
     const finder = new ArmFinder(view);
-    const [trainerEvent, reserve] = [finder.only(GAME.trainerEvent), controlMemory(finder)];
+    const [trainerEvent, reserve] = [finder.only(EVENTS[this.game.version.programId].make), controlMemory(finder)];
     this.code = trainerEvent !== null && reserve !== null ? buildRematch(trainerEvent) : null;
     if (reserve !== null) this.own = new OwnMemory(memory, region, { site: version.loopSite, to: version.loopStep, block: end }, { ...OWN, func: reserve });
   }

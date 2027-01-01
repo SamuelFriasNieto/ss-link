@@ -1,12 +1,14 @@
-// Los combates en pareja de Pokémon X e Y (ADR 0038), y los de un jugador contra otro (ADR 0058, `xy-versus.ts`), con dos juegos de verdad, cada uno en su proceso, y el motor de la app. Aquí
+// Los combates en pareja de Pokémon X e Y y de Rubí Omega y Zafiro Alfa (ADR 0038), y los de un jugador contra otro (ADR 0058, `xy-versus.ts`), con dos juegos de verdad, cada uno en su proceso, y el motor de la app. Aquí
 // se hace de jugadores y de sala: los paquetes de los dos llegan a los dos en el mismo orden.
 // Uso (desde la raíz): pnpm --filter @ss-link/tools duo-xy -- <rom> <copia del main> [<otra rom> <su copia>] <carpeta-salida> [--casos=ganar,perder…] [--cada=600]
-// La primera es quien reta. Sin la otra, los dos lados llevan el mismo juego. Las partidas: en la Ruta 2, sin nada delante. El equipo se prepara en la memoria.
+// La primera es quien reta. Sin la otra, los dos lados llevan el mismo juego. Las partidas: en la Ruta 2 (en Rubí Omega, en la hierba de la Ruta 101), sin nada delante. El equipo se prepara en la memoria.
 // Sin --casos, todos. Cada caso abre los dos juegos: por separado se pueden correr a la vez.
 // Las capturas llevan dibujos del juego: no las subas al repositorio.
+import { n3dsSystem } from '@ss-link/system-3ds';
 import { decodePartyPk6, type DuoMove, type DuoOutcome, type DuoSettings } from '@ss-link/family-pokemon';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { romFile } from '../../apps/desktop/src/engine/rom-file';
 import type { State, Step, Team } from './xy-game';
 import { check, failed, Game } from './xy-player';
 import { VERSUS_CASES, versus } from './xy-versus';
@@ -73,7 +75,7 @@ interface Case {
   learns?: { moves: number[]; asked?: number };
   /** En qué evoluciona el primero de cada uno al acabar. */
   evolves?: number;
-  /** El tope de cada uno, contado desde el nivel de Violeta, que es el 12, y donde se queda el primero. */
+  /** El tope de cada uno, contado desde el nivel del primer líder (Violeta, el 12; Petra, el 14), y donde se queda el primero. */
   cap?: [number, number];
   /** A gana sin nadie en pie: se queda con 1 PS. */
   fallen?: boolean;
@@ -178,8 +180,40 @@ const CASES: Record<string, Case> = {
   'salvaje-corte': { trainers: [], wild: 'met', leaves: 1, taps: [[WHIP], [WHIP]], result: 'void' },
   escena: { trainers: [], scene: { map: 262, tile: 2, vars: [[16509, 1]] }, weaken: true, result: 'won' },
 };
+/** El rival de la Ruta 110, con los de sus combates siguientes. */
+const RIVAL = ['218 -35, 320 -35, 253 -35, 276 -35, 172 -35'];
+/** Los mismos casos en Rubí Omega y Zafiro Alfa, con sus entrenadores. Los de la Liga y el de la escena no están: son de mapas de X e Y. */
+const ORAS_CASES: Record<string, Partial<Case>> = {
+  ganar: { trainers: [7, 8] },
+  'aprende-lleno': { trainers: [7, 8] },
+  'aprende-hueco': { trainers: [7, 8] },
+  evoluciona: { trainers: [7, 8] },
+  perder: { trainers: [7, 8] },
+  relevo: { trainers: [16, 17] },
+  uno: { trainers: [561] },
+  'tope-pareja': { trainers: [561], cap: [-7, -6] },
+  'uno-prestado': { trainers: [20] },
+  solo: { trainers: [7, 8], ally: 10, foes: ['263 4', '265 4'] },
+  'se-va-a': { trainers: [16, 17] },
+  'se-va-b': { trainers: [16, 17] },
+  acompanante: { trainers: [16, 17], ally: 10 },
+  mega: { trainers: [16, 17] },
+  'jefe-hard': { trainers: [289], foes: RIVAL, prize: 800 },
+  // Los líderes no tienen de quién sacar más; los del Alto Mando, sí.
+  'lider-harder': { trainers: [553], foes: ['262 50, 275 50, 332 50, 319 50, 359 52, 560 52'], prize: 8320 },
+  niveles: { trainers: [16, 17], foes: ['273 +10, 276 +10', '270 +10, 285 +10'], prize: 224 },
+  'solo-hard': { trainers: [289], foes: RIVAL, prize: 1000 },
+  'solo-niveles': { trainers: [16], foes: ['273 -45, 276 -45'], prize: 240 },
+  ...Object.fromEntries(
+    Object.keys(CASES)
+      .filter((c) => c.startsWith('salvaje'))
+      .map((c) => [c, {}]),
+  ),
+};
 const ROOM_CASES = [...LEAGUE_ROOM_CASES, ...WILD_ROOM_CASES, ...VERSUS_CASES];
-const wanted = option('casos', [...Object.keys(CASES), ...ROOM_CASES].join()).split(',');
+/** El de la ROM de quien reta: dice de qué juego son los casos. */
+const isOras = async () => /^EC[RL]/.test((await n3dsSystem.readHeader(romFile(romA), 'es'))?.gameCode ?? '');
+const wanted = option('casos', '').split(',').filter(Boolean);
 if (!outDir || wanted.some((c) => !CASES[c] && !ROOM_CASES.includes(c))) {
   console.error(
     `Uso: pnpm --filter @ss-link/tools duo-xy -- <rom> <copia del main> [<otra rom> <su copia>] <carpeta-salida> [--casos=${[...Object.keys(CASES), ...ROOM_CASES].join(',')}]`,
@@ -188,8 +222,8 @@ if (!outDir || wanted.some((c) => !CASES[c] && !ROOM_CASES.includes(c))) {
 }
 mkdirSync(outDir, { recursive: true });
 
-async function play(title: string): Promise<void> {
-  const c = CASES[title];
+async function play(title: string, oras: boolean): Promise<void> {
+  const c: Case = { ...CASES[title], ...(oras ? ORAS_CASES[title] : {}) };
   const games = [new Game('A', romA, savA, outDir), new Game('B', romB, savB, outDir)];
   const [a, b] = games;
   const each = <T>(f: (g: Game, i: number) => Promise<T>) => Promise.all(games.map(f));
@@ -199,7 +233,9 @@ async function play(title: string): Promise<void> {
     await each((g, i) =>
       g.ask({ op: 'boot', team: c.team?.[i] ?? 'strong', size: c.catches?.full ? 6 : 2, share: c.share?.[i], cap: c.cap?.[i], veteran: c.veteran }),
     );
-    if (c.catches?.ball) await each((g) => g.ask({ op: 'item', id: c.catches!.ball! }));
+    // La partida de Rubí Omega puede ser de antes de tener las Poké Balls.
+    const ball = c.catches?.ball ?? (oras && c.catches ? 4 : null);
+    if (ball) await each((g) => g.ask({ op: 'item', id: ball }));
     // Lo que cambia por guardar, sin combate, y desde dónde se compara.
     await each((g) => g.ask({ op: 'saveGame' }));
     const before = await each((g) => g.state());
@@ -373,7 +409,8 @@ async function play(title: string): Promise<void> {
         `  ${g.name} dinero ${was.money} → ${now.money}, mapa ${was.map} → ${now.map}, PS ${now.team.map((m) => m.hp)}, niveles ${now.team.map((m) => m.level)}, movimientos ${now.team.map((m) => m.moves.join('.'))}, experiencia +${gained}`,
       );
       if (c.learns) check(now.team[0].moves.join() === c.learns.moves.join(), `${title}: el primero de ${g.name} acaba con ${c.learns.moves}`);
-      if (c.cap) check(now.team[0].level === 12 + c.cap[i], `${title}: el primero de ${g.name} se queda en su tope, el ${12 + c.cap[i]}`);
+      const leader = oras ? 14 : 12;
+      if (c.cap) check(now.team[0].level === leader + c.cap[i], `${title}: el primero de ${g.name} se queda en su tope, el ${leader + c.cap[i]}`);
       if (c.evolves) check(now.team[0].species === c.evolves, `${title}: el primero de ${g.name} evoluciona`);
       if (c.learns || c.evolves)
         check(gained[0] > 0 && gained[0] === after[0].team[0].exp - before[0].team[0].exp, `${title}: el de ${g.name} gana lo mismo que el de A`);
@@ -444,11 +481,11 @@ async function reopened(title: string, { by, full }: NonNullable<Case['catches']
     again.forEach((g) => g.kill());
   }
 }
-/** La especie del primero de la primera caja, o null. */
-const BOXES = 0x22600;
+/** La especie del primero de la primera caja, o null. La partida de Rubí Omega y Zafiro Alfa es más grande. */
 function firstInBox(file: Uint8Array): number | null {
+  const boxes = file.length === 0x76000 ? 0x33000 : 0x22600;
   const raw = new Uint8Array(260);
-  raw.set(file.subarray(BOXES, BOXES + 232));
+  raw.set(file.subarray(boxes, boxes + 232));
   // En la caja no hay datos de combate, y sin ellos no se lee: nivel 1 y 1 PS, cifrados con su clave.
   const view = new DataView(raw.buffer);
   let seed = view.getUint32(0, true);
@@ -460,7 +497,9 @@ function firstInBox(file: Uint8Array): number | null {
 }
 
 async function main() {
-  for (const title of wanted) {
+  const oras = await isOras();
+  const all = oras ? [...Object.keys(ORAS_CASES), ...VERSUS_CASES] : [...Object.keys(CASES), ...ROOM_CASES];
+  for (const title of wanted.length ? wanted : all) {
     const began = Date.now();
     const room = LEAGUE_ROOM_CASES.includes(title)
       ? throughTheRoom
@@ -469,7 +508,7 @@ async function main() {
         : VERSUS_CASES.includes(title)
           ? versus
           : null;
-    await (room ? room(title, { a: [romA, savA], b: [romB, savB], outDir }) : play(title)).catch((e: Error) => check(false, `${title}: ${e.message}`));
+    await (room ? room(title, { a: [romA, savA], b: [romB, savB], outDir }) : play(title, oras)).catch((e: Error) => check(false, `${title}: ${e.message}`));
     console.log(`  ${title}: ${Math.round((Date.now() - began) / 1000)} s`);
   }
   console.log(failed() ? `${failed()} no están bien` : 'todo bien');

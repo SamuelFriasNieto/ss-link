@@ -37,7 +37,7 @@ import {
 import { rawPk6 } from '@ss-link/family-pokemon/testing';
 import { cartridge, garcFile } from '@ss-link/system-3ds/testing';
 import { describe, expect, test } from 'vitest';
-import { GAME } from './duo-battle/functions';
+import { EVENTS } from './duo-battle/functions';
 import { archives, program } from './game';
 import { gen6Engine } from './index';
 import { FakeGame, GAME_DATA } from './test/fake-game';
@@ -293,7 +293,7 @@ describe('los amigos en el mapa', () => {
 
   test('se les pide la revancha a los vencidos (ADR 0071), y al cerrar la sesión el jugador no se queda parado', async () => {
     const game = new FakeMap();
-    GAME.trainerEvent.forEach(({ value }, i) => game.w32(0x0042_4000 + i * 4, value));
+    EVENTS.xy.make.forEach(({ value }, i) => game.w32(0x0042_4000 + i * 4, value));
     game.flag(1740 + 37);
     const { capabilities, dispose } = open(game, undefined, 'es', file);
     const rematch = capabilities.get(REMATCH) as Rematch;

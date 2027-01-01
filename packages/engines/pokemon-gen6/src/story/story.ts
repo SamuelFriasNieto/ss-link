@@ -1,32 +1,37 @@
-// La historia de una partida de X o Y (ADR 0030): dónde está cada dato y cómo se escribe. Cuándo se da un jefe y qué cambia lo
+// La historia de una partida (ADR 0030): dónde está cada dato y cómo se escribe. Cuándo se da un jefe y qué cambia lo
 // decide `gameStory`, de la familia.
 import { unavailable } from '@ss-link/core';
 import { decodeName6, gameStory, nameBosses, type Story, type StoryRun, type StorySave } from '@ss-link/family-pokemon';
-import { mapItems, program } from '../game';
+import { mapItems } from '../game';
 import { readField } from '../overworld/field';
+import type { ProgramData } from '../programs';
 import { bytes, follow, type Game, running } from '../readers';
 import { hasBlocks } from '../save-file';
 import { BOSSES } from './bosses';
+import { ORAS_BOSSES, ORAS_TRAINERS } from './oras';
 import { TRAINERS } from './trainers';
 
-const { blocks, id: storyId, profile, badges, vars, flags, trainerFlag, pockets } = program.story;
-type Name = keyof typeof blocks;
-const NAMES = Object.keys(blocks) as Name[];
+type Layout = ProgramData['program']['story'];
+type Name = keyof Layout['blocks'];
+const NAMES: readonly Name[] = ['bag', 'misc', 'trainer', 'events'];
+/** Los jefes y los entrenadores corrientes de cada programa. */
+const TABLES = { xy: { bosses: BOSSES, trainers: TRAINERS }, oras: { bosses: ORAS_BOSSES, trainers: ORAS_TRAINERS } } as const;
 
 const ONE_KIND_MAX = 999;
 
-/** Las MT (01 a 92, 93 a 95 y 96 a 100) y las MO. */
+/** Las MT (01 a 92, 93 a 95 y 96 a 100) y las MO; la última, Buceo, solo está en Rubí Omega y Zafiro Alfa. */
 const MACHINES = [
   [328, 425],
   [618, 620],
   [690, 694],
+  [737, 737],
 ] as const;
 const isMachine = (item: number) => MACHINES.some(([from, to]) => item >= from && item <= to);
 const isBerry = (item: number) => (item >= 149 && item <= 212) || (item >= 686 && item <= 688);
 /** De lo que regalan los jefes, lo que va con las medicinas. */
 const isMedicine = (item: number) => item >= 17 && item <= 54;
 
-type Pocket = (typeof pockets)[keyof typeof pockets];
+type Pocket = Layout['pockets'][keyof Layout['pockets']];
 interface Slot {
   item: number;
   quantity: number;
@@ -37,6 +42,7 @@ class Save implements StorySave {
 
   /** `part`: cada bloque, entero. `write`: lleva un trozo de un bloque al juego. */
   constructor(
+    private readonly layout: Layout,
     private readonly part: (name: Name) => Uint8Array,
     private readonly write: (name: Name, at: number, bytes: Uint8Array) => void = () => {},
   ) {
@@ -54,30 +60,31 @@ class Save implements StorySave {
 
   run(): StoryRun | null {
     const { trainer } = this.parts;
+    const { id: story, profile } = this.layout;
     const name = decodeName6(Uint16Array.from({ length: profile.nameChars }, (_, i) => trainer.getUint16(profile.name + i * 2, true)));
-    return name ? { story: storyId, name, trainerId: trainer.getUint32(profile.trainerId, true) } : null;
+    return name ? { story, name, trainerId: trainer.getUint32(profile.trainerId, true) } : null;
   }
   /** Lo que deja un jefe es igual en los dos juegos. */
   edition = () => undefined;
 
-  badges = () => this.parts.misc.getUint8(badges);
-  giveBadge = (bit: number) => this.parts.misc.setUint8(badges, this.badges() | (1 << bit));
+  badges = () => this.parts.misc.getUint8(this.layout.badges);
+  giveBadge = (bit: number) => this.parts.misc.setUint8(this.layout.badges, this.badges() | (1 << bit));
 
   private isFlag = (flag: number) => flag > 0 && flag < mapItems.flags.count;
-  flag = (flag: number) => this.isFlag(flag) && ((this.parts.events.getUint8(flags + (flag >> 3)) >> (flag & 7)) & 1) === 1;
+  flag = (flag: number) => this.isFlag(flag) && ((this.parts.events.getUint8(this.layout.flags + (flag >> 3)) >> (flag & 7)) & 1) === 1;
   setFlag(flag: number, on = true): void {
     if (!this.isFlag(flag)) return;
-    const [at, bit] = [flags + (flag >> 3), 1 << (flag & 7)];
+    const [at, bit] = [this.layout.flags + (flag >> 3), 1 << (flag & 7)];
     const now = this.parts.events.getUint8(at);
     this.parts.events.setUint8(at, on ? now | bit : now & ~bit);
   }
-  hasBeaten = (trainer: number) => this.flag(trainerFlag + trainer);
-  beat = (trainer: number, on = true) => this.setFlag(trainerFlag + trainer, on);
+  hasBeaten = (trainer: number) => this.flag(this.layout.trainerFlag + trainer);
+  beat = (trainer: number, on = true) => this.setFlag(this.layout.trainerFlag + trainer, on);
 
-  variable = (id: number) => this.parts.events.getUint16(2 * (id - vars.first), true);
+  variable = (id: number) => this.parts.events.getUint16(2 * (id - this.layout.vars.first), true);
   setVar(id: number, value: number): void {
-    const at = 2 * (id - vars.first);
-    if (at >= 0 && at < flags) this.parts.events.setUint16(at, value, true);
+    const at = 2 * (id - this.layout.vars.first);
+    if (at >= 0 && at < this.layout.flags) this.parts.events.setUint16(at, value, true);
   }
 
   private content = ({ at, slots }: Pocket): Slot[] =>
@@ -101,15 +108,17 @@ class Save implements StorySave {
   }
 
   /** Lo que un jefe da y hace falta para seguir: una MO o un objeto clave. */
-  private needed = (item: number) => (isMachine(item) ? pockets.machines : pockets.key);
+  private needed = (item: number) => (isMachine(item) ? this.layout.pockets.machines : this.layout.pockets.key);
   hasItem = (item: number) => this.content(this.needed(item)).some((s) => s.item === item);
   fitsItems = (items: number[]) =>
-    [pockets.machines, pockets.key].every((p) => this.content(p).length + items.filter((item) => this.needed(item) === p).length <= p.slots);
+    [this.layout.pockets.machines, this.layout.pockets.key].every(
+      (p) => this.content(p).length + items.filter((item) => this.needed(item) === p).length <= p.slots,
+    );
   addItem = (item: number) => void this.put(this.needed(item), { item, quantity: 1 });
-  addTm = (item: number) => isMachine(item) && !this.hasItem(item) && this.put(pockets.machines, { item, quantity: 1 });
+  addTm = (item: number) => isMachine(item) && !this.hasItem(item) && this.put(this.layout.pockets.machines, { item, quantity: 1 });
 
   addBonus(item: number, quantity: number): boolean {
-    const pocket = isMedicine(item) ? pockets.medicine : pockets.items;
+    const pocket = isMedicine(item) ? this.layout.pockets.medicine : this.layout.pockets.items;
     const content = this.content(pocket);
     const same = content.find((s) => s.item === item);
     if (!same) return this.put(pocket, { item, quantity });
@@ -120,6 +129,7 @@ class Save implements StorySave {
   }
 
   bagLooksRight = () => {
+    const { pockets } = this.layout;
     const all = (pocket: Pocket, fits: (item: number) => boolean) => this.content(pocket).every((s) => fits(s.item));
     const other = (item: number) => !isMachine(item) && !isBerry(item);
     return all(pockets.machines, isMachine) && all(pockets.berries, isBerry) && [pockets.items, pockets.key, pockets.medicine].every((p) => all(p, other));
@@ -129,8 +139,11 @@ class Save implements StorySave {
 /** `file`: el archivo de la partida, con lo último que ha guardado el juego (`Emulator.saveRam`). */
 export function createStory(game: Game, file: () => Uint8Array | null): Story {
   const { cannotRead, notStarted, story } = game.texts;
+  const { program, programId, saveFile } = game.version;
+  const { blocks } = program.story;
+  const { bosses, trainers } = TABLES[programId];
   return gameStory(
-    { bosses: nameBosses(BOSSES, story), trainers: TRAINERS },
+    { bosses: nameBosses(bosses, story), trainers },
     {
       open() {
         const at = running(game);
@@ -139,6 +152,7 @@ export function createStory(game: Game, file: () => Uint8Array | null): Story {
         const parts = data && NAMES.map((name) => bytes(game, data + blocks[name].memory, blocks[name].size));
         if (!parts || parts.includes(null)) return unavailable(cannotRead);
         const save = new Save(
+          program.story,
           (name) => parts[NAMES.indexOf(name)]!,
           (name, offset, now) => void game.memory.write(game.region, data + blocks[name].memory + offset, now),
         );
@@ -147,8 +161,8 @@ export function createStory(game: Game, file: () => Uint8Array | null): Story {
       saved() {
         const now = file();
         if (!now) return unavailable(cannotRead);
-        if (!hasBlocks(now, Object.values(blocks))) return null;
-        return new Save((name) => now.subarray(blocks[name].at, blocks[name].at + blocks[name].size));
+        if (!hasBlocks(now, Object.values(blocks), saveFile)) return null;
+        return new Save(program.story, (name) => now.subarray(blocks[name].at, blocks[name].at + blocks[name].size));
       },
       free: () => readField(game)?.busy === false,
     },

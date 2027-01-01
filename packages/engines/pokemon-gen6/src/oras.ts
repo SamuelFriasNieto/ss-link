@@ -6,7 +6,8 @@ import type { Archives, Program, SaveFile } from './programs';
 export const program: Program = {
   ...xy,
   world: 'hoenn',
-  battle: { ...xy.battle, context: 0x473c },
+  // La preparación del combate lleva 20 bytes más al final.
+  battle: { ...xy.battle, context: 0x473c, event: { setup: 0x30, scene: 0x248, wilds: 0x270 } },
   player: { ...xy.player, at: 0x7cc },
   map: {
     ...xy.map,
@@ -60,7 +61,7 @@ export const archives: Archives = {
   moves: { archive: 'a/1/8/9', packed: true },
   descriptions: 16,
   evolutions: 'a/1/9/2',
-  trainers: { data: 'a/0/3/6', teams: 'a/0/3/8', count: 950 },
+  trainers: { data: 'a/0/3/6', teams: 'a/0/3/8', count: 950, wide: true },
   messages: { 1: 'a/0/7/1', 2: 'a/0/7/3', 3: 'a/0/7/4', 4: 'a/0/7/5', 5: 'a/0/7/6', 7: 'a/0/7/7', 8: 'a/0/7/8' },
   texts: { move: { file: 14, count: 622 }, ability: { file: 37, count: 192 }, item: { file: 114, count: 776 }, place: { file: 90, count: 356 } },
   maps: { ...xyArchives.maps, archive: 'a/0/1/3', table: 536, count: 536 },

@@ -92,17 +92,17 @@ export const gen6Engine: EnginePlugin = {
     const duel =
       'unavailable' in rom
         ? rom
-        : 'version' in xy
-          ? new Duel(xy, {
+        : 'version' in game
+          ? new Duel(game, {
               end,
               field,
-              trainers: () => loadTrainers(rom),
+              trainers: () => loadTrainers(rom, data.archives),
               cap: () => ('cap' in exp ? exp.cap() : null),
               learns: (species, form) => ('of' in moves ? moves.of(species, form) : Promise.resolve(null)),
               noWild: () => 'blocksAll' in repel && repel.blocksAll(),
             })
-          : xy;
-    const rematch = 'unavailable' in rom ? rom : 'version' in xy ? new GameRematch(xy, { end, field, rule: battleRule(rom) }) : xy;
+          : game;
+    const rematch = 'unavailable' in rom ? rom : 'version' in xy ? new GameRematch(xy, { end, field, rule: battleRule(rom, data.archives) }) : xy;
     const provided = [
       ctx.capabilities.provide(DUO_BATTLE, duel, 'engine'),
       ctx.capabilities.provide(PLAYER_BATTLE, 'player' in duel ? duel.player : duel, 'engine'),
@@ -126,7 +126,7 @@ export const gen6Engine: EnginePlugin = {
       ctx.capabilities.provide(REPEL, repel, 'engine'),
       ctx.capabilities.provide(INSTANT_TEXT, 'unavailable' in rom ? rom : 'version' in game ? instantText(game, end) : game, 'engine'),
       ctx.capabilities.provide(REMATCH, rematch, 'engine'),
-      ctx.capabilities.provide(STORY, 'version' in xy ? createStory(xy, () => ctx.ports.get(EMULATOR)?.saveRam() ?? null) : xy, 'engine'),
+      ctx.capabilities.provide(STORY, 'version' in game ? createStory(game, () => ctx.ports.get(EMULATOR)?.saveRam() ?? null) : game, 'engine'),
       // Su pantalla ya es de 5:3: en 16:9 solo se vería un 7 % más a lo ancho (ADR 0064).
       ctx.capabilities.provide(WIDE_VIEW, unavailable(t.alreadyWide), 'engine'),
       ctx.events.on('frame', watch.look),

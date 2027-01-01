@@ -1,7 +1,7 @@
 import { isUnavailable, unavailable } from '@ss-link/core';
 import { rawPk6 } from '@ss-link/family-pokemon/testing';
 import { beforeEach, describe, expect, test } from 'vitest';
-import { GAME } from '../duo-battle/functions';
+import { EVENTS } from '../duo-battle/functions';
 import { EVENT } from '../duo-battle/program';
 import { GAME_DATA } from '../test/fake-game';
 import { BLOCK, FakeMap } from '../test/fake-map';
@@ -23,7 +23,7 @@ class FakeRematch extends FakeMap {
   readonly fought: { rule: number; trainer: number; other: number; flags: number; scene: number[]; parent: number }[] = [];
   constructor() {
     super();
-    GAME.trainerEvent.forEach(({ value }, i) => this.w32(TRAINER_EVENT + i * 4, value));
+    EVENTS.xy.make.forEach(({ value }, i) => this.w32(TRAINER_EVENT + i * 4, value));
     this.put(GAME_DATA + 0x3418, new Uint8Array(0x140));
     this.put(BATTLE, new Uint8Array(0x300));
     this.calls.set(TRAINER_EVENT, ([manager, data]) => {

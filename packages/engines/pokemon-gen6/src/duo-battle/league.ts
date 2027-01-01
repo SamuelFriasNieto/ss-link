@@ -1,5 +1,11 @@
-// La Liga de X e Y (ADR 0057), sacada de los guiones de sus mapas, idénticos en los dos juegos. Al Alto Mando se le reta en
+// La Liga (ADR 0057). La de Rubí Omega y Zafiro Alfa no está: sus marcas no se han buscado, y allí cada miembro es un entrenador más.
+//
+// La de X e Y, sacada de los guiones de sus mapas, idénticos en los dos juegos. Al Alto Mando se le reta en
 // cualquier orden, y después espera Dianta. Los entrenadores son los mismos siempre: no hay equipos de revancha.
+
+import type { ProgramData } from '../programs';
+
+type ProgramId = ProgramData['programId'];
 
 /** El entrenador de cada uno del Alto Mando, y la marca de vencido en este intento: la pone su guion al ganar y la borra el de la entrada. */
 const ELITE = [
@@ -16,9 +22,9 @@ const MAPS = { first: 245, last: 256 } as const;
 export const CLEARED = 2640;
 
 /** El miembro de la Liga de un combate, por sus entrenadores: retan siempre de uno en uno. */
-export const seatOf = (trainers: readonly number[]): string | undefined =>
-  trainers.length === 1 ? [...ELITE, CHAMPION].find(({ trainer }) => trainer === trainers[0])?.seat : undefined;
+export const seatOf = (program: ProgramId, trainers: readonly number[]): string | undefined =>
+  program === 'xy' && trainers.length === 1 ? [...ELITE, CHAMPION].find(({ trainer }) => trainer === trainers[0])?.seat : undefined;
 
 /** Los miembros que una partida aún tiene por delante sin salir de la Liga; fuera, ninguno. */
-export const aheadOf = (map: number, flag: (id: number) => boolean): string[] =>
-  map < MAPS.first || map > MAPS.last ? [] : [...ELITE.filter(({ beaten }) => !flag(beaten)), CHAMPION].map(({ seat }) => seat);
+export const aheadOf = (program: ProgramId, map: number, flag: (id: number) => boolean): string[] =>
+  program !== 'xy' || map < MAPS.first || map > MAPS.last ? [] : [...ELITE.filter(({ beaten }) => !flag(beaten)), CHAMPION].map(({ seat }) => seat);

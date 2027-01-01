@@ -27,12 +27,38 @@ export interface StoryTexts {
     | 'sycamore-couriway'
     | 'friends-route-19'
     | 'gym-wulfric'
-    | 'rival-victory-road',
+    | 'rival-victory-road'
+    | 'gym-roxanne'
+    | 'gym-brawly'
+    | 'gym-wattson'
+    | 'gym-flannery'
+    | 'gym-norman'
+    | 'gym-winona'
+    | 'gym-tate-liza'
+    | 'gym-wallace',
     string
   >;
-  badges: Record<'bug' | 'cliff' | 'rumble' | 'plant' | 'voltage' | 'fairy' | 'psychic' | 'iceberg', string>;
+  badges: Record<
+    | 'bug'
+    | 'cliff'
+    | 'rumble'
+    | 'plant'
+    | 'voltage'
+    | 'fairy'
+    | 'psychic'
+    | 'iceberg'
+    | 'stone'
+    | 'knuckle'
+    | 'dynamo'
+    | 'heat'
+    | 'balance'
+    | 'feather'
+    | 'mind'
+    | 'rain',
+    string
+  >;
   items: Record<'honey' | 'fullRestores' | 'masterBall' | 'bigNugget' | 'elevatorKey' | 'waterfall' | 'maxRevives', string>;
-  places: Record<'prismTower' | 'laverreGym' | 'anistarGym' | 'snowbelleGym', string>;
+  places: Record<'prismTower' | 'laverreGym' | 'anistarGym' | 'snowbelleGym' | 'rustboroGym' | 'lavaridgeGym' | 'petalburgGym' | 'mossdeepGym', string>;
   tm(number: string): string;
 }
 
@@ -157,6 +183,14 @@ export const es: Texts = {
       'friends-route-19': 'Xana, Beni y Trovato en la Ruta 19',
       'gym-wulfric': 'Édel',
       'rival-victory-road': 'vuestro rival en la Calle Victoria',
+      'gym-roxanne': 'Petra',
+      'gym-brawly': 'Marcial',
+      'gym-wattson': 'Erico',
+      'gym-flannery': 'Candela',
+      'gym-norman': 'Norman',
+      'gym-winona': 'Alana',
+      'gym-tate-liza': 'Vito y Leti',
+      'gym-wallace': 'Plubio',
     },
     badges: {
       bug: 'Medalla Insecto',
@@ -167,6 +201,14 @@ export const es: Texts = {
       fairy: 'Medalla Hada',
       psychic: 'Medalla Psique',
       iceberg: 'Medalla Iceberg',
+      stone: 'Medalla Piedra',
+      knuckle: 'Medalla Puño',
+      dynamo: 'Medalla Dinamo',
+      heat: 'Medalla Calor',
+      balance: 'Medalla Equilibrio',
+      feather: 'Medalla Pluma',
+      mind: 'Medalla Mente',
+      rain: 'Medalla Lluvia',
     },
     items: {
       honey: '3 Mieles',
@@ -182,6 +224,10 @@ export const es: Texts = {
       laverreGym: 'el gimnasio de Ciudad Romantis',
       anistarGym: 'el gimnasio de Ciudad Fluxus',
       snowbelleGym: 'el gimnasio de Ciudad Fractal',
+      rustboroGym: 'el gimnasio de Ciudad Férrica',
+      lavaridgeGym: 'el gimnasio de Pueblo Lavacalda',
+      petalburgGym: 'el gimnasio de Ciudad Petalia',
+      mossdeepGym: 'el gimnasio de Ciudad Algaria',
     },
     tm: (number) => `MT${number}`,
   },

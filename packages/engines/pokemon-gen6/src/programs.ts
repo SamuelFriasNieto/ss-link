@@ -25,7 +25,7 @@ type Paths = { [K in 'personal' | 'learnsets' | 'evolutions']: string };
 export interface Archives extends Omit<XyArchives, keyof Paths | 'moves' | 'trainers' | 'maps' | 'icons'>, Paths {
   /** `packed`: todos los movimientos van en el primer archivo. */
   moves: { archive: string; packed: boolean };
-  trainers: { data: string; teams: string; count: number };
+  trainers: { data: string; teams: string; count: number; wide: boolean };
   maps: Omit<XyArchives['maps'], 'archive'> & { archive: string };
   icons: { archive: string; egg: number };
 }

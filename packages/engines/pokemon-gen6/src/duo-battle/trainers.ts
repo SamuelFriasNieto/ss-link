@@ -2,7 +2,7 @@
 // y qué segundo Pokémon se le presta a quien solo lleva uno.
 import type { RomReader } from '@ss-link/core';
 import { MAX_SPECIES_GEN6, parseTeam, type Previous, previousOf, type TrainerTeam } from '@ss-link/family-pokemon';
-import { archives } from '../game';
+import type { Archives } from '../programs';
 import { perMap, romStore } from '../rom-files';
 
 /** Los métodos de evolución que guardan un nivel: los de la 5.ª generación y los nuevos (del revés, con un compañero siniestro, con lluvia, de día, de noche y según el sexo). */
@@ -14,22 +14,22 @@ export interface Trainers {
 }
 
 /** En su ficha, el combate que propone: 0, individual; 1, doble. */
-const RULE = 2;
+const ruleAt = ({ wide }: Archives['trainers']): number => (wide ? 6 : 2);
 /** El de un entrenador, leído una vez: undefined mientras se lee, y null si no lo hay. */
-export function battleRule(rom: RomReader): (trainer: number) => number | null | undefined {
+export function battleRule(rom: RomReader, { trainers }: Archives): (trainer: number) => number | null | undefined {
   const store = romStore(rom);
-  return perMap(async (trainer) => (await store.file(archives.trainers.data, trainer))?.[RULE] ?? null);
+  return perMap(async (trainer) => (await store.file(trainers.data, trainer))?.[ruleAt(trainers)] ?? null);
 }
 
 /** Null si la ROM no los tiene donde debe. */
-export async function loadTrainers(rom: RomReader): Promise<Trainers | null> {
+export async function loadTrainers(rom: RomReader, archives: Archives): Promise<Trainers | null> {
   const store = romStore(rom);
-  const { data, teams: mons, count } = archives.trainers;
+  const { data, teams: mons, count, wide } = archives.trainers;
   const [teams, previous] = await Promise.all([
     Promise.all(
       Array.from({ length: count }, async (_, i) => {
         const [one, team] = await Promise.all([store.file(data, i), store.file(mons, i)]);
-        return one && team && parseTeam(one, team);
+        return one && team && parseTeam(one, team, wide);
       }),
     ),
     previousOf((species) => store.file(archives.evolutions, species), MAX_SPECIES_GEN6, BY_LEVEL),

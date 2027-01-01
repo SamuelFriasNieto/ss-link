@@ -5,7 +5,7 @@ import { loadVersions } from '../versions';
 const MAIN = { name: 'main', base: 0x0010_0000, size: 0x3ff0_0000 };
 /** X, y con él Y: los dos juegos llevan las mismas direcciones. Y Rubí Omega. */
 export const XY = loadVersions().find((v) => v.id === 'x-eu')!;
-export const ORAS = loadVersions().find((v) => v.id === 'or-eu')!;
+export const ORAS = loadVersions().find((v) => v.id === 'omega-ruby-eu')!;
 /** Dónde va en cada programa lo que no va en el mismo sitio. Está aquí otra vez a propósito: un número mal puesto en el motor falla. */
 const LAYOUT = {
   xy: { place: 0x7e4, flags: 0x1343c, language: 0x129dd },

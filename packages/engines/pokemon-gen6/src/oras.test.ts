@@ -1,6 +1,17 @@
 // Rubí Omega y Zafiro Alfa: lo que su programa tiene en otro sitio o hace de otra manera. Lo que es igual que en X e Y está en las
 // pruebas de cada cosa.
-import { CapabilityRegistry, type CoreEvents, EventBus, isUnavailable, MEMORY, PortRegistry, ROM, type RomReader, SAVE_CHECK } from '@ss-link/core';
+import {
+  CapabilityRegistry,
+  type CoreEvents,
+  EventBus,
+  isUnavailable,
+  MEMORY,
+  PortRegistry,
+  ROM,
+  type RomReader,
+  SAVE_CHECK,
+  SAVE_REPAIR,
+} from '@ss-link/core';
 import {
   type Actor,
   crc16,
@@ -33,6 +44,7 @@ import { FakeGame, GAME_DATA, ORAS } from './test/fake-game';
 import { BLOCK, FakeMap } from './test/fake-map';
 import { archive, fakeRom, icon, list, mapFile, maps } from './test/fake-rom';
 import { texts } from './texts';
+import { loadVersions } from './versions';
 
 const [LITTLEROOT, ROUTE101] = [6, 23];
 const rom = (sha1: string, gameCode: string) => ({ sha1, header: { title: 'Pokémon', gameCode }, systemId: '3ds' });
@@ -53,9 +65,13 @@ function open(game: FakeGame | null = new FakeGame(ORAS), file?: RomReader) {
 }
 
 test('se reconoce por su huella y por su código; de Zafiro Alfa, que no se ha probado, solo el juego', () => {
-  expect(gen6Engine.identify(OR)).toMatchObject({ gameId: 'omega-ruby', level: 'exact', versionId: 'or-eu' });
-  expect(gen6Engine.identify(rom('0', 'ECRA'))).toMatchObject({ gameId: 'omega-ruby', level: 'code', versionId: 'or-eu' });
+  expect(gen6Engine.identify(OR)).toMatchObject({ gameId: 'omega-ruby', level: 'exact', versionId: 'omega-ruby-eu' });
+  expect(gen6Engine.identify(rom('0', 'ECRA'))).toMatchObject({ gameId: 'omega-ruby', level: 'code', versionId: 'omega-ruby-eu' });
   expect(gen6Engine.identify(rom('0', 'ECLA'))).toMatchObject({ gameId: 'alpha-sapphire', level: 'prefix', versionId: null });
+});
+
+test('el nombre de cada versión es el de su juego y su idioma: por él se sabe si un amigo juega a lo mismo', () => {
+  for (const v of loadVersions()) expect(v.id.replace(/-[^-]+$/, '')).toBe(v.gameId);
 });
 
 describe('lo que se lee de la memoria', () => {
@@ -284,7 +300,7 @@ test('lo que aún es solo de X e Y se dice', () => {
   ports.set(MEMORY, new FakeGame(ORAS).memory);
   ports.set(ROM, fakeRom().reader);
   gen6Engine.activate({ locale: 'es', rom: OR, match, capabilities, ports, events: new EventBus<CoreEvents>(), memory: () => null }, match);
-  for (const key of [DUO_BATTLE, PLAYER_BATTLE, MAP_ITEMS, REMATCH, STORY])
-    expect(capabilities.get<unknown>(key), key.id).toEqual({ unavailable: true, reason: texts.es.notHere });
-  for (const key of [REPEL, EXP_SHARE, LEVEL_CAP]) expect(capabilities.get<unknown>(key), key.id).not.toHaveProperty('unavailable');
+  for (const key of [MAP_ITEMS, REMATCH, SAVE_REPAIR]) expect(capabilities.get<unknown>(key), key.id).toEqual({ unavailable: true, reason: texts.es.notHere });
+  for (const key of [DUO_BATTLE, PLAYER_BATTLE, REPEL, EXP_SHARE, LEVEL_CAP, STORY])
+    expect(capabilities.get<unknown>(key), key.id).not.toHaveProperty('unavailable');
 });

@@ -6,7 +6,7 @@
 // acabado. Las esperas tienen límite, `PATIENCE`: si la app deja de contestar, el juego sigue solo.
 import type { MemoryPiece } from '@ss-link/core';
 import { assemble } from '@ss-link/system-3ds';
-import { program as game } from '../game';
+import type { ProgramData } from '../programs';
 import { type DuoCode, GAIN_ROW, NET_FUNCTIONS, type NetFunction, type RollQuestion } from './functions';
 
 /** Nuestra memoria: en direcciones que el juego no usa, y lejos de la de los amigos del mapa (`0x0F000000`). */
@@ -70,8 +70,10 @@ export const BOX_SIZE = FIELDS.length * 4;
  * El evento de un combate, que es el mismo con un entrenador y con un salvaje de los que salen andando. `script`: quien lo ha abierto,
  * o 0 si nadie. `goesHome`: al perder, él mismo lleva a curarse. `wilds`: el equipo salvaje del que se hace la preparación, y que es
  * suyo; a 0 con un entrenador, y con el salvaje de un guion.
+ *
+ * Aquí, lo que está igual en los dos programas. Su preparación, el escenario y `wilds`, en los datos de cada uno (`program.battle.event`).
  */
-export const EVENT = { script: 0x04, step: 0x18, goesHome: 0x29, canLose: 0x2b, setup: 0x2c, scene: 0x230, wilds: 0x258, end: 4, over: 8 } as const;
+export const EVENT = { script: 0x04, step: 0x18, goesHome: 0x29, canLose: 0x2b, end: 4, over: 8 } as const;
 /** La preparación del combate. */
 export const SETUP = {
   /** Contra quién (0, salvajes; 1, entrenadores) y la regla (0, individual; 1, doble; 4, una horda). */
@@ -570,7 +572,7 @@ create_screen:
   str r1, [r0]
   bx lr`;
 
-const NAMES = {
+const namesFor = ({ battle: { event }, partyCount, partySize }: ProgramData['program']): Record<string, number> => ({
   HELD: PHASE.held,
   ALONE: PHASE.alone,
   FIGHT: PHASE.fight,
@@ -578,9 +580,9 @@ const NAMES = {
   STEP: EVENT.step,
   END: EVENT.end,
   OVER: EVENT.over,
-  SETUP: EVENT.setup,
-  EVENT_SCENE: EVENT.scene,
-  WILDS: EVENT.wilds,
+  SETUP: event.setup,
+  EVENT_SCENE: event.scene,
+  WILDS: event.wilds,
   ...Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`SCENE_${i}`, SETUP.scene + i * 4])),
   MARKS: SETUP.marks,
   PRIZE_TIMES: SETUP.prizeTimes,
@@ -594,8 +596,8 @@ const NAMES = {
   MODE: SETUP.mode,
   SEAT: SETUP.seat,
   DOUBLE,
-  PARTY_COUNT: game.partyCount,
-  TEAM: game.partySize,
+  PARTY_COUNT: partyCount,
+  TEAM: partySize,
   FIGHTER_ID,
   EVS: GAIN.evs,
   GAIN_SIZE: GAIN.size,
@@ -605,7 +607,7 @@ const NAMES = {
   PARTY_SIZE: SIZES.party,
   PROFILE_SIZE: SIZES.profile,
   RECORDING_SIZE: SIZES.recording,
-} as const;
+});
 
 /** Qué hace cada función de la conexión mientras dura el combate. */
 const STAND_INS: Record<NetFunction, string> = {
@@ -649,10 +651,11 @@ export interface Program {
   grow: number;
 }
 
-export function buildProgram(code: DuoCode): Program {
+export function buildProgram(code: DuoCode, program: ProgramData['program']): Program {
   const { net, ...functions } = code;
+  const names = namesFor(program);
   const { bytes, labels } = assemble(
-    SOURCE.replace(/([#=])([A-Z][A-Z_0-9]*)/g, (_, sign, name) => `${sign}${NAMES[name as keyof typeof NAMES]}`),
+    SOURCE.replace(/([#=])([A-Z][A-Z_0-9]*)/g, (_, sign, name) => `${sign}${names[name]}`),
     PLACES.code,
     {
       ...OFFSETS,

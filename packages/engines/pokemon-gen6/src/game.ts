@@ -33,6 +33,8 @@ export const program = {
   battle: {
     module: 'DllBattle',
     context: 0x472c,
+    /** En el evento de un combate (`EVENT`, en `duo-battle/`): su preparación, el escenario, y el equipo salvaje del que se hace, que es suyo; este, a 0 con un entrenador y con el salvaje de un guion. */
+    event: { setup: 0x2c, scene: 0x230, wilds: 0x258 },
     owner: 0x70,
     header: 0x18,
     setup: 8,
@@ -270,8 +272,8 @@ export const archives = {
   moves: { archive: 'a/2/1/2', packed: false },
   descriptions: 15,
   evolutions: 'a/2/1/5',
-  /** Los entrenadores: su ficha y su equipo. */
-  trainers: { data: 'a/0/3/8', teams: 'a/0/4/0', count: 785 },
+  /** Los entrenadores: su ficha y su equipo. `wide`: la ficha lleva el tipo y la clase en dos bytes. */
+  trainers: { data: 'a/0/3/8', teams: 'a/0/4/0', count: 785, wide: false },
   /** Los textos, un paquete por idioma: el que toca lo dice el número de idioma de la partida. El japonés, en sílabas y no en kanji. */
   messages: { 1: 'a/0/7/2', 2: 'a/0/7/4', 3: 'a/0/7/5', 4: 'a/0/7/6', 5: 'a/0/7/7', 7: 'a/0/7/8', 8: 'a/0/7/9' } as Partial<Record<number, string>>,
   /** Cada lista: su archivo en el paquete y cuántos textos tiene. */

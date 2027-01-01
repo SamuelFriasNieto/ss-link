@@ -2,7 +2,7 @@
 import { games } from '../game';
 import { hex } from '../num';
 import { type ProgramData, programOf } from '../programs';
-import orEu from '../../versions/or-eu.json';
+import omegaRubyEu from '../../versions/omega-ruby-eu.json';
 import xEu from '../../versions/x-eu.json';
 import yEu from '../../versions/y-eu.json';
 
@@ -48,4 +48,4 @@ export function parseVersions(raw: VersionJson[]): GameVersion[] {
   });
 }
 
-export const loadVersions = (): GameVersion[] => parseVersions([xEu, yEu, orEu]);
+export const loadVersions = (): GameVersion[] => parseVersions([xEu, yEu, omegaRubyEu]);

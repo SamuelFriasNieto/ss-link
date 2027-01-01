@@ -1,15 +1,16 @@
 import { MemoryView } from '@ss-link/core';
 import { expect, test } from 'vitest';
 import { ADDRESSES, FakeDuo, mon } from '../test/fake-duo';
+import { ORAS, XY } from '../test/fake-game';
 import { BLOCK } from '../test/fake-map';
 import { findDuoCode, oneFoePieces, ROLL, rollLinks, VERSUS_EXP, versusExpPieces } from './functions';
 
 const program = (game: FakeDuo) => game.memory.read('main', { address: 0x0010_0000, length: BLOCK - 0x0010_0000 })!;
 const view = (words: number[]) => new MemoryView({ name: 'main', base: 0x70_0000, size: words.length * 4 }, new Uint8Array(Uint32Array.from(words).buffer));
 
-test('todas las funciones, por su huella, y la clase del evento', () => {
-  const game = new FakeDuo([mon({ pid: 1, level: 5 })]);
-  expect(findDuoCode(program(game))).toMatchObject({
+test.each([XY, ORAS])('todas las funciones, por su huella, y la clase del evento: $programId', (version) => {
+  const game = new FakeDuo([mon({ pid: 1, level: 5 })], version);
+  expect(findDuoCode(program(game), version.programId)).toMatchObject({
     net: ADDRESSES.net,
     ...ADDRESSES.game,
     eventClass: ADDRESSES.eventClass,
@@ -20,7 +21,7 @@ test('todas las funciones, por su huella, y la clase del evento', () => {
 test('si falta una, ninguna', () => {
   const game = new FakeDuo([mon({ pid: 1, level: 5 })]);
   game.w32(ADDRESSES.net.waited + 8, 0);
-  expect(findDuoCode(program(game))).toBeNull();
+  expect(findDuoCode(program(game), 'xy')).toBeNull();
 });
 
 test('lo que la cuenta de una captura pregunta a la partida: dónde está la dirección de cada función', () => {

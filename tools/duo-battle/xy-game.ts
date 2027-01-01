@@ -32,6 +32,7 @@ import {
   fillTeamXY,
   firstItemXY,
   moneyXY,
+  programInXY,
   progressXY,
   repelStepsXY,
   scenesXY,
@@ -131,8 +132,8 @@ export interface State {
 const [romPath, savPath, shots] = process.argv.slice(2);
 const work = mkdtempSync(join(tmpdir(), 'sslink-xy-'));
 process.on('exit', () => rmSync(work, { recursive: true, force: true }));
-/** Guardar, en la pantalla de abajo, con el menú abierto. */
-const SAVE: [number, number] = [60, 180];
+/** Guardar, en la pantalla de abajo, con el menú abierto: en X e Y, y en Rubí Omega y Zafiro Alfa. */
+const SAVE = { xy: [60, 180], oras: [243, 120] } as const;
 /** Avalancha da a los dos de enfrente; Placaje, a uno. */
 const MOVES = { strong: 157, tackle: 33, lone: 157, mega: 33 };
 /** A un paso de subir: Pansear al 10, en el que aprende Incineración (510), y Fletchling al 17, en el que evoluciona. */
@@ -365,7 +366,7 @@ async function main() {
       case 'saveGame': {
         const was = emu.saveRam();
         await press('X', 120);
-        await touch(SAVE, 200);
+        await touch(SAVE[programInXY(emu)], 200);
         for (let i = 0; i < 6; i++) await press('A', 100);
         const now = emu.saveRam();
         if (!was || !now || Buffer.compare(was, now) === 0) throw new Error('No se ha guardado la partida');
