@@ -174,6 +174,35 @@ export function openMon(raw: Uint8Array, size: number, maxSpecies: number): { mo
   return { mon, nickname, data: dv };
 }
 
+/** El entrenador original: 8 letras con su final. */
+const TRAINER = { at: 0x68, units: 8 };
+const LANGUAGE_MAX = 8;
+/** Las marcas de +0x04: descifrado a medias (los dos primeros bits) y datos rotos («Huevo malo»). */
+const UNFIT = 0b111;
+
+/**
+ * Si un Pokémon ya abierto (`openMon`) que llega de otro jugador se puede quedar en la partida (ADR 0082). Mira lo que se
+ * deja pasar cuando solo es para enseñarlo: textos sin final, niveles o Balls que no existen, y las marcas del juego. No dice
+ * si es legal.
+ */
+export function isSoundMon(raw: Uint8Array, { mon, data }: NonNullable<ReturnType<typeof openMon>>, ball: { at: number; max: number }): boolean {
+  const text = ({ at, units }: { at: number; units: number }) => Array.from({ length: units }, (_, i) => data.getUint16(at + i * 2, true)).indexOf(TERMINATOR);
+  const [language, thrown] = [data.getUint8(OFF.language), data.getUint8(ball.at)];
+  return (
+    (raw[FLAGS] & UNFIT) === 0 &&
+    text({ at: OFF.nickname, units: NICKNAME_UNITS }) > 0 &&
+    text(TRAINER) > 0 &&
+    language >= 1 &&
+    language <= LANGUAGE_MAX &&
+    thrown >= 1 &&
+    thrown <= ball.max &&
+    mon.level >= 1 &&
+    mon.level <= 100 &&
+    mon.hp <= mon.maxHp &&
+    mon.moves.length > 0
+  );
+}
+
 /** Cierra un Pokémon del equipo. `maxHp` manda sobre `stats.hp`; `more` escribe lo que es de cada generación, aún sin cifrar. */
 export function sealMon(mon: CommonMon, size: number, nickname: Uint16Array, more?: (data: DataView) => void): Uint8Array {
   const buf = new Uint8Array(size);

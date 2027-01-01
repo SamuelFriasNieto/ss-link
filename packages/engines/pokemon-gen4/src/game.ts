@@ -61,6 +61,12 @@ const structures = {
   keyItems: 'from to',
   tmPocket: 'at slots',
   bag: 'at size balls',
+  /**
+   * El intercambio del juego (`Task_WirelessTrade`, ADR 0082): dónde va cada cosa en sus datos, y sus pasos: el de la
+   * escena, el que abre su pantalla de elegir (`after`) y el que suelta lo suyo (`finish`). `gender`: el del perfil.
+   * `overlay`: el trozo con la función de guardar. `lastItem`: el último objeto que existe en ese juego.
+   */
+  trade: 'size args agreed slot profile mine received scene after finish gender overlay lastItem',
   textFiles: 'move moveInfo ability item place',
 };
 
@@ -136,6 +142,8 @@ export type Game = Omit<typeof raw, 'hiddenMaps' | 'mapItems' | 'setup' | 'setup
   mapItems: MapItemsData;
   /** El Pokéradar, de los juegos de Sinnoh: en el mapa en marcha, dónde señala su cadena (`RadarChain`), y en ella, si está en marcha. */
   radar?: { chain: number; active: number };
+  /** Lo que tienen otros juegos de la generación y este no: objetos, y especies de las que solo conoce la forma normal. */
+  tradeMissing?: { items: number[]; forms: number[] };
   /** El bolsillo de las Balls, si algún jefe de su historia da una. */
   ballPocket?: { at: number; slots: number };
   wildSpecial?: WildSpecial;
@@ -229,6 +237,11 @@ const duoKeys = [
 export type DuoProgram = MapProgram & ExpProgram & Pick<Game, (typeof duoKeys)[number]>;
 export const hasDuo = (program: Program): program is DuoProgram => hasMap(program) && hasExp(program) && duoKeys.every((key) => program[key] !== undefined);
 
+/** Lo que hace falta para cambiar Pokémon con otro jugador (ADR 0082). */
+const tradeKeys = ['trade', 'profile'] as const;
+export type TradeProgram = MapProgram & Pick<Game, (typeof tradeKeys)[number]>;
+export const hasTrade = (program: Program): program is TradeProgram => hasMap(program) && tradeKeys.every((key) => program[key] !== undefined);
+
 /** Lo que hace falta para el repelente constante (ADR 0065). */
 export type RepelProgram = FieldProgram & Pick<Game, 'eventsEncounters' | 'repel'>;
 export const hasRepel = (program: Program): program is RepelProgram =>
@@ -288,6 +301,12 @@ export function parseGame(value: unknown): Program {
   }
   if (data.radar !== undefined) for (const key of ['chain', 'active'] as const) natural(data.radar[key], 'radar.' + key);
   if (data.ballPocket !== undefined) for (const key of ['at', 'slots'] as const) natural(data.ballPocket[key], 'ballPocket.' + key);
+  if (data.tradeMissing !== undefined) {
+    for (const key of ['items', 'forms'] as const) {
+      if (!Array.isArray(data.tradeMissing[key])) throw Error('Lista de juego inválida: tradeMissing.' + key);
+      data.tradeMissing[key].forEach((n) => natural(n, 'tradeMissing.' + key));
+    }
+  }
   if (data.wildSpecial !== undefined) {
     const special = data.wildSpecial as unknown as Record<string, Record<string, unknown> | undefined>;
     for (const [section, keys] of Object.entries(wildSpecial))

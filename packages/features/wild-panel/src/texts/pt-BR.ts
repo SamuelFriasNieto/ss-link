@@ -11,6 +11,7 @@ export const ptBR: Texts = {
     'good-rod': 'Good Rod',
     'super-rod': 'Super Rod',
     'dark-grass': 'Grama escura',
+    'tall-grass': 'Grama muito alta',
     'shaking-grass': 'Grama se mexendo',
     'dust-cloud': 'Nuvem de poeira',
     'bridge-shadow': 'Sombra na ponte',
@@ -25,6 +26,7 @@ export const ptBR: Texts = {
     ceiling: 'Caindo do teto',
     'sky-shadow': 'Sombras no chão',
     'trash-can': 'Latas de lixo',
+    'dex-nav': 'Só com o DexNav',
     'any-rod': 'Qualquer vara de pesca',
   },
   periods: {
@@ -44,6 +46,7 @@ export const ptBR: Texts = {
     roaming: 'Errante',
     event: 'Evento',
     'battle-facility': 'Desafio de batalha',
+    'sweet-scent': 'Com Sweet Scent',
   },
   weekdays: ['Aos domingos', 'Às segundas', 'Às terças', 'Às quartas', 'Às quintas', 'Às sextas', 'Aos sábados'],
   other: 'Outros',

@@ -160,6 +160,20 @@ try {
     check('avisa si el motor se cae', typeof crash.args[0] === 'number', crash);
   }
 
+  // La partida que se lleva o trae el jugador.
+  const mine = new Uint8Array([1, 2, 3, 250]);
+  const copy = join(work, 'copia.sav');
+  check('si se cancela, no guarda ninguna copia de la partida', (await again.invoke('store-save', mine)) === false && !existsSync(copy));
+  check('y no trae ninguna', (await again.invoke('pick-save')) === null);
+  writeFileSync(pick, copy);
+  check('guarda la partida donde se le dice', (await again.invoke('store-save', mine)) === true && readFileSync(copy).equals(mine));
+  const ask = one.said.findLast((m) => m.do === 'pick');
+  check('propone el nombre de la partida del juego', ask.save === 'rojo.sav' && ask.filters[0].extensions[0] === 'sav', ask);
+  const picked = await again.invoke('pick-save');
+  check('y la trae', picked.name === 'copia.sav' && Buffer.from(picked.data).equals(mine), picked);
+  check('dejando elegir también la de 3DS, que no tiene extensión', one.said.findLast((m) => m.do === 'pick').filters.length === 2);
+  writeFileSync(pick, '');
+
   const spanish = (await again.invoke('set-language', 'en')).locale;
   check('cambia de idioma', spanish === 'en');
   check('y lo guarda', JSON.parse(readFileSync(join(data, 'config.json'), 'utf8')).language === 'en');

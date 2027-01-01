@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
+import { debt } from '../architecture/notes.json';
 import { ALL, choose, WIDE } from './choose';
 import { exists, fromScratch, systemOf } from './tests';
 
@@ -61,6 +62,17 @@ describe('las pruebas que tocan', () => {
     expect(tests('tools/overworld/cli.ts')).toEqual(['IPGS:overworld', 'EK2A:overworld-xy']);
   });
 
+  test('la ropa de los amigos de Kalos se comprueba en X y en Y, en dos partes que corren a la vez', () => {
+    const both = ['EK2A:ropa-xy', 'EK2A:ropa-mas-xy', 'EKJA:ropa-xy', 'EKJA:ropa-mas-xy'];
+    expect(tests('tools/overworld/outfits.ts')).toEqual(both);
+    for (const file of ['engines/pokemon-gen6/src/overworld/wardrobe.ts', 'engines/pokemon-gen6/src/game.ts', 'systems/3ds/src/heap.ts'])
+      expect(tests(`packages/${file}`), file).toEqual(expect.arrayContaining(both));
+    for (const id of both) {
+      expect(systemOf(id)).toBe('3ds');
+      expect(exists(id)).toBe(true);
+    }
+  });
+
   test('la experiencia de Kalos se comprueba en X y en Y, en dos partes que corren a la vez', () => {
     const both = ['EK2A:reparto-xy', 'EK2A:tope-xy', 'EKJA:reparto-xy', 'EKJA:tope-xy'];
     for (const file of ['packages/engines/pokemon-gen6/src/exp/code.ts', 'tools/n3ds/exp.ts']) expect(tests(file), file).toEqual(both);
@@ -75,13 +87,28 @@ describe('las pruebas que tocan', () => {
 
   test('los combates en pareja de Kalos se comprueban en X y en Y, en partes que corren a la vez', () => {
     const both = ['EK2A', 'EKJA'].flatMap((code) =>
-      ['pareja-xy', 'pareja-mas-xy', 'pareja-historia-xy', 'dificultad-xy', 'liga-xy', 'sala-liga-xy'].map((name) => `${code}:${name}`),
+      [
+        'pareja-xy',
+        'pareja-mas-xy',
+        'pareja-unidos-xy',
+        'pareja-historia-xy',
+        'salvaje-xy',
+        'salvaje-mas-xy',
+        'sala-salvaje-xy',
+        'dificultad-xy',
+        'liga-xy',
+        'sala-liga-xy',
+        'reto-xy',
+        'reto-mas-xy',
+        'sala-reto-xy',
+      ].map((name) => `${code}:${name}`),
     );
     for (const file of [
       'packages/engines/pokemon-gen6/src/duo-battle/duel.ts',
       'tools/duo-battle/xy.ts',
       'tools/duo-battle/xy-game.ts',
       'tools/duo-battle/xy-room.ts',
+      'tools/duo-battle/xy-versus.ts',
     ])
       expect(tests(file), file).toEqual(both);
     expect(tests('packages/systems/3ds/src/own-memory.ts')).toEqual(expect.arrayContaining(['EK2A:pareja-xy', 'EKJA:pareja-xy']));
@@ -139,6 +166,20 @@ describe('las pruebas que tocan', () => {
     expect(tests('tools/core/mgba/source.env')).toEqual(expect.arrayContaining(['BPES:gba', 'BPEE:estados-gba']));
   });
 
+  test('el sonido de la 3DS, que lo frena el núcleo, en X y en Y', () => {
+    const both = ['EK2A:sonido-xy', 'EKJA:sonido-xy'];
+    for (const file of [
+      'tools/core/azahar/patches/08-sound-slowdown.patch',
+      'tools/core/pinned-core.mjs',
+      'tools/sound/cli.ts',
+      'packages/adapters/libretro-desktop/src/core-profiles.ts',
+      'apps/desktop/src/engine/sound-speed.ts',
+    ])
+      expect(tests(file), file).toEqual(expect.arrayContaining(both));
+    expect(tests('packages/systems/gba/src/sound-pacing.ts')).not.toContain(both[0]);
+    for (const id of both) expect([systemOf(id), fromScratch(id), exists(id)]).toEqual(['3ds', false, true]);
+  });
+
   test('la GBA, en las dos versiones de Esmeralda y sin partida: empieza de cero', () => {
     const both = ['BPES', 'BPEE'].flatMap((code) => ['gba', 'partida-gba', 'estados-gba', 'hora-gba'].map((name) => `${code}:${name}`));
     for (const file of ['packages/systems/gba/src/index.ts', 'packages/adapters/libretro-desktop/src/mgba-memory.ts', 'tools/headless/plan-esmeralda.json'])
@@ -174,6 +215,23 @@ describe('las pruebas que tocan', () => {
     expect(tests(gen4 + 'testing/rematch-test.ts')).toEqual(got);
     for (const file of ['rematch/script.ts', 'games/bw/rematch.ts', 'testing/rematch-test.ts'])
       expect(tests(gen5 + file)).toEqual(['IRBS:revancha', 'IRBS:revancha-mas']);
+    const xy = ['EK2A', 'EKJA'].flatMap((code) => [`${code}:revancha-xy`, `${code}:revancha-mas-xy`]);
+    for (const file of ['packages/engines/pokemon-gen6/src/rematch/program.ts', 'tools/rematch/xy.ts']) expect(tests(file), file).toEqual(xy);
+    expect(tests('tools/rematch/cli.ts')).toEqual(expect.arrayContaining(['IPGS:revancha', 'IRBS:revancha', 'EK2A:revancha-xy', 'EKJA:revancha-xy']));
+  });
+
+  test('los intercambios, en todos los juegos de su generación, y lo común, en las dos', () => {
+    const got4 = ['IPGS:intercambio', 'IPGS:intercambio-mas', 'CPUS:intercambio', 'ADAS:intercambio'];
+    const got5 = ['IRBS:intercambio', 'IRBS:intercambio-mas', 'IRBS:intercambio-mutuo'];
+    expect(tests(gen4 + 'trade/code.ts')).toEqual(got4);
+    expect(tests('packages/engines/pokemon-gen5/src/trade/code.ts')).toEqual(got5);
+    expect(tests('packages/engines/pokemon-gen5/src/testing/trade-test.ts')).toEqual(got5);
+    const family = 'packages/families/pokemon/src/';
+    for (const file of ['tools/trade/cli.ts', family + 'game-trade.ts', family + 'trade.ts', family + 'pk45.ts'])
+      expect(tests(file), file).toEqual(expect.arrayContaining([...got4, ...got5]));
+    expect(tests(family + 'gen4/pk4.ts')).toEqual(expect.arrayContaining(got4));
+    expect(tests(family + 'gen5/pk5.ts')).toEqual(expect.arrayContaining(got5));
+    expect(tests('packages/features/friend-panel/src/logic/trade/trades.ts')).toContain('IPGS:intercambio');
   });
 
   test('los textos de la 5.ª, que también usa la 6.ª, en las dos', () => {
@@ -232,8 +290,12 @@ describe('lo que no cambia el juego no lo prueba', () => {
     'tools/ready/choose.ts',
     '.github/workflows/ci.yml',
     'tools/release/next.mjs',
+    'tools/architecture/snapshot.txt',
+    'tools/architecture/notes.json',
+    'tools/architecture/graph.mjs',
+    'tools/architecture/page/style.css',
   ])('%s', (file) => {
-    expect(choose([file])).toEqual({ tests: [], look: [] });
+    expect(choose([file], [])).toEqual({ tests: [], look: [] });
   });
 });
 
@@ -271,8 +333,27 @@ test('ningún archivo de código del motor, la consola o el emulador se queda si
   expect(files.length).toBeGreaterThan(200);
   expect(
     files.filter((f) => {
-      const got = choose([f]);
+      const got = choose([f], []); // sin notas: que una cite el archivo no quiere decir que haya regla
       return !got.tests.length && !got.look.length;
     }),
   ).toEqual([]);
+});
+
+describe('las notas del mapa de la arquitectura', () => {
+  const notes = [
+    { what: 'El sonido', sources: ['docs/adr/0023-sonido.md', 'apps/desktop/src/engine/sound.ts'] },
+    { what: 'La red', sources: ['https://example.com/red', 'docs/adr/0023-sonido.md'] },
+  ];
+
+  test('si cambia un archivo que citan, hay que mirar si siguen valiendo', () => {
+    expect(choose(['docs/adr/0023-sonido.md'], notes).look).toEqual([
+      'Cambia algo que cita el mapa de la arquitectura: mira si sigue valiendo lo que dice de «El sonido», «La red» (tools/architecture/notes.json).',
+    ]);
+    expect(choose(['docs/adr/0024-otro.md'], notes).look).toEqual([]);
+  });
+
+  test('sin decirle cuáles, son las del repositorio', () => {
+    const [{ what, sources }] = debt;
+    expect(choose(sources).look.join()).toContain(`«${what}»`);
+  });
 });

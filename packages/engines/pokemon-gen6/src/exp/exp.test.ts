@@ -1,3 +1,4 @@
+import type { Locale } from '@ss-link/core';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { battleCode, deliver, isClean, leaveBattle, loadBattle, padding, shareOf } from '../test/fake-exp';
 import { FakeMap } from '../test/fake-map';
@@ -7,7 +8,7 @@ import { GameExp } from './exp';
 
 const BADGES = 0x08c6_727c + 0x3418 + 0x0c;
 let game: FakeMap;
-const open = (locale: 'es' | 'en' = 'es') => new GameExp({ memory: game.memory, region: 'main', version: loadVersions()[0], texts: texts[locale] });
+const open = (locale: Locale = 'es') => new GameExp({ memory: game.memory, region: 'main', version: loadVersions()[0], texts: texts[locale] });
 /** Un fotograma con esas opciones. */
 const frame = (exp: GameExp, percent: number, offset: number | null) => [exp.share(percent), exp.apply(offset)];
 
@@ -95,6 +96,7 @@ describe('el tope', () => {
     expect([0, 1, 3, 7, 15, 31, 63, 127, 255].map((bits) => cap(bits).limit)).toEqual([12, 25, 32, 34, 37, 42, 48, 59, 68]);
     expect(cap(255).leader).toBe('Dianta');
     expect(open('en').apply(0)).toMatchObject({ leader: 'Diantha' });
+    expect(open('fr').apply(0)).toMatchObject({ leader: 'Dianthéa' });
   });
 
   test('sin partida no se aplica', () => {

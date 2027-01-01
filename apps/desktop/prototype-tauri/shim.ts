@@ -136,8 +136,12 @@ async function app(hello: Hello): Promise<void> {
     openDiscord: () => invoke('open-discord'),
     restartToUpdate: () => invoke('update-restart'),
     reportFailure: (failure) => send('failure', failure),
+    // En Android la partida se pone y se saca en la lista de juegos (GamesActivity.kt): aquí no se elige ningún archivo.
+    saveFile: window.sslinkAndroid ? { store: inTheList, pick: inTheList } : { store: (data) => invoke('store-save', data), pick: () => invoke('pick-save') },
   };
 }
+
+const inTheList = (): Promise<never> => Promise.reject(new Error('En el móvil, la partida se pone y se saca en la lista de juegos'));
 
 /** Al medir: el único juego que hay, para poder volver a él desde la portada. */
 function alone(engine: Hello): void {
@@ -165,6 +169,7 @@ function alone(engine: Hello): void {
     openDiscord: nothing,
     restartToUpdate: nothing,
     reportFailure: (f) => console.error(f),
+    saveFile: { store: async () => false, pick: async () => null },
   };
 }
 

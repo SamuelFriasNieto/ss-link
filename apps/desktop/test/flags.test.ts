@@ -22,4 +22,5 @@ test('el selector de archivos nombra solo las consolas que están', () => {
   expect(texts.es.library.rom(names(false))).toBe('ROM de Nintendo DS o Nintendo 3DS');
   expect(texts.en.library.rom(names(false))).toBe('Nintendo DS or Nintendo 3DS ROM');
   expect(texts['pt-BR'].library.rom(names(false))).toBe('ROM de Nintendo DS ou Nintendo 3DS');
+  expect(texts.fr.library.rom(names(false))).toBe('ROM Nintendo DS ou Nintendo 3DS');
 });

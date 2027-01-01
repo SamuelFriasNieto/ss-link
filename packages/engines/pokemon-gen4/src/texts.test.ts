@@ -1,5 +1,5 @@
 // Lo que escribe el motor sale en el idioma de la sesión (ADR 0075).
-import { CapabilityRegistry, type CoreEvents, EventBus, isUnavailable, type Key, PortRegistry } from '@ss-link/core';
+import { CapabilityRegistry, type CoreEvents, EventBus, isUnavailable, type Key, type Locale, PortRegistry } from '@ss-link/core';
 import { DUO_BATTLE, PARTY, POKEDEX, POSITION, REMATCH, REPEL, STORY } from '@ss-link/family-pokemon';
 import { expect, test } from 'vitest';
 import { gen4Engine } from './index';
@@ -7,7 +7,7 @@ import { dataFor } from './game';
 import { storyTables } from './story/tables';
 import { texts } from './texts';
 
-function activate(locale: 'es' | 'en') {
+function activate(locale: Locale) {
   const capabilities = new CapabilityRegistry(locale);
   const rom = { sha1: '0', header: { title: 'T', gameCode: 'IPGS' }, systemId: 'nds' };
   const match = gen4Engine.identify(rom)!;
@@ -47,4 +47,11 @@ test.each([
   expect(en.bosses.find((b) => b.key === key)).toMatchObject({ name, badge: { name: badge }, tm: { name: tm } });
   const withoutNames = (x: unknown) => JSON.stringify(x, (k, v) => (k === 'name' || k === 'place' ? undefined : v));
   expect(withoutNames(en.bosses)).toBe(withoutNames(es.bosses));
+});
+
+test.each([
+  ['soul-silver', 'gym-falkner', 'Albert', 'Badge Zéphyr', 'CT51'],
+  ['platinum', 'gym-roark', 'Pierrick', 'Badge Charbon', 'CT76'],
+] as const)('los jefes de %s, en francés', (game, key, name, badge, tm) => {
+  expect(storyTables(dataFor(game), texts.fr)!.bosses.find((b) => b.key === key)).toMatchObject({ name, badge: { name: badge }, tm: { name: tm } });
 });

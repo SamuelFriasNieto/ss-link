@@ -62,6 +62,11 @@ export interface Actor {
   facing: Facing;
   look: ActorLook;
   pace: ActorPace;
+  /**
+   * La ropa que lleva, en los juegos en que se elige: 16 bytes en hexadecimal, como los guarda el juego (ADR 0029). La
+   * escribe otro jugador: el motor que la dibuja comprueba lo que dice, y quien no la entiende usa `look`.
+   */
+  outfit?: string;
   /** El Pokémon que le sigue, solo mientras el juego lo enseña (ADR 0049). Un motor que no sabe dibujarlo lo ignora. */
   follower?: Follower;
   /**
@@ -538,6 +543,7 @@ export type WildMethod =
   | 'good-rod'
   | 'super-rod'
   | 'dark-grass'
+  | 'tall-grass'
   | 'shaking-grass'
   | 'dust-cloud'
   | 'bridge-shadow'
@@ -552,6 +558,7 @@ export type WildMethod =
   | 'ceiling'
   | 'sky-shadow'
   | 'trash-can'
+  | 'dex-nav'
   | 'any-rod';
 
 /** Un objeto que puede llevar un salvaje: su número en el juego y la probabilidad, en tanto por ciento. */
@@ -575,10 +582,10 @@ export interface WildMon {
 /**
  * Algo del juego que cambia unos cuantos huecos de un método (ADR 0060): un enjambre, el Pokéradar o los Pokémon del día. O que
  * se sale de sus tablas: lo que solo está en unas pocas casillas (Feebas), un errante, lo que pedía un evento de Nintendo y lo de
- * una instalación de combate, como la Pirámide Batalla.
+ * una instalación de combate, como la Pirámide Batalla. O lo que hay que atraer con Dulce Aroma, porque andando no sale.
  * Crece con cada juego, como los métodos: hace falta un nombre genérico para lo que no se conozca.
  */
-export type WildVariant = 'swarm' | 'poke-radar' | 'daily' | 'special-tiles' | 'roaming' | 'event' | 'battle-facility';
+export type WildVariant = 'swarm' | 'poke-radar' | 'daily' | 'special-tiles' | 'roaming' | 'event' | 'battle-facility' | 'sweet-scent';
 
 /**
  * Lo que solo se enseña si el jugador lo pide (ADR 0060), porque destripa o porque casi nadie lo busca: las casillas exactas, los

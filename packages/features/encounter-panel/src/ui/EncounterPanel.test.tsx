@@ -376,6 +376,14 @@ describe('lo que aprende por nivel', () => {
   });
 });
 
+test('en francés, el salvaje y su habilidad salen con su nombre en francés', () => {
+  const { ch, send } = channel();
+  render(<EncounterPanel locale="fr" channel={ch} shows={() => undefined} />);
+  send(wild({ ...hoothoot, species: 16 }));
+  expect(screen.getByRole('heading', { name: 'Roucool sauvage' })).toBeTruthy();
+  expect(screen.getByText('Regard Vif')).toBeTruthy();
+});
+
 test('en inglés, el salvaje y el entrenador sin nombre salen en inglés', () => {
   chosen({ trainer: { show: true } });
   const { ch, send } = channel();

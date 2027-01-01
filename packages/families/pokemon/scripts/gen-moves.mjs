@@ -1,17 +1,20 @@
-// Genera data/moves-es.json (movimientos 1-617, hasta la 6.ª generación, en español) desde los CSV de PokeAPI.
+// Genera data/moves-<idioma>.json (movimientos 1-621, hasta la 6.ª generación) desde los CSV de PokeAPI. En inglés salen los españoles (ADR 0042).
 import { writeFileSync } from 'node:fs';
 
 const URL = 'https://raw.githubusercontent.com/PokeAPI/pokeapi/master/data/v2/csv/move_names.csv';
-const ES = '7';
-const MAX = 617;
+/** Cada idioma, con su número en PokeAPI. */
+const LANGUAGES = { es: '7', fr: '5' };
+const MAX = 621;
 
 const csv = await (await fetch(URL)).text();
-const names = new Array(MAX + 1).fill('');
-for (const line of csv.split(/\r?\n/).slice(1)) {
-  const [id, lang, name] = line.split(',');
-  if (lang === ES && Number(id) >= 1 && Number(id) <= MAX) names[Number(id)] = name;
+for (const [locale, language] of Object.entries(LANGUAGES)) {
+  const names = new Array(MAX + 1).fill('');
+  for (const line of csv.split(/\r?\n/).slice(1)) {
+    const [id, lang, name] = line.split(',');
+    if (lang === language && Number(id) >= 1 && Number(id) <= MAX) names[Number(id)] = name;
+  }
+  const missing = names.slice(1).filter((n) => !n).length;
+  if (missing) throw new Error(`Faltan ${missing} nombres (${locale})`);
+  writeFileSync(`data/moves-${locale}.json`, JSON.stringify(names) + '\n');
+  console.log(`data/moves-${locale}.json: ${MAX} movimientos`);
 }
-const missing = names.slice(1).filter((n) => !n).length;
-if (missing) throw new Error(`Faltan ${missing} nombres`);
-writeFileSync('data/moves-es.json', JSON.stringify(names) + '\n');
-console.log(`data/moves-es.json: ${MAX} movimientos`);

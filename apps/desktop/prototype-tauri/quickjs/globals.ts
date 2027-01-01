@@ -45,6 +45,7 @@ export interface Native {
   gameWrite(address: number, b: Uint8Array): boolean;
   gameRegions(max: number): number[];
   setClock(milliseconds: number): boolean;
+  setSoundSlowdown(times: number): boolean;
   removeDir(path: string): void;
   setModified(path: string, milliseconds: number): void;
   tmp(): string;

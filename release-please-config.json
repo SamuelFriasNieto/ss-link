@@ -29,6 +29,7 @@
         "docs",
         "tools/adr",
         "tools/app",
+        "tools/architecture",
         "tools/battle",
         "tools/coop",
         "tools/duo-battle",
@@ -53,7 +54,8 @@
         "tools/sprites",
         "tools/states",
         "tools/stats",
-        "tools/story"
+        "tools/story",
+        "tools/trade"
       ]
     }
   }

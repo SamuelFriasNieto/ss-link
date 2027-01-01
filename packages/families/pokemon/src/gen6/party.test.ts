@@ -62,25 +62,25 @@ test('rechaza una caja sin datos de combate, especie imposible, suma incorrecta 
   }
 });
 
-test('PK6 completo de Kalos va y vuelve en v1 con los límites de X e Y', () => {
-  const raw = pk6(721, false, 717, 188, 617);
+test('un PK6 completo va y vuelve en v1 con los límites de la generación', () => {
+  const raw = pk6(721, false, 775, 191, 621);
   const wire = toWire(raw, 'pk6');
   const parsed = parseWirePokemon(JSON.parse(JSON.stringify(wire)));
   expect(parsed).toEqual(wire);
   expect(fromWire(parsed!)).toEqual(raw);
   expect(parseWirePokemon({ ...wire, format: 'pk5' })).toBeNull();
-  for (const bad of [pk6(722), pk6(653, true), pk6(653, false, 718), pk6(653, false, 17, 189), pk6(653, false, 17, 66, 618)]) {
+  for (const bad of [pk6(722), pk6(653, true), pk6(653, false, 776), pk6(653, false, 17, 192), pk6(653, false, 17, 66, 622)]) {
     expect(parseWirePokemon(toWire(bad, 'pk6'))).toBeNull();
   }
 });
 
-test('el resumen de Kalos valida por separado el objeto y la habilidad', () => {
-  const mon = { ...decodePartyPk6(pk6(721, false, 717, 188))!, egg: false };
+test('el resumen valida por separado el objeto y la habilidad', () => {
+  const mon = { ...decodePartyPk6(pk6(721, false, 775, 191))!, egg: false };
   const wire = toWirePartyMon(mon);
-  expect(parseWirePartyMon(wire)).toMatchObject({ generation: 6, species: 721, item: 717, details: { ability: 188 } });
+  expect(parseWirePartyMon(wire)).toMatchObject({ generation: 6, species: 721, item: 775, details: { ability: 191 } });
   expect(parseWirePartyMon({ ...wire, species: 722 })).toBeNull();
-  expect(parseWirePartyMon({ ...wire, item: 718 })?.item).toBeUndefined();
-  expect(parseWirePartyMon({ ...wire, details: { ...wire.details, ability: 189 } })?.details?.ability).toBeUndefined();
+  expect(parseWirePartyMon({ ...wire, item: 776 })?.item).toBeUndefined();
+  expect(parseWirePartyMon({ ...wire, details: { ...wire.details, ability: 192 } })?.details?.ability).toBeUndefined();
 });
 
 test('lo que necesita curarse: los PS, el estado y los PP, con sus Más PP', () => {

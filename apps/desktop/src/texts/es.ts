@@ -15,6 +15,8 @@ export const es = {
     white: 'Pokémon Blanco',
     x: 'Pokémon X',
     y: 'Pokémon Y',
+    'omega-ruby': 'Pokémon Rubí Omega',
+    'alpha-sapphire': 'Pokémon Zafiro Alfa',
     emerald: 'Pokémon Esmeralda',
   },
   versions: {
@@ -30,6 +32,7 @@ export const es = {
     'white-es': 'Pokémon Edición Blanca (España)',
     'x-eu': 'Pokémon X (Europa)',
     'y-eu': 'Pokémon Y (Europa)',
+    'omega-ruby-eu': 'Pokémon Rubí Omega (Europa, rev. 2)',
     'emerald-es': 'Pokémon Edición Esmeralda (España)',
     'emerald-en': 'Pokémon Emerald (EE. UU., inglés)',
   },
@@ -178,6 +181,27 @@ export const es = {
     undo: 'Deshacer carga',
     undoHint: 'Vuelve a donde estabas antes de la última carga',
     keys: 'F1–F4 cargan · Mayús izquierda+F1–F4 guardan',
+  },
+  /** Exportar e importar la partida guardada, en el menú de los estados (ADR 0081). */
+  saveFile: {
+    heading: 'Partida guardada',
+    hint: 'Lo que guardas dentro del juego (.sav), no los estados',
+    export: 'Exportar partida',
+    import: 'Importar partida',
+    file: 'Partida guardada',
+    anyFile: 'Todos los archivos',
+    tooBig: 'Ese archivo no es una partida: es demasiado grande',
+    exported: 'Partida exportada',
+    imported: 'Partida importada: se vuelve a abrir el juego',
+    title: '¿Cambiar tu partida por otra?',
+    detail: (name: string) => `${name} sustituirá a tu partida de este juego, que se volverá a abrir.`,
+    /** Detrás va la carpeta. */
+    backup: 'Antes se guarda una copia de la tuya, con la fecha, y puedes volver a ella importándola desde este mismo menú. Está en',
+    unknown: 'No conocemos este juego: solo hemos comprobado que el archivo tiene el tamaño correcto.',
+    inRoom: 'Estás en una sala: seguirás en ella, pero jugarás con el progreso de la partida nueva.',
+    states: 'Tus estados guardados llevan dentro la partida de antes: si cargas uno y luego guardas en el juego, vuelves a ella.',
+    confirm: 'Importar y abrir',
+    working: 'Importando…',
   },
   options: {
     title: 'Opciones',
@@ -485,12 +509,25 @@ export const es = {
     stateBackupFailed: (why: string) =>
       `no se pudo hacer la copia de seguridad de antes del estado (${why}); la partida guardada no se ha tocado. ` +
       'Libera espacio o cierra el programa que tenga abierto el .sav.estado.bak; se reintenta en unos segundos',
+    /** Con `STATE_LOCK`: ni estados, ni importar, ni cambiar de juego. */
+    locked: 'Espera a que acabe el intercambio',
     duoBattle: 'No puedes cambiar de juego durante un combate en pareja.',
     /** Por qué no se ha reparado la partida. */
     repair: {
       notStuck: 'El juego ya no está atascado: no hace falta cambiar la partida',
       unknown: 'Esta partida no se sabe reparar: no se ha tocado',
       failed: (why: string) => `No se pudo recuperar la partida (${why}). Libera espacio o cierra el programa que la tenga abierta, y vuelve a intentarlo`,
+    },
+    /** Exportar e importar la partida guardada (ADR 0081). */
+    saveFile: {
+      nothing: 'Aún no has guardado dentro del juego: no hay partida que exportar',
+      notExported: (why: string) => `No se pudo exportar la partida (${why})`,
+      notThisGame: 'Esa partida no es de este juego, o el archivo está dañado. No se ha cambiado nada',
+      inDuo: 'No se puede importar una partida durante un combate en pareja',
+      saveFirst: 'No conocemos este juego y aún no tiene partida con la que comparar: guarda una vez dentro del juego y vuelve a importarla',
+      chooseAgain: 'Elige otra vez el archivo de la partida',
+      notImported: (why: string) =>
+        `No se pudo importar la partida (${why}). La tuya está como estaba. Libera espacio o cierra el programa que la tenga abierta, y vuelve a intentarlo`,
     },
     /** Cómo ha ido una orden de estados de guardado. */
     states: {

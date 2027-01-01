@@ -1,0 +1,15 @@
+{
+  "id": "omega-ruby-eu",
+  "label": "Pokémon Rubí Omega (Europa, rev. 2)",
+  "sha1": "ecab988f72088c374edf781cb6da744fd72a2fc7",
+  "gameCode": "ECRA",
+  "gameId": "omega-ruby",
+  "number": 27,
+  "gamePointer": "0x0062F7C4",
+  "modulesPointer": "0x00617290",
+  "gameDataClass": "0x005E0B24",
+  "pokemonClass": "0x005DE6AC",
+  "characterClass": "0x005DF370",
+  "loopSite": "0x00106750",
+  "loopStep": "0x001602F0"
+}

@@ -1,6 +1,6 @@
-// Los paquetes de un combate en pareja de X e Y (ADR 0038): los del juego, tal cual, y los de ss-link, que van con ellos en el
+// Los paquetes de un combate en pareja de X e Y (ADR 0038) o entre dos jugadores (ADR 0058): los del juego, tal cual, y los de ss-link, que van con ellos en el
 // mismo orden y nunca llegan al juego. La experiencia y el premio no viajan: cada juego calcula los de los suyos.
-import { decodePartyPk6, type DuoPacket, isEmptyPk6, PK6_PARTY_SIZE, WIRE_PARTY_MAX } from '@ss-link/family-pokemon';
+import { type BattleResult, decodePartyPk6, type DuoPacket, isEmptyPk6, MAX_SPECIES_GEN6, PK6_PARTY_SIZE, WIRE_PARTY_MAX } from '@ss-link/family-pokemon';
 
 /** Las órdenes del combate por conexión del juego. */
 export const ORDER = {
@@ -25,10 +25,38 @@ export const OURS = {
   hello: 0xf0,
   /** El combate ha acabado, y cómo. Del retado. */
   end: 0xf1,
+  /** Con salvajes (ADR 0050), los dos del retado: antes de su `hello`, lo que decide si una Ball captura; y antes de `end`, el que ha capturado el compañero. */
+  wild: 0xf2,
+  caught: 0xf3,
+  /** En un reto entre jugadores, cómo ha quedado el lado 1. Del lado 0. */
+  score: 0xf4,
 } as const;
 
 /** El escenario y la música, tal como van en la preparación. */
 export const SCENE_SIZE = 24;
+/** Lo que va delante del escenario: la hora, el tiempo y el terreno. */
+export const SITUATION_SIZE = 40;
+/**
+ * Cada juego hace su cuenta de si una Ball captura, con el azar del combate, que es el mismo en los dos, y con cosas de su partida, que
+ * no lo son. Para que salga lo mismo, las dos llevan lo del retado.
+ */
+export interface WildMet {
+  situation: Uint8Array;
+  /** Las marcas del combate, que dicen si es pescando, en el agua o en la hierba alta. */
+  marks: number;
+  /** Al principio de la aventura, la Ball no falla. */
+  sure: boolean;
+  /** El Poder O que ayuda a capturar, o 0. */
+  power: number;
+  /** El momento del día, para la Ocaso Ball. */
+  hour: number;
+  /** Cuántas especies tiene, para la captura crítica; y si ya tenía las de los dos salvajes, para la Acopio Ball. */
+  caught: number;
+  had: [boolean, boolean];
+}
+const MET = { marks: SITUATION_SIZE, sure: 44, power: 45, hour: 46, had: 47, caught: 48, size: 52 } as const;
+/** Los niveles de los Poderes O, y los momentos del día, que admite el juego. */
+const [MAX_POWER, MAX_HOUR] = [0x40, 4];
 const TEAM_SIZE = WIRE_PARTY_MAX * PK6_PARTY_SIZE;
 /** Delante del equipo de un rival, su puesto. */
 const FOE_HEAD = 4;
@@ -63,6 +91,8 @@ export function isSafe({ from, type, data }: DuoPacket): boolean {
   if (type === OURS.sync) return data.length === 4;
   if (type === OURS.hello) return data.length === SCENE_SIZE;
   if (type === OURS.end) return from === 0 && data.length === 1 && data[0] <= 1;
+  if (type === OURS.wild) return from === 0 && data.length === MET.size && isMet(data);
+  if (type === OURS.caught) return from === 0 && data.length === PK6_PARTY_SIZE && decodePartyPk6(data) !== null;
   if (!Number.isInteger(type) || type < 0 || type >> 4 > 2) return false;
   const order = orderOf(type);
   if (order < ORDER.version || order > ORDER.reply || (from !== 0 && FROM_LEAD.includes(order))) return false;
@@ -73,6 +103,14 @@ export function isSafe({ from, type, data }: DuoPacket): boolean {
   return order !== ORDER.foesParty || ((data[0] === 1 || data[0] === 3) && isTeam(data.subarray(FOE_HEAD), true));
 }
 
+/** Lo de un reto entre jugadores: enfrente hay otro jugador, así que no hay rivales del juego ni capturas. */
+export function fitsVersus(packet: DuoPacket): boolean {
+  const { from, type, data } = packet;
+  if (type === OURS.score) return from === 0 && data.length === 1 && data[0] < RESULTS.length;
+  if (type > OURS.hello || type === ORDER.foesParty || type === ORDER.foe) return false;
+  return isSafe(packet);
+}
+
 /** Los Pokémon van delante, y los huecos vacíos, detrás. Vacío del todo solo puede ir el del segundo rival. */
 function isTeam(data: Uint8Array, nobody = false): boolean {
   const slots = Array.from({ length: WIRE_PARTY_MAX }, (_, i) => data.subarray(i * PK6_PARTY_SIZE, (i + 1) * PK6_PARTY_SIZE));
@@ -80,8 +118,51 @@ function isTeam(data: Uint8Array, nobody = false): boolean {
   return (count > 0 || nobody) && slots.every((raw, i) => (i < count ? decodePartyPk6(raw) !== null : isEmptyPk6(raw)));
 }
 
+const isMet = (data: Uint8Array): boolean =>
+  data[MET.sure] <= 1 &&
+  data[MET.power] <= MAX_POWER &&
+  data[MET.hour] <= MAX_HOUR &&
+  data[MET.had] <= 3 &&
+  view(data).getUint16(MET.caught, true) <= MAX_SPECIES_GEN6;
+
+export function wildPacket({ situation, marks, sure, power, hour, caught, had }: WildMet): DuoPacket {
+  const data = new Uint8Array(MET.size);
+  data.set(situation);
+  view(data).setUint32(MET.marks, marks, true);
+  data.set([sure ? 1 : 0, power, hour, (had[0] ? 1 : 0) | (had[1] ? 2 : 0)], MET.sure);
+  view(data).setUint16(MET.caught, caught, true);
+  return { from: 0, type: OURS.wild, data };
+}
+export const readWild = (data: Uint8Array): WildMet => ({
+  situation: data.slice(0, SITUATION_SIZE),
+  marks: view(data).getUint32(MET.marks, true),
+  sure: data[MET.sure] === 1,
+  power: data[MET.power],
+  hour: data[MET.hour],
+  caught: view(data).getUint16(MET.caught, true),
+  had: [(data[MET.had] & 1) !== 0, (data[MET.had] & 2) !== 0],
+});
+export const caughtPacket = (mon: Uint8Array): DuoPacket => ({ from: 0, type: OURS.caught, data: mon.slice() });
+
+/** En lo que hay que ver de un turno (`ask` que empieza por 8), una Ball: quién la lanza, su objeto y su dibujo. `null`, lo que cambia. */
+const SHOW = 8;
+const BALL = [0x69, 0, 0x22, 0, 0, 0, null, 0, 0, null, null, 0xff, 0xff, 0, 0, 0, 0x4f, 0, 0x8c];
+const THROWER = BALL.indexOf(null);
+/** El puesto (0 o 2) de quien ha lanzado la última Ball de un turno, o null si no hay ninguna. */
+export function throwerIn(turn: Uint8Array): number | null {
+  if (turn[0] !== SHOW) return null;
+  for (let at = turn.length - BALL.length; at > 0; at--) {
+    const seat = turn[at + THROWER];
+    if ((seat === 0 || seat === 2) && BALL.every((b, i) => b === null || turn[at + i] === b)) return seat;
+  }
+  return null;
+}
+
 export const helloPacket = (from: number, scene: Uint8Array): DuoPacket => ({ from, type: OURS.hello, data: scene.slice() });
 export const endPacket = (won: boolean): DuoPacket => ({ from: 0, type: OURS.end, data: Uint8Array.of(won ? 1 : 0) });
+const RESULTS: readonly BattleResult[] = ['won', 'lost', 'draw'];
+export const scorePacket = (result: BattleResult): DuoPacket => ({ from: 0, type: OURS.score, data: Uint8Array.of(RESULTS.indexOf(result)) });
+export const readScore = (data: Uint8Array): BattleResult => RESULTS[data[0]];
 export function syncPacket(from: number, point: number): DuoPacket {
   return { from, type: OURS.sync, data: new Uint8Array(Uint32Array.of(point).buffer) };
 }

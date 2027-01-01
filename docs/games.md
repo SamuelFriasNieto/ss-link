@@ -15,6 +15,8 @@ Look for your game and its language before you download [ss-link](playing.md).
 | Pokémon White | ✅ Tested | ✅ Tested | 🟡 Should work |
 | Pokémon X | ✅ Tested | ✅ Tested | ✅ Tested |
 | Pokémon Y | ✅ Tested | ✅ Tested | ✅ Tested |
+| Pokémon Omega Ruby | ✅ Tested | ✅ Tested | ✅ Tested |
+| Pokémon Alpha Sapphire | ❌ Not yet | ❌ Not yet | ❌ Not yet |
 | Pokémon Emerald | ✅ Tested | ✅ Tested | ❌ Not yet |
 
 - ✅ **Tested**: we've played it with ss-link.
@@ -27,11 +29,19 @@ You and your friends can play in different languages. To know which games can me
 
 Each cartridge has several languages, and it works in whichever you chose when you started your save. We've only tested **European** cartridges, in **version 1.0** and without updates. Others may not work.
 
-They are the newest games in ss-link, and [some things are still missing](playing.md#pokémon-x-and-y). They also need:
+They do [almost everything the others do](playing.md#pokémon-x-and-y). They also need:
 
 - A graphics card, or integrated graphics, with **Vulkan 1.1** and up-to-date drivers. If yours doesn't have it, the app tells you when you open the game.
 - A processor with SSE4.2, which almost every PC since 2011 has.
 - About 1.5 GB of free memory while you play.
+
+### Pokémon Omega Ruby and Alpha Sapphire
+
+Omega Ruby works like [X and Y](#pokémon-x-and-y), and needs the same. We've only tested the **European** cartridge, **revision 2**, playing in English.
+
+With your partner, you share the eight Gym Leaders and the Trainers on the maps: each of you beats the rival, Wally, Team Aqua, Team Magma and the League on your own. Rematches and the items on each map aren't there yet.
+
+We haven't tested Alpha Sapphire. If you have one, tell us on [Discord](https://ss-link-app.vercel.app/discord).
 
 ### Pokémon Emerald
 
@@ -41,7 +51,7 @@ It's the first Game Boy Advance game: you can play, save, see the wild Pokémon 
 
 ### Other games
 
-Any other game, such as FireRed, Ruby, Black 2 or Omega Ruby, doesn't work yet: the app says it isn't supported and doesn't open it. If you'd like one, tell us on [Discord](https://ss-link-app.vercel.app/discord).
+Any other game, such as FireRed, Ruby or Black 2, doesn't work yet: the app says it isn't supported and doesn't open it. If you'd like one, tell us on [Discord](https://ss-link-app.vercel.app/discord).
 
 ## Which ROM you need
 
@@ -50,7 +60,7 @@ A ROM is a file with a copy of your cartridge. It has to be yours: ss-link doesn
 | Games | File | Watch out for |
 |---|---|---|
 | HeartGold, SoulSilver, Platinum, Diamond, Pearl, Black and White | `.nds` | If it's in a `.zip`, extract it first |
-| X and Y | `.3ds` or `.cci` | It has to be complete and **decrypted**. If it's encrypted, the app tells you |
+| X, Y, Omega Ruby and Alpha Sapphire | `.3ds` or `.cci` | It has to be complete and **decrypted**. If it's encrypted, the app tells you |
 | Emerald | `.gba` | If it's in a `.zip`, extract it first |
 
 The tested English games are the European ones, except White, which is the same in the USA and Europe, and Emerald, which is the American one.

@@ -5,6 +5,7 @@ import type {
   LearnsetRequest,
   NamesMsg,
   NamesRequest,
+  PartyMon,
   SpriteMsg,
   SpriteRequest,
   WirePartyMon,
@@ -27,6 +28,8 @@ export interface FriendView {
   /** La pareja con él (ADR 0030). Sin esto, no hay botón: no puede emparejarse contigo. */
   duo?: DuoView;
   challenge?: { reason: string | null; max: number; double: boolean };
+  /** Pedirle un intercambio (ADR 0082). Sin esto, tu juego no los tiene. */
+  trade?: { reason: string | null };
 }
 
 /** La pareja vista desde la línea de un amigo. `none`: se le puede pedir. */
@@ -67,14 +70,37 @@ export type DuoBattlePanel =
   /** Un Pokémon quiere aprender un movimiento y ya tiene cuatro. Los movimientos van por su número. */
   | { state: 'move'; pokemon: string; move: number; knows: number[] };
 
+/** El intercambio abierto, o su petición (ADR 0082). `token`: a cuál se contesta. */
+export type TradePanel = { peer: string; token: string } &
+  /** `preparing`: los dos juegos se están parando. `trading`: en marcha, sin diálogo, para que las teclas lleguen al juego. */
+  (
+    | { step: 'incoming' | 'outgoing' | 'preparing' | 'trading' }
+    | {
+        step: 'choosing';
+        /** Tu equipo, con el motivo de los que no se pueden dar. */
+        party: { mon: PartyMon; blocked: string | null }[];
+        /** El hueco que ofreces. */
+        chosen: number | null;
+        /** Lo que ofrece. `refused`: por qué no lo puedes recibir. */
+        theirs: { mon: PartyMon; refused: string | null } | null;
+        confirmed: boolean;
+        theyConfirmed: boolean;
+        /** Su juego aún está con el cambio anterior. */
+        waiting: boolean;
+        /** Por qué tu juego no puede ahora. */
+        busy: string | null;
+      }
+  );
+
 /** Lo que la lógica (motor) envía a la interfaz (ventana). */
 export interface FriendPanelMsg {
   friends: FriendView[];
   dialog?:
     /** `reason`: por qué tu juego no ofrece combates entre jugadores, si no los ofrece. */
-    | { peer: string; step: 'menu'; reason?: string }
+    | { peer: string; step: 'menu'; reason?: string; /** Por qué tu juego no tiene intercambios, si no los tiene. */ noTrades?: string }
     | { peer: string; step: 'options' }
     | { peer: string; step: 'incoming' | 'outgoing' | 'starting' | 'fighting'; options: BattleOptions; token: string };
+  trade?: TradePanel;
   /** Solo si hay algo que enseñar: una pregunta, una pareja o un sitio al que ir. */
   duo?: DuoPanel;
   /**
@@ -93,6 +119,12 @@ export type FriendPanelRequest =
   | { t: 'challenge-open' | 'challenge-close'; id: string; token?: string }
   | { t: 'challenge-send'; id: string; options: BattleOptions }
   | { t: 'challenge-answer'; token: string; yes: boolean }
+  /** Pedir un intercambio, contestar, irse, elegir qué se ofrece y decir que sí a los dos Pokémon que se ven (o echarse atrás). */
+  | { t: 'trade-ask'; id: string }
+  | { t: 'trade-answer'; token: string; yes: boolean }
+  | { t: 'trade-close'; token: string }
+  | { t: 'trade-choose'; token: string; slot: number | null }
+  | { t: 'trade-confirm'; token: string; on: boolean }
   /** Pedir a un amigo ser su pareja, retirar la petición, contestar a la de otro o deshacer la pareja. */
   | { t: 'duo-ask'; id: string }
   | { t: 'duo-cancel' }

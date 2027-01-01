@@ -188,6 +188,7 @@ fn install<'js>(ctx: &Ctx<'js>) -> Result<()> {
     n.set("gameWrite", Func::from(|ctx: Ctx<'js>, address: f64, b: Bytes<'js>| core(&ctx).map(|c| c.game_write(address as u32, raw(&b)))))?;
     n.set("gameRegions", Func::from(|ctx: Ctx<'js>, max: u32| core(&ctx).map(|c| c.game_regions(max).into_iter().map(f64::from).collect::<Vec<_>>())))?;
     n.set("setClock", Func::from(|ctx: Ctx<'js>, ms: f64| core(&ctx).map(|c| c.set_clock(ms as u64))))?;
+    n.set("setSoundSlowdown", Func::from(|ctx: Ctx<'js>, times: f64| core(&ctx).map(|c| c.set_sound_slowdown(times))))?;
     n.set("setZone", Func::from(|ctx: Ctx<'js>, west: Option<i32>| core(&ctx).map(|c| c.set_zone(west))))?;
     n.set("removeDir", Func::from(|ctx: Ctx<'js>, p: String| fail(&ctx, std::fs::remove_dir_all(p).or_else(|e| if e.kind() == std::io::ErrorKind::NotFound { Ok(()) } else { Err(e) }))))?;
     n.set("setModified", Func::from(|ctx: Ctx<'js>, p: String, ms: f64| fail(&ctx, std::fs::File::options().write(true).open(p).and_then(|f| f.set_modified(UNIX_EPOCH + Duration::from_secs_f64(ms / 1000.0))))))?;

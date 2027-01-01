@@ -96,7 +96,7 @@ export function desktopLibrary(
       stateAndBackupNames() {
         const names = list(join(root, 'states'));
         for (const file of list(saves)) {
-          const backup = /^(.+)\.sav(?:\.estado|\.reparada)?\.bak$/i.exec(file);
+          const backup = /^(.+)\.sav(?:\.estado|\.reparada|\.antes-de-importar-[\d_-]+)?\.bak$/i.exec(file);
           if (backup) names.push(backup[1]);
         }
         return names;

@@ -521,6 +521,14 @@ describe('FriendPanel: los combates en pareja (ADR 0038)', () => {
     expect(asked.at(-1)).toEqual({ t: 'battle-join-now' });
   });
 
+  test('sin los nombres de la ROM, los movimientos salen en el idioma de la app', () => {
+    const { ch, send } = channel();
+    render(<FriendPanel locale="fr" channel={ch} people={[]} />);
+    send({ friends: [], duo: { asked: null, partner, battle: { state: 'move', pokemon: 'BAYLEEF', move: 115, knows: [33, 235, 75, 77] } } });
+    expect(screen.getByRole('dialog', { name: 'BAYLEEF veut apprendre Protection' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Charge' })).toBeTruthy();
+  });
+
   test('elegir qué movimiento olvida, o ninguno', () => {
     const asked = start({ state: 'move', pokemon: 'BAYLEEF', move: 115, knows: [33, 235, 75, 77] });
     expect(screen.getByRole('dialog', { name: 'BAYLEEF quiere aprender Reflejo' })).toBeTruthy();

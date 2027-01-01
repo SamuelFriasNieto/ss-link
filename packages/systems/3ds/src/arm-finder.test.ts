@@ -65,6 +65,12 @@ describe('los saltos y las constantes', () => {
       bytes: new Uint8Array(Uint32Array.of(0xe51ff004, 0x0015f860).buffer),
     });
     expect(f.callAt(BASE + 0x40)).toBe(0x0015f860);
+    expect(f.linkAt(BASE + 0x40)).toBe(BASE + 0x84);
+  });
+
+  test('linkAt: null si el salto va derecho, o si ahí no hay uno', () => {
+    const f = finder(code(BASE + 0x40, 'bl f\nbx lr', { f: BASE + 0x100 }));
+    expect([0, 4].map((o) => f.linkAt(BASE + 0x40 + o))).toEqual([null, null]);
   });
 
   test('literalAt y constantAt: la constante que lee un `ldr`, delante o detrás', () => {

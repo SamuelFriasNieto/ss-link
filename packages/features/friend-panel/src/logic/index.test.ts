@@ -31,12 +31,16 @@ import {
   STORY,
   type PartyMon,
   type Story,
+  TRADE,
+  type Trade,
+  toWire,
 } from '@ss-link/family-pokemon';
-import { partyMon } from '@ss-link/family-pokemon/testing';
+import { partyMon, rawPk4 } from '@ss-link/family-pokemon/testing';
 import { describe, expect, test } from 'vitest';
 import type { FriendPanelMsg } from '../messages';
 import { parseFriendState } from './state';
 import { CHALLENGE_CHANNEL } from './challenge/wire';
+import { TRADE_CHANNEL } from './trade/wire';
 import { BATTLE_CHANNEL, DUO_CHANNEL } from './duo/wire';
 import { FRIEND_PANEL_ID, friendPanelLogic } from './index';
 
@@ -75,6 +79,7 @@ function fakeNetwork() {
     [DUO_CHANNEL, []],
     [BATTLE_CHANNEL, []],
     [CHALLENGE_CHANNEL, []],
+    [TRADE_CHANNEL, []],
   ]);
   const net: Network = {
     peers: () => peers,
@@ -92,6 +97,8 @@ function fakeNetwork() {
     net,
     sent: sentOn.get(FRIEND_PANEL_ID)!,
     duoSent: sentOn.get(DUO_CHANNEL)!,
+    tradeSent: sentOn.get(TRADE_CHANNEL)!,
+    trade: (msg: unknown, from = 'p1') => msgCbs.get(TRADE_CHANNEL)?.forEach((cb) => cb(from, msg)),
     challengeSent: sentOn.get(CHALLENGE_CHANNEL)!,
     battleSent: sentOn.get(BATTLE_CHANNEL)!,
     challenge: (msg: unknown, from = 'p1') => msgCbs.get(CHALLENGE_CHANNEL)?.forEach((cb) => cb(from, msg)),
@@ -123,6 +130,8 @@ const ROMS: Record<string, readonly [systemId: string, gameCode: string]> = {
   'pokemon-gen6': ['3ds', 'EKJA'],
 };
 
+const NOT_YET = 'Todavía no está hecho para este juego';
+
 function setup({
   locale = 'es' as Locale,
   gameId = null as string | null,
@@ -130,6 +139,8 @@ function setup({
   talk = null as FriendInteraction | null,
   player = null as PlayerBattle | null,
   noPlayer = '',
+  trade = null as Trade | null,
+  noTrade = NOT_YET,
   story = false,
   sprites = false,
   names = false,
@@ -176,6 +187,7 @@ function setup({
   if (talk) ctx.capabilities.provide(FRIEND_INTERACTION, talk, 'engine');
   if (player) ctx.capabilities.provide(PLAYER_BATTLE, player, 'engine');
   if (noPlayer) ctx.capabilities.provide(PLAYER_BATTLE, unavailable(noPlayer), 'engine');
+  ctx.capabilities.provide(TRADE, trade ?? unavailable(noTrade), 'engine');
   if (duel) ctx.capabilities.provide(DUO_BATTLE, duel, 'engine');
   if (story) ctx.capabilities.provide(STORY, fakeStory(playing), 'engine');
   let count = 0;
@@ -914,11 +926,12 @@ describe('friendPanelLogic: los combates a solas (ADR 0047)', () => {
   });
 });
 
-function readyRoom(talk: FriendInteraction | null = null, gameId: string | null = null) {
+function readyRoom(talk: FriendInteraction | null = null, gameId: string | null = null, trade: Trade | null = null) {
   const status = { format: 'pk4' as const, rules: 'hgss', fighters: 2, money: 500, busy: null };
   const s = setup({
     gameId,
     talk,
+    trade,
     player: {
       status: () => status,
       reserve: () => null,
@@ -986,7 +999,7 @@ describe('si cambia a otra generación con su diálogo abierto (#364), se cierra
     const s = readyRoom(talk, 'soul-silver');
     talk.peer = 'p1';
     s.frames(10);
-    expect(s.last().dialog).toEqual({ peer: 'p1', step: 'menu' });
+    expect(s.last().dialog).toEqual({ peer: 'p1', step: 'menu', noTrades: NOT_YET });
     s.setPeers([gen5, ana]);
     expect(s.last().dialog).toBeUndefined();
     expect(talk.peer).toBeNull();
@@ -1004,7 +1017,7 @@ test('A abre Combate, suelta la pausa y permite enviar y cancelar el mismo reto'
   const s = readyRoom(talk);
   talk.peer = 'p1';
   s.frames(10);
-  expect(s.last().dialog).toEqual({ peer: 'p1', step: 'menu' });
+  expect(s.last().dialog).toEqual({ peer: 'p1', step: 'menu', noTrades: NOT_YET });
   s.ui({ t: 'challenge-open', id: 'p1' });
   expect(talk.peer).toBeNull();
   const options = { wager: 350, exp: true, double: true };
@@ -1039,7 +1052,7 @@ test('sin combates entre jugadores, A abre el menú con el motivo y solo se pued
   expect(s.last().dialog).toBeUndefined();
   talk.peer = 'p1';
   s.frames(10);
-  const menu = { peer: 'p1', step: 'menu', reason: 'Todavía no está hecho para este juego' };
+  const menu = { peer: 'p1', step: 'menu', reason: NOT_YET, noTrades: NOT_YET };
   expect(s.last().dialog).toEqual(menu);
   s.ui({ t: 'challenge-open', id: 'p1' });
   expect(s.last().dialog).toEqual(menu);
@@ -1164,4 +1177,112 @@ test('en Esmeralda, un equipo vacío va también en party3', () => {
   s.mine.party = [];
   s.frames(10);
   expect(s.sent[0].msg).toEqual({ ...state(null, null), party3: [] });
+});
+
+describe('intercambios (ADR 0082)', () => {
+  const game = (over: Partial<Trade> = {}) => {
+    const g = { busy: null as string | null };
+    const trade: Trade = {
+      status: () => ({ rules: 'hgss', format: 'pk4', trainer: { name: 'Lira', id: 1, female: true }, busy: g.busy }),
+      party: () => [{ wire: toWire(rawPk4(chikorita)), blocked: null }],
+      refuses: () => null,
+      prepare: () => true,
+      go: () => true,
+      cancel() {},
+      state: () => 'idle',
+      ...over,
+    };
+    return { g, trade };
+  };
+  const ready = { v: 1, t: 'ready', source: 'suya', you: 'me', revision: 1, lang: 'es' };
+  const status = { rules: 'hgss', format: 'pk4', trainer: { name: 'Eco', id: 2, female: false }, busy: null };
+  const room = (talk: FriendInteraction | null = null) => {
+    const { g, trade } = game();
+    const s = readyRoom(talk, null, trade);
+    s.trade({ ...ready, status });
+    s.frames(10);
+    const route = () => {
+      const mine = s.tradeSent.at(-1)!.msg as { source: string };
+      return { v: 1, source: 'suya', target: mine.source, owner: 'suya', n: 1 };
+    };
+    return { ...s, g, route };
+  };
+
+  test('el botón pide, la ventana elige y el otro lo recibe', () => {
+    const s = room();
+    expect(s.last().friends[0]?.trade).toEqual({ reason: null });
+    s.ui({ t: 'trade-ask', id: 'p1' });
+    const asked = s.tradeSent.find((m) => (m.msg as { t: string }).t === 'ask')!.msg as { owner: string; source: string; target: string; n: number };
+    const panel = s.last().trade!;
+    expect(panel).toMatchObject({ peer: 'p1', step: 'outgoing' });
+    s.trade({ ...asked, t: 'accept', source: asked.target, target: asked.source });
+    expect(s.last().trade).toMatchObject({ step: 'choosing', party: [{ mon: { species: 152 }, blocked: null }] });
+    s.ui({ t: 'trade-choose', token: panel.token, slot: 0 });
+    expect(s.tradeSent.at(-1)?.msg).toMatchObject({ t: 'offer', mon: { format: 'pk4' } });
+    expect(s.last().trade).toMatchObject({ chosen: 0 });
+    for (const raro of [{ slot: 'x' }, { slot: 1.5 }, {}]) s.ui({ t: 'trade-choose', token: panel.token, ...raro });
+    expect(s.last().trade).toMatchObject({ chosen: 0 });
+    s.ui({ t: 'trade-close', token: panel.token });
+    expect(s.last().trade).toBeUndefined();
+  });
+
+  test('con uno abierto no se puede retar, ni al revés', () => {
+    const s = room();
+    s.ui({ t: 'trade-ask', id: 'p1' });
+    s.frames(10);
+    expect(s.last().friends[0]?.challenge?.reason).toBe('En un intercambio');
+    s.ui({ t: 'trade-close', token: s.last().trade!.token });
+    s.frames(10);
+    s.ui({ t: 'challenge-open', id: 'p1' });
+    s.ui({ t: 'trade-ask', id: 'p1' });
+    expect(s.last().trade).toBeUndefined();
+    s.ui({ t: 'challenge-send', id: 'p1', options: { wager: 0, exp: false, double: false } });
+    s.frames(10);
+    expect(s.last().friends[0]?.trade?.reason).toBe('Ocupado con un reto');
+  });
+
+  test('si llega una petición con las opciones de un reto abiertas, se cierran', () => {
+    const s = room();
+    s.ui({ t: 'challenge-open', id: 'p1' });
+    s.trade({ ...s.route(), t: 'ask' });
+    expect(s.last().dialog).toBeUndefined();
+    expect(s.last().trade).toMatchObject({ step: 'incoming', peer: 'p1' });
+  });
+
+  test('desde el menú de hablar, espera a que el mapa se suelte', () => {
+    const talk = {
+      peer: null as string | null,
+      listen: () => true,
+      cancel() {
+        this.peer = null;
+      },
+    };
+    const s = room(talk);
+    talk.peer = 'p1';
+    s.g.busy = 'Hablando';
+    s.frames(10);
+    expect(s.last().dialog).toEqual({ peer: 'p1', step: 'menu' });
+    s.ui({ t: 'trade-ask', id: 'p1' });
+    expect(talk.peer).toBeNull();
+    s.frames(5);
+    expect(s.last().trade).toBeUndefined();
+    s.g.busy = null;
+    s.frames(1);
+    expect(s.last().trade).toMatchObject({ step: 'outgoing' });
+    s.ui({ t: 'trade-close', token: s.last().trade!.token });
+
+    talk.peer = 'p1';
+    s.g.busy = 'Hablando';
+    s.ui({ t: 'trade-ask', id: 'p1' });
+    s.frames(200);
+    expect(s.posted.some((m) => (m as unknown as { notice?: string }).notice === 'Hablando')).toBe(true);
+    expect(s.last().trade).toBeUndefined();
+  });
+
+  test('sin intercambios en el juego, ni botón ni nada por la sala', () => {
+    const s = readyRoom();
+    expect(s.last().friends[0]).not.toHaveProperty('trade');
+    s.ui({ t: 'trade-ask', id: 'p1' });
+    expect(s.tradeSent).toEqual([]);
+  });
 });

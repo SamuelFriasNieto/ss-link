@@ -107,6 +107,67 @@ describe('EngineHost: el sonido a 1× aunque el juego vaya a otra velocidad', ()
     expect(heard(s.posted)).toBe(expected);
   });
 
+  describe('si lo frena el propio emulador', () => {
+    /** Frena el sonido él mismo: en cada fotograma da tantas veces menos. `paces`: lo que se le ha pedido. */
+    async function slowing(speed: number, normalSound = true, accepts = true) {
+      const s = setup({ system: { soundPacing: undefined } });
+      const paces: number[] = [];
+      s.emulator.setSoundSlowdown = (slowdown) => {
+        if (!accepts) return false;
+        paces.push(slowdown);
+        s.emulator.samplesPerFrame = Math.round(547 / slowdown);
+        return true;
+      };
+      await s.host.handle({ t: 'load', romPath: PATH });
+      await s.host.handle({ t: 'playback', speed, normalSound });
+      return { ...s, paces };
+    }
+
+    test('la sesión lo dice, y la ROM no se lee entera ni se cambia', async () => {
+      const { emulator, posted } = await slowing(1);
+      expect(emulator.rom).toBeNull();
+      expect(posted.find((m) => m.t === 'session')).toMatchObject({ keepsSound: true });
+    });
+
+    test('se le dice el ritmo antes de cada fotograma, y su sonido llega tal cual', async () => {
+      const s = await slowing(4);
+      await s.run(2000);
+      expect(s.paces).toEqual(new Array(s.emulator.frames).fill(4));
+      expect(heard(s.posted)).toBe(s.emulator.frames * Math.round(547 / 4));
+      expect(heard(s.posted) / (547 * 60)).toBeCloseTo(2, 1);
+    });
+
+    test('con el juego más lento, también', async () => {
+      const s = await slowing(0.5);
+      await s.run(2000);
+      expect(s.paces.at(-1)).toBe(0.5);
+      expect(heard(s.posted) / (547 * 60)).toBeCloseTo(2, 1);
+    });
+
+    test('con la casilla quitada va a su ritmo de siempre, y se comprime', async () => {
+      const s = await slowing(4);
+      await s.run(100);
+      await s.host.handle({ t: 'playback', speed: 4, normalSound: false });
+      const before = heard(s.posted);
+      await s.run(2000);
+      expect(s.paces.at(-1)).toBe(1);
+      expect((heard(s.posted) - before) / (547 * 60)).toBeCloseTo(2, 0);
+    });
+
+    test('si el PC no llega a la velocidad elegida, sigue a la de verdad', async () => {
+      const s = await slowing(5);
+      s.frameCosts(5); // da para 3,3×
+      await s.run(4000);
+      expect(s.paces.at(-1)).toBe(3);
+    });
+
+    test('si no lo acepta, no se da por frenado', async () => {
+      const s = await slowing(4, true, false);
+      await s.run(2000);
+      expect(heard(s.posted) / (547 * 60)).toBeCloseTo(2, 0); // comprimido, no cuatro veces más
+    });
+  });
+
   test('a 1× el sonido llega entero', async () => {
     const s = await playing(1, true);
     await s.run(1000);

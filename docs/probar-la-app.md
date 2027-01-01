@@ -1,6 +1,6 @@
 # Probar la app mientras se desarrolla
 
-Hay dos: la de Electron, que es la que se publica, y la de Tauri, que la va a sustituir (ADR 0081). `start` y las órdenes con `electron` abren la primera. `tools/app` y `tools/coop`, la segunda.
+Hay dos: la de Electron, que es la que se publica, y la de Tauri, que la va a sustituir (ADR 0083). `start` y las órdenes con `electron` abren la primera. `tools/app` y `tools/coop`, la segunda.
 
 ```bash
 pnpm --filter @ss-link/desktop start

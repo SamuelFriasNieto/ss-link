@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from 'vitest';
-import { largestFree } from './heap';
+import { freeBlocks, largestFree } from './heap';
 import { GappyMemory } from './test/memory';
 
 const [ROOT, FIRST, SECOND, INNER] = [0x14000038, 0x14001000, 0x14002000, 0x14003000];
@@ -30,6 +30,7 @@ const free = (id: number) => largestFree(memory, 'main', ROOT, id);
 describe('largestFree: el trozo libre más grande de un montón del juego', () => {
   test('el de cada uno, también los que están dentro de otro', () => {
     expect([free(1), free(3)]).toEqual([5000, 64]);
+    expect(freeBlocks(memory, 'main', ROOT, 1)).toEqual([100, 5000, 300]);
   });
 
   test('lleno, 0; si no está, null', () => {

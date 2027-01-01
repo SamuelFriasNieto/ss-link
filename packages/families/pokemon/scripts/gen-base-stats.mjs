@@ -1,17 +1,17 @@
 // Genera, de la 3.ª a la 6.ª generación, data/base-stats-gen<n>.json (stats base, con formas), data/ev-yield-gen<n>.json (los puntos
 // de esfuerzo que da cada especie al derrotarla, con formas) y data/types-gen<n>.json (sus tipos, con formas) desde las tablas
-// personales de Esmeralda, HG/SS, Blanco y Negro y X e Y de PKHeX, y data/abilities-gen3.json (las dos habilidades de cada especie,
+// personales de Esmeralda, HG/SS, Blanco y Negro y Rubí Omega y Zafiro Alfa (las de X e Y con más formas) de PKHeX, y data/abilities-gen3.json (las dos habilidades de cada especie,
 // repetida si solo tiene una: en la 3.ª el Pokémon solo lleva un bit que dice cuál). La de Blanco y Negro es la de las ROMs de España (comprobado en #344).
 // Se usa PKHeX y no PokeAPI porque PokeAPI da los datos actuales, y algunas especies cambiaron en Gen 6 o después.
 import { writeFileSync } from 'node:fs';
 
 const URL = 'https://raw.githubusercontent.com/kwsch/PKHeX/master/PKHeX.Core/Resources/byte/personal';
-/** `size`: lo que ocupa una fila (PersonalInfo3, PersonalInfo4, PersonalInfo5BW y PersonalInfo6XY); `count` y `index`: cuántas formas y la fila de la primera (la 3.ª no las tiene: Deoxys lleva los de Velocidad, la única de Esmeralda). */
+/** `size`: lo que ocupa una fila (PersonalInfo3, PersonalInfo4, PersonalInfo5BW y PersonalInfo6AO); `count` y `index`: cuántas formas y la fila de la primera (la 3.ª no las tiene: Deoxys lleva los de Velocidad, la única de Esmeralda). */
 const GAMES = [
   { gen: 3, table: 'personal_e', max: 386, size: 0x1c },
   { gen: 4, table: 'personal_hgss', max: 493, size: 0x2c, count: 0x29, index: 0x2a },
   { gen: 5, table: 'personal_bw', max: 649, size: 0x3c, count: 0x20, index: 0x1c },
-  { gen: 6, table: 'personal_xy', max: 721, size: 0x40, count: 0x20, index: 0x1c },
+  { gen: 6, table: 'personal_ao', max: 721, size: 0x50, count: 0x20, index: 0x1c },
 ];
 /** En la tabla: PS, Ataque, Defensa, Velocidad, At. Esp., Def. Esp. En el JSON, el orden de StatSet. */
 const toStatSet = ([hp, atk, def, spe, spa, spd]) => [hp, atk, def, spa, spd, spe];

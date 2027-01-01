@@ -1,11 +1,8 @@
 // El mapa en marcha y sus personajes, leídos de la memoria (`program.map`).
 import type { ActorLook } from '@ss-link/family-pokemon';
 import type { Vec3 } from '@ss-link/system-3ds';
-import { program } from '../game';
 import { bytes, type Game, modules, playerCopy } from '../readers';
-
-const { player: PLAYER, controller: CONTROLLER, event: EVENT, map: MAP } = program;
-const C = MAP.character;
+import { type Outfit, readOutfit } from './outfit';
 
 export interface MapCharacter {
   at: number;
@@ -21,6 +18,8 @@ export interface MapCharacter {
   unsaved: boolean;
   /** Le falta su modelo: no se dibuja. */
   bare: boolean;
+  /** El conjunto que lleva, si es de los que se visten y sus piezas no son las del jugador. */
+  worn: Outfit | null;
   position: Vec3;
   /** Lo que lleva de cómo está puesto, para devolvérselo con otra posición. */
   transform: Uint8Array;
@@ -41,6 +40,8 @@ export interface Field {
   /** El jugador va por un raíl, como en las calles de Luminalia. */
   onRails: boolean;
   manager: number;
+  /** Quien lleva los modelos y la ropa; 0 si nadie se viste. */
+  system: number;
   /** Cuántos huecos hay libres para otro personaje. */
   free: number;
   characters: MapCharacter[];
@@ -70,7 +71,7 @@ export const WAYS = [
   [-1, 1],
   [1, 1],
 ] as const;
-/** Más huecos de los que hay en X e Y (32): si dice más, no es el gestor. */
+/** Más huecos de los que hay (32): si dice más, no es el gestor. */
 const MAX_SLOTS = 64;
 
 /** Hacia dónde mira en el mapa. `down`: por un raíl, dónde queda su «abajo». */
@@ -83,6 +84,9 @@ function headingOf(facing: number, down: readonly [number, number] | null): read
 
 /** Null: no hay mapa, o el jugador aún no está puesto en él. */
 export function readField(game: Game): Field | null {
+  const { program } = game.version;
+  const { player: PLAYER, controller: CONTROLLER, event: EVENT, map: MAP, dress } = program;
+  const C = MAP.character;
   const at = modules(game).get(program.fieldModule);
   const copy = at === undefined ? null : playerCopy(game, at);
   if (!copy) return null;
@@ -92,7 +96,7 @@ export function readField(game: Game): Field | null {
 
   const controller = viewOf(bytes(game, copy.controller, CONTROLLER.form + 1));
   const manager = controller?.getUint32(CONTROLLER.manager, true);
-  const head = manager ? viewOf(bytes(game, manager, MAP.slotCount + 2)) : null;
+  const head = manager ? viewOf(bytes(game, manager, Math.max(MAP.slotCount, dress?.system ?? 0) + 4)) : null;
   if (!controller || !manager || !head) return null;
   const [slots, count] = [head.getUint32(MAP.slots, true), head.getUint16(MAP.slotCount, true)];
   const pool = slots && count > 0 && count <= MAX_SLOTS ? viewOf(bytes(game, slots, count * C.size)) : null;
@@ -122,6 +126,7 @@ export function readField(game: Game): Field | null {
       ready: (status & C.ready) !== 0,
       unsaved: (more & C.unsaved) !== 0,
       bare: pool.getUint32(o + C.drawing, true) === 0,
+      worn: dress && MAP.looks[model] ? readOutfit(game, new DataView(pool.buffer, pool.byteOffset + o + C.worn, dress.outfit.size)) : null,
       position: vector(pool, o + C.transform + C.position),
       transform: new Uint8Array(pool.buffer, pool.byteOffset + o + C.transform, C.transformSize),
       facing: pool.getUint16(o + C.facing, true),
@@ -145,6 +150,7 @@ export function readField(game: Game): Field | null {
     pressingA: pad && (pad.getUint32(0, true) & program.pad.a) !== 0,
     onRails: down !== null,
     manager,
+    system: dress ? head.getUint32(dress.system, true) : 0,
     free: count - characters.length,
     characters,
     player: {

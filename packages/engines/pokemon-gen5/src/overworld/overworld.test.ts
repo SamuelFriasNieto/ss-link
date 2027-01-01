@@ -124,7 +124,7 @@ describe('self: cómo se te ve', () => {
     expect(overworld.self()).toBe('away');
     vi.advanceTimersByTime(11_000);
     expect(overworld.self()).toMatchObject({ unavailable: true });
-    expect(game.raw).toEqual(before);
+    expect(Buffer.compare(game.raw, before)).toBe(0);
   });
 });
 

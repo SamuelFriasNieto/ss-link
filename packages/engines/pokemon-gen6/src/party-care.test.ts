@@ -3,9 +3,9 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import type { MapSupport } from './overworld/overworld';
 import { partyCare } from './party-care';
 import { archive, fakeRom, ROM_FILES } from './test/fake-rom';
+import { ORAS, XY } from './test/fake-game';
 import { BLOCK, FakeMap } from './test/fake-map';
 import { texts } from './texts';
-import { loadVersions } from './versions';
 
 const PARTY = 0x08ce_1c5c;
 /** Los datos de un movimiento: los PP base, en el quinto byte. */
@@ -17,7 +17,7 @@ let game: FakeMap;
 let fighting: boolean;
 const open = (support: MapSupport | null | undefined = { block: BLOCK, area: () => null }) =>
   partyCare(
-    { memory: game.memory, region: 'main', version: loadVersions()[0], texts: texts.es },
+    { memory: game.memory, region: 'main', version: game.version, texts: texts.es },
     () => support,
     rom,
     () => fighting,
@@ -29,7 +29,12 @@ beforeEach(() => {
   game.party([mon(), mon({ hp: 3 })]);
 });
 
-test('lo cura el juego, con su función y el equipo de la partida', () => {
+test.each([
+  ['X e Y', XY],
+  ['Rubí Omega', ORAS],
+])('lo cura el juego, con su función y el equipo de la partida: %s', (_, version) => {
+  game = new FakeMap(version);
+  game.party([mon(), mon({ hp: 3 })]);
   const care = open();
   expect(care.blocked()).toBeNull();
   expect(care.heal()).toBe('started');
@@ -78,7 +83,7 @@ test('en un combate, no', () => {
 
 test('si la función no aparece o la ROM no cuadra, en esta versión no se sabe; mientras se lee, aún no', () => {
   const care = partyCare(
-    { memory: game.memory, region: 'main', version: loadVersions()[0], texts: texts.es },
+    { memory: game.memory, region: 'main', version: game.version, texts: texts.es },
     () => undefined,
     rom,
     () => false,

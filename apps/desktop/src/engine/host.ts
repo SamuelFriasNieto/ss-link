@@ -9,6 +9,8 @@ import {
   peerHello,
   PortRegistry,
   ROM,
+  SAVE_CHECK,
+  STATE_LOCK,
   SAVE_REPAIR,
   STORAGE,
   startSession,
@@ -37,6 +39,7 @@ import { SoundSpeed } from './sound-speed';
 import { SpeedGovernor } from './speed-governor';
 import { DAY_TIMES, SPEEDS, STATE_SLOTS, WIDE_RATIOS, type FromEngine, type SaveBinding, type ToEngine } from './protocol';
 import { texts, type Texts } from '../texts';
+import { importBackupKey, rawSave, sameSize } from './save-file';
 import { packState, unpackState } from './state-file';
 
 /** Fotogramas que se recuperan de una vez, a 1×, si el bucle se retrasa. */
@@ -112,6 +115,7 @@ const romName = (romPath: string) =>
     .split(/[\\/]/)
     .pop()!
     .replace(/\.[^.]+$/, '');
+type SaveFileOrder = Extract<ToEngine, { t: 'save-file' }>;
 type StateOrder = Extract<ToEngine, { t: 'state' }>;
 
 /** La orden tal como la entiende el motor, o null si no es válida. */
@@ -145,10 +149,14 @@ export class EngineHost {
   /** Lo que cuesta emular un fotograma, más o menos: para saber cuándo una tanda se va a quedar sin tiempo. */
   private frameMs = 0;
   private sound: SoundSpeed | null = null;
-  /** Cómo frenar el sonido de este juego, si se sabe; si el jugador lo quiere; y si el último fotograma ha salido así. */
+  /**
+   * Cómo frenar el sonido cambiando este juego, si se sabe; si el jugador lo quiere; y si el último fotograma ha salido así:
+   * frenado en el juego (`slowed`) o por el emulador (`ownPace`), que ya lo da a su ritmo.
+   */
   private pacing: SoundPacing | null = null;
   private wantsNormalSound = true;
   private slowed = false;
+  private ownPace = false;
   /** Avisos de fotograma a los plugins: van a ritmo normal aunque el juego vaya acelerado. */
   private ticks = 0;
   private tickAcc = 0;
@@ -188,6 +196,8 @@ export class EngineHost {
   /** Quien sabe reparar la partida si el juego se atasca al cargarla (ADR 0077), y si lo está. */
   private saveRepair: SaveRepair | null = null;
   private stuck = false;
+  /** El archivo que se ha dado por bueno y espera a que el jugador confirme (ADR 0081). */
+  private toImport: Uint8Array | null = null;
   private stopped = false;
   /** Lo último que ha pulsado la ventana, y la orden `drive` en marcha: mientras dura, manda ella. */
   private input: InputState = { buttons: 0, pointer: { x: 0, y: 0, pressed: false } };
@@ -213,7 +223,7 @@ export class EngineHost {
       this.drawnAt = this.emulated;
     });
     deps.emulator.onAudio((s) => {
-      const out = this.sound?.process(s, this.governor.target, this.slowed);
+      const out = this.sound?.process(s, this.ownPace ? 1 : this.governor.target, this.slowed);
       if (!out?.length) return;
       const copy = out === s ? s.slice() : out; // el núcleo reutiliza su búfer
       deps.post({ t: 'audio', samples: copy.buffer as ArrayBuffer }, [copy.buffer as ArrayBuffer]);
@@ -258,6 +268,7 @@ export class EngineHost {
     }
     if (m.t === 'state') return this.stateOrder(m);
     if (m.t === 'repair') return this.repairOrder();
+    if (m.t === 'save-file') return this.saveFileOrder(m);
     if (m.t === 'plugin' || m.t === 'room' || m.t === 'net') {
       for (const cb of this.pluginListeners) cb(m); // cada adaptador se queda con los suyos
       return;
@@ -330,7 +341,7 @@ export class EngineHost {
         gameCode: id.rom.header.gameCode,
         features: this.session.features,
         hello: peerHello(id, plugins, this.session.features),
-        keepsSound: this.pacing !== null,
+        keepsSound: this.pacing !== null || !!emulator.setSoundSlowdown,
         screens: system?.screens ?? [],
         stick: system?.stick ?? false,
         withoutXY: system?.withoutXY ?? false,
@@ -439,6 +450,75 @@ export class EngineHost {
     this.deps.post({ t: 'repaired', ok: true });
   }
 
+  /** Exportar o importar la partida. También en la cola de los estados: nada la cambia mientras tanto. */
+  private saveFileOrder(m: SaveFileOrder): Promise<void> {
+    const run = this.stateOrders.then(async () => {
+      if (!this.session || this.stopped || !this.key) return;
+      if (m.action === 'export') await this.exportSave();
+      else if (m.action === 'check' && m.data instanceof Uint8Array) this.checkSave(m.data);
+      else if (m.action === 'import') await this.importSave();
+    });
+    this.stateOrders = run.catch((err) => console.error('Error en una orden de la partida guardada:', err));
+    return run;
+  }
+
+  private saveFileFailed(text: string): void {
+    this.deps.post({ t: 'save-failed', text });
+  }
+
+  private async exportSave(): Promise<void> {
+    if (this.locked()) return this.saveFileFailed(this.t.locked);
+    try {
+      await this.flushSave();
+      const data = await this.deps.storage.get(this.key);
+      if (!data) return this.saveFileFailed(this.t.saveFile.nothing);
+      this.deps.post({ t: 'save-exported', data });
+    } catch (err) {
+      console.error('No se pudo leer la partida para exportarla:', err);
+      this.saveFileFailed(this.t.saveFile.notExported(this.why(err)));
+    }
+  }
+
+  /**
+   * ¿Sirve este archivo para el juego cargado? Hay que mirarlo antes: el emulador acepta cualquier tamaño, y escribe un
+   * trozo o deja fuera lo que sobre. En la 3DS no hay tamaño que comparar hasta que se guarda: entonces decide el motor.
+   */
+  private checkSave(file: Uint8Array): void {
+    this.toImport = null;
+    if (this.locked()) return this.saveFileFailed(this.t.locked);
+    if (this.inDuoBattle()) return this.saveFileFailed(this.t.saveFile.inDuo);
+    const data = rawSave(file);
+    const current = this.deps.emulator.saveRam();
+    const check = this.session!.ctx.capabilities.get(SAVE_CHECK);
+    const known = !isUnavailable(check);
+    if (!current && !known) return this.saveFileFailed(this.t.saveFile.saveFirst);
+    if ((current && !sameSize(data, current)) || (known && !check.accepts(data))) return this.saveFileFailed(this.t.saveFile.notThisGame);
+    this.toImport = data;
+    this.deps.post({ t: 'save-checked', known });
+  }
+
+  /** Cambia el `.sav` del disco por el archivo aceptado, con el de antes en su propia copia. Como al reparar, el juego se queda parado. */
+  private async importSave(): Promise<void> {
+    if (this.locked()) return this.saveFileFailed(this.t.locked);
+    if (this.inDuoBattle()) return this.saveFileFailed(this.t.saveFile.inDuo);
+    const data = this.toImport;
+    if (!data) return this.saveFileFailed(this.t.saveFile.chooseAgain);
+    this.settling = true;
+    try {
+      await this.flushSave(); // lo último que haya guardado el juego también va en la copia
+      const before = await this.deps.storage.get(this.key);
+      if (before) await this.deps.storage.put(importBackupKey(this.key, new Date()), before);
+      await this.deps.storage.put(this.key, data);
+    } catch (err) {
+      this.settling = false;
+      console.error('No se pudo importar la partida:', err);
+      return this.saveFileFailed(this.t.saveFile.notImported(this.why(err)));
+    }
+    this.key = ''; // sin clave no se guarda nada
+    this.toImport = null;
+    this.deps.post({ t: 'save-imported' });
+  }
+
   private stateDone(ok: boolean, text: string): void {
     this.deps.post({ t: 'state-done', ok, text });
   }
@@ -449,7 +529,14 @@ export class EngineHost {
     return !!duel && !isUnavailable(duel) && ['challenged', 'joining', 'fighting'].includes(duel.phase());
   }
 
+  /** El juego está haciendo algo a la vez que el de otro jugador (ADR 0082): volver atrás desharía solo este lado. */
+  private locked(): boolean {
+    const lock = this.session?.ctx.capabilities.get(STATE_LOCK);
+    return !!lock && !isUnavailable(lock) && lock.locked;
+  }
+
   private async saveState(slot: number): Promise<void> {
+    if (this.locked()) return this.stateDone(false, this.t.locked);
     // Un estado así no se podría cargar: el otro juego del combate no estaría (ADR 0038).
     if (this.inDuoBattle()) return this.stateDone(false, this.t.states.saveInDuo);
     const data = this.deps.emulator.saveState(); // entre dos tandas de fotogramas: nunca a mitad de una
@@ -480,6 +567,7 @@ export class EngineHost {
     await this.withSaveWritten(
       (why) => this.t.states.notLoaded(slot, why),
       () => {
+        if (this.locked()) return this.stateDone(false, this.t.locked);
         const before = this.deps.emulator.saveState();
         if (!before) return this.stateDone(false, this.t.states.cannotLoad);
         // Cargar en mitad de un combate en pareja es irse de él, y no se puede volver: el otro ya no estaría.
@@ -502,6 +590,7 @@ export class EngineHost {
     await this.withSaveWritten(
       (why) => this.t.states.notUndone(why),
       () => {
+        if (this.locked()) return this.stateDone(false, this.t.locked);
         if (!this.restore(before)) return this.stateDone(false, this.t.states.undoRejected);
         this.undo = null;
         this.deps.post({ t: 'states', ...this.states() });
@@ -557,10 +646,13 @@ export class EngineHost {
     }
   }
 
-  /** Dice a la consola a qué ritmo va el sonido en el fotograma siguiente; a 1× si no hay que frenarlo. */
+  /** Dice a la consola, o al emulador si sabe hacerlo él, a qué ritmo va el sonido en el fotograma siguiente; a 1× si no hay que frenarlo. */
   private paceSound(speed: number): void {
-    if (!this.pacing) return;
     const slow = this.wantsNormalSound ? speed : 1;
+    if (!this.pacing) {
+      this.ownPace = !!this.deps.emulator.setSoundSlowdown?.(slow) && this.wantsNormalSound;
+      return;
+    }
     const { region, address, bytes } = this.pacing.pace(slow);
     this.slowed = this.deps.emulator.write(region, address, bytes) && this.wantsNormalSound;
   }
@@ -795,6 +887,7 @@ export class EngineHost {
   /** Al cambiar, congela los fotogramas pero conserva el bucle hasta confirmar la escritura. */
   async stop(changing = false): Promise<void> {
     const checkBattle = () => {
+      if (changing && this.locked()) throw Error(this.t.locked);
       if (changing && this.inDuoBattle()) throw Error(this.t.duoBattle);
     };
     checkBattle();

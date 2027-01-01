@@ -371,6 +371,7 @@ impl Core {
         state().zones.get(index).map(|z| unsafe { std::slice::from_raw_parts_mut(z.at, z.len) })
     }
     pub fn set_clock(&self, ms: u64) -> bool { call!(self, b"sslink_set_clock", fn(u64) -> bool, ms) }
+    pub fn set_sound_slowdown(&self, times: f64) -> bool { call!(self, b"sslink_set_sound_slowdown", fn(f64) -> bool, times) }
     /// El núcleo ha aceptado OpenGL y dibuja con él.
     pub fn uses_gl(&self) -> bool { state().gl.as_ref().is_some_and(Gl::active) }
     pub fn unload(&mut self) {

@@ -24,12 +24,12 @@ La familia ya tenía `WirePokemon` (el PK4 completo, en base64) y `WirePosition`
     - mote de 1 a 12 caracteres, sin caracteres ocultos.
   - Un equipo tiene como mucho `WIRE_PARTY_MAX` (6).
   - **`generation`** vale 3, 5 o 6. Si falta, el Pokémon es de cuarta generación. Los mensajes de las dos generaciones de DS se conservan byte a byte. Dice qué límites valen (especie, objeto) y con qué datos se enseña: Rotom y Arceus tienen otros tipos en algunas formas, y unos pocos números de objeto son otra cosa. En la 3.ª y la 6.ª los objetos tienen su propia numeración, y viajan con ella.
-  - El Pokémon completo (`WirePokemon`) lo usan los combates entre jugadores (ADR 0059). `format` dice cuál es: `pk3` (100 bytes, tal como están en el juego, con su número interno de especie), `pk4` (236), `pk5` (220) o `pk6` (260). En X e Y los topes de objeto, habilidad y movimiento son 717, 188 y 617; en Esmeralda, 376, 76 y 354. Un equipo va todo en el mismo formato, y un motor rechaza el que no es el suyo.
+  - El Pokémon completo (`WirePokemon`) lo usan los combates entre jugadores (ADR 0059). `format` dice cuál es: `pk3` (100 bytes, tal como están en el juego, con su número interno de especie), `pk4` (236), `pk5` (220) o `pk6` (260). En la 6.ª generación los topes de objeto, habilidad y movimiento son los de Rubí Omega y Zafiro Alfa, 775, 191 y 621, que incluyen los de X e Y (717, 188 y 617); en Esmeralda, 376, 76 y 354. Un equipo va todo en el mismo formato, y un motor rechaza el que no es el suyo.
 - **`POSITION` devuelve también `world`**, el mundo cuyos mapas comparten numeración.
   - Es dato del motor o de la versión, nunca de una funcionalidad.
   - El motor HG/SS da `johto` para todos sus mapas, Kanto incluido.
   - Blanco y Negro dan `unova`. Sus mapas tienen altura: `x` e `y` son las dos coordenadas del plano. La altura no viaja con la posición; sí con el personaje del mapa, si hace falta (`exact`, ADR 0029).
-  - X e Y dan `kalos`; el plano es X y Z, y la altura tampoco viaja.
+  - X e Y dan `kalos`, y Rubí Omega y Zafiro Alfa, `hoenn`; el plano es X y Z, y la altura tampoco viaja.
 - **`parseWirePosition`** valida la posición que llega:
   - el protocolo de la familia;
   - el mundo, como un id de la sala (`isRoomId`);
@@ -56,5 +56,5 @@ La familia ya tenía `WirePokemon` (el PK4 completo, en base64) y `WirePosition`
 ## Consecuencias
 
 - Cambia la capacidad `POSITION`: quien la implemente debe dar `world`.
-- Los intercambios necesitarán más adelante su propio cambio de `PARTY`, o una capacidad nueva con los bytes originales.
+- Los intercambios no usan este formato: llevan los bytes originales por su capacidad y su canal (ADR 0082).
 - Si dos juegos comparten mundo, sus números de mapa tienen que significar lo mismo.

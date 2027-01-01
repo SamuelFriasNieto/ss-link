@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { Locale } from '@ss-link/core';
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 import { resetGameNamesForTests } from './testing';
@@ -26,15 +27,22 @@ const withSintesis = () => {
 describe('useGameNames', () => {
   test('pide los nombres una vez, y hasta que llegan usa los de la app', () => {
     const { ch, asked } = channel();
-    const { result, rerender } = renderHook(() => useGameNames(ch as never));
+    const { result, rerender } = renderHook(() => useGameNames(ch as never, 'es'));
     rerender();
     expect(asked).toEqual([{ t: 'names' }]);
     expect(result.current.move(235)).toBe('Fotosíntesis');
   });
 
+  test('sin los de la ROM, siguen al idioma de la app, que cambia con el juego abierto', () => {
+    const { ch } = channel();
+    const { result, rerender } = renderHook(({ locale }) => useGameNames(ch as never, locale), { initialProps: { locale: 'es' as Locale } });
+    rerender({ locale: 'fr' });
+    expect(result.current.move(235)).toBe('Synthèse');
+  });
+
   test('tras la respuesta usa los de la ROM', () => {
     const { ch, answer } = channel();
-    const { result } = renderHook(() => useGameNames(ch as never));
+    const { result } = renderHook(() => useGameNames(ch as never, 'es'));
     answer(withSintesis());
     expect(result.current.move(235)).toBe('Síntesis');
     expect(result.current.item(1)).toBe('Master Ball');
@@ -42,7 +50,7 @@ describe('useGameNames', () => {
 
   test('la generación de la ROM llega con los nombres, y si solo cambia ella también se nota', () => {
     const { ch, answer } = channel();
-    const { result } = renderHook(() => useGameNames(ch as never));
+    const { result } = renderHook(() => useGameNames(ch as never, 'es'));
     const items = Array.from({ length: 200 }, (_, i) => `ROM ${i}`);
     answer({ t: 'names', moves: null, abilities: null, items });
     expect(result.current.item(137, 5)).toBe('Carta Inicial');
@@ -54,7 +62,7 @@ describe('useGameNames', () => {
 
   test('acepta los nombres de una ROM de cada generación', () => {
     const { ch, answer } = channel();
-    const { result } = renderHook(() => useGameNames(ch as never));
+    const { result } = renderHook(() => useGameNames(ch as never, 'es'));
     for (const generation of [3, 4, 5, 6] as const) {
       answer({ t: 'names', moves: null, abilities: null, items: ['', `ROM ${generation}`], generation });
       expect(result.current.item(1)).toBe(`ROM ${generation}`);
@@ -63,7 +71,7 @@ describe('useGameNames', () => {
 
   test('el eco de su petición y los mensajes mal formados no borran lo bueno', () => {
     const { ch, answer } = channel();
-    const { result } = renderHook(() => useGameNames(ch as never));
+    const { result } = renderHook(() => useGameNames(ch as never, 'es'));
     answer(withSintesis());
     for (const bad of [
       { t: 'names' },
@@ -80,14 +88,14 @@ describe('useGameNames', () => {
 
   test('dos a la vez en el mismo canal piden una sola vez', () => {
     const { ch, asked } = channel();
-    renderHook(() => [useGameNames(ch as never), useGameNames(ch as never)]);
-    renderHook(() => useGameNames(ch as never));
+    renderHook(() => [useGameNames(ch as never, 'es'), useGameNames(ch as never, 'es')]);
+    renderHook(() => useGameNames(ch as never, 'es'));
     expect(asked).toEqual([{ t: 'names' }]);
   });
 
   test('un objeto de canal nuevo con los mismos post y on no vuelve a pedir', () => {
     const { ch, asked, answer } = channel();
-    const { result, rerender } = renderHook(({ c }) => useGameNames(c as never), { initialProps: { c: ch } });
+    const { result, rerender } = renderHook(({ c }) => useGameNames(c as never, 'es'), { initialProps: { c: ch } });
     rerender({ c: { ...ch } });
     rerender({ c: { ...ch } });
     expect(asked).toEqual([{ t: 'names' }]);
@@ -98,7 +106,7 @@ describe('useGameNames', () => {
   test('al cambiar de canal escucha en el nuevo', () => {
     const a = channel();
     const b = channel();
-    const { result, rerender } = renderHook(({ c }) => useGameNames(c as never), { initialProps: { c: a.ch } });
+    const { result, rerender } = renderHook(({ c }) => useGameNames(c as never, 'es'), { initialProps: { c: a.ch } });
     rerender({ c: b.ch });
     a.answer(withSintesis()); // el viejo ya no se escucha
     expect(result.current.move(235)).toBe('Fotosíntesis');
@@ -108,24 +116,24 @@ describe('useGameNames', () => {
 
   test('si quien pidió se desmonta sin respuesta, el siguiente que se monta vuelve a pedir', () => {
     const { ch, asked } = channel();
-    renderHook(() => useGameNames(ch as never)).unmount();
-    renderHook(() => useGameNames(ch as never));
+    renderHook(() => useGameNames(ch as never, 'es')).unmount();
+    renderHook(() => useGameNames(ch as never, 'es'));
     expect(asked).toEqual([{ t: 'names' }, { t: 'names' }]);
   });
 
   test('desmontar y volver a montar mantiene los nombres, sin parpadeo', () => {
     const { ch, answer } = channel();
-    const first = renderHook(() => useGameNames(ch as never));
+    const first = renderHook(() => useGameNames(ch as never, 'es'));
     answer(withSintesis());
     first.unmount();
-    const second = renderHook(() => useGameNames(ch as never));
+    const second = renderHook(() => useGameNames(ch as never, 'es'));
     expect(second.result.current.move(235)).toBe('Síntesis');
   });
 
   test('una respuesta igual no repinta; una distinta, sin pedirla, sustituye', () => {
     const { ch, answer } = channel();
     let renders = 0;
-    const { result } = renderHook(() => (renders++, useGameNames(ch as never)));
+    const { result } = renderHook(() => (renders++, useGameNames(ch as never, 'es')));
     answer(withSintesis());
     const [names, count] = [result.current, renders];
     answer(withSintesis());

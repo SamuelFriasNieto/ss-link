@@ -2,12 +2,10 @@ import { unavailable } from '@ss-link/core';
 import { type BattleReader, type BattleSide, decodePartyPk6, type PartyMon } from '@ss-link/family-pokemon';
 import { moduleSegment } from '@ss-link/system-3ds';
 import { SETUP } from './duo-battle/program';
-import { program } from './game';
 import { bytes, follow, type Game, modules, pokemon, running } from './readers';
 
-const layout = program.battle;
-
 function trainerName(game: Game, setup: number, group: number): string | null {
+  const layout = game.version.program.battle;
   const trainer = follow(game, setup + layout.trainer + (group - 1) * 4);
   const name = trainer && follow(game, trainer + layout.name);
   const text = name && follow(game, name + layout.string);
@@ -26,7 +24,7 @@ function trainerName(game: Game, setup: number, group: number): string | null {
 // El PK6 conserva la identidad y los IV, pero los PS pueden seguir intactos tras caer.
 // Al megaevolucionar cambian la forma, la habilidad actual y las estadísticas de este objeto.
 function fighter(game: Game, at: number): PartyMon | null {
-  const m = layout.mon;
+  const m = game.version.program.battle.mon;
   const raw = bytes(game, at, m.size);
   const pk = pokemon(game, at);
   const mon = pk && decodePartyPk6(pk);
@@ -46,10 +44,11 @@ function fighter(game: Game, at: number): PartyMon | null {
 }
 
 function side(game: Game, context: number, setup: number, group: number, width: number, trainer: boolean): BattleSide | null {
+  const { battle: layout, partySize } = game.version.program;
   const field = context + layout.field + group * layout.group;
   const count = follow(game, field + layout.count);
-  if (!count || count > program.partySize) return null;
-  const slots = context + layout.slots + (group % 2) * layout.perSide + Math.floor(group / 2) * program.partySize * 4;
+  if (!count || count > partySize) return null;
+  const slots = context + layout.slots + (group % 2) * layout.perSide + Math.floor(group / 2) * partySize * 4;
   const mons: PartyMon[] = [];
   const order: number[] = [];
   for (let i = 0; i < count; i++) {
@@ -70,6 +69,7 @@ function side(game: Game, context: number, setup: number, group: number, width: 
 }
 
 export function battleReader(game: Game): BattleReader {
+  const layout = game.version.program.battle;
   return {
     read() {
       const current = running(game);
@@ -82,7 +82,8 @@ export function battleReader(game: Game): BattleReader {
       if (!context || follow(game, context + layout.owner) !== context - layout.header) return invalid;
       const setup = follow(game, context - layout.setup);
       const header = setup && bytes(game, setup, SETUP.seat + 1);
-      if (!setup || !header || header[0] > 1) return invalid;
+      if (!setup || !header) return invalid;
+      if (header[0] > 1) return unavailable(game.texts.unknownBattle); // contra otro jugador, enseñaría su equipo
       const trainer = header[0] === 1;
       const format = header[1];
       const width = layout.active[format];

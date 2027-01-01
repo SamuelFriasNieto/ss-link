@@ -32,11 +32,14 @@ export interface ToolbarProps {
   states: StatesInfo | null;
   /** Guarda o carga el hueco elegido, o deshace la última carga. */
   onState(action: StateAction): void;
+  /** Exporta la partida guardada, o importa otra (ADR 0081). */
+  onSaveFile(action: SaveFileAction): void;
   /** Abre la ventana Ajustes. */
   onSettings(): void;
 }
 
 export type StateAction = 'save' | 'load' | 'undo';
+export type SaveFileAction = 'export' | 'import';
 
 /** Si la velocidad real se queda por debajo de esta parte de la elegida, se dice. */
 const FALLS_SHORT = 0.95;
@@ -67,7 +70,16 @@ export function Toolbar(p: ToolbarProps) {
           <BackIcon />
         </button>
       )}
-      {p.states && <States locale={locale} states={p.states} slot={s.stateSlot} onPick={(stateSlot) => onChange({ stateSlot })} onState={p.onState} />}
+      {p.states && (
+        <States
+          locale={locale}
+          states={p.states}
+          slot={s.stateSlot}
+          onPick={(stateSlot) => onChange({ stateSlot })}
+          onState={p.onState}
+          onSaveFile={p.onSaveFile}
+        />
+      )}
       {p.game && (
         <>
           <button type="button" aria-label={t.mute} aria-pressed={s.muted} title={s.muted ? t.unmute : t.mute} onClick={() => onChange({ muted: !s.muted })}>
@@ -126,19 +138,22 @@ function States({
   slot,
   onPick,
   onState,
+  onSaveFile,
 }: {
   locale: Locale;
   states: StatesInfo;
   slot: number;
   onPick(slot: number): void;
   onState(action: StateAction): void;
+  onSaveFile(action: SaveFileAction): void;
 }) {
   const t = texts[locale].states;
+  const file = texts[locale].saveFile;
   const { open, setOpen, box } = useMenu();
   const button = useRef<HTMLButtonElement>(null);
   const now = useNow(30_000, states);
-  const run = (action: StateAction) => () => {
-    onState(action);
+  const run = (order: () => void) => () => {
+    order();
     setOpen(false);
     button.current?.focus(); // lo pulsado desaparece: quien va con el teclado se queda aquí, y con el ratón vuelve al juego
   };
@@ -162,18 +177,29 @@ function States({
             })}
           </div>
           <div className="actions">
-            <button type="button" onClick={run('save')}>
+            <button type="button" onClick={run(() => onState('save'))}>
               {t.save}
             </button>
-            <button type="button" disabled={states.slots[slot - 1] === null} onClick={run('load')}>
+            <button type="button" disabled={states.slots[slot - 1] === null} onClick={run(() => onState('load'))}>
               {t.load}
             </button>
-            <button type="button" className="undo" disabled={!states.canUndo} title={t.undoHint} onClick={run('undo')}>
+            <button type="button" className="undo" disabled={!states.canUndo} title={t.undoHint} onClick={run(() => onState('undo'))}>
               <UndoIcon />
               {t.undo}
             </button>
           </div>
           <p className="muted">{t.keys}</p>
+          <div className="group">
+            <p title={file.hint}>{file.heading}</p>
+            <div className="actions">
+              <button type="button" onClick={run(() => onSaveFile('export'))}>
+                {file.export}
+              </button>
+              <button type="button" onClick={run(() => onSaveFile('import'))}>
+                {file.import}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

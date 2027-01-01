@@ -5,6 +5,8 @@
 // `duo-battle`. Solo valen las que pasan en `main` con las partidas fijas: una que ya falla hace perder el tiempo buscando
 // un error que no es del cambio.
 
+import { debt, performance } from '../architecture/notes.json';
+
 /** SoulSilver, Platino, Diamante y Negra, en español: un juego de cada programa. */
 const [HG, PT, DP, BW] = ['IPGS', 'CPUS', 'ADAS', 'IRBS'];
 
@@ -24,8 +26,19 @@ const GBA_APP = EMERALD.flatMap((code) => on(code, 'partida-gba', 'estados-gba',
 /** El sonido con el juego acelerado: la música del título. */
 const GBA_SOUND = EMERALD.flatMap((code) => on(code, 'sonido-gba'));
 
+/** Lo mismo en la 3DS, donde frena el sonido el núcleo. */
+const XY_SOUND = [Y, X].flatMap((code) => on(code, 'sonido-xy'));
+
 /** Lo que lee el motor de Esmeralda, jugando desde cero. */
 const EMERALD_ENGINE = EMERALD.flatMap((code) => on(code, 'equipo-gba'));
+
+/** La ropa de los amigos en X e Y. */
+const OUTFITS = [...on(Y, 'ropa-xy', 'ropa-mas-xy'), ...on(X, 'ropa-xy', 'ropa-mas-xy')];
+
+/** Los intercambios: todo en HG/SS, en dos partes para que corran a la vez, y lo principal en los juegos de Sinnoh, que tienen otras funciones. */
+const TRADES4 = [...on(HG, 'intercambio', 'intercambio-mas'), ...on(PT, 'intercambio'), ...on(DP, 'intercambio')];
+const TRADES5 = on(BW, 'intercambio', 'intercambio-mas', 'intercambio-mutuo');
+const TRADES = [...TRADES4, ...TRADES5];
 
 /** Lo principal de cada juego, para lo que lo toca todo. */
 const GENERAL = {
@@ -73,15 +86,20 @@ const RULES: Rule[] = [
   { files: /\.md$|\.test\.[a-z]+$|(^|\/)(test|fixtures)\/|^docs\/|^\.|^apps\/site\/|^apps\/rooms-server\/wrangler/ },
   { files: /^tools\/core\/.*\.test\./ },
   { files: /^tools\/core\/mgba\//, tests: [...GBA, ...GBA_SOUND], look: LOOK.core },
-  { files: /^(tools\/core\/|scripts\/fetch-core)/, tests: [...WIDE, ...on(HG, 'states'), ...GBA], look: LOOK.core },
+  { files: /^tools\/core\/azahar\//, tests: [...on(Y, 'n3ds'), ...on(X, 'n3ds'), ...XY_SOUND], look: LOOK.core },
+  { files: /^(tools\/core\/|scripts\/fetch-core)/, tests: [...WIDE, ...on(HG, 'states'), ...GBA, ...XY_SOUND], look: LOOK.core },
   // El emulador en Rust, lo que da a los plugins y lo que mete en él a las herramientas.
   { files: /^(apps\/desktop\/prototype-tauri\/(src-tauri|quickjs)|tools\/rust)\//, tests: [...WIDE, ...on(HG, 'states', 'battle'), ...GBA], look: LOOK.motor },
-  { files: /^tools\/((adr|app|chains|coop|harness|layers|ready|release|scaffold|scan)\b|[^/]+\.json$|vitest)/ },
+  { files: /^tools\/((adr|app|architecture|chains|coop|harness|layers|ready|release|scaffold|scan)\b|[^/]+\.json$|vitest)/ },
 
   { files: /^(tools\/battle\/xy|packages\/engines\/pokemon-gen6\/src\/battle)\./, tests: [...on(Y, 'battle-xy'), ...on(X, 'battle-xy')] },
   { files: /^tools\/overworld\/gba\./, tests: EMERALD_ENGINE },
-  { files: /^(tools\/overworld\/xy\.|packages\/systems\/3ds\/src\/(camera|heap)\.)/, tests: [...on(Y, 'overworld-xy'), ...on(X, 'overworld-xy')] },
-  { files: /^packages\/engines\/pokemon-gen6\/src\/overworld\//, tests: [...on(Y, 'overworld-xy', 'aids-xy'), ...on(X, 'overworld-xy', 'aids-xy')] },
+  { files: /^tools\/overworld\/outfits\./, tests: OUTFITS },
+  { files: /^(tools\/overworld\/xy\.|packages\/systems\/3ds\/src\/(camera|heap)\.)/, tests: [...on(Y, 'overworld-xy'), ...on(X, 'overworld-xy'), ...OUTFITS] },
+  {
+    files: /^packages\/engines\/pokemon-gen6\/src\/overworld\//,
+    tests: [...on(Y, 'overworld-xy', 'aids-xy'), ...on(X, 'overworld-xy', 'aids-xy'), ...OUTFITS],
+  },
 
   { files: /^(tools\/n3ds\/exp\.|packages\/engines\/pokemon-gen6\/src\/exp\/)/, tests: [...on(Y, 'reparto-xy', 'tope-xy'), ...on(X, 'reparto-xy', 'tope-xy')] },
   { files: /^(tools\/n3ds\/aids|packages\/engines\/pokemon-gen6\/src\/(party-care|repel|instant-text))\./, tests: [...on(Y, 'aids-xy'), ...on(X, 'aids-xy')] },
@@ -89,11 +107,51 @@ const RULES: Rule[] = [
   {
     files: /^(tools\/duo-battle\/xy|packages\/engines\/pokemon-gen6\/src\/duo-battle\/)/,
     tests: [
-      ...on(Y, 'pareja-xy', 'pareja-mas-xy', 'pareja-historia-xy', 'dificultad-xy', 'liga-xy', 'sala-liga-xy'),
-      ...on(X, 'pareja-xy', 'pareja-mas-xy', 'pareja-historia-xy', 'dificultad-xy', 'liga-xy', 'sala-liga-xy'),
+      ...on(
+        Y,
+        'pareja-xy',
+        'pareja-mas-xy',
+        'pareja-unidos-xy',
+        'pareja-historia-xy',
+        'salvaje-xy',
+        'salvaje-mas-xy',
+        'sala-salvaje-xy',
+        'dificultad-xy',
+        'liga-xy',
+        'sala-liga-xy',
+        'reto-xy',
+        'reto-mas-xy',
+        'sala-reto-xy',
+      ),
+      ...on(
+        X,
+        'pareja-xy',
+        'pareja-mas-xy',
+        'pareja-unidos-xy',
+        'pareja-historia-xy',
+        'salvaje-xy',
+        'salvaje-mas-xy',
+        'sala-salvaje-xy',
+        'dificultad-xy',
+        'liga-xy',
+        'sala-liga-xy',
+        'reto-xy',
+        'reto-mas-xy',
+        'sala-reto-xy',
+      ),
     ],
   },
 
+  {
+    files: /^(tools\/rematch\/xy|packages\/engines\/pokemon-gen6\/src\/rematch\/.*)\./,
+    tests: [...on(Y, 'revancha-xy', 'revancha-mas-xy'), ...on(X, 'revancha-xy', 'revancha-mas-xy')],
+    look: LOOK.leaders,
+  },
+  {
+    files: /^tools\/n3ds\/travel\./,
+    tests: [...on(Y, 'pareja-historia-xy', 'revancha-mas-xy'), ...on(X, 'pareja-historia-xy', 'revancha-mas-xy')],
+    look: LOOK.scenes,
+  },
   { files: /^tools\/story\/xy-scenes\./, look: LOOK.scenes },
   { files: /^(tools\/story\/xy|packages\/engines\/pokemon-gen6\/src\/story\/.*)\./, tests: [...on(Y, 'story-xy'), ...on(X, 'story-xy')], look: LOOK.scenes },
   { files: /^packages\/engines\/pokemon-gen6\/src\/save-file\./, tests: [...on(Y, 'n3ds', 'story-xy'), ...on(X, 'n3ds', 'story-xy')] },
@@ -103,7 +161,8 @@ const RULES: Rule[] = [
   { files: /^tools\/battle\//, tests: on(HG, 'battle') },
   { files: /^tools\/names\//, tests: on(HG, 'names') },
   { files: /^tools\/overworld\//, tests: [...on(HG, 'overworld'), ...on(Y, 'overworld-xy')] },
-  { files: /^tools\/rematch\//, tests: [...on(HG, 'revancha', 'revancha-mas'), ...on(BW, 'revancha')] },
+  { files: /^tools\/rematch\//, tests: [...on(HG, 'revancha', 'revancha-mas'), ...on(BW, 'revancha'), ...on(Y, 'revancha-xy'), ...on(X, 'revancha-xy')] },
+  { files: /^tools\/trade\//, tests: TRADES },
   { files: /^tools\/sprites\//, tests: [...on(HG, 'sprites'), ...on(Y, 'n3ds'), ...EMERALD_ENGINE] },
   { files: /^tools\/n3ds\//, tests: on(Y, 'n3ds') },
   { files: /^tools\/states\//, tests: on(HG, 'states') },
@@ -112,7 +171,8 @@ const RULES: Rule[] = [
   { files: /^tools\/story\/cli\./, tests: [...on(HG, 'story'), ...on(Y, 'story-xy'), ...on(X, 'story-xy')] },
   { files: /^tools\/story\//, tests: on(HG, 'story', 'saves') },
   { files: /^tools\/wild\//, tests: on(HG, 'wild') },
-  { files: /^(tools\/sound|packages\/systems\/gba\/src\/sound-pacing\.)/, tests: GBA_SOUND, look: LOOK.sound },
+  { files: /^packages\/systems\/gba\/src\/sound-pacing\./, tests: GBA_SOUND, look: LOOK.sound },
+  { files: /^tools\/sound/, tests: [...GBA_SOUND, ...XY_SOUND], look: LOOK.sound },
   { files: /^(tools\/gba-save\/|tools\/headless\/plan-esmeralda|packages\/systems\/gba\/|packages\/adapters\/libretro-desktop\/src\/mgba)/, tests: GBA },
   { files: /^tools\/headless\//, tests: GBA, look: 'Prueba la propia herramienta (docs/herramientas.md).' },
   { files: /^tools\/free-memory\//, look: 'Prueba la propia herramienta (docs/herramientas.md).' },
@@ -126,6 +186,7 @@ const RULES: Rule[] = [
     tests: [...on(HG, 'revancha', 'revancha-mas'), ...on(PT, 'revancha', 'revancha-mas'), ...on(DP, 'revancha', 'revancha-mas')],
     look: LOOK.leaders,
   },
+  { files: at(GEN4_SRC, '(trade/|testing/trade)'), tests: TRADES4 },
   { files: at(GEN4_SRC, 'games/hgss/'), tests: [...GENERAL[HG], ...on(HG, 'liga', 'Hard')], look: LOOK.addresses },
   { files: at(GEN4_SRC, 'games/pt/'), tests: [...GENERAL[PT], ...on(PT, 'liga')], look: LOOK.addresses },
   { files: at(GEN4_SRC, 'games/dp/'), tests: GENERAL[DP], look: LOOK.addresses },
@@ -167,6 +228,7 @@ const RULES: Rule[] = [
   { files: at(GEN5_SRC, 'duo-battle/wild'), tests: on(BW, 'salvaje', 'sala-salvaje') },
   { files: at(GEN5_SRC, 'duo-battle/(difficulty|trainers)'), tests: on(BW, 'uno', 'Hard', 'solo-harder') },
   { files: at(GEN5_SRC, 'duo-battle/'), tests: on(BW, 'ganar', 'perder', 'uno-actuan', 'subir', 'solo-harder', 'salvaje', 'liga', 'sala') },
+  { files: at(GEN5_SRC, '(trade/|testing/trade)'), tests: TRADES5 },
   { files: at(GEN5_SRC, 'exp/'), tests: on(BW, 'reparto', 'tope', 'ganar') },
   { files: at(GEN5_SRC, '(rematch/|games/[^/]+/rematch|testing/rematch)'), tests: on(BW, 'revancha', 'revancha-mas'), look: LOOK.leaders },
   { files: at(GEN5_SRC, 'story/'), tests: on(BW, 'story', 'saves'), look: LOOK.scenes },
@@ -180,9 +242,11 @@ const RULES: Rule[] = [
   // Lo que comparten.
   { files: /^packages\/families\/pokemon\/src\/ui\//, look: LOOK.app },
   { files: /^packages\/families\/pokemon\/src\/wire\//, tests: [...on(HG, 'sala', 'sala-salvaje'), ...on(BW, 'sala')] },
-  { files: /^packages\/families\/pokemon\/src\/gen4\//, tests: GEN4 },
+  { files: /^packages\/families\/pokemon\/src\/(game-)?trade\./, tests: TRADES },
+  { files: /^packages\/families\/pokemon\/src\/pk45\./, tests: [...WIDE, ...TRADES] },
+  { files: /^packages\/families\/pokemon\/src\/gen4\//, tests: [...GEN4, ...TRADES4] },
   { files: /^packages\/families\/pokemon\/src\/gen5\/(msg|text5)\./, tests: [...GENERAL[BW], ...on(Y, 'n3ds')] },
-  { files: /^packages\/families\/pokemon\/src\/gen5\//, tests: GENERAL[BW] },
+  { files: /^packages\/families\/pokemon\/src\/gen5\//, tests: [...GENERAL[BW], ...TRADES5] },
   { files: /^packages\/families\/pokemon\/src\/(party-care|repel)\./, tests: [...WIDE, ...on(Y, 'aids-xy'), ...on(X, 'aids-xy')], look: LOOK.app },
   {
     files: /^packages\/families\/pokemon\/src\/story\//,
@@ -191,6 +255,7 @@ const RULES: Rule[] = [
   },
   { files: /^packages\/families\/pokemon\/src\/exp\./, tests: [...on(HG, 'reparto', 'ganar'), ...on(BW, 'reparto'), ...on(Y, 'reparto-xy', 'tope-xy')] },
   { files: /^packages\/features\/[^/]+\/src\/(ui|desktop)\//, look: LOOK.app },
+  { files: /^packages\/features\/friend-panel\/src\/logic\/trade\//, tests: TRADES, look: LOOK.app },
   {
     files: /^packages\/features\/friend-panel\//,
     tests: [...on(HG, 'sala', 'sala-corte', 'sala-salvaje', 'sala-liga', 'solo-app'), ...on(BW, 'sala')],
@@ -206,6 +271,7 @@ const RULES: Rule[] = [
   { files: /^packages\/adapters\/storage-fs\//, tests: on(HG, 'states') },
   { files: /^(packages\/adapters\/network-websocket|apps\/rooms-server)\//, tests: on(HG, 'sala', 'sala-corte') },
   { files: /^packages\/adapters\/ui-bridge-electron\//, look: LOOK.app },
+  { files: /^packages\/adapters\/libretro-desktop\/src\/(core-profiles|emulator)\./, tests: [...WIDE, ...on(HG, 'states'), ...GBA, ...XY_SOUND] },
   { files: /^packages\/adapters\/libretro-desktop\//, tests: [...WIDE, ...on(HG, 'states'), ...GBA] },
   // Lo que usa el mapa y además lo demás.
   {
@@ -214,11 +280,12 @@ const RULES: Rule[] = [
     tests: [
       ...on(Y, 'n3ds', 'overworld-xy', 'aids-xy', 'story-xy', 'tope-xy', 'pareja-xy'),
       ...on(X, 'n3ds', 'overworld-xy', 'aids-xy', 'story-xy', 'tope-xy', 'pareja-xy'),
+      ...OUTFITS,
     ],
   },
   { files: /^packages\/engines\/pokemon-gen6\/src\/(map-file|wild\/(special|table))\./, tests: [...on(Y, 'n3ds', 'aids-xy'), ...on(X, 'n3ds', 'aids-xy')] },
   { files: /^packages\/(systems\/3ds|engines\/pokemon-gen6|families\/pokemon\/src\/gen6)\//, tests: [...on(Y, 'n3ds'), ...on(X, 'n3ds')] },
-  { files: /^apps\/desktop\/src\/engine\/sound/, tests: GBA_SOUND, look: LOOK.sound },
+  { files: /^apps\/desktop\/src\/engine\/sound/, tests: [...GBA_SOUND, ...XY_SOUND], look: LOOK.sound },
   { files: /^apps\/desktop\/src\/engine\//, tests: [...on(HG, 'states'), ...GBA_APP], look: LOOK.app },
   { files: /^apps\/desktop\/src\/plugins\.ts$/, tests: WIDE },
   { files: /^apps\/desktop\//, look: LOOK.app },
@@ -234,7 +301,13 @@ export interface Chosen {
   look: string[];
 }
 
-export function choose(files: readonly string[]): Chosen {
+/** Una nota del mapa de la arquitectura: algo que el código no cuenta, y los archivos o páginas de donde sale. */
+interface Note {
+  what: string;
+  sources: readonly string[];
+}
+
+export function choose(files: readonly string[], notes: readonly Note[] = [...performance, ...debt]): Chosen {
   const tests = new Set<string>();
   const look = new Set<string>();
   for (const file of files) {
@@ -242,5 +315,8 @@ export function choose(files: readonly string[]): Chosen {
     for (const t of rule?.tests ?? []) tests.add(t);
     if (rule?.look) look.add(rule.look);
   }
+  const old = notes.filter((n) => n.sources.some((s) => files.includes(s))).map((n) => `«${n.what}»`);
+  if (old.length)
+    look.add(`Cambia algo que cita el mapa de la arquitectura: mira si sigue valiendo lo que dice de ${old.join(', ')} (tools/architecture/notes.json).`);
   return { tests: [...tests], look: [...look] };
 }

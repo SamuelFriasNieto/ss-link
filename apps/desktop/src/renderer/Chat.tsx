@@ -1,6 +1,6 @@
 // Interfaz del chat de la sala (ADR 0019). Todo el texto que viene de otros jugadores (nombres, mensajes) va como
 // texto, nunca como HTML.
-import type { Locale } from '@ss-link/core';
+import { COLON, type Locale } from '@ss-link/core';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { texts } from '../texts';
 import { CHAT_EMOJIS } from './emojis';
@@ -29,7 +29,7 @@ function Line({ line, locale }: { line: ChatLine; locale: Locale }) {
     <li className={line.mine ? 'chat-mine' : undefined}>
       {time}
       <span className="chat-name">{line.mine ? t.you : line.name}</span>
-      {`: ${line.text}`}
+      {COLON[locale] + line.text}
       {line.failed && <span className="chat-failed"> {t.notSent}</span>}
     </li>
   );

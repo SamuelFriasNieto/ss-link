@@ -110,6 +110,11 @@ test('a la vista, los dos más cercanos de los que quedan, sin decir qué es un 
   expect(screen.getByRole('button', { name: 'Todos los objetos: quedan 0 de 1' })).toBeTruthy();
 });
 
+test('en francés, una MT dice su movimiento con el espacio que llevan sus dos puntos', () => {
+  const { near } = show([item({ item: 328, x: 11 })], at(10, 10), 'Route 32', true, 'fr');
+  expect(near()).toEqual(['CT01\u00a0: Mitra-Poing1 pas à droite']);
+});
+
 test('en inglés, los grupos, lo que queda y hacia dónde salen en inglés', () => {
   const { near } = show(
     [

@@ -1,4 +1,4 @@
-# El prototipo de Tauri (ADR 0081): compila el motor de Rust y corre sus tests. Va aparte de ci.yml porque compilar Rust tarda
+# El prototipo de Tauri (ADR 0083): compila el motor de Rust y corre sus tests. Va aparte de ci.yml porque compilar Rust tarda
 # y casi ningún cambio lo toca. En Windows, además, el motor entero con los núcleos de verdad.
 # Los motores de cada juego y las funcionalidades también van dentro, pero no están en las rutas: que arrancan en QuickJS lo
 # mira quickjs.test.ts, que corre siempre en ci.yml.

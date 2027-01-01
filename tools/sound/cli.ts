@@ -32,23 +32,26 @@ const root = resolve(__dirname, '..', '..');
 /** Grabaciones a la vez, además de la de referencia. */
 const AT_ONCE = 3;
 const system = systemFor(romPath, plugins);
-if (!system?.soundPacing) throw new Error(`En esa consola el sonido no se puede llevar a su ritmo: ${romPath}`);
+if (!system) throw new Error(`Ninguna consola abre ese archivo: ${romPath}`);
 
 /** Graba `seconds` de sonido al acabar el plan. `how`: sin tocar la ROM, frenando la consola o comprimiendo. */
 function record(how: 'original' | 'slowed' | 'stretched', speed: number, seconds: number, file: string): void {
   const work = mkdtempSync(join(outDir, 'core-'));
   process.on('exit', () => rmSync(work, { recursive: true, force: true })); // también si la grabación falla
-  const rom = new Uint8Array(readFileSync(romPath));
-  const pacing = how === 'slowed' ? system!.soundPacing!(rom) : null;
-  if (how === 'slowed' && !pacing) throw new Error('No se reconoce el programa de sonido de este juego');
-  for (const p of pacing?.patches ?? []) rom.set(p.bytes, p.offset);
+  // Como en la app (`host.ts`): la ROM solo se lee para cambiarla. Las de 3DS no caben en memoria, y ahí frena el emulador.
+  const rom = system!.soundPacing ? new Uint8Array(readFileSync(romPath)) : null;
+  const pacing = rom && how === 'slowed' ? system!.soundPacing!(rom) : null;
+  if (rom && how === 'slowed' && !pacing) throw new Error('No se reconoce el programa de sonido de este juego');
+  for (const p of pacing?.patches ?? []) rom!.set(p.bytes, p.offset);
 
   const emu = openEmulator(system!, join(root, 'cores'), { system: work, save: work });
+  const ownPace = how === 'slowed' && !pacing;
+  if (ownPace && !emu.setSoundSlowdown) throw new Error('En esa consola el sonido no se puede llevar a su ritmo');
   const parts: Int16Array[] = [];
   let recording = false;
   let now = 1;
   emu.onAudio((s) => {
-    const out = sound.process(s, now, how === 'slowed');
+    const out = sound.process(s, ownPace ? 1 : now, how === 'slowed');
     if (recording) parts.push(out.slice());
   });
   const av = emu.load(rom, romPath);
@@ -58,6 +61,7 @@ function record(how: 'original' | 'slowed' | 'stretched', speed: number, seconds
     for (let i = 0; i < frames; i++) {
       const w = pacing?.pace(now);
       if (w) emu.write(w.region, w.address, w.bytes);
+      if (ownPace && !emu.setSoundSlowdown!(now)) throw new Error(`El emulador no acepta ${now}×`);
       emu.runFrame();
     }
   };

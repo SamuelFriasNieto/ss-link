@@ -39,7 +39,7 @@ if (-not (Test-Path $exe)) { throw "No está instalada la $Version" }
 
 $shot = Join-Path $env:RUNNER_TEMP 'instalada.png'
 Start-Process $exe -ArgumentList "--data-dir=$(Join-Path $env:RUNNER_TEMP 'datos')", "--screenshot=$shot", '--after=5000'
-Wait-Until 'la app instalada abre y carga la interfaz' { (Test-Path "$shot.txt") -and (Get-Content "$shot.txt" -Raw -Encoding UTF8) -match 'Empieza a jugar|Start playing|Começar a jogar' }
+Wait-Until 'la app instalada abre y carga la interfaz' { (Test-Path "$shot.txt") -and (Get-Content "$shot.txt" -Raw -Encoding UTF8) -match 'Empieza a jugar|Start playing|Começar a jogar|Commencez à jouer' }
 Wait-Until 'la app se cierra' { -not (Get-Process 'ss-link' -ErrorAction SilentlyContinue) }
 
 Start-Process $update -ArgumentList '--uninstall'

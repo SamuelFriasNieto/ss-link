@@ -7,7 +7,7 @@ import { archive, type Character, fakeRom, mapFile, maps, ROM_FILES, type Sign }
 import { call, clearFlag, ifGame, scriptFile, setFlag } from '../test/fake-script';
 
 const [POTION, REVIVE, HONEY, TM, STONE_X, STONE_Y] = [17, 28, 94, 392, 666, 671];
-const HIDDEN = loadVersions()[0].hiddenItems;
+const HIDDEN = loadVersions()[0].hiddenItems!;
 /** Nueve celdas que no son objetos, y detrás cada uno: qué, cuántos y su número. */
 const list = (...items: [item: number, count: number][]) =>
   scriptFile({ data: [...Array<number>(9).fill(0), ...items.flatMap(([item, count], i) => [item, count, i])] });

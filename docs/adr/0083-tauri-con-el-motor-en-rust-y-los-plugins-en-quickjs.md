@@ -1,4 +1,4 @@
-# 0081. Tauri con el motor en Rust y los plugins en QuickJS
+# 0083. Tauri con el motor en Rust y los plugins en QuickJS
 
 - Fecha: 2026-12-30
 

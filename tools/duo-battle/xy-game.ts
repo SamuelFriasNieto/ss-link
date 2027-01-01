@@ -2,6 +2,8 @@
 import { isUnavailable } from '@ss-link/core';
 import {
   BATTLE,
+  type BattleOptions,
+  type BattleResult,
   type BattleSide,
   DUO_BATTLE,
   type DuoChallenge,
@@ -11,7 +13,11 @@ import {
   type DuoSettings,
   EXP_SHARE,
   LEVEL_CAP,
+  PLAYER_BATTLE,
+  type PlayerStatus,
+  POKEDEX,
   REPEL,
+  type WirePokemon,
 } from '@ss-link/family-pokemon';
 import { n3dsSystem, programTails } from '@ss-link/system-3ds';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -24,8 +30,11 @@ import {
   duoReadyXY,
   editTeamXY,
   fillTeamXY,
+  firstItemXY,
   moneyXY,
+  programInXY,
   progressXY,
+  repelStepsXY,
   scenesXY,
   trainerIdXY,
   weakenFoesXY,
@@ -34,16 +43,26 @@ import { inputState } from '../headless/input';
 import { png } from '../headless/png';
 import type { FriendPanelMsg, FriendPanelRequest } from '../../packages/features/friend-panel/src/messages';
 import { closeGame, play } from '../n3ds/play';
+import { traveller } from '../n3ds/travel';
 import { type App, openApp } from './app';
 
-/** Cómo empieza el equipo: gana de un golpe, a los dos rivales o a uno; con uno solo en pie, que cae en el primer turno o que gana; con uno que megaevoluciona;
+/** Cómo empieza el equipo: gana de un golpe, a los dos rivales o a uno; todos en pie, y caen de uno; con uno solo en pie, que cae en el primer turno o que gana; con uno que megaevoluciona;
  * o con uno a punto de subir de nivel, que aprende con sitio o sin él, o evoluciona. */
-export type Team = 'strong' | 'tackle' | 'one-weak' | 'lone' | 'mega' | keyof typeof PUPILS;
+export type Team = 'strong' | 'tackle' | 'weak' | 'one-weak' | 'lone' | 'mega' | keyof typeof PUPILS;
 export type WirePacket = [from: number, type: number, data: string];
 export type Order =
   | { op: 'boot'; team: Team; size: number; share?: number; cap?: number; veteran?: number }
-  | { op: 'expect'; partner: boolean }
+  /** `wild`: y puede unirse ya a unos salvajes. */
+  | { op: 'expect'; partner: boolean; wild?: boolean }
   | { op: 'challenge'; trainers: number[]; ally?: number }
+  /** Pasea por la hierba hasta que sale un salvaje. */
+  | { op: 'grass' }
+  /** Si puede unirse ya a unos salvajes, y anular los que esperan. */
+  | { op: 'wildReady' | 'drop' }
+  /** El primer objeto de la mochila. */
+  | { op: 'item'; id: number }
+  /** Los pasos que le quedan a un Repelente. */
+  | { op: 'repel'; steps: number }
   /** Va a un mapa y pisa la casilla de un guion, con la historia en ese momento. */
   | { op: 'scene'; map: number; tile: number; vars: [number, number][] }
   /** Las dos mitades de `scene`: llegar al mapa, y pisar la casilla. */
@@ -54,7 +73,8 @@ export type Order =
   /** Otro número de entrenador: con la misma partida en los dos lados, no son el mismo jugador. */
   | { op: 'stranger' }
   /** El panel de amigos de la app, con la sala (tools/duo-battle/app.ts): desde aquí, los combates los lleva él. */
-  | { op: 'app'; url: string; name: string }
+  /** `onMap`: también los amigos en el mapa. */
+  | { op: 'app'; url: string; name: string; onMap?: boolean }
   | { op: 'enter'; code: string }
   | { op: 'panel' }
   | { op: 'click'; request: FriendPanelRequest }
@@ -62,6 +82,10 @@ export type Order =
   /** Los ajustes de los combates a solas (ADR 0047), y el nivel de este jugador. */
   | { op: 'solo'; settings: DuoSettings }
   | { op: 'level' }
+  /** Los retos entre jugadores (ADR 0058): preguntar si se puede, reservar el mapa, prepararlo y empezar, y que se vaya este o el otro. */
+  | { op: 'status' | 'reserve' | 'surrender' | 'left' }
+  | { op: 'versus'; side: 0 | 1; options: BattleOptions; team: WirePokemon[] }
+  | { op: 'money'; value: number }
   | { op: 'together'; settings?: DuoSettings; level?: number }
   | { op: 'alone' }
   | { op: 'gone' }
@@ -83,6 +107,8 @@ export interface Step {
   challenge: DuoChallenge | null;
   outcome: DuoOutcome | null;
   busy: boolean;
+  /** Cómo ha acabado el reto. */
+  versus: BattleResult | null;
   /** Lo que lee `BATTLE`: especie, forma y PS de cada uno; y de los rivales, especie, nivel y movimientos. */
   battle: { mine: string; foes: string[]; foeLevels: string[] } | null;
 }
@@ -94,16 +120,20 @@ export interface Seen {
   packets: number;
 }
 export interface State {
+  /** Dónde está en el mapa. */
+  at: { x: number; y: number };
   team: { species: number; level: number; hp: number; maxHp: number; exp: number; moves: number[] }[];
   money: number;
   map: number;
+  /** Las especies que tiene en la Pokédex. */
+  caught: number[];
 }
 
 const [romPath, savPath, shots] = process.argv.slice(2);
 const work = mkdtempSync(join(tmpdir(), 'sslink-xy-'));
 process.on('exit', () => rmSync(work, { recursive: true, force: true }));
-/** Guardar, en la pantalla de abajo, con el menú abierto. */
-const SAVE: [number, number] = [60, 180];
+/** Guardar, en la pantalla de abajo, con el menú abierto: en X e Y, y en Rubí Omega y Zafiro Alfa. */
+const SAVE = { xy: [60, 180], oras: [243, 120] } as const;
 /** Avalancha da a los dos de enfrente; Placaje, a uno. */
 const MOVES = { strong: 157, tackle: 33, lone: 157, mega: 33 };
 /** A un paso de subir: Pansear al 10, en el que aprende Incineración (510), y Fletchling al 17, en el que evoluciona. */
@@ -117,10 +147,15 @@ const isPupil = (team: Team): team is keyof typeof PUPILS => team in PUPILS;
 const [LUCARIO, LUCARIONITE] = [448, 673];
 
 async function main() {
-  const { cap, ctx, onFrame, press, run, emu, image, party, position, rom, touch } = await play(romPath, readFileSync(savPath), work);
+  const opened = await play(romPath, readFileSync(savPath), work);
+  const { cap, ctx, onFrame, press, run, emu, image, party, rom, touch } = opened;
+  const { at, goTo, held, toShop } = traveller(opened);
   const end = (await programTails(rom))!.code.from;
   const duel = cap.get(DUO_BATTLE);
   if (isUnavailable(duel)) throw new Error(duel.reason);
+  const rivals = cap.get(PLAYER_BATTLE);
+  if (isUnavailable(rivals)) throw new Error(rivals.reason);
+  let versus = false;
   const battle = cap.get(BATTLE);
   const scenes = scenesXY(emu);
   const received: DuoPacket[] = [];
@@ -131,15 +166,22 @@ async function main() {
   let app: App | null = null;
   onFrame(() => {
     if (app) return; // lo lleva el panel
-    for (const { from, type, data } of duel.exchange(received.splice(0))) out.push([from, type, Buffer.from(data).toString('base64')]);
+    const mine = versus ? [] : received.splice(0);
+    for (const { from, type, data } of [...duel.exchange(mine), ...(versus ? rivals.exchange(received.splice(0)) : [])])
+      out.push([from, type, Buffer.from(data).toString('base64')]);
     outcome ??= duel.outcome();
   });
+  const caught = () => {
+    const dex = cap.get(POKEDEX);
+    const all = isUnavailable(dex) ? dex : dex.caught();
+    if (isUnavailable(all)) throw new Error(all.reason);
+    return [...all];
+  };
   const exps = () => {
     const all: number[] = [];
     editTeamXY(emu, (m) => void all.push(m.exp()));
     return all;
   };
-  const at = () => position() ?? { mapId: -1, x: 0, y: 0 };
 
   /** Espera a que haya leído la ROM, buscado las funciones y puesto su código en la memoria que le da la consola. */
   const ready = async () => {
@@ -151,34 +193,19 @@ async function main() {
     return duel.available();
   };
 
-  /** Pulsa eso hasta que pase lo que se espera, o hasta esos fotogramas. */
-  const held = async (buttons: string[], until: () => boolean, most: number) => {
-    emu.setInput(inputState(buttons));
-    for (let i = 0; i < most && !until(); i++) await run(1);
-    emu.setInput(inputState([]));
-  };
   /** Sin salvajes por el camino. */
   const quietly = async (what: () => Promise<void>) => {
     const repel = cap.get(REPEL);
     const stop = onFrame(() => void (isUnavailable(repel) || repel.apply('all')));
     await what();
     stop();
+    if (!isUnavailable(repel)) repel.apply('off');
   };
-  /** De la Ruta 2 a la tienda de Pueblo Acuarela, y su puerta lleva a donde se quiera (tools/story/xy-scenes.ts). */
   const travel = (map: number, vars: [number, number][]) =>
     quietly(async () => {
-      await held(['DOWN', 'B'], () => at().mapId !== 259, 600);
-      await held(['DOWN', 'B'], () => at().y >= 531, 400);
-      await held(['RIGHT', 'B'], () => at().x >= 468, 200);
-      await run(20);
+      await toShop();
       progressXY(emu).put({ vars });
-      const from = at().mapId;
-      if (!scenes.doorsTo(map)) throw new Error(`No hay puertas en ${JSON.stringify(at())}`);
-      for (let i = 0; i < 6 && at().mapId === from; i++) {
-        await held(['DOWN'], () => at().mapId !== from, 14);
-        await held(['RIGHT'], () => at().mapId !== from, 20);
-        await run(60);
-      }
+      await goTo(map);
       // En las salas grandes, la posición tarda en ser la de la sala.
       for (let i = 0; i < 100 && (at().mapId !== map || scenes.busy()); i++) await run(20);
       if (at().mapId !== map) throw new Error(`No llega: ${JSON.stringify(at())}`);
@@ -211,7 +238,7 @@ async function main() {
         editTeamXY(emu, (mon, i) => {
           if (o.team === 'mega' && i === 0) mon.become(LUCARIO, LUCARIONITE);
           if (o.veteran) mon.veteran(o.veteran);
-          if (o.team === 'one-weak') mon.hurt();
+          if (o.team === 'one-weak' || o.team === 'weak') mon.hurt();
           else mon.strong(isPupil(o.team) ? 157 : MOVES[o.team]);
           if (i === 0 && isPupil(o.team)) mon.pupil(PUPILS[o.team]);
           if (i > 0 && (o.team === 'one-weak' || o.team === 'lone')) mon.faint();
@@ -225,10 +252,21 @@ async function main() {
         return null;
       }
       case 'expect':
-        duel.expect(o.partner);
+        duel.expect(o.partner, o.wild);
         return ready();
       case 'challenge':
         return challengeXY(emu, end, o.trainers, run, o.ally);
+      case 'grass':
+        for (let i = 0; i < 120 && duel.phase() === 'idle'; i++) await press(i % 2 ? 'LEFT' : 'RIGHT', 35, 38);
+        return duel.phase() !== 'idle';
+      case 'wildReady':
+        return duel.wildReady!();
+      case 'drop':
+        return duel.drop!();
+      case 'item':
+        return firstItemXY(emu, o.id);
+      case 'repel':
+        return repelStepsXY(emu, o.steps);
       case 'travel':
         return travel(o.map, o.vars ?? []);
       case 'tread':
@@ -248,6 +286,7 @@ async function main() {
           challenge: duel.challenge(),
           outcome,
           busy: scenes.busy(),
+          versus: rivals.outcome(),
           battle: isUnavailable(fight)
             ? null
             : {
@@ -264,6 +303,20 @@ async function main() {
         return ready();
       case 'level':
         return duel.fighterLevel!();
+      case 'status':
+        return rivals.status() satisfies PlayerStatus;
+      case 'reserve':
+        return rivals.reserve();
+      case 'versus':
+        versus = rivals.prepare(o.side, o.options, o.team);
+        if (versus) rivals.start();
+        return versus;
+      case 'surrender':
+        return rivals.surrender();
+      case 'left':
+        return rivals.opponentLeft();
+      case 'money':
+        return moneyXY(emu, o.value);
       case 'together':
         return duel.fightTogether(o.settings, o.level);
       case 'alone':
@@ -283,7 +336,7 @@ async function main() {
       case 'app':
         duel.expect(true);
         if ((await ready()) !== true) throw new Error('No puede unirse a combates');
-        app = openApp(ctx, o.url, o.name, ctx.match!.label);
+        app = openApp(ctx, o.url, o.name, ctx.match!.label, o.onMap);
         return null;
       case 'enter':
         return app!.join(o.code);
@@ -303,6 +356,8 @@ async function main() {
           team: party().map(({ species, level, hp, maxHp, moves }, i) => ({ species, level, hp, maxHp, exp: exps()[i], moves: moves.map(({ id }) => id) })),
           money: moneyXY(emu),
           map: at().mapId,
+          at: { x: at().x, y: at().y },
+          caught: caught(),
         } satisfies State;
       case 'saveState':
         return void (state = emu.saveState());
@@ -311,7 +366,7 @@ async function main() {
       case 'saveGame': {
         const was = emu.saveRam();
         await press('X', 120);
-        await touch(SAVE, 200);
+        await touch(SAVE[programInXY(emu)], 200);
         for (let i = 0; i < 6; i++) await press('A', 100);
         const now = emu.saveRam();
         if (!was || !now || Buffer.compare(was, now) === 0) throw new Error('No se ha guardado la partida');

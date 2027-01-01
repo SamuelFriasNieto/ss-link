@@ -1,6 +1,6 @@
 import type { PartyMon } from '../mon';
 import { careOf, type MonCare } from '../party-care';
-import { BLOCKS_END, BLOCKS_START, crypt, OFF, openMon, sealMon, shuffle } from '../pk45';
+import { BLOCKS_END, BLOCKS_START, crypt, isSoundMon, OFF, openMon, sealMon, shuffle } from '../pk45';
 import { decodeText4, encodeText4 } from './text4';
 
 /** Tamaño de un Pokémon del equipo en Gen 4: 136 bytes de datos + 100 de combate. */
@@ -42,6 +42,16 @@ export function monOrigin(raw: Uint8Array): MonOrigin | null {
 
 /** Lo que necesita curarse de un Pokémon del equipo. Null si no es un Pokémon o el juego lo tiene a medias. */
 export const monCare = (raw: Uint8Array): MonCare | null => careOf(openMon(raw, PK4_PARTY_SIZE, MAX_SPECIES));
+
+/** Las dos Balls: la de siempre y la que HG/SS apunta aparte. */
+const [BALL, JOHTO_BALL] = [0x83, 0x86];
+const BALL_MAX = 24;
+
+/** Si un Pokémon que llega de otro jugador se puede quedar en la partida (ADR 0082, `isSoundMon`). */
+export function isSoundPk4(raw: Uint8Array): boolean {
+  const open = openMon(raw, PK4_PARTY_SIZE, MAX_SPECIES);
+  return !!open && isSoundMon(raw, open, { at: BALL, max: BALL_MAX }) && open.data.getUint8(JOHTO_BALL) <= BALL_MAX;
+}
 
 /** Codifica un Pokémon del equipo. La naturaleza no se escribe (en Gen 4 sale del PID) y `maxHp` manda sobre `stats.hp`. */
 export function encodePartyPk4(mon: PartyMon): Uint8Array {

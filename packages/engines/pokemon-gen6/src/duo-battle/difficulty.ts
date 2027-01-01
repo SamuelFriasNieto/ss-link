@@ -1,6 +1,7 @@
-// La dificultad de los combates de entrenador de X e Y (ADR 0047): los jefes y de quién salen sus Pokémon de más. Son números de
-// entrenador de la ROM, iguales en los dos juegos y en todos los idiomas.
+// La dificultad de los combates de entrenador (ADR 0047): los jefes y de quién salen sus Pokémon de más. Son números de entrenador de
+// la ROM, iguales en los dos juegos de cada programa y en todos los idiomas.
 import { bossSources, type DuoSettings, extras, MAX_SPECIES_GEN6, type Previous, type TrainerTeam } from '@ss-link/family-pokemon';
+import type { ProgramData } from '../programs';
 
 /** Con un solo equipo en todo el juego no hay de dónde sacar Pokémon de más: solo cuenta el ajuste de niveles. */
 const BOSSES_ALONE: readonly number[] = [
@@ -48,13 +49,55 @@ const LINES: readonly (readonly number[])[] = [
   [350, 351], // Begonia
 ];
 
-export const BOSSES = bossSources({ BOSSES_ALONE, REMATCHES: [], LINES, CIRCLES: [] });
+// ---- Rubí Omega y Zafiro Alfa. De la ROM de Rubí Omega, por sus nombres, sus clases y sus equipos.
+
+/** Los líderes solo tienen un equipo: no hay ni revancha ni Castillo de Batalla. */
+const ORAS_ALONE: readonly number[] = [
+  561, // Petra
+  563, // Marcial
+  567, // Erico
+  569, // Candela
+  570, // Norman
+  571, // Alana
+  552, // Vito y Leti
+];
+/** El rival, por el inicial con el que juega: planta, fuego y agua. */
+const ORAS_LINES: readonly (readonly number[])[] = [
+  [1, 289, 674, 292, 527, 699], // Bruno
+  [2, 290, 675, 293, 528, 700],
+  [3, 291, 676, 294, 529, 701],
+  [4, 295, 677, 298, 530, 906], // Aura
+  [5, 296, 678, 299, 531, 907],
+  [6, 297, 679, 300, 532, 908],
+  [518, 583, 944, 946], // Blasco
+  [572, 943], // Plubio, líder y después de la Liga
+  // El Alto Mando y el campeón, también en la segunda vuelta.
+  [553, 909], // Sixto
+  [554, 910], // Fátima
+  [555, 911], // Nívea
+  [556, 912], // Dracón
+  [557, 913], // Máximo
+  // Los equipos Aqua y Magma.
+  [231, 178], // Aquiles
+  [236, 235], // Magno
+  [683, 684, 685, 686, 687], // Matías
+  [688, 689, 690], // Silvina
+  [691, 692, 693], // Tatiano
+  [694, 695, 696, 697, 698], // Carola
+  [898, 713], // Tristana
+];
+
+export const BOSSES = {
+  xy: bossSources({ BOSSES_ALONE, REMATCHES: [], LINES, CIRCLES: [] }),
+  oras: bossSources({ BOSSES_ALONE: ORAS_ALONE, REMATCHES: [], LINES: ORAS_LINES, CIRCLES: [] }),
+} satisfies Record<ProgramData['programId'], unknown>;
 
 /** Los Pokémon de más de ese entrenador, en orden. */
 export const extrasFor = (
+  program: ProgramData['programId'],
   teams: readonly (TrainerTeam | null)[],
   previous: Previous,
   trainer: number,
   difficulty: DuoSettings['difficulty'],
   capacity: 3 | 6,
-) => extras(BOSSES, teams, previous, trainer, difficulty, capacity, (species) => species > 0 && species <= MAX_SPECIES_GEN6);
+) => extras(BOSSES[program], teams, previous, trainer, difficulty, capacity, (species) => species > 0 && species <= MAX_SPECIES_GEN6);

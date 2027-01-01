@@ -136,6 +136,7 @@ export { savesTest, storyTest } from './testing/story-test';
 
 /** Las demás herramientas lo usan para combatir, con lo que falta. */
 export const setTeam = battles;
+export const fillTeam = battles;
 
 const mon = (species: number, over: Partial<PartyMon> = {}) => ({ generation: 5 as const, species, ...over });
 const FEMALE = 0x12000010;
@@ -190,6 +191,7 @@ export const mapSamples = () => ({ maps: program.maps, samples: SAMPLES });
 
 export { gameCommands } from './testing/commands';
 export { rematchTest } from './testing/rematch-test';
+export { tradeTest } from './testing/trade-test';
 
 /** Los papeles de cada prueba: entrenadores, casillas y mapas de muestra. */
 export const testData = (match: EngineMatch) => {

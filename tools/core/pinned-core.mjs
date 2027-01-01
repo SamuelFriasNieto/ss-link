@@ -6,7 +6,7 @@ import { join } from 'node:path';
 
 const RELEASES = 'https://github.com/SamuelFriasNieto/ss-link/releases';
 const DS_TAG = 'core-1.4.0-sslink.1';
-const N3DS_TAG = 'core-azahar-2127.1.1-sslink.2';
+const N3DS_TAG = 'core-azahar-2127.1.1-sslink.4';
 const GBA_TAG = 'core-mgba-0.11-0756cfb-sslink.2';
 const GPL = 'GNU GPL, versión 3 o posterior';
 
@@ -42,15 +42,15 @@ export const CORE = {
 export const CORE_3DS = {
   name: 'Azahar',
   tag: N3DS_TAG,
-  version: '2127.1.1-sslink.2',
+  version: '2127.1.1-sslink.4',
   license: GPL,
   url: `${RELEASES}/download/${N3DS_TAG}/azahar_libretro-sslink-win64.zip`,
-  zipSha256: 'f6e1dfe780abcf0d3c5841559350b5ee03a61793d2a6a4ddd539891f2d88555c',
+  zipSha256: 'f0c2a830d6987d54dfa72bbfeff0e059fef1cdad3419c45d3a00de0189f28260',
   source:
-    'Con cambios de ss-link (Vulkan dentro del núcleo, lectura de la memoria y la hora, ADR 0073). Código y cambios: ' +
+    'Con cambios de ss-link (Vulkan dentro del núcleo, lectura de la memoria, la hora y el sonido a su ritmo, ADR 0073). Código y cambios: ' +
     `${RELEASES}/tag/${N3DS_TAG} (FUENTES.txt, dentro del zip), sobre https://github.com/azahar-emu/azahar/tree/2127.1.1`,
   files: {
-    'azahar_libretro.dll': { from: 'azahar_libretro.dll', sha256: 'ca0c73c07a0ca31dc5611a21337928c21c6312da7a9fd3c6530fdeda97b8c802' },
+    'azahar_libretro.dll': { from: 'azahar_libretro.dll', sha256: '2603096bfd62346d43c9735ca9c648fbf24645db0971956c753dd9aa6530248e' },
     'azahar-LICENSE.txt': { from: 'azahar-LICENSE.txt', sha256: '52b66866c785f554207a4685d3d6f5f067938050f61c4cdc0a05b4bf20c6e037' },
   },
 };

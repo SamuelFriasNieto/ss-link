@@ -74,5 +74,7 @@
   "halves": [0, 262144],
   "footer": {"size": 20, "count": 0, "partCount": 4, "length": 8, "crc": 18},
   "blockHeader": 532,
-  "cartridgeSize": 49408
+  "cartridgeSize": 49408,
+  "trade": {"size": 104, "args": 4, "agreed": 44, "slot": 48, "profile": 60, "mine": 64, "received": 68, "scene": 4, "after": 2, "finish": 3, "gender": 24, "overlay": 5, "lastItem": 464},
+  "tradeMissing": {"items": [112], "forms": [479, 487, 492]}
 }

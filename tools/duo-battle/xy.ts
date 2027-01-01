@@ -1,15 +1,18 @@
-// Los combates en pareja de Pokémon X e Y (ADR 0038) con dos juegos de verdad, cada uno en su proceso, y el motor de la app. Aquí
+// Los combates en pareja de Pokémon X e Y y de Rubí Omega y Zafiro Alfa (ADR 0038), y los de un jugador contra otro (ADR 0058, `xy-versus.ts`), con dos juegos de verdad, cada uno en su proceso, y el motor de la app. Aquí
 // se hace de jugadores y de sala: los paquetes de los dos llegan a los dos en el mismo orden.
 // Uso (desde la raíz): pnpm --filter @ss-link/tools duo-xy -- <rom> <copia del main> [<otra rom> <su copia>] <carpeta-salida> [--casos=ganar,perder…] [--cada=600]
-// La primera es quien reta. Sin la otra, los dos lados llevan el mismo juego. Las partidas: en la Ruta 2, sin nada delante. El equipo se prepara en la memoria.
+// La primera es quien reta. Sin la otra, los dos lados llevan el mismo juego. Las partidas: en la Ruta 2 (en Rubí Omega, en la hierba de la Ruta 101), sin nada delante. El equipo se prepara en la memoria.
 // Sin --casos, todos. Cada caso abre los dos juegos: por separado se pueden correr a la vez.
 // Las capturas llevan dibujos del juego: no las subas al repositorio.
-import type { DuoMove, DuoOutcome, DuoSettings } from '@ss-link/family-pokemon';
-import { mkdirSync } from 'node:fs';
+import { n3dsSystem } from '@ss-link/system-3ds';
+import { decodePartyPk6, type DuoMove, type DuoOutcome, type DuoSettings } from '@ss-link/family-pokemon';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import type { Step, Team } from './xy-game';
+import { romFile } from '../../apps/desktop/src/engine/rom-file';
+import type { State, Step, Team } from './xy-game';
 import { check, failed, Game } from './xy-player';
-import { ROOM_CASES, throughTheRoom } from './xy-room';
+import { VERSUS_CASES, versus } from './xy-versus';
+import { LEAGUE_ROOM_CASES, throughTheRoom, WILD_ROOM_CASES, wildThroughTheRoom } from './xy-room';
 
 const from = process.env.INIT_CWD ?? process.cwd();
 const all = process.argv.slice(2).filter((a) => a !== '--');
@@ -31,6 +34,21 @@ const QUIET = 200;
  * se abra cada una. Los textos, con B: si un toque cae en uno, se pierde, y una A elegiría lo que haya quedado señalado, que es huir.
  */
 const MEGA: ([number, number] | 'wait' | 'B')[] = ['B', 'wait', [160, 110], 'wait', 'wait', [160, 214], 'wait', [80, 60], 'wait', [80, 60], 'wait'];
+
+/**
+ * Con `taps`, lo que toca cada uno desde que su juego le pide una orden, un toque cada `TAP_EVERY` fotogramas: el primer movimiento o el
+ * segundo, que no hace daño, contra el primer salvaje que quede; huir; y la primera Ball de la mochila, que solo se puede lanzar con uno.
+ */
+type Tap = [number, number] | 'wait';
+const TAP_EVERY = 60;
+const HIT: Tap[] = ['wait', [160, 110], 'wait', [80, 60], 'wait', [80, 60]];
+const WHIP: Tap[] = ['wait', [160, 110], 'wait', [240, 60], 'wait', [80, 60]];
+const RUN: Tap[] = ['wait', [160, 214]];
+const BALL: Tap[] = ['wait', [60, 214], [244, 50], 'wait', [80, 30], 'wait', [160, 214]];
+/** De los paquetes: el juego pide una orden (`ask`, que empieza así) y el jugador contesta (`answer`). El bando va en los bits altos. */
+const [ASK, WANTS, ANSWER] = [7, 3, 8];
+/** Una Ball, en la lista de lo que cambia en la partida guardada. */
+const BALL_SPENT = /^objeto [1-4] \(objetos\): (\d+) → (\d+)$/;
 
 interface Case {
   trainers: number[];
@@ -57,10 +75,18 @@ interface Case {
   learns?: { moves: number[]; asked?: number };
   /** En qué evoluciona el primero de cada uno al acabar. */
   evolves?: number;
-  /** El tope de cada uno, contado desde el nivel de Violeta, que es el 12, y donde se queda el primero. */
+  /** El tope de cada uno, contado desde el nivel del primer líder (Violeta, el 12; Petra, el 14), y donde se queda el primero. */
   cap?: [number, number];
   /** A gana sin nadie en pie: se queda con 1 PS. */
   fallen?: boolean;
+  /** Dos salvajes: los del primer encuentro de A en la hierba. `dropped`: antes se anula uno. */
+  wild?: 'met' | 'dropped';
+  /** Lo que toca cada uno en cada turno; el último, los que queden. */
+  taps?: [Tap[][], Tap[][]];
+  /** Quién captura. `full`: con el equipo lleno, así que va a la caja. `ball`: con otra que la Poké Ball. */
+  catches?: { by: 0 | 1; full?: true; ball?: number };
+  /** Los turnos del principio en los que nadie ataca a los rivales: si pierden PS, se los quitan entre ellos (#602). */
+  peace?: number;
   result: DuoOutcome['result'] | null;
   /** La dificultad (ADR 0047), en pareja o, con `answer`, a solas y sin pareja. */
   settings?: DuoSettings;
@@ -69,6 +95,13 @@ interface Case {
   /** Lo que se cobra: en pareja, lo de siempre; a solas, más, por el nivel de los rivales. */
   prize?: number;
 }
+/** Los dos, unos turnos sin hacer daño, y después a ganar. Los rivales no llevan nada que dé a su compañero ni que les quite PS a ellos. */
+const PEACE = 8;
+const PEACEFUL = {
+  taps: [0, 1].map(() => [...Array<Tap[]>(PEACE).fill(WHIP), HIT]) as [Tap[][], Tap[][]],
+  peace: PEACE,
+  result: 'won',
+} satisfies Partial<Case>;
 /** Malva, del Alto Mando, en su sala. Al nivel 100 los suyos no suben, que rehace sus estadísticas. */
 const MALVA = { trainers: [], scene: { map: 251, tile: 1, vars: [] }, veteran: 100, league: { seat: 'league-malva', beaten: 375 } } satisfies Partial<Case>;
 /** Entrenadores de verdad y de poco nivel, por su número en la ROM. El 573, de la historia, lleva varios; el 52, uno solo. */
@@ -81,6 +114,8 @@ const CASES: Record<string, Case> = {
   relevo: { trainers: [36, 50], team: ['one-weak', 'tackle'], fallen: true, result: 'won' },
   uno: { trainers: [573], weaken: true, result: 'won' },
   'tope-pareja': { trainers: [573], weaken: true, cap: [-4, -3], result: 'won' },
+  unidos: { ...PEACEFUL, trainers: [36, 50] },
+  'uno-unidos': { ...PEACEFUL, trainers: [36] },
   'uno-prestado': { trainers: [52], result: 'won' },
   // Con acompañante: a solas, el juego solo enfrenta así a dos entrenadores distintos. Sin él, `challenge` monta uno individual en el
   // que el segundo no sale (#474).
@@ -137,9 +172,61 @@ const CASES: Record<string, Case> = {
   'liga-perder': { ...MALVA, team: ['one-weak', 'one-weak'], result: 'lost' },
   'liga-solo': { ...MALVA, answer: 'alone', result: null },
   'liga-corte': { ...MALVA, leaves: 0, result: 'void' },
+  salvaje: { trainers: [], wild: 'met', result: 'won' },
+  'salvaje-huir': { trainers: [], wild: 'met', taps: [[RUN], [WHIP]], result: 'won' },
+  'salvaje-huir-b': { trainers: [], wild: 'met', taps: [[WHIP], [RUN]], result: 'won' },
+  'salvaje-perder': { trainers: [], wild: 'met', team: ['one-weak', 'one-weak'], taps: [[WHIP], [WHIP]], result: 'lost' },
+  'salvaje-capturar': { trainers: [], wild: 'met', team: ['tackle', 'tackle'], taps: [[HIT, BALL], [WHIP]], catches: { by: 0 }, result: 'won' },
+  'salvaje-capturar-b': { trainers: [], wild: 'met', team: ['tackle', 'tackle'], taps: [[WHIP], [HIT, BALL]], catches: { by: 1 }, result: 'won' },
+  'salvaje-capturar-ultra': { trainers: [], wild: 'met', team: ['tackle', 'tackle'], taps: [[WHIP], [HIT, BALL]], catches: { by: 1, ball: 2 }, result: 'won' },
+  'salvaje-capturar-lleno': {
+    trainers: [],
+    wild: 'met',
+    team: ['tackle', 'tackle'],
+    taps: [[WHIP], [HIT, BALL]],
+    catches: { by: 1, full: true },
+    result: 'won',
+  },
+  'salvaje-anular': { trainers: [], wild: 'dropped', result: 'won' },
+  'salvaje-corte': { trainers: [], wild: 'met', leaves: 1, taps: [[WHIP], [WHIP]], result: 'void' },
   escena: { trainers: [], scene: { map: 262, tile: 2, vars: [[16509, 1]] }, weaken: true, result: 'won' },
 };
-const wanted = option('casos', [...Object.keys(CASES), ...ROOM_CASES].join()).split(',');
+/** El rival de la Ruta 110, con los de sus combates siguientes. */
+const RIVAL = ['218 -35, 320 -35, 253 -35, 276 -35, 172 -35'];
+/** Los mismos casos en Rubí Omega y Zafiro Alfa, con sus entrenadores. Los de la Liga y el de la escena no están: son de mapas de X e Y. */
+const ORAS_CASES: Record<string, Partial<Case>> = {
+  ganar: { trainers: [7, 8] },
+  'aprende-lleno': { trainers: [7, 8] },
+  'aprende-hueco': { trainers: [7, 8] },
+  evoluciona: { trainers: [7, 8] },
+  perder: { trainers: [7, 8] },
+  relevo: { trainers: [16, 17] },
+  uno: { trainers: [561] },
+  'tope-pareja': { trainers: [561], cap: [-7, -6] },
+  unidos: { trainers: [7, 8] },
+  'uno-unidos': { trainers: [16] },
+  'uno-prestado': { trainers: [20] },
+  solo: { trainers: [7, 8], ally: 10, foes: ['263 4', '265 4'] },
+  'se-va-a': { trainers: [16, 17] },
+  'se-va-b': { trainers: [16, 17] },
+  acompanante: { trainers: [16, 17], ally: 10 },
+  mega: { trainers: [16, 17] },
+  'jefe-hard': { trainers: [289], foes: RIVAL, prize: 800 },
+  // Los líderes no tienen de quién sacar más; los del Alto Mando, sí.
+  'lider-harder': { trainers: [553], foes: ['262 50, 275 50, 332 50, 319 50, 359 52, 560 52'], prize: 8320 },
+  niveles: { trainers: [16, 17], foes: ['273 +10, 276 +10', '270 +10, 285 +10'], prize: 224 },
+  'solo-hard': { trainers: [289], foes: RIVAL, prize: 1000 },
+  'solo-niveles': { trainers: [16], foes: ['273 -45, 276 -45'], prize: 240 },
+  ...Object.fromEntries(
+    Object.keys(CASES)
+      .filter((c) => c.startsWith('salvaje'))
+      .map((c) => [c, {}]),
+  ),
+};
+const ROOM_CASES = [...LEAGUE_ROOM_CASES, ...WILD_ROOM_CASES, ...VERSUS_CASES];
+/** El de la ROM de quien reta: dice de qué juego son los casos. */
+const isOras = async () => /^EC[RL]/.test((await n3dsSystem.readHeader(romFile(romA), 'es'))?.gameCode ?? '');
+const wanted = option('casos', '').split(',').filter(Boolean);
 if (!outDir || wanted.some((c) => !CASES[c] && !ROOM_CASES.includes(c))) {
   console.error(
     `Uso: pnpm --filter @ss-link/tools duo-xy -- <rom> <copia del main> [<otra rom> <su copia>] <carpeta-salida> [--casos=${[...Object.keys(CASES), ...ROOM_CASES].join(',')}]`,
@@ -148,20 +235,25 @@ if (!outDir || wanted.some((c) => !CASES[c] && !ROOM_CASES.includes(c))) {
 }
 mkdirSync(outDir, { recursive: true });
 
-async function play(title: string): Promise<void> {
-  const c = CASES[title];
+async function play(title: string, oras: boolean): Promise<void> {
+  const c: Case = { ...CASES[title], ...(oras ? ORAS_CASES[title] : {}) };
   const games = [new Game('A', romA, savA, outDir), new Game('B', romB, savB, outDir)];
   const [a, b] = games;
   const each = <T>(f: (g: Game, i: number) => Promise<T>) => Promise.all(games.map(f));
   const shots = (name: string) => each((g) => g.ask({ op: 'shot', name: `${title}-${name}-${g.name}` }));
   try {
     await each((g) => g.ready);
-    await each((g, i) => g.ask({ op: 'boot', team: c.team?.[i] ?? 'strong', size: 2, share: c.share?.[i], cap: c.cap?.[i], veteran: c.veteran }));
+    await each((g, i) =>
+      g.ask({ op: 'boot', team: c.team?.[i] ?? 'strong', size: c.catches?.full ? 6 : 2, share: c.share?.[i], cap: c.cap?.[i], veteran: c.veteran }),
+    );
+    // La partida de Rubí Omega puede ser de antes de tener las Poké Balls.
+    const ball = c.catches?.ball ?? (oras && c.catches ? 4 : null);
+    if (ball) await each((g) => g.ask({ op: 'item', id: ball }));
     // Lo que cambia por guardar, sin combate, y desde dónde se compara.
     await each((g) => g.ask({ op: 'saveGame' }));
     const before = await each((g) => g.state());
     const solo = c.settings && c.answer === 'alone';
-    const can = await each((g) => g.ask(solo ? { op: 'solo', settings: c.settings! } : { op: 'expect', partner: true }));
+    const can = await each((g) => g.ask(solo ? { op: 'solo', settings: c.settings! } : { op: 'expect', partner: true, wild: c.wild !== undefined }));
     const levels = await each((g) => g.ask<number>({ op: 'level' }));
     check(
       can.every((x) => x === true),
@@ -169,21 +261,51 @@ async function play(title: string): Promise<void> {
     );
     if (c.league?.cleared) await a.ask({ op: 'mark', flag: CLEARED });
     if (c.scene) await Promise.all((c.league ? games : [a]).map((g) => g.ask({ op: 'scene', ...c.scene! })));
-    else check(await a.ask<boolean>({ op: 'challenge', trainers: c.trainers, ally: c.ally }), `${title}: hay combate`);
+    else if (c.wild) {
+      if (c.wild === 'dropped') {
+        check(await a.ask<boolean>({ op: 'grass' }), `${title}: sale un salvaje`);
+        await a.ask({ op: 'drop' });
+        const [free] = await each((g) => g.ask<Step>({ op: 'step', frames: 200, keys: [], packets: [] }));
+        check(free.phase === 'idle' && !free.busy, `${title}: anulado, A sigue libre en el mapa`);
+        // Ha andado por la hierba: la casilla sí cambia.
+        check(JSON.stringify({ ...(await a.state()), at: before[0].at }) === JSON.stringify(before[0]), `${title}: y no le ha cambiado nada`);
+      }
+      check(await b.ask<boolean>({ op: 'wildReady' }), `${title}: B puede unirse ya`);
+      check(await a.ask<boolean>({ op: 'grass' }), `${title}: sale un salvaje`);
+    } else check(await a.ask<boolean>({ op: 'challenge', trainers: c.trainers, ally: c.ally }), `${title}: hay combate`);
 
     let [quiet, fought, answered, weakened, left] = [0, -1, false, false, false];
     let [f, moved] = [0, 0];
+    /** Con `peace`: cómo se ha visto a cada rival mientras nadie los ataca. */
+    const unhurt = new Set<string>();
+    /** Con `taps`: desde cuándo le pide su juego una orden a cada uno, y por qué turno va. */
+    const [asked, turns]: [(number | null)[], number[]] = [
+      [null, null],
+      [-1, -1],
+    ];
+    const tapNow = (i: number): Tap => {
+      const [at, plan] = [asked[i], c.taps![i]];
+      if (at === null || (f - at) % TAP_EVERY >= 4) return 'wait';
+      return plan[Math.min(turns[i], plan.length - 1)][Math.floor((f - at) / TAP_EVERY) - 1] ?? 'wait';
+    };
     for (; f < LIMIT && f - moved < (games.some((g) => g.phase === 'busy') ? 3 : 1) * STALLED && quiet <= QUIET; f += STEP) {
       const turn = Math.floor(f / 24);
       const pressing = f % 24 < 4;
-      const steps = await each((g) => {
+      const steps = await each((g, i) => {
+        if (c.taps && !left && g.phase === 'fighting' && asked[i] !== null) {
+          const tap = tapNow(i);
+          return g.ask<Step>({ op: 'step', frames: STEP, keys: [], packets: g.inbox.splice(0), ...(tap === 'wait' ? {} : { tap }) });
+        }
+        // Tras una captura, el juego ofrece ponerle un mote: que no.
         const act =
-          c.team?.[0] === 'mega' && g.phase !== 'idle' && !g.mega
-            ? MEGA[turn % MEGA.length]
-            : // A solas, al caer un rival el juego pregunta si cambias de Pokémon: que no.
-              c.league && g.phase === 'busy' && turn % 14 > 8
-              ? 'B'
-              : 'A';
+          c.taps && !left
+            ? 'B'
+            : c.team?.[0] === 'mega' && g.phase !== 'idle' && !g.mega
+              ? MEGA[turn % MEGA.length]
+              : // A solas, al caer un rival el juego pregunta si cambias de Pokémon: que no.
+                c.league && g.phase === 'busy' && turn % 14 > 8
+                ? 'B'
+                : 'A';
         const tap = pressing && typeof act === 'object' ? act : null;
         // En el combate, a luchar; después, solo pasar los textos, sin volver a hablar con nadie.
         const keys = !pressing || tap || act === 'wait' ? [] : [act === 'B' || (answered && g.phase === 'idle' && !c.evolves) ? 'B' : 'A'];
@@ -195,6 +317,16 @@ async function play(title: string): Promise<void> {
         for (const [from, type, data] of packets)
           console.log(`  f${f} ${games[from].name} manda ${type.toString(16)}, ${Buffer.from(data, 'base64').length} bytes`);
       if (!left) for (const g of games) g.inbox.push(...packets);
+      for (const [from, type, data] of packets) {
+        const side = (type >> 4) - 1;
+        if ((type & 15) === ASK && Buffer.from(data, 'base64')[0] === WANTS && side in asked) {
+          asked[side] = f;
+          turns[side]++;
+        }
+        if ((type & 15) === ANSWER) asked[from] = null;
+      }
+      // Hasta que se elige el primer ataque, el que pierda PS los pierde por su compañero.
+      if (c.peace && turns[0] < c.peace) for (const side of steps[0].battle?.foes ?? []) if (side) unhurt.add(side);
       for (const [i, g] of games.entries()) {
         const s = steps[i];
         const battle = JSON.stringify(s.battle);
@@ -248,6 +380,11 @@ async function play(title: string): Promise<void> {
       quiet = answered && steps.every((s) => s.phase === 'idle' && !s.busy) ? quiet + STEP : 0;
     }
     await shots('final');
+    if (c.peace)
+      check(
+        turns[0] >= c.peace && unhurt.size === c.trainers.length,
+        `${title}: en ${c.peace} turnos sin atacarlos, los rivales no pierden PS (${[...unhurt].join(' / ')})`,
+      );
     check(quiet > QUIET, `${title}: los dos acaban libres en el mapa (f${f})`);
     if (c.learns) {
       const asked = await each((g) => g.ask<DuoMove | null>({ op: 'learn', instead: 1 }));
@@ -289,17 +426,18 @@ async function play(title: string): Promise<void> {
       );
     for (const [i, g] of games.entries()) {
       const [was, now, end] = [before[i], after[i], g.outcomes[0]];
-      const gained = now.team.map((m, n) => m.exp - was.team[n].exp);
+      const gained = now.team.map((m, n) => m.exp - (was.team[n]?.exp ?? m.exp));
       console.log(
         `  ${g.name} dinero ${was.money} → ${now.money}, mapa ${was.map} → ${now.map}, PS ${now.team.map((m) => m.hp)}, niveles ${now.team.map((m) => m.level)}, movimientos ${now.team.map((m) => m.moves.join('.'))}, experiencia +${gained}`,
       );
       if (c.learns) check(now.team[0].moves.join() === c.learns.moves.join(), `${title}: el primero de ${g.name} acaba con ${c.learns.moves}`);
-      if (c.cap) check(now.team[0].level === 12 + c.cap[i], `${title}: el primero de ${g.name} se queda en su tope, el ${12 + c.cap[i]}`);
+      const leader = oras ? 14 : 12;
+      if (c.cap) check(now.team[0].level === leader + c.cap[i], `${title}: el primero de ${g.name} se queda en su tope, el ${leader + c.cap[i]}`);
       if (c.evolves) check(now.team[0].species === c.evolves, `${title}: el primero de ${g.name} evoluciona`);
       if (c.learns || c.evolves)
         check(gained[0] > 0 && gained[0] === after[0].team[0].exp - before[0].team[0].exp, `${title}: el de ${g.name} gana lo mismo que el de A`);
       if (c.result === 'won') {
-        check(now.money - was.money === end?.prize && end.prize > 0, `${title}: ${g.name} cobra lo que dice, ${end?.prize}`);
+        check(now.money - was.money === end?.prize && end.prize > 0 === !c.wild, `${title}: ${g.name} cobra lo que dice, ${end?.prize}`);
         check(gained.filter((n) => n > 0).join() === (end?.exp ?? []).map((e) => e.exp).join(), `${title}: ${g.name} gana la experiencia que dice`);
         check(now.team.some((m) => m.hp > 0) && now.map === (c.scene ? now.map : was.map), `${title}: ${g.name} sigue donde estaba, con alguien en pie`);
       }
@@ -311,7 +449,13 @@ async function play(title: string): Promise<void> {
         );
       if (c.answer !== 'alone' && (c.result === 'void' || c.result === null) && i === 1 && !c.league)
         check(JSON.stringify(now) === JSON.stringify(was), `${title}: a B no le cambia nada`);
-      if ((c.result === 'void' || c.result === null) && (i === 0 || c.league)) check(now.money > was.money, `${title}: ${g.name} gana el suyo a solas`);
+      if (c.leaves !== undefined && c.wild && i === 0)
+        check(
+          gained.some((n) => n > 0),
+          `${title}: A gana al suyo a solas`,
+        );
+      if (!c.wild && (c.result === 'void' || c.result === null) && (i === 0 || c.league))
+        check(now.money > was.money, `${title}: ${g.name} gana el suyo a solas`);
       if (c.league) {
         const beaten = await g.ask<boolean>({ op: 'marked', flag: c.league.beaten });
         check(beaten === (c.result !== 'lost'), `${title}: el guion de ${g.name} ${c.result === 'lost' ? 'no lo da por vencido' : 'lo da por vencido'}`);
@@ -320,17 +464,73 @@ async function play(title: string): Promise<void> {
     // Lo que el juego escribe en la partida, frente a la de antes.
     const changes = await each((g) => g.ask<string[]>({ op: 'saveGame', path: join(outDir, `${title}-${g.name}.main`) }));
     changes.forEach((list, i) => console.log(`  ${games[i].name} guarda: ${list.join('; ') || 'nada'}`));
+    if (c.wild) {
+      check(games[0].foes.join() === games[1].foes.join() && games[0].foes[0]?.split(', ').length === 2, `${title}: los dos ven los mismos dos salvajes`);
+      for (const [i, g] of games.entries()) {
+        const mine = c.catches?.by === i;
+        const spent = changes[i].map((what) => BALL_SPENT.exec(what)).find(Boolean);
+        check(mine ? !!spent && Number(spent[2]) < Number(spent[1]) : !spent, `${title}: ${g.name} ${mine ? 'gasta sus Balls' : 'no gasta ninguna'}`);
+        check((g.outcomes[0]?.caught?.length ?? 0) === (mine ? 1 : 0), `${title}: ${g.name} ${mine ? 'dice lo que ha capturado' : 'no ha capturado nada'}`);
+      }
+      if (c.catches) await reopened(title, c.catches, before, after);
+    }
   } finally {
     games.forEach((g) => g.kill());
   }
 }
 
+/** Las partidas guardadas por el juego tras una captura, abiertas otra vez: solo cambia la de quien la ha hecho. */
+async function reopened(title: string, { by, full }: NonNullable<Case['catches']>, before: State[], after: State[]): Promise<void> {
+  const paths = ['A', 'B'].map((name) => join(outDir, `${title}-${name}.main`));
+  const again = paths.map((path, i) => new Game(`${'AB'[i]}-guardada`, [romA, romB][i], path, outDir));
+  try {
+    await Promise.all(again.map((g) => g.ready));
+    const now = await Promise.all(again.map((g) => g.state()));
+    for (const [i, g] of again.entries()) {
+      const [was, mine] = [before[i], i === by];
+      const fresh = now[i].caught.filter((n) => !was.caught.includes(n));
+      console.log(`  ${g.name}: equipo ${now[i].team.map((m) => `${m.species} ${m.level}`).join(', ')}; Pokédex ${now[i].caught}`);
+      check(now[i].team.length === was.team.length + (mine && !full ? 1 : 0), `${title}: ${g.name} se abre con los que tiene que tener`);
+      check(
+        now[i].caught.join() === after[i].caught.join() && (mine || fresh.length === 0),
+        `${title}: ${g.name}, con su Pokédex (nuevas: ${fresh.join() || 'ninguna'})`,
+      );
+      if (!mine) continue;
+      const got = full ? firstInBox(readFileSync(paths[i])) : now[i].team.at(-1)!.species;
+      check(got !== null && now[i].caught.includes(got), `${title}: lo capturado, el ${got}, está en ${full ? 'su caja' : 'su equipo'} y en su Pokédex`);
+    }
+  } finally {
+    again.forEach((g) => g.kill());
+  }
+}
+/** La especie del primero de la primera caja, o null. La partida de Rubí Omega y Zafiro Alfa es más grande. */
+function firstInBox(file: Uint8Array): number | null {
+  const boxes = file.length === 0x76000 ? 0x33000 : 0x22600;
+  const raw = new Uint8Array(260);
+  raw.set(file.subarray(boxes, boxes + 232));
+  // En la caja no hay datos de combate, y sin ellos no se lee: nivel 1 y 1 PS, cifrados con su clave.
+  const view = new DataView(raw.buffer);
+  let seed = view.getUint32(0, true);
+  for (let at = 232; at < raw.length; at += 2) {
+    seed = (Math.imul(seed, 0x41c64e6d) + 0x6073) >>> 0;
+    view.setUint16(at, (seed >>> 16) ^ ([0xec, 0xf0, 0xf2].includes(at) ? 1 : 0), true);
+  }
+  return decodePartyPk6(raw)?.species ?? null;
+}
+
 async function main() {
-  for (const title of wanted) {
+  const oras = await isOras();
+  const all = oras ? [...Object.keys(ORAS_CASES), ...VERSUS_CASES] : [...Object.keys(CASES), ...ROOM_CASES];
+  for (const title of wanted.length ? wanted : all) {
     const began = Date.now();
-    await (ROOM_CASES.includes(title) ? throughTheRoom(title, { a: [romA, savA], b: [romB, savB], outDir }) : play(title)).catch((e: Error) =>
-      check(false, `${title}: ${e.message}`),
-    );
+    const room = LEAGUE_ROOM_CASES.includes(title)
+      ? throughTheRoom
+      : WILD_ROOM_CASES.includes(title)
+        ? wildThroughTheRoom
+        : VERSUS_CASES.includes(title)
+          ? versus
+          : null;
+    await (room ? room(title, { a: [romA, savA], b: [romB, savB], outDir }) : play(title, oras)).catch((e: Error) => check(false, `${title}: ${e.message}`));
     console.log(`  ${title}: ${Math.round((Date.now() - began) / 1000)} s`);
   }
   console.log(failed() ? `${failed()} no están bien` : 'todo bien');

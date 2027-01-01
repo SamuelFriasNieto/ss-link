@@ -13,14 +13,20 @@ test('X e Y tienen sus propias tablas, también para las especies antiguas', () 
   expect(baseStats(6, 2, 6)?.spa).toBe(159);
 });
 
-test('límites de X e Y', () => {
+test('las formas que llegan con Rubí Omega y Zafiro Alfa', () => {
+  expect(speciesTypes(254, 1, 6)).toEqual(['grass', 'dragon']);
+  expect(baseStats(383, 1, 6)?.atk).toBe(180);
+  expect(speciesTypes(720, 1, 6)).toEqual(['psychic', 'dark']);
+});
+
+test('los últimos de la 6.ª generación: los de Rubí Omega y Zafiro Alfa, que tienen más que X e Y', () => {
   expect(speciesName(721)).toBe('Volcanion');
   expect(speciesName(722)).toBe('#722');
-  expect(abilityName(188)).toBe('Rompeaura');
-  expect(moveName(617)).toBe('Luz Aniquiladora');
-  expect(itemMax(6)).toBe(717);
-  expect(itemName(717, 6)).toBe('Megaguante');
-  expect(itemName(718, 6)).toBeNull();
+  expect([188, 191, 192].map((id) => abilityName(id))).toEqual(['Rompeaura', 'Ráfaga Delta', null]);
+  expect([617, 620, 622].map((id) => moveName(id))).toEqual(['Luz Aniquiladora', 'Ascenso Draco', null]);
+  expect(moveName(620, 'fr')).toBe('Draco Ascension');
+  expect(itemMax(6)).toBe(775);
+  expect([717, 753, 776].map((id) => itemName(id, 6))).toEqual(['Megaguante', 'Sceptilita', null]);
   expect(itemName(660, 6)).toBe('Charizardita X');
   expect(itemName(660, 5)).toBeNull();
 });

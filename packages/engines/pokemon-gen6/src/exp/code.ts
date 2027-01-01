@@ -1,5 +1,5 @@
-// La experiencia de los que no combaten (ADR 0044) y el tope de nivel (ADR 0056), en el código del combate de X e Y
-// (`DllBattle`, idéntico en los dos). Al caer o capturar a un rival, una función (`0x3126C` del archivo) calcula lo que gana
+// La experiencia de los que no combaten (ADR 0044) y el tope de nivel (ADR 0056), en el código del combate
+// (`DllBattle`; el de Rubí Omega y Zafiro Alfa cambia, pero no en esto). Al caer o capturar a un rival, una función (`0x3126C` del archivo de X e Y) calcula lo que gana
 // cada uno del equipo, y otra (`0x649F8`) entrega de una vez la suma de todos los rivales. Hay un punto en cada una:
 // - `bench`: a quien no ha luchado le toca la mitad si el Repartir Exp. del juego está encendido. Si se pide una parte, es esa
 //   y no la suya, esté como esté el objeto. Quien ha luchado no pasa por aquí: siempre cobra entero.

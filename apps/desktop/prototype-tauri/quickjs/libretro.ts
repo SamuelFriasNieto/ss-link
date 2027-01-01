@@ -43,6 +43,7 @@ export class LibretroCore {
         return all.length / 2;
       },
       sslink_set_clock: (ms) => native.setClock(ms),
+      sslink_set_sound_slowdown: (times) => native.setSoundSlowdown(times),
     };
     return own[name] ?? no;
   };

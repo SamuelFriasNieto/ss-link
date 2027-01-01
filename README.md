@@ -8,13 +8,14 @@
 
 - **See each other on the map.** Join the same room with a code, up to eight players, and your friends walk around in your game.
 - **Battle together.** When a trainer challenges your partner, you can jump in and fight the battle as a team. You can also battle each other.
+- **Trade Pokémon.** Between HeartGold, SoulSilver, Platinum, Diamond and Pearl, and between Black and White, with the game's own trade scene, evolutions included.
 - **Share the story.** The badges your partner wins arrive in your save too.
 - **The guide is built in.** Which wild Pokémon and items are nearby, what each Pokémon will learn, and who you are up against.
 - **Plus what you expect from a good emulator:** speed from 0.5× to 5×, save states, controller support, widescreen and eight themes.
 
-It works with Pokémon HeartGold, SoulSilver, Platinum, Diamond, Pearl, Black and White. **Pokémon X and Y** (3DS) are just starting: you can play, save and share a room where you see each other on the map, with each other's team and location, play the story as partners, battle trainers together, heal your team, keep wild Pokémon away and get instant text, and [the rest is on its way](docs/playing.md#pokemon-x-and-y). **Pokémon Emerald** (Game Boy Advance) isn't in the installed app yet, only in the development version. With the English or Spanish game you can play, save, and see your team, your opponent, the wild Pokémon and items around you and, in a room, your friends on the map with their teams, heal your team, keep wild Pokémon away, and [the rest is on its way](docs/playing.md#pokémon-emerald). [Check your game and language](docs/games.md). You need your own ROM: there are none here, and we won't tell you where to get one. This is a fan project, not affiliated with Nintendo, Game Freak or The Pokémon Company.
+It works with Pokémon HeartGold, SoulSilver, Platinum, Diamond, Pearl, Black, White, and **Pokémon X and Y** (3DS): see [what's different in them](docs/playing.md#pokemon-x-and-y). **Pokémon Emerald** (Game Boy Advance) isn't in the installed app yet, only in the development version. With the English or Spanish game you can play, save, and see your team, your opponent, the wild Pokémon and items around you and, in a room, your friends on the map with their teams, heal your team, keep wild Pokémon away, and [the rest is on its way](docs/playing.md#pokémon-emerald). [Check your game and language](docs/games.md). You need your own ROM: there are none here, and we won't tell you where to get one. This is a fan project, not affiliated with Nintendo, Game Freak or The Pokémon Company.
 
-**The app is in English, Spanish and Brazilian Portuguese; the website, in English and Spanish.** The app follows your system's language, and you can change it in **Settings → Appearance**. If you'd like to add another one, [you can help](CONTRIBUTING.md). Your game can be in a different language.
+**The app is in English, Spanish, Brazilian Portuguese and French; the website, in English and Spanish.** The app follows your system's language, and you can change it in **Settings → Appearance**. If you'd like to add another one, [you can help](CONTRIBUTING.md). Your game can be in a different language.
 
 <a id="instalar"></a>
 
@@ -78,7 +79,7 @@ packages/
   engines/pokemon-gen3/      Emerald: your live team, position, Pokédex, wild Pokémon, map items, current battle and friends on the map, with the game's own names, icons and moves, plus instant text, healing and repel
   engines/pokemon-gen4/      HeartGold/SoulSilver, Platinum and Diamond/Pearl: code + versions/*.json (data for each version)
   engines/pokemon-gen5/      Black/White: friends on the map, the shared story, battles with a partner and against each other, experience sharing and the level cap, and what the app reads: team, position, Pokédex, names, icons, level-up moves, the current battle, wild Pokémon and map items; widescreen and instant text
-  engines/pokemon-gen6/      X/Y: your live team and position, names, icons, wild Pokémon, map items, friends on the map, shared story, trainer battles with a partner, healing, Repel and instant text
+  engines/pokemon-gen6/      X/Y: friends on the map, the shared story, battles with a partner and against each other, rematches, experience sharing and the level cap, healing, Repel and instant text, and what the app reads: team, position, Pokédex, names, icons, level-up moves, the current battle, wild Pokémon and map items
   features/status-panel/     your team, with the icons from your ROM (engine logic + React UI)
   features/friend-panel/     friends panel: the teams of the other players in the room, and your partner
   features/friends-on-map/   the other players in the room, walking around in your game
@@ -89,7 +90,7 @@ packages/
 apps/desktop/                the Electron app (composition root: src/plugins.ts)
 apps/rooms-server/           rooms server: Cloudflare (Workers + Durable Objects) and local Node
 apps/site/                   the public website: static pages, no framework
-tools/                       layer rules, harness gate, pinned core, next release number, ADRs, two copies of the app for multiplayer testing, memory research
+tools/                       layer rules, architecture map, harness gate, pinned core, next release number, ADRs, two copies of the app for multiplayer testing, memory research
 docs/adr/                    architecture decisions
 ```
 

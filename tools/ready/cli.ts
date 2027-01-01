@@ -1,5 +1,5 @@
 // Lo que hay que comprobar de un cambio antes de abrir su PR, en una sola orden: formato, lint, tipos, tests, build y las pruebas con
-// el juego real, en el motor de Rust (ADR 0081), que tocan por los archivos cambiados (`choose.ts`), lo más a la vez que se puede (`run.ts`).
+// el juego real, en el motor de Rust (ADR 0083), que tocan por los archivos cambiados (`choose.ts`), lo más a la vez que se puede (`run.ts`).
 // Uso: pnpm ready [--plan] [--only <código>:<prueba>,…]
 //   --plan   solo dice qué correría      --only   solo esas pruebas con el juego, sin las comprobaciones
 // Las partidas son copias de las fijas de `.pruebas/fijas/<código>.sav`, en el clon principal. Las ROMs se buscan por su

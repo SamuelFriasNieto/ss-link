@@ -22,6 +22,7 @@ beforeEach(() => {
       remove: async () => {},
       path: async () => '',
     },
+    saveFile: { store: async () => false, pick: async () => null },
     language: { choice: null, locale: 'es' },
     setLanguage,
     changeGame: async () => {},
@@ -41,7 +42,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
-const pick = (value: string) => act(async () => void fireEvent.change(screen.getByRole('combobox', { name: /idioma|language/i }), { target: { value } }));
+const pick = (value: string) => act(async () => void fireEvent.change(screen.getByRole('combobox', { name: /idioma|langu(ag)?e/i }), { target: { value } }));
 
 test('de fábrica sigue al sistema; al elegir otro, la ventana cambia al momento', async () => {
   render(<App />);
@@ -49,7 +50,7 @@ test('de fábrica sigue al sistema; al elegir otro, la ventana cambia al momento
   click(/^Opciones/);
   click('Ajustes');
   const select = screen.getByRole<HTMLSelectElement>('combobox', { name: /Idioma/ });
-  expect(Array.from(select.options).map((o) => o.text)).toEqual(['Como el sistema', 'Español', 'English', 'Português (Brasil)']);
+  expect(Array.from(select.options).map((o) => o.text)).toEqual(['Como el sistema', 'Español', 'English', 'Português (Brasil)', 'Français']);
   expect(select.value).toBe('');
   await pick('en');
   expect(setLanguage).toHaveBeenLastCalledWith('en');
@@ -60,6 +61,10 @@ test('de fábrica sigue al sistema; al elegir otro, la ventana cambia al momento
   expect(setLanguage).toHaveBeenLastCalledWith('pt-BR');
   expect(screen.getByRole('tab', { name: 'Aparência' })).toBeTruthy();
   expect(document.documentElement.lang).toBe('pt-BR');
+  await pick('fr');
+  expect(screen.getByRole('tab', { name: 'Apparence' })).toBeTruthy();
+  expect(screen.getByText('Diamant')).toBeTruthy();
+  expect(document.documentElement.lang).toBe('fr');
   await pick('');
   expect(setLanguage).toHaveBeenLastCalledWith(null);
   expect(screen.getByRole('tab', { name: 'Aspecto' })).toBeTruthy();

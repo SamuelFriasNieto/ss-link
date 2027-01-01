@@ -450,6 +450,311 @@ describe('show: los amigos', () => {
   });
 });
 
+describe('la ropa de cada uno (#582)', () => {
+  const [GIRL, BOY] = ['403c2402002013034105200000000000', '4864090101cb08034100000000000000'];
+  /** Otra ropa, cambiando la prenda de arriba. */
+  const other = (outfit: string, n: number) => `${outfit.slice(0, 8)}${n.toString(16).padStart(2, '0')}${outfit.slice(10)}`;
+  const crowd = (count: number) =>
+    new Map(
+      Array.from({ length: count }, (_, i): [string, Actor] => [
+        `p${i}`,
+        actor(450 + i, 470, i % 2 ? { look: 'boy', outfit: other(BOY, i) } : { outfit: other(GIRL, i) }),
+      ]),
+    );
+  const outfits = () => game.friends.map((c) => c.outfit);
+
+  test('la tuya viaja como la guarda la partida; una piel que el juego no conoce, no', () => {
+    expect(overworld.self()).not.toHaveProperty('outfit');
+    game.wear(BOY);
+    expect(overworld.self()).toMatchObject({ outfit: BOY });
+    game.wear(`08${BOY.slice(2)}`);
+    expect(overworld.self()).not.toHaveProperty('outfit');
+  });
+
+  test.each([
+    ['girl', 1, GIRL],
+    ['boy', 2, BOY],
+  ] as const)('un amigo (%s) aparece con la suya puesta, y no antes de que esté cargada', (look, model, outfit) => {
+    put({ look, outfit }, 10);
+    expect([game.friends, seen]).toEqual([[], []]);
+    run(20);
+    expect(game.friends).toMatchObject([{ model, outfit, saved: false, collides: false, position: centre(457, 467) }]);
+    expect(seen).toEqual(['ana']);
+    expect(game.outfits).toEqual({ loaded: 1, half: 0, taken: 0 });
+    run(200);
+    expect([game.created, game.loaded]).toEqual([1, 1]);
+  });
+
+  test('anda igual que los demás', () => {
+    put({ outfit: GIRL }, 40);
+    put({ outfit: GIRL, x: 458 }, 40);
+    expect(game.friends).toMatchObject([{ outfit: GIRL, position: centre(458, 467) }]);
+    expect(game.created).toBe(1);
+  });
+
+  test('con una piel que el juego no conoce, el aspecto de siempre', () => {
+    put({ outfit: `00${GIRL.slice(2)}` });
+    expect(game.friends).toMatchObject([{ model: 148, outfit: null }]);
+    expect(game.loaded).toBe(0);
+  });
+
+  test('dos con la misma comparten sus piezas, y se sueltan cuando se van los dos', () => {
+    friends = new Map([
+      ['ana', actor(457, 467, { outfit: GIRL })],
+      ['bea', actor(458, 467, { outfit: GIRL })],
+    ]);
+    run(40);
+    expect([outfits(), game.loaded]).toEqual([[GIRL, GIRL], 1]);
+    friends.delete('ana');
+    run(200);
+    expect([outfits(), game.released]).toEqual([[GIRL], 0]);
+    friends.clear();
+    run(20);
+    expect([outfits(), game.released]).toEqual([[], 0]); // aún la usa el juego
+    run(100);
+    expect([game.released, game.outfits.loaded]).toEqual([1, 0]);
+  });
+
+  test('si se cambia de ropa, se le ve con la nueva, y la otra se suelta', () => {
+    put({ outfit: GIRL }, 40);
+    put({ outfit: other(GIRL, 9) }, 200);
+    expect([outfits(), game.outfits, game.released]).toEqual([[other(GIRL, 9)], { loaded: 1, half: 0, taken: 0 }, 1]);
+  });
+
+  test('siete distintas, si caben', () => {
+    friends = crowd(7);
+    run(200);
+    expect(outfits().sort()).toEqual([...crowd(7).values()].map((a) => a.outfit).sort());
+  });
+
+  test.each([
+    ['general', 540 * 1024 + 3 * 60 * 1024, 5_000_000],
+    ['de los gráficos', 3_000_000, (880 + 850 + 3 * 500) * 1024],
+  ])('si no caben todas (en el montón %s), los demás salen con el aspecto de siempre, y los vestidos siguen vestidos', (_, general, graphics) => {
+    game.spare(general, graphics);
+    friends = crowd(7);
+    run(300);
+    const dressed = outfits().filter(Boolean);
+    expect(game.friends).toHaveLength(7);
+    expect(dressed.length).toBeGreaterThanOrEqual(2);
+    expect(dressed.length).toBeLessThan(7);
+    const [created, loaded] = [game.created, game.loaded];
+    run(300);
+    expect([game.created, game.loaded]).toEqual([created, loaded]);
+  });
+
+  test('sin sitio para ninguna, el de siempre; y al volver a entrar en un mapa se intenta otra vez', () => {
+    game.spare(400_000, 5_000_000);
+    put({ outfit: GIRL }, 60);
+    expect([game.friends[0].model, game.loaded]).toEqual([148, 0]);
+    game.enter({ map: ROUTE2, x: 459, y: 467 });
+    game.spare(3_000_000, 5_000_000);
+    game.modules();
+    run(1);
+    game.modules('DllField');
+    run(60);
+    expect(outfits()).toEqual([GIRL]);
+  });
+
+  /** Entra otra vez en el mapa con eso libre, y dice a cuántos se ha vestido. */
+  const dressedWith = (general: number, graphics: number, holes = 0) => {
+    game.modules();
+    run(1);
+    game.modules('DllField');
+    game.enter({ map: ROUTE2, x: 459, y: 467 });
+    game.spare(general, graphics);
+    if (holes) game.holes(holes, 0);
+    friends = crowd(3);
+    run(300);
+    return outfits().filter(Boolean).length;
+  };
+
+  test('la ropa va también a los huecos que dejan otras cosas, pero el margen tiene que quedar en un solo trozo', () => {
+    expect(dressedWith(601 * 1024, 5_000_000)).toBe(1);
+    expect(dressedWith(601 * 1024, 5_000_000, 300 * 1024)).toBe(3);
+    expect(dressedWith(539 * 1024, 5_000_000, 300 * 1024)).toBe(0);
+  });
+
+  test('el modelo de la chica solo se paga una vez mientras dure el mapa: si vuelve, cabe donde la primera no', () => {
+    const room = (880 + 500 + 850) * 1024;
+    game.spare(3_000_000, room);
+    put({ outfit: GIRL }, 60);
+    expect(outfits()).toEqual([GIRL]);
+    friends.clear();
+    run(150);
+    game.cross({ map: SANTALUNE, x: 459, y: 460 });
+    put({ outfit: GIRL, mapId: SANTALUNE }, 60);
+    expect(outfits()).toEqual([GIRL]);
+    expect(dressedWith(3_000_000, room - 1024)).toBe(1); // en otro mapa, otra vez: solo cabe el chico
+    expect(game.friends.find((c) => c.outfit)?.model).toBe(2);
+  });
+
+  test('con una jugadora, el que se paga la primera vez es el del chico', () => {
+    game.look(1);
+    game.spare(3_000_000, (880 + 500 + 849) * 1024);
+    put({ look: 'boy', outfit: BOY }, 60);
+    expect(game.friends).toMatchObject([{ model: 147 }]);
+    put({ look: 'girl', outfit: GIRL }, 100);
+    expect(outfits()).toEqual([GIRL]);
+  });
+
+  // Un test por cada cantidad de memoria: todas en uno pasaban de los 5 s en la integración continua.
+  test.each(Array.from({ length: 11 }, (_, i) => 900 + 300 * i))(
+    'siempre queda sitio para los que van sin vestir, y después de ellos, para el juego (con %i KB)',
+    (graphics) => {
+      dressedWith(3_000_000, graphics * 1024);
+      friends = crowd(7);
+      run(300);
+      expect(game.friends).toHaveLength(7);
+      expect(game.room[1]).toBeGreaterThanOrEqual(380 * 1024);
+    },
+  );
+
+  test('sin memoria para el modelo de siempre no se crea a nadie: el juego se pararía', () => {
+    game.spare(3_000_000, 240 * 1024);
+    put({}, 100);
+    expect(game.created).toBe(0);
+  });
+
+  test('justo después de quitar a unos no se sabe si caben otros: el juego tarda en devolver su memoria', () => {
+    game.slowMemory = 20;
+    game.spare(601 * 1024, 5_000_000);
+    put({ outfit: GIRL }, 60);
+    put({ outfit: GIRL, mapId: SANTALUNE, x: 500 }, 3);
+    expect(game.friends).toEqual([]);
+    put({ outfit: GIRL }, 150);
+    expect(outfits()).toEqual([GIRL]);
+  });
+
+  test('ir y volver muchas veces a un estado de antes no hace que se deje de intentar', () => {
+    const back = game.save();
+    for (let i = 0; i < 6; i++) {
+      put({ outfit: GIRL }, 3);
+      back();
+      friends.clear();
+      run(100);
+    }
+    put({ outfit: GIRL }, 60);
+    expect(outfits()).toEqual([GIRL]);
+  });
+
+  test('la ropa que trae un estado guardado y ya no lleva nadie se suelta, también con la app recién abierta', () => {
+    friends = crowd(3);
+    run(100);
+    const back = game.save();
+    friends.clear();
+    run(150);
+    expect(game.outfits.loaded).toBe(0);
+    back();
+    run(150);
+    expect([game.friends.length, game.outfits.loaded]).toEqual([0, 0]);
+
+    back();
+    start();
+    run(150);
+    expect([game.friends.length, game.outfits.loaded]).toEqual([0, 0]);
+  });
+
+  test('la ropa que ya estaba en un estado y alguien lleva se suelta cuando se va', () => {
+    put({ outfit: GIRL }, 60);
+    start();
+    run(60);
+    expect(outfits()).toEqual([GIRL]);
+    friends.clear();
+    run(150);
+    expect(game.outfits.loaded).toBe(0);
+  });
+
+  test('tras un estado de cuando el modelo de la chica no estaba cargado, se vuelve a contar lo que gasta', () => {
+    put({ look: 'boy', outfit: BOY }, 60);
+    const back = game.save();
+    put({ outfit: GIRL }, 60);
+    expect(outfits()).toEqual([GIRL]);
+    back();
+    // Al chico le sobra sitio; a ella, con su modelo, no le llega.
+    game.spare(3_000_000, 1500 * 1024);
+    put({ outfit: GIRL }, 200);
+    expect(outfits()).toEqual([null]);
+  });
+
+  test('a quien no cupo se le vuelve a mirar tras un estado de cuando había sitio', () => {
+    const back = game.save();
+    game.spare(3_000_000, 900 * 1024);
+    put({ outfit: GIRL }, 100);
+    expect(outfits()).toEqual([null]);
+    back();
+    run(100);
+    expect(outfits()).toEqual([GIRL]);
+  });
+
+  test('al volver de un combate se carga otra vez, y se le ve como iba', () => {
+    friends = crowd(3);
+    run(100);
+    game.modules();
+    run(3);
+    game.modules('DllField');
+    game.strip();
+    run(1);
+    expect(seen).toEqual([]);
+    run(200);
+    expect([outfits().sort(), seen.length, game.outfits]).toEqual([[...crowd(3).values()].map((a) => a.outfit).sort(), 3, { loaded: 3, half: 0, taken: 0 }]);
+  });
+
+  test('y mientras carga siguen en el mapa, aunque tarde: no se les quita hasta que está', () => {
+    friends = crowd(3);
+    run(100);
+    game.loadFrames = 100;
+    game.strip();
+    run(90);
+    expect([game.created, game.friends.length, seen]).toEqual([3, 3, []]);
+    run(200);
+    expect([game.created, seen.length]).toEqual([6, 3]);
+  });
+
+  test('por una puerta se empieza de cero', () => {
+    put({ outfit: GIRL }, 40);
+    game.enter({ map: SANTALUNE, x: 459, y: 460 });
+    run(150);
+    expect([outfits(), game.outfits.loaded]).toEqual([[GIRL], 1]);
+  });
+
+  test('mientras el jugador se cambia no se carga nada', () => {
+    game.playerOutfit(2);
+    put({ outfit: GIRL }, 60);
+    expect(game.loaded).toBe(0);
+    game.playerOutfit(3);
+    run(60);
+    expect(outfits()).toEqual([GIRL]);
+  });
+
+  test('si no llega a cargar nunca, acaba saliendo con el aspecto de siempre', () => {
+    game.loadFrames = Infinity;
+    put({ outfit: GIRL }, 800);
+    expect(game.friends).toMatchObject([{ model: 148 }]);
+  });
+
+  test('un estado guardado a media carga: al jugador se le devuelve su hueco, y el amigo aparece', () => {
+    put({ outfit: GIRL }, 8);
+    expect(game.outfits).toEqual({ loaded: 0, half: 1, taken: 1 });
+    const back = game.save();
+    run(40);
+    back();
+    game.finishLoads();
+    start();
+    run(60);
+    expect([game.outfits.taken, outfits()]).toEqual([0, [GIRL]]);
+  });
+
+  test.each([
+    ['el programa', 0x0046_e834],
+    ['la pieza del mapa', 0x006a_5400],
+  ])('si a %s le falta alguna función, se les ve como siempre', (_, at) => {
+    game.w32(at, 0);
+    put({ outfit: GIRL }, 20);
+    expect([game.friends[0].model, game.loaded, seen]).toEqual([148, 0, ['ana']]);
+  });
+});
+
 describe('talk: hablar con un amigo', () => {
   /** Pulsa la A unos fotogramas y la suelta. */
   const press = (frames = 6) => {

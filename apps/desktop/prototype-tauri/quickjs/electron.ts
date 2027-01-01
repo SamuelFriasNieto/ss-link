@@ -189,17 +189,24 @@ interface Box {
   cancelId: number;
   defaultId: number;
 }
+interface FileBox {
+  title: string;
+  defaultPath?: string;
+  filters: { name: string; extensions: string[] }[];
+}
 export const dialog = {
   /** Lo pinta la ventana: los del sistema no dejan poner tantos botones. */
   showMessageBox: async (_win: BrowserWindow, { message, detail, buttons, cancelId, defaultId }: Box) => ({
     response: await ask<number>((id) => toWindow({ event: 'ask', args: [{ id, message, detail, buttons, cancelId, defaultId }] })),
   }),
-  async showOpenDialog(
-    _win: BrowserWindow,
-    { title, defaultPath, filters: [{ name, extensions }] }: { title: string; defaultPath?: string; filters: { name: string; extensions: string[] }[] },
-  ) {
-    const path = await ask<string | null>((id) => rust('pick', { id, title, dir: defaultPath, name, extensions }));
+  async showOpenDialog(_win: BrowserWindow, { title, defaultPath, filters }: FileBox) {
+    const path = await ask<string | null>((id) => rust('pick', { id, title, dir: defaultPath, filters }));
     return { canceled: path === null, filePaths: path === null ? [] : [path] };
+  },
+  /** `defaultPath`: el nombre que se propone. */
+  async showSaveDialog(_win: BrowserWindow, { title, defaultPath, filters }: FileBox) {
+    const path = await ask<string | null>((id) => rust('pick', { id, title, save: defaultPath ?? '', filters }));
+    return { canceled: path === null, filePath: path ?? '' };
   },
 };
 

@@ -185,16 +185,21 @@ fn build(app: &AppHandle, m: &serde_json::Value) -> tauri::Result<()> {
     Ok(())
 }
 
-/// Elegir un archivo, con el diálogo del sistema.
+/// Elegir un archivo, con el diálogo del sistema. Con `save`, dónde guardar uno nuevo, y es el nombre que se propone.
 fn pick(window: Option<tauri::WebviewWindow>, m: &serde_json::Value, main: engine::Inbox) {
     let text = |k: &str| m[k].as_str().unwrap_or("").to_owned();
-    let kinds: Vec<_> = m["extensions"].as_array().into_iter().flatten().filter_map(|e| e.as_str().map(str::to_owned)).collect();
-    let mut dialog = rfd::FileDialog::new().set_title(text("title")).add_filter(text("name"), &kinds);
+    let mut dialog = rfd::FileDialog::new().set_title(text("title"));
+    for filter in m["filters"].as_array().into_iter().flatten() {
+        let kinds: Vec<_> = filter["extensions"].as_array().into_iter().flatten().filter_map(|e| e.as_str().map(str::to_owned)).collect();
+        dialog = dialog.add_filter(filter["name"].as_str().unwrap_or(""), &kinds);
+    }
+    let save = m["save"].as_str().map(str::to_owned);
+    if let Some(name) = &save { dialog = dialog.set_file_name(name) }
     if let Some(dir) = m["dir"].as_str() { dialog = dialog.set_directory(dir.replace('/', std::path::MAIN_SEPARATOR_STR)) }
     if let Some(window) = window { dialog = dialog.set_parent(&window) }
     let id = m["id"].clone();
     std::thread::spawn(move || {
-        let path = dialog.pick_file().map(|p| p.display().to_string());
+        let path = if save.is_some() { dialog.save_file() } else { dialog.pick_file() }.map(|p| p.display().to_string());
         main.tell(serde_json::json!({ "t": "answer", "id": id, "value": path }).to_string());
     });
 }

@@ -4,7 +4,6 @@
 import { type Unavailable, unavailable } from '@ss-link/core';
 import { capFor, type ExpShare, isSharePercent, type Leaders, type LevelCap, type LevelCapInfo } from '@ss-link/family-pokemon';
 import { CodeHooks, type Hooks, moduleSegment } from '@ss-link/system-3ds';
-import { program } from '../game';
 import { bytes, follow, type Game, modules, running, started } from '../readers';
 import { buildHooks, DATA_AT, DATA_SIZE, dataOf, MARK } from './code';
 import { leadersIn } from './leaders';
@@ -20,7 +19,7 @@ export class GameExp implements ExpShare, LevelCap {
   private limit: number | null = null;
 
   constructor(private readonly game: Game) {
-    this.leaders = leadersIn(game.texts);
+    this.leaders = leadersIn(game.version.programId, game.texts);
     this.hooks = new CodeHooks(game.memory, game.region, { mark: MARK, at: DATA_AT, size: DATA_SIZE });
   }
 
@@ -42,6 +41,7 @@ export class GameExp implements ExpShare, LevelCap {
 
   /** Las medallas de la partida, un bit cada una, o null si no hay partida. */
   private badges(): number | null {
+    const { program } = this.game.version;
     const at = running(this.game);
     const data = typeof at === 'number' ? follow(this.game, at + program.gameData) : null;
     return (data && bytes(this.game, data + program.story.blocks.misc.memory + program.story.badges, 1)?.[0]) ?? null;
@@ -51,7 +51,7 @@ export class GameExp implements ExpShare, LevelCap {
   private update(): true | Unavailable {
     const { game, hooks, limit, percent } = this;
     if (started(game) === 'other') return unavailable(game.texts.cannotRead);
-    const module = modules(game).get(program.battle.module);
+    const module = modules(game).get(game.version.program.battle.module);
     const code = module ? moduleSegment(game.memory, game.region, module, 'code') : null;
     const constants = module ? moduleSegment(game.memory, game.region, module, 'constants') : null;
     if (!code || !constants) return (hooks.keep(null, () => null, dataOf(0, null)), true);

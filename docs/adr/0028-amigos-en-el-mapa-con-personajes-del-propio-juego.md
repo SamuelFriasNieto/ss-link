@@ -1,7 +1,7 @@
 # 0028. Amigos en el mapa, con personajes del propio juego
 
 - Fecha: 2026-12-13
-- Revisado: 2026-12-25, con Blanco y Negro (#349), y 2026-12-30, con Esmeralda (#488).
+- Revisado: 2026-12-25, con Blanco y Negro (#349), y 2026-12-30, con Esmeralda (#488) y con la ropa de cada uno en X e Y (#582).
 - Precisado por 0036: los amigos siguen en el mapa durante los diálogos que no guardan.
 - Precisado por 0049: cada amigo lleva detrás su Pokémon, con los números 239 a 245.
 
@@ -42,7 +42,10 @@ El usuario quiere ver a los demás jugadores de la sala andando por su mapa, y q
 
 **El motor de la 6.ª** (`packages/engines/pokemon-gen6/src/overworld/`) sigue al de la 5.ª: los amigos siguen en el mapa mientras se guarda, con la marca del juego que los deja fuera de la partida, puesta en la misma llamada que los crea. Cambia esto:
 
-- **Llevan los modelos de Calem y Serena como rivales** (147 y 148), que son los del aspecto de fábrica sin sombrero. Los del jugador se montan por piezas con su ropa y ocupan mucho más.
+- **Van con la ropa, el peinado y el tono de piel que lleva cada uno** (`wardrobe.ts`), montados por piezas con los modelos del jugador (2 y 1). La ropa se pide al cargador del juego, en los huecos que él no usa, y solo entonces se crea al amigo: mientras carga (de uno a tres segundos) no se le ve.
+- **Quien no cabe vestido lleva los modelos de Calem y Serena como rivales** (147 y 148), los del aspecto de fábrica sin sombrero, que ocupan mucho menos. También quien juega con una app anterior o manda una ropa que el juego no conoce. Caben cinco vestidos en la Ruta 2, de dos a tres en una tienda y los siete en Luminalia. Antes de vestir a uno se mira que en los dos montones de memoria quede lo que el juego gasta al cambiar de zona y el sitio de los modelos sin vestir: si falta, el juego se para.
+- **Quien ya va vestido se queda vestido**, aunque llegue otro más cerca: cambiar a uno por otro serían varios segundos sin ver a ninguno de los dos.
+- **La ropa se suelta un poco después de quitar a quien la lleva.** Mientras se está dibujando, el juego se cuelga.
 - **Los modelos se piden al crear a cada uno**, y eso gasta memoria del juego: antes se comprueba que cabe uno más, y se dejan siempre seis huecos de personaje para los suyos.
 - **No se usa la función que quita a un personaje y descarga su modelo**: lo descarga cuando aún se está dibujando, y con uno pedido así el juego se cuelga. Se usa la que solo quita al personaje. Lo mismo hace el juego con los de una zona al pasar andando a otra, así que los nuestros llevan la marca de los que se quedan.
 - **Al volver de un combate siguen, pero sin modelo**, porque el juego solo carga los de los suyos. Se quitan y se hacen otra vez.
@@ -66,6 +69,8 @@ El usuario quiere ver a los demás jugadores de la sala andando por su mapa, y q
 
 ## Alternativas consideradas
 
+- **Vestir en X e Y a los más cercanos, y no a los primeros:** andando entre varios, se quitarían y se volverían a cargar sin parar.
+- **Enseñar en X e Y al amigo sin vestir mientras carga su ropa:** se le vería cambiar de golpe, y serían dos modelos en vez de uno.
 - **Cambiar a un DeSmuME modificado, o compilar un melonDS DS propio:** habría que mantener un emulador, y los estados de guardado actuales no valdrían con el primero. No hace falta: desde dentro se puede llamar a cualquier función.
 - **Las direcciones de cada versión en `versions/*.json`:** solo valdría para las versiones de la lista, y sin las ROMs no se pueden comprobar.
 - **Cambiar la ROM al cargarla, como con el sonido (ADR 0021):** el código del ARM9 va comprimido.
@@ -80,12 +85,12 @@ El usuario quiere ver a los demás jugadores de la sala andando por su mapa, y q
 - Comprobado con Platino España y Europa (inglés): lo mismo, y también la Plaza Amistad, bajar al Subsuelo (que guarda la partida) y, en España, dos apps en una sala con Surf y con Vuelo. Desde que se abre el menú, se van en 64 fotogramas y la partida no empieza a escribirse hasta los 336.
 - Comprobado con Diamante España: lo mismo, con el Subsuelo, y dos apps en una sala, las dos con Diamante (también con Surf) y una con Platino. Falta Vuelo. Los tiempos son los de Platino. Con Perla Europa (inglés), lo mismo sin el Subsuelo, y dos apps, una con cada edición.
 - Comprobado con Blanco y Negro España, guardando de verdad: con siete amigos en el mapa, la partida que queda no lleva ninguno, y sin la marca sí. También andar, correr, bici, casas, cambio de zona, menús, bolsa, combates, estados, Vuelo, Surf con el jugador también en el agua, Ciudad Porcelana, la Calle Victoria, cinco puentes y la Zona Nexo sin conexión. **Falta** la C-Gear encendida.
-- Comprobado con X e Y Europa: lo que repite `tools/overworld`, con siete amigos y guardando de verdad; Surf con el jugador también en el agua; y dos apps en una sala, una con cada juego, en Luminalia. **Falta** cruzar a pie de una calle de Luminalia a otra: en las partidas de prueba la historia aún corta el paso.
+- Comprobado con X e Y Europa: lo que repite `tools/overworld`, con siete amigos y guardando de verdad; Surf con el jugador también en el agua; y dos apps en una sala, una con cada juego, en Luminalia. **Falta** cruzar a pie de una calle de Luminalia a otra: en las partidas de prueba la historia aún corta el paso. La ropa la repite `tools/overworld/outfits.ts` en los dos: aparecer e irse, cambiarse, Surf, otra zona, una puerta, Luminalia, comprarse una gorra en la boutique con ellos delante, combates, pantallas, un estado guardado a media carga y guardar; en Y, también con una jugadora.
 - Comprobado con Esmeralda España y EE. UU. (inglés): lo que repite `tools/overworld` (con siete amigos, guardando de verdad, Surf, buceo y un charco que refleja) y dos apps en una sala, una con cada versión. **Falta** Vuelo, y jugar con la chica.
 - **Diamante y Platino se ven entre ellos:** comparten mundo, y los mapas 0 a 558 son el mismo sitio en los dos salvo el 454 y el 464, que Platino usa para otra cosa. Esos dos están en `hiddenMaps` de Diamante: allí no se ve a nadie, tampoco entre dos Diamante.
 - `tools/overworld` repite esa comprobación con el juego real. Hay que pasarla al tocar `overworld/` o al subir de versión del núcleo.
 - Cuesta 0,17 ms por fotograma con siete amigos.
-- **Es la única parte de la app que ejecuta código en el juego.** `GameCaller` solo lo usan los motores: si otra cosa lo necesita (intercambios, combates), será por una capacidad del motor, con su ADR.
+- **Es la única parte de la app que ejecuta código en el juego.** `GameCaller` solo lo usan los motores: si otra cosa lo necesita, será por una capacidad del motor, con su ADR (los combates, 0038; los intercambios, 0082).
 - Al hablar con alguien, los amigos desaparecen un momento.
 - Un personaje del juego con un número del 232 al 238 se borraría. No se conoce ninguno.
 - Los estados de guardado pueden llevar dentro nuestro código y algún amigo. Al cargarlos, se limpia el amigo y se actualiza el código.

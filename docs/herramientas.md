@@ -4,7 +4,7 @@ Cómo se investiga la memoria de un juego y cómo se comprueba cada cosa con el 
 
 ## El motor de Rust
 
-Los juegos de las herramientas y de `pnpm ready` corren en el motor de la app de Tauri: el emulador en Rust, y la herramienta en QuickJS, como los plugins (ADR 0081). Hay que compilarlo una vez, y otra cuando cambie su código en Rust. Hacen falta Rust ([rustup](https://rustup.rs)) y, en Windows, las herramientas de C++ de Visual Studio.
+Los juegos de las herramientas y de `pnpm ready` corren en el motor de la app de Tauri: el emulador en Rust, y la herramienta en QuickJS, como los plugins (ADR 0083). Hay que compilarlo una vez, y otra cuando cambie su código en Rust. Hacen falta Rust ([rustup](https://rustup.rs)) y, en Windows, las herramientas de C++ de Visual Studio.
 
 ```bash
 pnpm --filter @ss-link/desktop motor
@@ -173,6 +173,15 @@ pnpm ready --only IPGS:tope,CPUS:sala     # solo esas pruebas con el juego, sin 
 - **«Lo instalado no es lo que dice pnpm-lock.yaml»**: haz `pnpm install`. Sin eso se darían por buenas las dependencias viejas.
 - **No edites archivos mientras corren las comprobaciones**: se puede dar por bueno algo que no se ha probado. Con `--force` se vuelve a probar, y la CI lo corre siempre entero.
 
+## El mapa de la arquitectura
+
+`pnpm architecture --open` lee el código, hace una página interactiva y la abre: los paquetes por capas y quién usa a quién, qué capacidades y puertos da y pide cada uno, y los formatos de red. Funciona sin internet y basta con `pnpm install`. Es interno: la página se queda en `tools/architecture/dist/`, que git no guarda, y no se publica.
+
+- **La foto** (`tools/architecture/snapshot.txt`) sí va en git: una línea por cada relación. Si cambias la arquitectura, un test falla hasta que lances `pnpm architecture` y la metas en el commit. Así el PR enseña qué cambia.
+- **Las notas** (`tools/architecture/notes.json`) son lo que el código no puede contar: lo medido y lo pendiente, con fecha y fuente. `pnpm ready` avisa si cambias un archivo que cita alguna.
+
+Cómo se mantiene y qué hacer si falla está en [`tools/architecture/CLAUDE.md`](../tools/architecture/CLAUDE.md).
+
 ## Comprobar Pokémon Esmeralda
 
 `tools/emerald` juega sola desde una partida nueva hasta la Ruta 102, sin ventana: elige a Torchic, gana al rival y consigue la Pokédex. Compara con la memoria del juego la posición que lee el motor, y comprueba que en el equipo esté Torchic, que la Pokédex lo dé por visto y capturado, y que los `usedAt` de los datos sean los de esa ROM. La posición la mira en todos los fotogramas: si alguna vez se leyera el bloque de la partida mientras el juego lo cambia de sitio, saldría un salto. Antes de jugar mira lo que el motor saca de la ROM: que estén todos los nombres, los sitios del camino, las listas por nivel y los iconos (en `iconos.png`, que lleva dibujos del juego: no la subas al repositorio). Al final pone otros equipos en la memoria y busca sus iconos, píxel a píxel, en el menú de equipo. Tarda alrededor de un minuto.
@@ -225,17 +234,28 @@ pnpm --filter @ss-link/tools aids-xy -- "ruta/a/la.rom.3ds" copia-de-main salida
 pnpm --filter @ss-link/tools exp-xy -- "ruta/a/la.rom.3ds" copia-de-main salida [--casos=reparto|tope]
 ```
 
+## Lo mismo en Rubí Omega
+
+`duo-xy`, `story` y `story-scenes` valen también con su ROM: reconocen el juego y usan sus entrenadores, sus jefes y los sitios de su menú. `pnpm ready` no lo prueba. Cambia dónde tiene que estar la partida:
+
+- `duo-xy`: en la hierba de la Ruta 101, con el mapa libre. Están los casos contra entrenadores, los de salvajes, los de dificultad y los retos (`sala-reto…`); los de la Liga y `escena` son de mapas de X e Y. Sin `--casos` pasa solo los suyos.
+- `story-scenes`: justo delante de una puerta, como la del Centro Pokémon de Pueblo Escaso, mirando hacia ella.
+
 ## Comprobar los combates en pareja de X e Y
 
 `tools/duo-battle/xy.ts` abre dos juegos, cada uno en su proceso, con el motor de la app, y lleva los paquetes de uno a otro (ADR 0038). El primero es quien reta. Prepara los equipos en la memoria, crea el combate con la función del juego y comprueba el resultado, lo que cobra y gana cada uno, dónde acaba y que se puede guardar, con la lista de lo que cambia en la partida. Las partidas tienen que estar en la hierba de la Ruta 2, con el mapa libre. Con una sola ROM, los dos lados llevan el mismo juego. Cada caso tarda medio minuto, y se pueden correr varios a la vez en procesos distintos.
 
 ```bash
-pnpm --filter @ss-link/tools duo-xy -- "rom X.3ds" copia-de-main ["rom Y.3ds" otra-copia] salida [--casos=ganar,aprende-lleno,aprende-hueco,evoluciona,tope-pareja,perder,relevo,uno,uno-prestado,solo,se-va-a,se-va-b,acompanante,mega,escena,jefe-hard,lider-harder,niveles,solo-hard,solo-niveles,liga,liga-veterano,liga-perder,liga-solo,liga-corte,sala-liga,sala-liga-veterano,sala-liga-espera,sala-liga-desde-aqui,sala-liga-fuera,sala-liga-fuera-perder,sala-liga-campeona]
+pnpm --filter @ss-link/tools duo-xy -- "rom X.3ds" copia-de-main ["rom Y.3ds" otra-copia] salida [--casos=ganar,aprende-lleno,aprende-hueco,evoluciona,tope-pareja,perder,relevo,uno,unidos,uno-unidos,uno-prestado,solo,se-va-a,se-va-b,acompanante,mega,escena,jefe-hard,lider-harder,niveles,solo-hard,solo-niveles,liga,liga-veterano,liga-perder,liga-solo,liga-corte,sala-liga,sala-liga-veterano,sala-liga-espera,sala-liga-desde-aqui,sala-liga-fuera,sala-liga-fuera-perder,sala-liga-campeona,salvaje,salvaje-huir,salvaje-huir-b,salvaje-perder,salvaje-capturar,salvaje-capturar-b,salvaje-capturar-ultra,salvaje-capturar-lleno,salvaje-anular,salvaje-corte,sala-salvaje,sala-salvaje-lejos,sala-salvaje-repelente,individual,individual-exp,doble,doble-exp,huir,huir-a,corte1,corte1-exp,sala-reto,sala-reto-exp,sala-reto-hablando]
 ```
 
 En los `aprende` y en `evoluciona`, el primero de cada jugador sube de nivel al ganar: los dos tienen que ganar lo mismo, y quien no tiene hueco responde a la app qué movimiento olvida.
 
 Los casos `liga` (ADR 0057) llevan a los dos ante Malva, cada uno en su sala, y tardan cerca de un minuto. Los `sala-liga` (`xy-room.ts`) son lo mismo con el panel de amigos de la app y una sala local. `sala-liga-campeona` vence a Dianta y sigue hasta los créditos, la vuelta al mapa y la partida guardada, abierta otra vez: varios minutos.
+
+Los `salvaje` (ADR 0050) andan por la hierba hasta el primer encuentro. En los `-capturar`, quien no captura no gasta Balls ni gana Pokédex, y las dos partidas se guardan y se abren otra vez; en `-capturar-lleno`, lo de B va a la caja. Las partidas necesitan alguna Poké Ball, la primera de la mochila.
+
+Los de un jugador contra otro (ADR 0058, `xy-versus.ts`) apuestan 1000 y comprueban que el dinero cambia de manos una vez, que cada uno sigue donde estaba y que el equipo queda como antes, salvo la experiencia. En `huir` y `huir-a` se rinde uno en el propio combate; en los `corte1` se va B, y con `-exp` es quien iba ganando. Los `sala-reto` lo hacen con el panel de amigos y una sala local; en `-hablando`, A abre el menú pulsando la A ante B.
 
 ## Comprobar la partida guardada
 
@@ -273,6 +293,12 @@ pnpm --filter @ss-link/tools overworld -- "ruta/a/la.rom.nds" copia.sav "$TEMP/s
 
 Con una ROM de X o Y y su archivo `main` pasa los suyos (`tools/overworld/xy.ts`): aparecer, andar, correr, Surf y diagonales, hablarle con la A, siete a la vez, menús, estados, la zona de al lado y vuelta, la tienda de Pueblo Acuarela con su tendero, un combate salvaje, y guardar y reabrir. Está hecho para las partidas fijas (`EKJA`, `EK2A`), que empiezan en la Ruta 2: con otra para nada más empezar. Tarda unos 40 segundos.
 
+La ropa de los amigos en X e Y va aparte (`tools/overworld/outfits.ts`), con las mismas partidas fijas: siete a la vez y que la memoria vuelva, cambiarse, Surf, otra zona, una puerta, Luminalia, comprarse una gorra en la boutique de Novarte con ellos delante, combates, pantallas que tapan el mapa, estados guardados a media carga, y guardar y reabrir. En cada paso dice cuántos van vestidos y la memoria que queda. Cada caso tarda menos de un minuto; con `--casos` se pueden correr varios a la vez en procesos distintos.
+
+```bash
+pnpm --filter @ss-link/tools exec tsx overworld/outfits.ts "ruta/a/la.rom.3ds" copia-de-main salida [--casos=aparecen,cambian,nadan,hablan,zonas,luminalia,puerta,boutique,combate,pantalla,estados,estados-llenos,guardar]
+```
+
 Con una de Esmeralda y la `inicial.sav` que deja `emerald` pasa los suyos (`tools/overworld/gba.ts`), cinco casos a la vez: `ver` (andar, correr, bici, Surf, siete a la vez, estados y volver de una pantalla), `guardar` (y reabrir), `hablar` (la A ante un amigo, que el jugador quede quieto y se suelte, y ante un vecino con un amigo encima), `mapas` (el de al lado y una casa) y `agua` (Surf, buceo y un charco que refleja). Tarda unos 10 segundos. `emerald` lo pasa también al final.
 
 ## Comprobar los combates en pareja
@@ -306,8 +332,20 @@ pnpm --filter @ss-link/tools exec tsx duo-battle/reto.ts <carpeta temporal> indi
 
 ```bash
 pnpm --filter @ss-link/tools rematch -- "ruta/a/la.rom.nds" copia.sav [--casos ganar,no] [--capturas carpeta]
-pnpm --filter @ss-link/tools rematch -- "ruta/a/la.rom.nds" copia.sav --lideres todos   # o sus números de entrenador: 20,21,30 (en Blanco y Negro, 21,22,23)
+pnpm --filter @ss-link/tools rematch -- "ruta/a/la.rom.nds" copia.sav --lideres todos   # o sus números de entrenador: 20,21,30 (en Blanco y Negro, 21,22,23; en X e Y, 6,76,22)
 ```
+
+En X e Y (`tools/rematch/xy.ts`) la copia es del archivo `main` y tiene que estar en la Ruta 2, como las fijas. Trae al entrenador delante del jugador, y hay dos casos más: `primera`, que hasta vencerlo no pregunta, y `guardar`, que guarda antes y después, compara las dos partidas y abre la segunda en otro proceso.
+
+## Comprobar los intercambios
+
+`tools/trade` para el mapa, cambia un Pokémon por uno que llega «de otro jugador», ve la escena y abre otra vez la partida guardada, con el motor de la app (ADR 0082). Casos: `evoluciona`, `piedra`, `objeto`, `huevo`, `seguidos`, `cierre` (la app se cierra a media escena), `cancelar` y, en Blanco y Negro, `mutuo` (Shelmet por Karrablast). Van de tres en tres y tardan alrededor de un minuto. Si la partida solo tiene un Pokémon, le pone otro en memoria: el último que puede luchar no se cambia.
+
+```bash
+pnpm --filter @ss-link/tools trade -- "ruta/a/la.rom.nds" copia.sav [--casos evoluciona,cierre] [--capturas carpeta]
+```
+
+El acuerdo entre los dos jugadores no pasa por aquí: lo prueban los tests del panel de amigos y `app open --two`.
 
 ## Comprobar los iconos de los Pokémon
 
@@ -333,7 +371,7 @@ El sonido se queda a 1× aunque el juego vaya acelerado (ADR 0021). Para comprob
 pnpm --filter @ss-link/tools sound -- "ruta/a/la.rom.nds" copia.sav salida plan.json 0.5,2,4
 ```
 
-Vale para la DS y la GBA. Con `-` en lugar de la partida, el juego empieza sin ella; también admite un estado del emulador (`.state`), para grabar un combate. Con `--minimo=0.75` falla si alguna velocidad se parece menos que eso: así lo usa `pnpm ready` con la música del título de Esmeralda (`tools/sound/plan-titulo-esmeralda.json`). En la GBA no se llega a 1,00 ni a 1× (ADR 0021).
+Vale para la DS, la GBA y la 3DS. Con `-` en lugar de la partida, el juego empieza sin ella; también admite un estado del emulador (`.state`), para grabar un combate. Con `--minimo=0.75` falla si alguna velocidad se parece menos que eso: así lo usa `pnpm ready` con la música del título de Esmeralda (`tools/sound/plan-titulo-esmeralda.json`) y de X e Y (`plan-titulo-xy.json`). En la GBA no se llega a 1,00 ni a 1× (ADR 0021).
 
 ## Comprobar los estados de guardado
 

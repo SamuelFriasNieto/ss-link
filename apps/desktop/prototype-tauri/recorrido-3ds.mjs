@@ -1,4 +1,4 @@
-// PROTOTIPO (#544). Con el motor sin ventana y Pokémon X o Y: entra en la partida, anda, guarda y carga un estado, guarda
+// PROTOTIPO (#544). Con el motor sin ventana y Pokémon X, Y o Rubí Omega: entra en la partida, anda, guarda y carga un estado, guarda
 // dentro del juego, cierra, vuelve a abrir y mira que siga en el mismo sitio. La partida, con equipo y en el mapa.
 // Uso: SS_ROM, SS_DATA y SS_CORES, y node recorrido-3ds.mjs <motor.exe>
 import { spawn } from 'node:child_process';
@@ -119,6 +119,7 @@ const before = place(g.now);
 const text = g.wait((m) => m.t === 'plugin' && m.id === 'instant-text' && m.msg.on === true, 'texto instantáneo');
 g.send({ t: 'plugin', id: 'instant-text', msg: { t: 'set', on: true } });
 check('un plugin cambia código del juego (texto instantáneo)', (await text).msg.reason === null);
+g.send({ t: 'plugin', id: 'repel', msg: { t: 'set', mode: 'all' } }); // un combate en la hierba no dejaría guardar
 const states = g.wait((m) => m.t === 'state-done', 'estado');
 g.send({ t: 'state', action: 'save', slot: 1 });
 check('guarda un estado', (await states).ok);
@@ -143,7 +144,8 @@ const at = place(now);
 const old = saved();
 const told = g.wait((m) => m.t === 'saved', 'saved');
 await g.tap('X', 150);
-await g.drive(10, [], [80, 200]);
+// El botón de guardar del menú. En Rubí Omega, con una partida que aún no tiene la Pokédex.
+await g.drive(10, [], /Omega/.test(g.session.label) ? [240, 120] : [80, 200]);
 await g.drive(200);
 await g.tap('A', 200);
 await g.tap('A', 300);

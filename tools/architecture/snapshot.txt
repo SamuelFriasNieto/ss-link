@@ -1,0 +1,331 @@
+# La arquitectura, sacada del código. La escribe `pnpm architecture`: no la edites a mano.
+# Si git da un conflicto aquí, quédate con cualquiera de las dos versiones y vuelve a lanzarlo.
+
+capa adapter: puede importar core
+capa app: puede importar adapter, core, engine, family, feature, system
+capa core: no importa nada
+capa engine: puede importar core, family, system
+capa family: puede importar core
+capa feature: puede importar core, family
+capa system: puede importar core
+
+paquete @ss-link/adapter-libretro-desktop: adapter
+paquete @ss-link/adapter-network-websocket: adapter
+paquete @ss-link/adapter-storage-fs: adapter
+paquete @ss-link/adapter-ui-bridge-electron: adapter
+paquete @ss-link/core: core
+paquete @ss-link/desktop: app
+paquete @ss-link/engine-pokemon-gen3: engine
+paquete @ss-link/engine-pokemon-gen4: engine
+paquete @ss-link/engine-pokemon-gen5: engine
+paquete @ss-link/engine-pokemon-gen6: engine
+paquete @ss-link/family-pokemon: family
+paquete @ss-link/feature-encounter-panel: feature
+paquete @ss-link/feature-exp-share: feature
+paquete @ss-link/feature-friend-panel: feature
+paquete @ss-link/feature-friends-on-map: feature
+paquete @ss-link/feature-instant-text: feature
+paquete @ss-link/feature-item-panel: feature
+paquete @ss-link/feature-rematch: feature
+paquete @ss-link/feature-repel: feature
+paquete @ss-link/feature-status-panel: feature
+paquete @ss-link/feature-wild-panel: feature
+paquete @ss-link/rooms-server: app
+paquete @ss-link/site: app
+paquete @ss-link/system-3ds: system
+paquete @ss-link/system-gba: system
+paquete @ss-link/system-nds: system
+
+@ss-link/adapter-libretro-desktop importa @ss-link/core
+@ss-link/adapter-network-websocket importa @ss-link/core
+@ss-link/adapter-storage-fs importa @ss-link/core
+@ss-link/adapter-ui-bridge-electron importa @ss-link/core
+@ss-link/desktop importa @ss-link/adapter-libretro-desktop
+@ss-link/desktop importa @ss-link/adapter-network-websocket
+@ss-link/desktop importa @ss-link/adapter-storage-fs
+@ss-link/desktop importa @ss-link/adapter-ui-bridge-electron
+@ss-link/desktop importa @ss-link/core
+@ss-link/desktop importa @ss-link/engine-pokemon-gen3
+@ss-link/desktop importa @ss-link/engine-pokemon-gen4
+@ss-link/desktop importa @ss-link/engine-pokemon-gen5
+@ss-link/desktop importa @ss-link/engine-pokemon-gen6
+@ss-link/desktop importa @ss-link/family-pokemon
+@ss-link/desktop importa @ss-link/feature-encounter-panel
+@ss-link/desktop importa @ss-link/feature-exp-share
+@ss-link/desktop importa @ss-link/feature-friend-panel
+@ss-link/desktop importa @ss-link/feature-friends-on-map
+@ss-link/desktop importa @ss-link/feature-instant-text
+@ss-link/desktop importa @ss-link/feature-item-panel
+@ss-link/desktop importa @ss-link/feature-rematch
+@ss-link/desktop importa @ss-link/feature-repel
+@ss-link/desktop importa @ss-link/feature-status-panel
+@ss-link/desktop importa @ss-link/feature-wild-panel
+@ss-link/desktop importa @ss-link/system-3ds
+@ss-link/desktop importa @ss-link/system-gba
+@ss-link/desktop importa @ss-link/system-nds
+@ss-link/engine-pokemon-gen3 importa @ss-link/core
+@ss-link/engine-pokemon-gen3 importa @ss-link/family-pokemon
+@ss-link/engine-pokemon-gen3 importa @ss-link/system-gba
+@ss-link/engine-pokemon-gen3 importa @ss-link/system-nds
+@ss-link/engine-pokemon-gen4 importa @ss-link/core
+@ss-link/engine-pokemon-gen4 importa @ss-link/family-pokemon
+@ss-link/engine-pokemon-gen4 importa @ss-link/system-nds
+@ss-link/engine-pokemon-gen5 importa @ss-link/core
+@ss-link/engine-pokemon-gen5 importa @ss-link/family-pokemon
+@ss-link/engine-pokemon-gen5 importa @ss-link/system-nds
+@ss-link/engine-pokemon-gen6 importa @ss-link/core
+@ss-link/engine-pokemon-gen6 importa @ss-link/family-pokemon
+@ss-link/engine-pokemon-gen6 importa @ss-link/system-3ds
+@ss-link/family-pokemon importa @ss-link/core
+@ss-link/feature-encounter-panel importa @ss-link/core
+@ss-link/feature-encounter-panel importa @ss-link/family-pokemon
+@ss-link/feature-exp-share importa @ss-link/core
+@ss-link/feature-exp-share importa @ss-link/family-pokemon
+@ss-link/feature-friend-panel importa @ss-link/core
+@ss-link/feature-friend-panel importa @ss-link/family-pokemon
+@ss-link/feature-friends-on-map importa @ss-link/core
+@ss-link/feature-friends-on-map importa @ss-link/family-pokemon
+@ss-link/feature-instant-text importa @ss-link/core
+@ss-link/feature-instant-text importa @ss-link/family-pokemon
+@ss-link/feature-item-panel importa @ss-link/core
+@ss-link/feature-item-panel importa @ss-link/family-pokemon
+@ss-link/feature-rematch importa @ss-link/core
+@ss-link/feature-rematch importa @ss-link/family-pokemon
+@ss-link/feature-repel importa @ss-link/core
+@ss-link/feature-repel importa @ss-link/family-pokemon
+@ss-link/feature-status-panel importa @ss-link/core
+@ss-link/feature-status-panel importa @ss-link/family-pokemon
+@ss-link/feature-wild-panel importa @ss-link/core
+@ss-link/feature-wild-panel importa @ss-link/family-pokemon
+@ss-link/rooms-server importa @ss-link/adapter-network-websocket
+@ss-link/rooms-server importa @ss-link/core
+@ss-link/system-3ds importa @ss-link/core
+@ss-link/system-gba importa @ss-link/core
+@ss-link/system-nds importa @ss-link/core
+
+capacidad core.save-check: @ss-link/core
+capacidad core.save-repair: @ss-link/core
+capacidad core.state-lock: @ss-link/core
+capacidad core.wide-view: @ss-link/core
+capacidad pokemon.battle: @ss-link/family-pokemon
+capacidad pokemon.duo-battle: @ss-link/family-pokemon
+capacidad pokemon.exp-share: @ss-link/family-pokemon
+capacidad pokemon.friend-interaction: @ss-link/family-pokemon
+capacidad pokemon.game-text: @ss-link/family-pokemon
+capacidad pokemon.instant-text: @ss-link/family-pokemon
+capacidad pokemon.learnsets: @ss-link/family-pokemon
+capacidad pokemon.level-cap: @ss-link/family-pokemon
+capacidad pokemon.map-items: @ss-link/family-pokemon
+capacidad pokemon.on-screen: @ss-link/family-pokemon
+capacidad pokemon.overworld: @ss-link/family-pokemon
+capacidad pokemon.party-care: @ss-link/family-pokemon
+capacidad pokemon.party: @ss-link/family-pokemon
+capacidad pokemon.player-battle: @ss-link/family-pokemon
+capacidad pokemon.pokedex: @ss-link/family-pokemon
+capacidad pokemon.position: @ss-link/family-pokemon
+capacidad pokemon.rematch: @ss-link/family-pokemon
+capacidad pokemon.repel: @ss-link/family-pokemon
+capacidad pokemon.sprites: @ss-link/family-pokemon
+capacidad pokemon.story: @ss-link/family-pokemon
+capacidad pokemon.trade: @ss-link/family-pokemon
+capacidad pokemon.wild-encounters: @ss-link/family-pokemon
+puerto core.emulator: @ss-link/core
+puerto core.memory: @ss-link/core
+puerto core.network: @ss-link/core
+puerto core.rom: @ss-link/core
+puerto core.storage: @ss-link/core
+puerto core.ui-bridge: @ss-link/core
+
+@ss-link/adapter-libretro-desktop pone en práctica core.emulator
+@ss-link/adapter-libretro-desktop pone en práctica core.memory
+@ss-link/adapter-network-websocket pone en práctica core.network
+@ss-link/adapter-storage-fs pone en práctica core.storage
+@ss-link/adapter-ui-bridge-electron pone en práctica core.ui-bridge
+@ss-link/core usa si está core.memory
+@ss-link/desktop da core.emulator
+@ss-link/desktop da core.memory
+@ss-link/desktop da core.network
+@ss-link/desktop da core.rom
+@ss-link/desktop da core.storage
+@ss-link/desktop da core.ui-bridge
+@ss-link/desktop pone en práctica core.rom
+@ss-link/desktop usa si está core.save-check
+@ss-link/desktop usa si está core.save-repair
+@ss-link/desktop usa si está core.state-lock
+@ss-link/desktop usa si está core.wide-view
+@ss-link/desktop usa si está pokemon.battle
+@ss-link/desktop usa si está pokemon.duo-battle
+@ss-link/desktop usa si está pokemon.party
+@ss-link/desktop usa si está pokemon.party-care
+@ss-link/desktop usa si está pokemon.position
+@ss-link/engine-pokemon-gen3 da core.save-check
+@ss-link/engine-pokemon-gen3 da pokemon.battle
+@ss-link/engine-pokemon-gen3 da pokemon.friend-interaction
+@ss-link/engine-pokemon-gen3 da pokemon.game-text
+@ss-link/engine-pokemon-gen3 da pokemon.instant-text
+@ss-link/engine-pokemon-gen3 da pokemon.learnsets
+@ss-link/engine-pokemon-gen3 da pokemon.map-items
+@ss-link/engine-pokemon-gen3 da pokemon.on-screen
+@ss-link/engine-pokemon-gen3 da pokemon.overworld
+@ss-link/engine-pokemon-gen3 da pokemon.party
+@ss-link/engine-pokemon-gen3 da pokemon.party-care
+@ss-link/engine-pokemon-gen3 da pokemon.pokedex
+@ss-link/engine-pokemon-gen3 da pokemon.position
+@ss-link/engine-pokemon-gen3 da pokemon.repel
+@ss-link/engine-pokemon-gen3 da pokemon.sprites
+@ss-link/engine-pokemon-gen3 da pokemon.wild-encounters
+@ss-link/engine-pokemon-gen3 usa si está core.memory
+@ss-link/engine-pokemon-gen3 usa si está core.rom
+@ss-link/engine-pokemon-gen4 da core.save-check
+@ss-link/engine-pokemon-gen4 da core.state-lock
+@ss-link/engine-pokemon-gen4 da core.wide-view
+@ss-link/engine-pokemon-gen4 da pokemon.battle
+@ss-link/engine-pokemon-gen4 da pokemon.duo-battle
+@ss-link/engine-pokemon-gen4 da pokemon.exp-share
+@ss-link/engine-pokemon-gen4 da pokemon.friend-interaction
+@ss-link/engine-pokemon-gen4 da pokemon.game-text
+@ss-link/engine-pokemon-gen4 da pokemon.instant-text
+@ss-link/engine-pokemon-gen4 da pokemon.learnsets
+@ss-link/engine-pokemon-gen4 da pokemon.level-cap
+@ss-link/engine-pokemon-gen4 da pokemon.map-items
+@ss-link/engine-pokemon-gen4 da pokemon.on-screen
+@ss-link/engine-pokemon-gen4 da pokemon.overworld
+@ss-link/engine-pokemon-gen4 da pokemon.party
+@ss-link/engine-pokemon-gen4 da pokemon.party-care
+@ss-link/engine-pokemon-gen4 da pokemon.player-battle
+@ss-link/engine-pokemon-gen4 da pokemon.pokedex
+@ss-link/engine-pokemon-gen4 da pokemon.position
+@ss-link/engine-pokemon-gen4 da pokemon.rematch
+@ss-link/engine-pokemon-gen4 da pokemon.repel
+@ss-link/engine-pokemon-gen4 da pokemon.sprites
+@ss-link/engine-pokemon-gen4 da pokemon.story
+@ss-link/engine-pokemon-gen4 da pokemon.trade
+@ss-link/engine-pokemon-gen4 da pokemon.wild-encounters
+@ss-link/engine-pokemon-gen4 usa si está core.emulator
+@ss-link/engine-pokemon-gen4 usa si está core.memory
+@ss-link/engine-pokemon-gen4 usa si está core.rom
+@ss-link/engine-pokemon-gen4 usa si está pokemon.battle
+@ss-link/engine-pokemon-gen5 da core.save-check
+@ss-link/engine-pokemon-gen5 da core.state-lock
+@ss-link/engine-pokemon-gen5 da core.wide-view
+@ss-link/engine-pokemon-gen5 da pokemon.battle
+@ss-link/engine-pokemon-gen5 da pokemon.duo-battle
+@ss-link/engine-pokemon-gen5 da pokemon.exp-share
+@ss-link/engine-pokemon-gen5 da pokemon.friend-interaction
+@ss-link/engine-pokemon-gen5 da pokemon.game-text
+@ss-link/engine-pokemon-gen5 da pokemon.instant-text
+@ss-link/engine-pokemon-gen5 da pokemon.learnsets
+@ss-link/engine-pokemon-gen5 da pokemon.level-cap
+@ss-link/engine-pokemon-gen5 da pokemon.map-items
+@ss-link/engine-pokemon-gen5 da pokemon.on-screen
+@ss-link/engine-pokemon-gen5 da pokemon.overworld
+@ss-link/engine-pokemon-gen5 da pokemon.party
+@ss-link/engine-pokemon-gen5 da pokemon.party-care
+@ss-link/engine-pokemon-gen5 da pokemon.player-battle
+@ss-link/engine-pokemon-gen5 da pokemon.pokedex
+@ss-link/engine-pokemon-gen5 da pokemon.position
+@ss-link/engine-pokemon-gen5 da pokemon.rematch
+@ss-link/engine-pokemon-gen5 da pokemon.repel
+@ss-link/engine-pokemon-gen5 da pokemon.sprites
+@ss-link/engine-pokemon-gen5 da pokemon.story
+@ss-link/engine-pokemon-gen5 da pokemon.trade
+@ss-link/engine-pokemon-gen5 da pokemon.wild-encounters
+@ss-link/engine-pokemon-gen5 usa si está core.emulator
+@ss-link/engine-pokemon-gen5 usa si está core.memory
+@ss-link/engine-pokemon-gen5 usa si está core.rom
+@ss-link/engine-pokemon-gen5 usa si está pokemon.battle
+@ss-link/engine-pokemon-gen6 da core.save-check
+@ss-link/engine-pokemon-gen6 da core.save-repair
+@ss-link/engine-pokemon-gen6 da pokemon.battle
+@ss-link/engine-pokemon-gen6 da pokemon.duo-battle
+@ss-link/engine-pokemon-gen6 da pokemon.exp-share
+@ss-link/engine-pokemon-gen6 da pokemon.friend-interaction
+@ss-link/engine-pokemon-gen6 da pokemon.game-text
+@ss-link/engine-pokemon-gen6 da pokemon.instant-text
+@ss-link/engine-pokemon-gen6 da pokemon.learnsets
+@ss-link/engine-pokemon-gen6 da pokemon.level-cap
+@ss-link/engine-pokemon-gen6 da pokemon.map-items
+@ss-link/engine-pokemon-gen6 da pokemon.on-screen
+@ss-link/engine-pokemon-gen6 da pokemon.overworld
+@ss-link/engine-pokemon-gen6 da pokemon.party
+@ss-link/engine-pokemon-gen6 da pokemon.party-care
+@ss-link/engine-pokemon-gen6 da pokemon.player-battle
+@ss-link/engine-pokemon-gen6 da pokemon.pokedex
+@ss-link/engine-pokemon-gen6 da pokemon.position
+@ss-link/engine-pokemon-gen6 da pokemon.rematch
+@ss-link/engine-pokemon-gen6 da pokemon.repel
+@ss-link/engine-pokemon-gen6 da pokemon.sprites
+@ss-link/engine-pokemon-gen6 da pokemon.story
+@ss-link/engine-pokemon-gen6 da pokemon.wild-encounters
+@ss-link/engine-pokemon-gen6 usa si está core.emulator
+@ss-link/engine-pokemon-gen6 usa si está core.memory
+@ss-link/engine-pokemon-gen6 usa si está core.rom
+@ss-link/family-pokemon da pokemon.party
+@ss-link/feature-encounter-panel necesita core.ui-bridge
+@ss-link/feature-encounter-panel necesita pokemon.battle
+@ss-link/feature-encounter-panel usa si está pokemon.game-text
+@ss-link/feature-encounter-panel usa si está pokemon.learnsets
+@ss-link/feature-encounter-panel usa si está pokemon.sprites
+@ss-link/feature-exp-share necesita core.ui-bridge
+@ss-link/feature-exp-share usa si está core.storage
+@ss-link/feature-exp-share usa si está pokemon.exp-share
+@ss-link/feature-exp-share usa si está pokemon.level-cap
+@ss-link/feature-exp-share usa si está pokemon.party
+@ss-link/feature-friend-panel necesita core.network
+@ss-link/feature-friend-panel necesita core.ui-bridge
+@ss-link/feature-friend-panel usa si está core.storage
+@ss-link/feature-friend-panel usa si está pokemon.duo-battle
+@ss-link/feature-friend-panel usa si está pokemon.friend-interaction
+@ss-link/feature-friend-panel usa si está pokemon.game-text
+@ss-link/feature-friend-panel usa si está pokemon.learnsets
+@ss-link/feature-friend-panel usa si está pokemon.party
+@ss-link/feature-friend-panel usa si está pokemon.player-battle
+@ss-link/feature-friend-panel usa si está pokemon.position
+@ss-link/feature-friend-panel usa si está pokemon.sprites
+@ss-link/feature-friend-panel usa si está pokemon.story
+@ss-link/feature-friend-panel usa si está pokemon.trade
+@ss-link/feature-friends-on-map necesita core.network
+@ss-link/feature-friends-on-map necesita core.ui-bridge
+@ss-link/feature-friends-on-map necesita pokemon.overworld
+@ss-link/feature-friends-on-map usa si está pokemon.on-screen
+@ss-link/feature-friends-on-map usa si está pokemon.position
+@ss-link/feature-instant-text necesita core.ui-bridge
+@ss-link/feature-instant-text usa si está core.storage
+@ss-link/feature-instant-text usa si está pokemon.instant-text
+@ss-link/feature-item-panel necesita core.ui-bridge
+@ss-link/feature-item-panel necesita pokemon.map-items
+@ss-link/feature-item-panel usa si está pokemon.game-text
+@ss-link/feature-item-panel usa si está pokemon.position
+@ss-link/feature-rematch necesita core.ui-bridge
+@ss-link/feature-rematch usa si está core.storage
+@ss-link/feature-rematch usa si está pokemon.rematch
+@ss-link/feature-repel necesita core.ui-bridge
+@ss-link/feature-repel usa si está pokemon.repel
+@ss-link/feature-status-panel necesita core.ui-bridge
+@ss-link/feature-status-panel usa si está pokemon.battle
+@ss-link/feature-status-panel usa si está pokemon.game-text
+@ss-link/feature-status-panel usa si está pokemon.learnsets
+@ss-link/feature-status-panel usa si está pokemon.party
+@ss-link/feature-status-panel usa si está pokemon.party-care
+@ss-link/feature-status-panel usa si está pokemon.sprites
+@ss-link/feature-wild-panel necesita core.ui-bridge
+@ss-link/feature-wild-panel necesita pokemon.wild-encounters
+@ss-link/feature-wild-panel usa si está pokemon.game-text
+@ss-link/feature-wild-panel usa si está pokemon.learnsets
+@ss-link/feature-wild-panel usa si está pokemon.pokedex
+@ss-link/feature-wild-panel usa si está pokemon.position
+@ss-link/feature-wild-panel usa si está pokemon.sprites
+
+formato de red apps/desktop/src/renderer/room-chat.ts
+formato de red packages/adapters/network-websocket/src/protocol.ts
+formato de red packages/core/src/room.ts
+formato de red packages/engines/pokemon-gen4/src/duo-battle/wire.ts
+formato de red packages/engines/pokemon-gen5/src/duo-battle/wire.ts
+formato de red packages/engines/pokemon-gen6/src/duo-battle/wire.ts
+formato de red packages/families/pokemon/src/trade.ts
+formato de red packages/families/pokemon/src/wire/index.ts
+formato de red packages/features/friend-panel/src/logic/challenge/wire.ts
+formato de red packages/features/friend-panel/src/logic/duo/wire.ts
+formato de red packages/features/friend-panel/src/logic/state.ts
+formato de red packages/features/friend-panel/src/logic/trade/wire.ts
+formato de red packages/features/friends-on-map/src/logic/index.ts

@@ -13,3 +13,4 @@ export * from './team';
 export * from './icons';
 export type { SceneCase, TestData } from './data';
 export * from './story-test';
+export { type TradeTest, tradeTest } from './trade-test';

@@ -1,6 +1,6 @@
 // Lo que enseña Ajustes → Diagnóstico, para contar un fallo. Se copia y se manda a otros: aquí no van la ruta de la ROM
 // (lleva el nombre de usuario de Windows), ni el código de la sala, ni el nombre de nadie.
-import type { Locale } from '@ss-link/core';
+import { COLON, type Locale } from '@ss-link/core';
 import type { FromEngine } from '../engine/protocol';
 import { featureName, sessionName, texts } from '../texts';
 import { times } from './Toolbar';
@@ -35,7 +35,7 @@ export function debugInfo({ version, session, speed, realSpeed, padName, locale 
         [t.engine, [session.hello.engineId, session.hello.versionId].filter(Boolean).join(' · ') || t.none],
         [t.speed, realSpeed === null ? chosen : t.realSpeed(chosen, times(realSpeed, locale))],
         [t.resolution, shown === wanted ? `${shown}×` : t.lowerResolution(shown, wanted)],
-        ...session.features.map((f): DebugLine => [featureName(f, locale), f.available ? t.works : `${t.unavailable}${f.reason ? `: ${f.reason}` : ''}`]),
+        ...session.features.map((f): DebugLine => [featureName(f, locale), f.available ? t.works : t.unavailable + (f.reason ? COLON[locale] + f.reason : '')]),
       ]
     : [[t.game, t.none]];
   return [[t.version, version ?? t.unknown], ...game, [t.pad, padName ?? t.none]];

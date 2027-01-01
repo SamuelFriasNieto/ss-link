@@ -7,6 +7,7 @@
   "scripts": {
     "test": "vitest run",
     "ready": "tsx ready/cli.ts",
+    "architecture": "tsx architecture/cli.mjs",
     "battle": "tsx rust/launch.ts battle/cli.ts",
     "free-memory": "tsx rust/launch.ts free-memory/cli.ts",
     "headless": "tsx rust/launch.ts headless/cli.ts",
@@ -31,6 +32,7 @@
     "saves": "tsx rust/launch.ts story/saves.ts",
     "story-scenes": "tsx rust/launch.ts story/scenes.ts",
     "rematch": "tsx rust/launch.ts rematch/cli.ts",
+    "trade": "tsx trade/cli.ts",
     "duo-battle": "tsx duo-battle/cli.ts"
   },
   "devDependencies": {

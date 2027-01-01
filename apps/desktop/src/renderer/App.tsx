@@ -22,13 +22,14 @@ import { GameView } from './GameView';
 import { Here } from './Here';
 import { HomeRoom, type RoomForm } from './HomeRoom';
 import { isShader, paintFiltered } from './image-filter';
+import { ImportSave } from './ImportSave';
 import { Input } from './input';
 import { Camera, LastGameWatcher, saveLastGame } from './last-game';
 import { noticeIn, useNotices } from './notices';
 import { GameTab } from './GameTab';
 import { LanguageTab } from './LanguageTab';
 import { LayoutTab } from './LayoutTab';
-import { enterRoom } from './Room';
+import { enterRoom, useRoom } from './Room';
 import { RoomCard } from './RoomCard';
 import { RoomChat } from './room-chat';
 import { linkRoomToEngine } from './room-link';
@@ -42,7 +43,7 @@ import { listenShortcuts, type ShortcutListener } from './shortcuts';
 import { FINGERS, NARROW, SHORT, useMedia } from './media';
 import { ThemeTab } from './ThemeTab';
 import { TouchPadSetting } from './TouchPad';
-import { times, Toolbar } from './Toolbar';
+import { type SaveFileAction, times, Toolbar } from './Toolbar';
 import { UpdateBar } from './UpdateBar';
 
 declare global {
@@ -132,7 +133,11 @@ export function App() {
   const [changing, setChanging] = useState<'confirm' | 'saving' | null>(null);
   /** El juego se ha atascado al cargar la partida (ADR 0077): qué ha pasado, si se está reparando y por qué no se ha podido. */
   const [stuck, setStuck] = useState<{ about: string; working: boolean; failed?: string } | null>(null);
-  const modal = settingsOpen || !!changing || !!stuck;
+  /** El archivo elegido para importar. `known` falta hasta que el motor lo da por bueno: solo entonces se pregunta (ADR 0081). */
+  const [importing, setImporting] = useState<{ name: string; backups: string; known?: boolean; working: boolean; failed?: string } | null>(null);
+  const confirming = importing?.known !== undefined;
+  const { state: roomState } = useRoom(room?.client ?? null);
+  const modal = settingsOpen || !!changing || !!stuck || confirming;
   const [padName, setPadName] = useState<string | null>(null);
   /** Para quien lee fuera de React (el bucle del mando, los atajos): siempre al día. */
   const now = {
@@ -145,6 +150,7 @@ export function App() {
     resolution: settings.resolution,
     column,
     hidden: settings.hiddenPanels,
+    confirming,
   };
   const live = useRef(now);
   live.current = now;
@@ -162,6 +168,7 @@ export function App() {
       setError(live.current.t.app.crashed(code));
       setChanging(null);
       setStuck(null);
+      setImporting(null);
       setStatus('');
       setClient(null); // ese motor ya no existe: la sala deja de anunciar su juego
       setSession(null);
@@ -222,6 +229,16 @@ export function App() {
       }),
       client.on('stuck', ({ about }) => setStuck(about === null ? null : { about, working: false })),
       client.on('repaired', (m) => (m.ok ? void reopen() : setStuck((s) => s && { ...s, working: false, failed: m.text }))),
+      client.on('save-exported', ({ data }) => void storeSave(data)),
+      client.on('save-checked', ({ known }) => setImporting((s) => s && { ...s, known })),
+      client.on('save-imported', () => {
+        notify(live.current.t.saveFile.imported);
+        void reopen();
+      }),
+      client.on('save-failed', ({ text }) => {
+        if (!live.current.confirming) notify(text, { failed: true });
+        setImporting((s) => (s?.known === undefined ? null : { ...s, working: false, failed: text }));
+      }),
       client.on('states', ({ slots, canUndo }) => setSession((s) => s && { ...s, states: { slots, canUndo } })),
       ...FEATURES.map((id) =>
         client.channel<unknown>(id).on((m) => {
@@ -418,6 +435,7 @@ export function App() {
       setSession(null);
       setClient(null);
       setStuck(null);
+      setImporting(null);
       clearNotices();
       setError(null);
     } catch (err) {
@@ -427,10 +445,34 @@ export function App() {
     }
   }
 
+  /** Los fallos de abrir o escribir un archivo no son del juego: se cuentan y ya está. */
+  const fileFailed = (err: unknown) => notify(romError(err), { failed: true });
+
+  async function storeSave(data: Uint8Array) {
+    try {
+      if (await window.sslink.saveFile.store(data)) notify(live.current.t.saveFile.exported);
+    } catch (err) {
+      fileFailed(err);
+    }
+  }
+
+  async function saveFile(action: SaveFileAction) {
+    if (action === 'export') return client?.send({ t: 'save-file', action });
+    try {
+      const picked = await window.sslink.saveFile.pick();
+      if (!picked) return;
+      setImporting({ name: picked.name, backups: picked.backups, working: false });
+      client?.send({ t: 'save-file', action: 'check', data: picked.data });
+    } catch (err) {
+      fileFailed(err);
+    }
+  }
+
   /** Vuelve a abrir el mismo juego, con la partida que hay ahora en el disco. */
   async function reopen() {
     const id = playing.current;
     setStuck(null);
+    setImporting(null);
     try {
       if (id) await load(await window.sslink.library.path(id)); // el proceso principal cierra antes el que hay
     } catch (err) {
@@ -523,6 +565,7 @@ export function App() {
           focusGame={() => game.current?.focus()}
           states={session?.states ?? null}
           onState={(action) => client?.send(action === 'undo' ? { t: 'state', action } : { t: 'state', action, slot: settings.stateSlot })}
+          onSaveFile={(action) => void saveFile(action)}
           onSettings={() => setSettingsOpen(true)}
         />
         {/* Ocultos, la columna y sus paneles siguen montados: sus diálogos (la pregunta de pareja) tienen que salir igual. */}
@@ -634,6 +677,20 @@ export function App() {
             </button>
           </div>
         </div>
+      )}
+      {importing?.known !== undefined && (
+        <ImportSave
+          locale={locale}
+          {...importing}
+          known={importing.known}
+          inRoom={roomState.s !== 'out'}
+          hasStates={!!session?.states.slots.some((at) => at !== null)}
+          onCancel={() => setImporting(null)}
+          onConfirm={() => {
+            setImporting({ ...importing, working: true, failed: undefined });
+            client?.send({ t: 'save-file', action: 'import' });
+          }}
+        />
       )}
       {settingsOpen && (
         <SettingsWindow
