@@ -15,6 +15,8 @@ Busca tu juego y su idioma antes de descargar [ss-link](playing.es.md).
 | Pokémon Blanco | ✅ Probado | ✅ Probado | 🟡 Debería ir |
 | Pokémon X | ✅ Probado | ✅ Probado | ✅ Probado |
 | Pokémon Y | ✅ Probado | ✅ Probado | ✅ Probado |
+| Pokémon Rubí Omega | ✅ Probado | ✅ Probado | ✅ Probado |
+| Pokémon Zafiro Alfa | ❌ Todavía no | ❌ Todavía no | ❌ Todavía no |
 | Pokémon Esmeralda | ✅ Probado | ✅ Probado | ❌ Todavía no |
 
 - ✅ **Probado**: lo hemos jugado con ss-link.
@@ -33,6 +35,14 @@ Hacen [casi todo lo que hacen los demás](playing.es.md#pokémon-x-e-y). Además
 - Un procesador con SSE4.2, que tienen casi todos los PC desde 2011.
 - Alrededor de 1,5 GB de memoria libre mientras juegas.
 
+### Pokémon Rubí Omega y Zafiro Alfa
+
+Rubí Omega funciona como [X e Y](#pokémon-x-e-y), y necesita lo mismo. Solo hemos probado el cartucho **europeo**, **revisión 2**, jugando en inglés.
+
+Con tu pareja, de la historia se comparten los ocho líderes y los entrenadores de los mapas: el rival, Blasco, los equipos Aqua y Magma y la Liga los gana cada uno. Todavía no están la revancha ni los objetos de cada mapa.
+
+Zafiro Alfa no lo hemos probado. Si tienes uno, cuéntanoslo en [Discord](https://ss-link-app.vercel.app/discord).
+
 ### Pokémon Esmeralda
 
 **Todavía no está en la app instalada**: de momento, solo en la versión de desarrollo.
@@ -41,7 +51,7 @@ Es el primer juego de Game Boy Advance: puedes jugar, guardar y ver los Pokémon
 
 ### Otros juegos
 
-Los demás, como Rojo Fuego, Rubí, Negro 2 o Rubí Omega, todavía no funcionan: la app dice que no son compatibles y no los abre. Si te gustaría alguno, dínoslo en [Discord](https://ss-link-app.vercel.app/discord).
+Los demás, como Rojo Fuego, Rubí o Negro 2, todavía no funcionan: la app dice que no son compatibles y no los abre. Si te gustaría alguno, dínoslo en [Discord](https://ss-link-app.vercel.app/discord).
 
 ## Qué ROM necesitas
 
@@ -50,7 +60,7 @@ Una ROM es un archivo con una copia de tu cartucho. Tiene que ser tuya: ss-link 
 | Juegos | Archivo | Ten en cuenta |
 |---|---|---|
 | HeartGold, SoulSilver, Platino, Diamante, Perla, Negro y Blanco | `.nds` | Si está en un `.zip`, descomprímelo antes |
-| X e Y | `.3ds` o `.cci` | Tiene que estar completa y **descifrada**. Si está cifrada, la app te lo dice |
+| X, Y, Rubí Omega y Zafiro Alfa | `.3ds` o `.cci` | Tiene que estar completa y **descifrada**. Si está cifrada, la app te lo dice |
 | Esmeralda | `.gba` | Si está en un `.zip`, descomprímelo antes |
 
 Los juegos en inglés que hemos probado son los europeos, menos Blanco, que es el mismo en Estados Unidos y en Europa, y Esmeralda, que es el de Estados Unidos.

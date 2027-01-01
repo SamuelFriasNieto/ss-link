@@ -74,7 +74,11 @@ async function settled(
     if (exp && won) {
       check(now.team[0].exp > was.team[0].exp && now.team[0].level > was.team[0].level, `${title}: ${g.name} sube de nivel`);
       if (evolves) check(now.team[0].species !== was.team[0].species, `${title}: y evoluciona`);
-    } else check(JSON.stringify(outline(now)) === JSON.stringify(outline(was)), `${title}: el equipo de ${g.name} está como estaba`);
+    } else {
+      const same = JSON.stringify(outline(now)) === JSON.stringify(outline(was));
+      check(same, `${title}: el equipo de ${g.name} está como estaba`);
+      if (!same) console.log(`    antes   ${JSON.stringify(outline(was))}\n    después ${JSON.stringify(outline(now))}`);
+    }
   }
 }
 

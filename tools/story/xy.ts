@@ -1,4 +1,4 @@
-// La historia compartida de Pokémon X e Y con el juego real (ADR 0030 y 0043): da los jefes a la partida en marcha, comprueba
+// La historia compartida de Pokémon X e Y, y de Rubí Omega y Zafiro Alfa, con el juego real (ADR 0030 y 0043): da los jefes a la partida en marcha, comprueba
 // que el juego sigue y los guarda, que lo guardado es siempre lo último, y saca la lista de lo que cambia en el archivo frente
 // a la misma partida guardada sin dar nada: solo puede cambiar lo que dan. Después la abre otra vez, en otro proceso.
 // Pone antes a la partida en el momento de la historia que pide cada jefe, en las dos.
@@ -8,20 +8,18 @@ import { execFile } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { bossesXY, compareSaves, progressXY } from '../engines';
+import { bossesOf, compareSaves, progressXY, programInXY } from '../engines';
 import { closeGame, play } from '../n3ds/play';
 
 /** Con esto delante, solo abre la partida y dice qué hay vencido en ella. */
 export const LIST_ONLY = '--listar';
-/** En el menú, en la pantalla de abajo. */
-const [SAVE, BAG] = [
-  [60, 180],
-  [60, 120],
-] as const;
+/** De cada programa: los botones del menú, en la pantalla de abajo, y un entrenador corriente, de la Ruta 3 o de la 102. */
+const MENU = {
+  xy: { save: [60, 180], bag: [60, 120], trainer: 1 },
+  oras: { save: [243, 120], bag: [243, 60], trainer: 7 },
+} as const;
 /** En la bolsa, los bolsillos: del de los objetos al de las bayas. */
 const POCKETS = { objetos: [17, 20], medicinas: [49, 20], mt: [81, 20], bayas: [113, 20], clave: [145, 20] } as const;
-/** Un entrenador corriente, de la Ruta 3. */
-const TRAINER = 1;
 
 const say = (p: StoryProgress) => `${p.beaten.map((b) => b.key).join(' ') || 'ningún jefe'}; entrenadores: ${p.trainers.join(' ') || 'ninguno'}`;
 
@@ -68,9 +66,6 @@ function reopened(rom: string, saved: Uint8Array, dir: string): Promise<string> 
 
 /** True si todo está bien. `only`: esos jefes; sin ninguno, todos. `shots`: dónde dejar las capturas. */
 export async function storyXY(rom: string, sav: string, only: readonly string[], shots: string | null): Promise<boolean> {
-  const unknown = only.filter((key) => !bossesXY.some((b) => b.key === key));
-  if (unknown.length) throw new Error(`No hay ningún jefe que se llame ${unknown.join(', ')}. Hay: ${bossesXY.map((b) => b.key).join(', ')}`);
-  const bosses = bossesXY.filter((b) => !only.length || only.includes(b.key));
   const dir = shots ?? mkdtempSync(join(tmpdir(), 'sslink-historia-'));
   mkdirSync(dir, { recursive: true });
   let right = true;
@@ -80,9 +75,15 @@ export async function storyXY(rom: string, sav: string, only: readonly string[],
   };
   try {
     const { emu, now, onFrame, position, press, repel, run, saved, shot, story, touch } = await open(rom, sav, dir);
+    const program = programInXY(emu);
+    const { save: SAVE, bag: BAG, trainer: TRAINER } = MENU[program];
+    const all = bossesOf[program] as readonly (typeof bossesOf)['xy'][number][];
+    const unknown = only.filter((key) => !all.some((b) => b.key === key));
+    if (unknown.length) throw new Error(`No hay ningún jefe que se llame ${unknown.join(', ')}. Hay: ${all.map((b) => b.key).join(', ')}`);
+    const bosses = all.filter((b) => !only.length || only.includes(b.key));
     const who = story.run();
     if (isUnavailable(who)) throw new Error(who.reason);
-    check(who.story === 'xy', `la partida es de ${who.name}, con ID ${who.trainerId & 0xffff}`);
+    check(who.story === program, `la partida es de ${who.name}, con ID ${who.trainerId & 0xffff}`);
     const progress = progressXY(emu);
 
     const save = async (): Promise<Uint8Array> => {
@@ -104,6 +105,7 @@ export async function storyXY(rom: string, sav: string, only: readonly string[],
         for (const c of boss.ready ?? []) {
           if ('var' in c && progress.variable(c.var) < c.min) progress.put({ vars: [[c.var, c.min]] });
           if ('badge' in c) progress.put({ badges: [c.badge] });
+          if ('flag' in c) progress.put({ set: [c.flag] });
         }
         progress.put({ set: boss.clear, clear: boss.set });
         const gifts = giving ? story.catchUp([boss.key]) : [];

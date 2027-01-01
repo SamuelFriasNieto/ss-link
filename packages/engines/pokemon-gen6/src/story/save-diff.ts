@@ -22,6 +22,7 @@ const MAGIC = 0x42454546;
 const SAVES = {
   0x65600: {
     table: 0x65410,
+    lastTrainer: 613,
     blocks: [
       { id: 1, at: 0x400, size: 0xb88 },
       { id: 11, at: 0x4200, size: 0x140 },
@@ -32,6 +33,7 @@ const SAVES = {
   // Rubí Omega y Zafiro Alfa.
   0x76000: {
     table: 0x75e10,
+    lastTrainer: 949,
     blocks: [
       { id: 1, at: 0x400, size: 0xb90 },
       { id: 11, at: 0x4200, size: 0x130 },
@@ -39,9 +41,8 @@ const SAVES = {
     ],
     pockets: { objetos: [0x400, 400], 'objetos clave': [0xa40, 96], 'MT y MO': [0xbc0, 108], medicinas: [0xd70, 64], bayas: [0xe70, 72] },
   },
-} as Record<number, { table: number; blocks: { id: number; at: number; size: number }[]; pockets: Record<string, [number, number]> }>;
+} as Record<number, { table: number; lastTrainer: number; blocks: { id: number; at: number; size: number }[]; pockets: Record<string, [number, number]> }>;
 const [BADGES, VARS, FIRST_VAR, FLAGS, FLAG_COUNT, TRAINER_FLAG] = [0x420c, 0x14a00, 16384, 0x14cf0, 0xd00, 1740];
-const LAST_TRAINER = 613;
 /**
  * Lo que cambia de un guardado a otro sin haber dado nada: el tiempo de juego y la hora del guardado (`0x120c` y `0x1800`), dos
  * datos que siguen a la hora de la consola (`0x1401` y `0x140a`), un número que el juego sortea al guardar (`0x4200`) y lo que
@@ -61,7 +62,7 @@ export function compareSaves(before: Uint8Array, after: Uint8Array, given: reado
   const layout = SAVES[a.byteLength];
   if (!layout || [a, b].some((v) => v.byteLength !== a.byteLength || v.getUint32(layout.table, true) !== MAGIC))
     throw new Error('No son dos partidas enteras del mismo juego');
-  const { table, blocks, pockets } = layout;
+  const { table, lastTrainer, blocks, pockets } = layout;
   const changes: SaveChange[] = [];
   const add = (what: string, expected: boolean) => changes.push({ what, expected });
   const all = <T>(pick: (g: Given) => T[] | undefined) => given.flatMap((g) => pick(g) ?? []);
@@ -91,7 +92,7 @@ export function compareSaves(before: Uint8Array, after: Uint8Array, given: reado
   ];
   bits(FLAGS, FLAG_COUNT, (flag, is) => {
     const trainer = flag - TRAINER_FLAG;
-    add(`marca ${flag}${trainer > 0 && trainer <= LAST_TRAINER ? ` (entrenador ${trainer})` : ''}: ${1 - is} → ${is}`, (is ? set : clear).includes(flag));
+    add(`marca ${flag}${trainer > 0 && trainer <= lastTrainer ? ` (entrenador ${trainer})` : ''}: ${1 - is} → ${is}`, (is ? set : clear).includes(flag));
   });
 
   const vars = all((g) => g.vars);

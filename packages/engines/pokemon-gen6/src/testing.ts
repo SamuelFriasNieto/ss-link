@@ -12,6 +12,7 @@ import { isOurs } from './overworld/overworld';
 import { bytes, follow, type Game, modules, pokemon, readProgram, started, teamSlots } from './readers';
 import { LEADERS } from './rematch/leaders';
 import { BOSSES } from './story/bosses';
+import { ORAS_BOSSES } from './story/oras';
 import { texts } from './texts';
 import { loadVersions } from './versions';
 import { TABLES } from './wild/table';
@@ -329,6 +330,8 @@ export function weakenFoesXY(memory: Memory): boolean {
 export { compareSaves, type Given, type SaveChange } from './story/save-diff';
 /** Los jefes de la historia, para saber qué deja y qué espera cada uno. */
 export { BOSSES as bossesXY };
+/** Los jefes de cada programa. */
+export const bossesOf = { xy: BOSSES, oras: ORAS_BOSSES } as const;
 
 /** Lo que se le puede poner a la partida en marcha, para llevarla a un momento de la historia. */
 export interface Moment {
