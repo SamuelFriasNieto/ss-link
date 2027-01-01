@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.19.0](https://github.com/SamuelFriasNieto/ss-link/compare/v0.18.1...v0.19.0) (2027-01-01)
+
+
+### Features
+
+* **pokemon-gen5:** trade Pokémon between Black and White ([#601](https://github.com/SamuelFriasNieto/ss-link/issues/601)) ([28526c4](https://github.com/SamuelFriasNieto/ss-link/commit/28526c46a8dcd6a66a7a57fda15c4ffbe732ff48))
+
+
+### Performance
+
+* **desktop:** use the 3DS core that skips repeated pictures ([#607](https://github.com/SamuelFriasNieto/ss-link/issues/607)) ([f089f81](https://github.com/SamuelFriasNieto/ss-link/commit/f089f81110175b136b87764749d74e51374fc914))
+
 ## [0.18.1](https://github.com/SamuelFriasNieto/ss-link/compare/v0.18.0...v0.18.1) (2027-01-01)
 
 
