@@ -143,6 +143,16 @@ describe('RoomClient: jugadores, juego y mensajes', () => {
     expect(last().sent.at(-1)).toEqual({ t: 'game', hello: null });
   });
 
+  test('al entrar, el juego va antes que lo que mande quien se entera de quién hay: sin él, los demás lo descartan', () => {
+    client.setGame(hello);
+    client.onPeers((all) => all.forEach((p) => client.send(p.id, 'friends-on-map', { aqui: true })));
+    enter([{ ...pablo, game: hello }]);
+    expect(last().sent.slice(1)).toEqual([
+      { t: 'game', hello },
+      { t: 'send', to: 'p1', ch: 'friends-on-map', msg: { aqui: true } },
+    ]);
+  });
+
   test('envía por el canal de una funcionalidad solo estando dentro', () => {
     expect(client.send('*', 'friend-panel', { v: 1 })).toBe(false);
     enter();

@@ -149,9 +149,9 @@ export class RoomClient {
         if (this.welcomeTimer) clearTimeout(this.welcomeTimer);
         this.welcomeTimer = null;
         this.retryMs = FIRST_RETRY_MS;
+        if (this.game) this.write({ t: 'game', hello: this.game }); // antes de avisar a nadie: lo que manden sin él, los demás lo descartan
         this.setState({ s: 'in', code: this.target.code, you: m.you });
         this.setPeers(m.peers);
-        if (this.game) this.write({ t: 'game', hello: this.game });
         this.startPing();
         return;
       case 'refused': {
