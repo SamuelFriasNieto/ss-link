@@ -185,6 +185,7 @@ export function App() {
       client.on('av', (m) => sound.start(m.av.sampleRate)),
       client.on('audio', (m) => sound.push(new Int16Array(m.samples))),
       client.on('frame', (m) => images.push(m)),
+      client.on('frame-repeated', () => images.repeat()),
       client.on('session', (m) => {
         screens.current = m.screens;
         setSession(m);

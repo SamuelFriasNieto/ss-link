@@ -49,4 +49,12 @@ export const AUDIO_VIDEO = {
   AUDIO: 2,
 } as const;
 
-export const PIXEL_FORMAT = { XRGB8888: 1, RGB565: 2 } as const;
+export const PIXEL_FORMAT = {
+  XRGB8888: 1,
+  RGB565: 2,
+  /**
+   * No es de libretro: lo ofrece nuestro núcleo de 3DS (ADR 0073). Como los lienzos de la ventana: R, G, B y A, opaca y sin
+   * huecos entre filas. Los datos valen hasta el fotograma siguiente.
+   */
+  RGBA8888: 0x5353,
+} as const;

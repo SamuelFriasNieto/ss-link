@@ -73,6 +73,7 @@ export interface EngineHostDeps {
   emulator: Emulator & Memory;
   storage: Storage;
   plugins: Plugins;
+  /** Antes de volver copia lo que lleva el mensaje, salvo lo que se le transfiera. */
   post: (m: FromEngine, transfer?: Transferable[]) => void;
   /** Los bytes de la ROM, para cambiarlos antes de cargarla. Solo se piden si la consola lo necesita (ADR 0072). */
   readRom: (path: string) => Promise<Uint8Array>;
@@ -186,9 +187,10 @@ export class EngineHost {
   private settling = false;
   /** Cola de guardados: nunca se solapan dos escrituras de la partida. */
   private saving: Promise<void> = Promise.resolve();
-  /** La panorámica (ADR 0064): quien sabe hacerla en este juego, la elegida y la que lleva la última imagen dibujada. */
+  /** La panorámica (ADR 0064): quien sabe hacerla en este juego, la elegida, la de ahora y la de la última imagen dibujada. */
   private wideView: WideView | null = null;
   private wide: number | null = null;
+  private wideNow: number | null = null;
   private drawnWide: number | null = null;
   /** Quien sabe reparar la partida si el juego se atasca al cargarla (ADR 0077), y si lo está. */
   private saveRepair: SaveRepair | null = null;
@@ -215,7 +217,10 @@ export class EngineHost {
   constructor(private readonly deps: EngineHostDeps) {
     this.t = texts[deps.locale].engine;
     this.now = deps.now ?? (() => performance.now());
-    deps.emulator.onVideo((f) => this.mailbox.put(f));
+    deps.emulator.onVideo((f) => {
+      this.mailbox.put(f);
+      this.drawnWide = this.wideNow;
+    });
     deps.emulator.onAudio((s) => {
       const out = this.sound?.process(s, this.ownPace ? 1 : this.governor.target, this.slowed);
       if (!out?.length) return;
@@ -739,8 +744,8 @@ export class EngineHost {
       this.paceSound(speed);
       // Si no toca ni un fotograma por refresco, el siguiente puede no traer ninguno: este se guarda dibujado para él.
       const draw = last && (imageDue || due < 1);
-      const wide = this.wideView?.apply(this.wide) ?? null;
-      if (draw) this.drawnWide = wide;
+      this.wideNow = this.wideView?.apply(this.wide) ?? null;
+      if (draw) this.mailbox.repeat(); // si el emulador trae una nueva, ocupa su sitio
       this.deps.emulator.runFrame(draw);
       this.owed -= 1;
       n++;
@@ -821,8 +826,13 @@ export class EngineHost {
     if (!f) return false;
     this.unconfirmed++;
     this.sentAt = t;
-    const copy = f.rgba.slice(); // el núcleo reutiliza su búfer: se envía una copia
-    this.deps.post({ t: 'frame', rgba: copy.buffer, width: f.width, height: f.height, wide: this.drawnWide }, [copy.buffer]);
+    if (f === 'repeated') {
+      this.deps.post({ t: 'frame-repeated' });
+      return true;
+    }
+    // `post` ya hace su copia: el búfer del núcleo, que lo reutiliza, se puede dar tal cual si solo lleva la imagen.
+    const whole = f.rgba.byteLength === f.rgba.buffer.byteLength ? f.rgba : f.rgba.slice();
+    this.deps.post({ t: 'frame', rgba: whole.buffer as ArrayBuffer, width: f.width, height: f.height, wide: this.drawnWide });
     return true;
   }
 

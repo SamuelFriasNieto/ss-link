@@ -206,6 +206,18 @@ describe('pantallas', () => {
     expect(e.sent('refresh')).toEqual([{ t: 'refresh', at: 33 }]);
   });
 
+  test('una imagen repetida no se vuelve a pintar, pero ocupa su refresco y se confirma', async () => {
+    const { refresh } = fakeScreen();
+    const e = await playing();
+    e.engine(image(1));
+    e.engine({ t: 'frame-repeated' });
+    refresh();
+    expect(browser.painted).toHaveLength(2); // una imagen, en sus dos pantallas
+    refresh();
+    expect(browser.painted).toHaveLength(2);
+    expect(e.sent('frame-ack')).toHaveLength(2);
+  });
+
   test('un fotograma que llega antes que los lienzos también se confirma', async () => {
     const { refresh } = fakeScreen();
     render(<App />);

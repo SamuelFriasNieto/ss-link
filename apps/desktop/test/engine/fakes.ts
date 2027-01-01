@@ -45,6 +45,10 @@ export class FakeEmulator implements Emulator, Memory {
     this.path = path;
     return { fps: 60, sampleRate: this.sampleRate, width: 256, height: 384 };
   }
+  /** La última imagen que ha dado. */
+  image: ArrayBuffer | null = null;
+  /** Los fotogramas en los que el juego no enseña nada nuevo: no llega imagen, aunque se pida. */
+  repeats: (frame: number) => boolean = () => false;
   /** Los fotogramas que se han pedido con imagen. */
   drawn: number[] = [];
   runFrame(draw = true) {
@@ -53,7 +57,10 @@ export class FakeEmulator implements Emulator, Memory {
     this.audio(new Int16Array(this.samplesPerFrame * 2).fill(1000)); // lo que suena en un fotograma
     if (!draw) return;
     this.drawn.push(this.frames);
-    this.video({ rgba: new Uint8ClampedArray([this.frames, 0, 0, 255]), width: 1, height: 1 });
+    if (this.repeats(this.frames)) return;
+    const rgba = new Uint8ClampedArray([this.frames, 0, 0, 255]);
+    this.image = rgba.buffer;
+    this.video({ rgba, width: 1, height: 1 });
   }
   setInput(s: InputState) {
     this.inputs.push(s);

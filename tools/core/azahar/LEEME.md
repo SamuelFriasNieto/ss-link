@@ -14,10 +14,22 @@ cambios:
 | `patches/06-unseen-frames.patch` | No trae de la tarjeta gráfica las imágenes que la app no va a enseñar (`GET_AUDIO_VIDEO_ENABLE` sin vídeo). El juego avanza igual |
 | `patches/07-marked-roms.patch` | Abre las copias descifradas que siguen diciendo que están cifradas, las mismas que acepta `system-3ds` |
 | `patches/08-sound-slowdown.patch` | `sslink_set_sound_slowdown`: el sonido, más despacio que el juego |
+| `patches/09-repeated-pictures.patch` | Tampoco trae las imágenes repetidas: un juego a 30 por segundo enseña cada una dos veces |
+| `patches/10-rgba-picture.patch` | Ofrece la imagen con los colores como los dan la tarjeta y como los quiere la ventana, para copiarla una sola vez |
 | `build.sh` | Lo compila (MSYS2 MINGW64) y lo empaqueta con su licencia, los parches y `FUENTES.txt` |
 
 Para usarlo, la opción `citra_graphics_api` tiene que ser `Vulkan`. Con OpenGL hace falta una ventana oculta y, en tarjetas
 AMD, el juego se para 45 s la primera vez que entra al mapa.
+
+## La imagen
+
+Al cargar, el núcleo ofrece un formato de píxel que no es de libretro, `0x5353`: R, G, B y A, un byte cada uno, siempre opaca
+y sin huecos entre filas. Si el frontend lo acepta, la recibe tal como la deja la tarjeta, y los datos valen hasta el
+siguiente `retro_run`. Si lo rechaza, va en XRGB8888, como en cualquier otro núcleo.
+
+Si ninguna pantalla ha cambiado desde la última entregada, llega un fotograma repetido (sin datos). Lo que cambie mientras
+la imagen no se ve cuenta para la siguiente que sí. Una de cada diez repetidas llega con datos, por si algún programa pintara
+en el búfer que se está viendo, que el núcleo no da por cambio. Pokémon X e Y no lo hacen: jugando, no se ha perdido ninguna.
 
 ## La memoria del juego
 

@@ -75,6 +75,17 @@ export function readNative(ptr: any, len: number, at = 0): Uint8Array<ArrayBuffe
   return out;
 }
 
+let memcpy: ((to: Uint8Array, from: unknown, size: number) => unknown) | null = null;
+
+/**
+ * Llena un búfer de JavaScript que ya existe con memoria nativa. A triple resolución tarda un tercio que `readNative`, que
+ * crea otro cada vez. Nunca dentro de una llamada del núcleo a JavaScript (ver hidden-gl.ts).
+ */
+export function copyNative(ptr: any, into: Uint8Array): void {
+  memcpy ??= koffi.load('msvcrt.dll').func('void *memcpy(_Out_ uint8_t *to, const void *from, size_t size)');
+  memcpy(into, ptr, into.length);
+}
+
 /** Copia bytes de JavaScript a memoria nativa. */
 export function writeNative(ptr: any, bytes: Uint8Array, at = 0): void {
   for (let off = 0; off < bytes.length; off += CHUNK) {
@@ -113,8 +124,8 @@ export class LibretroCore {
   private silent = false;
   /** Con OpenGL, tras cargar el juego y hasta el primer fotograma: ver `wake`. */
   private asleep = false;
-  /** Lo que mide la imagen que el núcleo acaba de dibujar con OpenGL y falta por leer. */
-  private rendered: { width: number; height: number } | null = null;
+  /** Lo que mide la imagen que el núcleo acaba de dar y falta por leer. `data`: dónde está, o null si está en OpenGL. */
+  private unread: { data: any; width: number; height: number } | null = null;
   /** Lo último que el núcleo ha querido decir al jugador. */
   private message: string | null = null;
   /** La memoria de la consola, si el núcleo la anuncia por trozos. Al descargarlo, ya no hay. */
@@ -232,11 +243,25 @@ export class LibretroCore {
     this.asleep = false;
     this.drawing = draw;
     this.fn.run();
-    if (!this.rendered) return;
+    if (!this.unread) return;
     // Aquí y no en `video`: allí se está dentro de una llamada del núcleo (ver hidden-gl.ts).
-    const { width, height } = this.rendered;
-    this.rendered = null;
-    this.cb.video(this.hardware!.read(width, height), width, height);
+    const { data, width, height } = this.unread;
+    this.unread = null;
+    this.cb.video(data ? this.copyPicture(data, width, height) : this.hardware!.read(width, height), width, height);
+  }
+
+  /** La imagen que el núcleo da ya como la quiere la ventana. */
+  private copyPicture(data: any, width: number, height: number): Uint8ClampedArray<ArrayBuffer> {
+    const frame = this.frameOf(width, height);
+    copyNative(data, new Uint8Array(frame.buffer));
+    return frame;
+  }
+
+  /** El búfer de la imagen: el mismo mientras no cambie de tamaño. */
+  private frameOf(width: number, height: number): Uint8ClampedArray<ArrayBuffer> {
+    const need = width * height * 4;
+    if (this.frame.length !== need) this.frame = new Uint8ClampedArray(need);
+    return this.frame;
   }
 
   /** Copia de una zona de memoria del núcleo, o de un trozo. 0 = guardado, 2 = RAM principal. Null si no hay o no cabe. */
@@ -318,7 +343,7 @@ export class LibretroCore {
         return !!data;
       case ENV.SET_PIXEL_FORMAT: {
         const fmt = data ? koffi.decode(data, 'int') : -1;
-        if (fmt !== PIXEL_FORMAT.XRGB8888 && fmt !== PIXEL_FORMAT.RGB565) return false;
+        if (!Object.values<number>(PIXEL_FORMAT).includes(fmt)) return false;
         this.pixelFormat = fmt;
         return true;
       }
@@ -347,14 +372,13 @@ export class LibretroCore {
   private video(data: any, width: number, height: number, pitch: number): void {
     if (!this.drawing) return; // copiarla y convertirla cuesta más de un 10 % del fotograma
     if (!data) return; // fotograma repetido: la pantalla mantiene el anterior
-    if (this.hardware?.active) {
-      this.rendered = { width, height };
+    const ours = this.pixelFormat === PIXEL_FORMAT.RGBA8888;
+    if (ours || this.hardware?.active) {
+      this.unread = { data: ours ? data : null, width, height };
       return;
     }
-    const need = width * height * 4;
-    if (this.frame.length !== need) this.frame = new Uint8ClampedArray(need);
     const src = readNative(data, pitch * height);
-    const out = this.frame;
+    const out = this.frameOf(width, height);
     if (this.pixelFormat === PIXEL_FORMAT.XRGB8888) {
       // De cuatro en cuatro bytes: a triple resolución son 1,7 millones de píxeles por imagen.
       const from = new Uint32Array(src.buffer, src.byteOffset, (pitch * height) >> 2);
