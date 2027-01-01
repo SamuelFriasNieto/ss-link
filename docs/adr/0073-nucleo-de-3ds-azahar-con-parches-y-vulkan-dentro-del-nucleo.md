@@ -37,6 +37,14 @@ Citra) la tiene, es GPL-3.0 y arranca con nuestro `LibretroCore`. Como lo public
 - **Las imágenes que no se van a ver no se traen a memoria** (ADR 0027 y 0032): el núcleo pregunta con
   `GET_AUDIO_VIDEO_ENABLE`, como el de la DS. Cada una de esas cuesta un 9 % menos, y un 60 % menos al
   triple de resolución.
+- **Las imágenes repetidas, tampoco.** Un juego a 30 por segundo enseña cada una dos veces. El núcleo da por nueva la que
+  llega después de que una de las dos pantallas cambie de búfer o de color de relleno. Azahar tiene una opción para esto
+  (`use_skip_duplicate_frames`) que no sirve: solo mira la pantalla de arriba, y no cuenta lo que cambió mientras no se veía.
+  A la ventana le llega el aviso de que se repite, no un hueco: la cola de imágenes lo necesita (ADR 0023).
+- **La imagen se copia una sola vez.** libretro pide los colores en otro orden que la tarjeta y la ventana, y reordenarlos dos
+  veces era, a triple resolución, más de la mitad del fotograma. El núcleo ofrece un formato de píxel propio, y si el
+  frontend no lo acepta sigue con el de libretro: valen juntos un núcleo nuevo con una app vieja, y al revés. Con esto y sin
+  las repetidas, un fotograma que se ve baja de 2,2 a 1,3 ms, y a triple resolución de 7,4 a 2,1 (Ryzen 5 5600X, Pokémon Y).
 - **Abre las copias descifradas que conservan la marca de cifradas.** Azahar se fía de la marca; nosotros, de si se lee el
   identificador del título que va en la parte que se cifra, igual que `system-3ds`. Si uno acepta una ROM y el otro no, la
   app la da por buena y luego no carga.

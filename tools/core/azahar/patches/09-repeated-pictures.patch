@@ -1,0 +1,100 @@
+diff --git a/src/citra_libretro/citra_libretro.cpp b/src/citra_libretro/citra_libretro.cpp
+--- a/src/citra_libretro/citra_libretro.cpp
++++ b/src/citra_libretro/citra_libretro.cpp
+@@ -737,6 +737,7 @@ bool retro_unserialize(const void* data, size_t size) {
+     }
+ 
+     std::vector<u8> buffer(static_cast<const u8*>(data), static_cast<const u8*>(data) + size);
++    Core::PerfStats::picture_changed = true; // ss-link: the picture in memory is from before loading
+     try {
+         return system.LoadStateBuffer(std::move(buffer));
+     } catch (const std::exception& e) {
+diff --git a/src/core/perf_stats.cpp b/src/core/perf_stats.cpp
+--- a/src/core/perf_stats.cpp
++++ b/src/core/perf_stats.cpp
+@@ -30,6 +30,7 @@ constexpr std::size_t IgnoreFrames = 5;
+ namespace Core {
+ 
+ bool PerfStats::game_frames_updated = true;
++bool PerfStats::picture_changed = true;
+ 
+ PerfStats::PerfStats(u64 title_id) : title_id(title_id) {}
+ 
+diff --git a/src/core/perf_stats.h b/src/core/perf_stats.h
+--- a/src/core/perf_stats.h
++++ b/src/core/perf_stats.h
+@@ -130,6 +130,10 @@ public:
+     /// Boolean representing whether game_frames has been updated since last time it was presented
+     static bool game_frames_updated;
+ 
++    /// ss-link: whether either screen may have changed since the last picture handed over.
++    /// game_frames_updated does not work for this: it only follows the top one
++    static bool picture_changed;
++
+ private:
+     mutable std::mutex object_mutex;
+ 
+diff --git a/src/video_core/gpu.cpp b/src/video_core/gpu.cpp
+--- a/src/video_core/gpu.cpp
++++ b/src/video_core/gpu.cpp
+@@ -335,6 +335,7 @@ void GPU::SetBufferSwap(u32 screen_id, const Service::GSP::FrameBufferInfo& info
+     framebuffer.stride = info.stride;
+     framebuffer.format = (framebuffer.format & 0xFFFF0000) | (info.format & 0xFFFF);
+     framebuffer.active_fb = info.shown_fb & 0xFF;
++    Core::PerfStats::picture_changed = true; // ss-link
+ 
+     // Notify debugger about the buffer swap.
+     if (impl->debug_context) {
+@@ -350,6 +351,7 @@ void GPU::SetBufferSwap(u32 screen_id, const Service::GSP::FrameBufferInfo& info
+ void GPU::SetColorFill(const Pica::ColorFill& fill) {
+     impl->pica.regs_lcd.color_fill_top = fill;
+     impl->pica.regs_lcd.color_fill_bottom = fill;
++    Core::PerfStats::picture_changed = true; // ss-link
+ }
+ 
+ u32 GPU::ReadReg(VAddr addr) {
+diff --git a/src/video_core/renderer_vulkan/renderer_vulkan.cpp b/src/video_core/renderer_vulkan/renderer_vulkan.cpp
+--- a/src/video_core/renderer_vulkan/renderer_vulkan.cpp
++++ b/src/video_core/renderer_vulkan/renderer_vulkan.cpp
+@@ -50,6 +50,10 @@ struct ScreenRectVertex {
+ 
+ constexpr u32 VERTEX_BUFFER_SIZE = sizeof(ScreenRectVertex) * 8192;
+ 
++/// ss-link: one in this many is handed over even if nothing says it changed. If something ever drew
++/// on the buffer being shown, it would be seen a bit late instead of never
++constexpr u32 MAX_REPEATED_PICTURES = 10;
++
+ constexpr std::array<f32, 4 * 4> MakeOrthographicMatrix(u32 width, u32 height) {
+     // clang-format off
+     return { 2.f / width, 0.f,         0.f, -1.f,
+@@ -242,12 +246,17 @@ void RendererVulkan::RenderToWindow(PresentWindow& window, const Layout::Framebu
+     if (!Settings::values.use_skip_duplicate_frames.GetValue() ||
+         Core::PerfStats::game_frames_updated) {
+ #ifdef HAVE_LIBRETRO
+-        // ss-link: nobody is going to see it. The game's own drawing is submitted at the end of SwapBuffers
++        // ss-link: nobody is going to see it, or it is the picture they already have. The game's own
++        // drawing is submitted at the end of SwapBuffers
++        if (!Core::PerfStats::picture_changed && ++repeated_pictures < MAX_REPEATED_PICTURES) {
++            LibRetro::SetVulkanFrameSeen(false);
++        }
+         if (!LibRetro::IsVulkanFrameSeen()) {
+             render_window.SwapBuffers();
+-            Core::PerfStats::game_frames_updated = false;
+             return;
+         }
++        Core::PerfStats::picture_changed = false;
++        repeated_pictures = 0;
+ #endif
+         Frame* frame = window.GetRenderFrame();
+ 
+diff --git a/src/video_core/renderer_vulkan/renderer_vulkan.h b/src/video_core/renderer_vulkan/renderer_vulkan.h
+--- a/src/video_core/renderer_vulkan/renderer_vulkan.h
++++ b/src/video_core/renderer_vulkan/renderer_vulkan.h
+@@ -146,6 +146,7 @@ private:
+     std::array<ScreenInfo, 3> screen_infos{};
+     PresentUniformData draw_info{};
+     vk::ClearColorValue clear_color{};
++    u32 repeated_pictures = 0; // ss-link: how many in a row have not been handed over
+ 
+     vk::ShaderModule cursor_vertex_shader{};
+     vk::ShaderModule cursor_fragment_shader{};

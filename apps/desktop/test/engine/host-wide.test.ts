@@ -54,6 +54,27 @@ test('elegida, se pide antes de cada fotograma, y cada imagen dice la proporció
   expect(asked.at(-1)).toBeNull();
 });
 
+test('una imagen que espera conserva su proporción, aunque después se repita y ya se haya elegido otra', async () => {
+  const { host, emulator, of, pass, clock } = await loaded();
+  /** Un refresco de una pantalla de 144 Hz. */
+  const refresh = () => (pass(1000 / 144), host.handle({ t: 'refresh', at: clock() }));
+  const nextFrame = async () => {
+    for (const was = emulator.frames; emulator.frames === was;) await refresh();
+  };
+  while (of('frame').length < 3) await nextFrame(); // sin confirmarlas: la siguiente tiene que esperar
+  await host.handle({ t: 'wide', ratio: '16:9' });
+  await nextFrame();
+  const waiting = emulator.frames;
+  await host.handle({ t: 'wide', ratio: null });
+  emulator.repeats = () => true;
+  await nextFrame();
+  expect(of('frame')).toHaveLength(3);
+  await host.handle({ t: 'frame-ack' });
+  await refresh();
+  const sent = of('frame').at(-1)!;
+  expect([new Uint8Array(sent.rgba)[0], sent.wide]).toEqual([waiting, 16 / 9]);
+});
+
 test.each([['21:9'], ['toString'], [1.6], [undefined]])('una proporción que no existe (%s) no cambia nada', async (ratio) => {
   const { host, frame } = await loaded();
   await host.handle({ t: 'wide', ratio: '16:10' });

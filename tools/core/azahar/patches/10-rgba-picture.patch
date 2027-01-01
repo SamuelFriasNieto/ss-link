@@ -1,0 +1,154 @@
+diff --git a/src/citra_libretro/citra_libretro.cpp b/src/citra_libretro/citra_libretro.cpp
+--- a/src/citra_libretro/citra_libretro.cpp
++++ b/src/citra_libretro/citra_libretro.cpp
+@@ -568,7 +568,14 @@ bool retro_load_game(const struct retro_game_info* info) {
+         Core::System::GetInstance().RegisterAppLoaderEarly(loader);
+     }
+ 
+-    if (!LibRetro::SetPixelFormat(RETRO_PIXEL_FORMAT_XRGB8888)) {
++    // ss-link: if the frontend takes the picture as the GPU leaves it, nobody has to reorder its colours
++    bool rgba = false;
++#ifdef ENABLE_VULKAN
++    rgba = Settings::values.graphics_api.GetValue() == Settings::GraphicsAPI::Vulkan &&
++           LibRetro::SetPixelFormat(LibRetro::PIXEL_FORMAT_RGBA8888);
++    LibRetro::SetVulkanFrameRgba(rgba);
++#endif
++    if (!rgba && !LibRetro::SetPixelFormat(RETRO_PIXEL_FORMAT_XRGB8888)) {
+         LibRetro::DisplayMessage("XRGB8888 is not supported.");
+         return false;
+     }
+diff --git a/src/citra_libretro/emu_window/libretro_window.cpp b/src/citra_libretro/emu_window/libretro_window.cpp
+--- a/src/citra_libretro/emu_window/libretro_window.cpp
++++ b/src/citra_libretro/emu_window/libretro_window.cpp
+@@ -96,7 +96,7 @@ void EmuWindow_LibRetro::SwapBuffers() {
+             break;
+         }
+         const auto& frame = LibRetro::GetVulkanFrame();
+-        LibRetro::UploadVideoFrame(frame.pixels.data(), frame.width, frame.height,
++        LibRetro::UploadVideoFrame(frame.data, frame.width, frame.height,
+                                    static_cast<size_t>(frame.width) * 4);
+ #endif
+         break;
+diff --git a/src/citra_libretro/environment.h b/src/citra_libretro/environment.h
+--- a/src/citra_libretro/environment.h
++++ b/src/citra_libretro/environment.h
+@@ -76,6 +76,10 @@ bool SetMemoryMaps(const retro_memory_map* map);
+ /// Sets the framebuffer pixel format.
+ bool SetPixelFormat(const retro_pixel_format fmt);
+ 
++/// ss-link: not one of libretro's. R, G, B and A, a byte each, always opaque and with no gaps between
++/// rows: what both the GPU and the app use. The data stays valid until the next retro_run.
++constexpr auto PIXEL_FORMAT_RGBA8888 = static_cast<retro_pixel_format>(0x5353);
++
+ /// Sets the H/W rendering context.
+ bool SetHWRenderer(retro_hw_render_callback* cb);
+ 
+diff --git a/src/citra_libretro/libretro_vk.cpp b/src/citra_libretro/libretro_vk.cpp
+--- a/src/citra_libretro/libretro_vk.cpp
++++ b/src/citra_libretro/libretro_vk.cpp
+@@ -327,6 +327,8 @@ struct OwnVulkan {
+     const u32* mapped{};
+     vk::DeviceSize size{};
+     VulkanFrame frame;
++    std::vector<u32> bgra; // the frame with its colours reordered, if the frontend needs them so
++    bool rgba = false;
+     bool seen = true;
+ };
+ 
+@@ -456,6 +458,10 @@ bool IsVulkanFrameSeen() {
+     return Own().seen;
+ }
+ 
++void SetVulkanFrameRgba(bool rgba) {
++    Own().rgba = rgba;
++}
++
+ const VulkanFrame& GetVulkanFrame() {
+     return Own().frame;
+ }
+@@ -545,10 +551,15 @@ void ReadVulkanFrame(vk::Image image, u32 width, u32 height) {
+     auto& frame = own.frame;
+     frame.width = width;
+     frame.height = height;
+-    frame.pixels.resize(static_cast<std::size_t>(width) * height);
+-    std::transform(own.mapped, own.mapped + frame.pixels.size(), frame.pixels.begin(), [](u32 c) {
++    if (own.rgba) {
++        frame.data = own.mapped;
++        return;
++    }
++    own.bgra.resize(static_cast<std::size_t>(width) * height);
++    std::transform(own.mapped, own.mapped + own.bgra.size(), own.bgra.begin(), [](u32 c) {
+         return (c & 0xFF00FF00) | (c & 0xFF) << 16 | (c >> 16 & 0xFF); // RGBA to BGRA
+     });
++    frame.data = own.bgra.data();
+ }
+ 
+ void VulkanResetContext() {
+diff --git a/src/citra_libretro/libretro_vk.h b/src/citra_libretro/libretro_vk.h
+--- a/src/citra_libretro/libretro_vk.h
++++ b/src/citra_libretro/libretro_vk.h
+@@ -6,7 +6,6 @@
+ 
+ #include <memory>
+ #include <variant>
+-#include <vector>
+ #include <fmt/format.h>
+ 
+ #include "common/common_types.h"
+@@ -27,14 +26,18 @@ extern void VulkanResetContext();
+ /// ss-link: opens Vulkan without the frontend. Returns false if this PC has no usable Vulkan 1.1.
+ bool OpenVulkan();
+ 
+-/// ss-link: the last frame, in the layout of RETRO_PIXEL_FORMAT_XRGB8888.
++/// ss-link: the last frame, in the layout of RETRO_PIXEL_FORMAT_XRGB8888 or, if the frontend took it,
++/// of PIXEL_FORMAT_RGBA8888.
+ struct VulkanFrame {
+-    std::vector<u32> pixels;
++    const u32* data{};
+     u32 width{};
+     u32 height{};
+ };
+ const VulkanFrame& GetVulkanFrame();
+ 
++/// ss-link: whether the frontend took PIXEL_FORMAT_RGBA8888.
++void SetVulkanFrameRgba(bool rgba);
++
+ /// ss-link: copies to GetVulkanFrame() an image whose drawing has already been submitted.
+ void ReadVulkanFrame(vk::Image image, u32 width, u32 height);
+ 
+diff --git a/src/video_core/renderer_vulkan/renderer_vulkan.cpp b/src/video_core/renderer_vulkan/renderer_vulkan.cpp
+--- a/src/video_core/renderer_vulkan/renderer_vulkan.cpp
++++ b/src/video_core/renderer_vulkan/renderer_vulkan.cpp
+@@ -54,6 +54,12 @@ constexpr u32 VERTEX_BUFFER_SIZE = sizeof(ScreenRectVertex) * 8192;
+ /// on the buffer being shown, it would be seen a bit late instead of never
+ constexpr u32 MAX_REPEATED_PICTURES = 10;
+ 
++/// ss-link: without alpha, which stays as it was cleared, opaque. The app shows the picture as it comes,
++/// and what the game leaves in the alpha of its screens would make it see-through
++constexpr vk::ColorComponentFlags PICTURE_COLORS = vk::ColorComponentFlagBits::eR |
++                                                   vk::ColorComponentFlagBits::eG |
++                                                   vk::ColorComponentFlagBits::eB;
++
+ constexpr std::array<f32, 4 * 4> MakeOrthographicMatrix(u32 width, u32 height) {
+     // clang-format off
+     return { 2.f / width, 0.f,         0.f, -1.f,
+@@ -432,8 +438,7 @@ void RendererVulkan::BuildPipelines() {
+         .srcAlphaBlendFactor = vk::BlendFactor::eConstantAlpha,
+         .dstAlphaBlendFactor = vk::BlendFactor::eOneMinusConstantAlpha,
+         .alphaBlendOp = vk::BlendOp::eAdd,
+-        .colorWriteMask = vk::ColorComponentFlagBits::eR | vk::ColorComponentFlagBits::eG |
+-                          vk::ColorComponentFlagBits::eB | vk::ColorComponentFlagBits::eA,
++        .colorWriteMask = PICTURE_COLORS,
+     };
+ 
+     const vk::PipelineColorBlendStateCreateInfo color_blending = {
+@@ -554,8 +559,7 @@ void RendererVulkan::BuildPipelines() {
+             .srcAlphaBlendFactor = vk::BlendFactor::eOne,
+             .dstAlphaBlendFactor = vk::BlendFactor::eZero,
+             .alphaBlendOp = vk::BlendOp::eAdd,
+-            .colorWriteMask = vk::ColorComponentFlagBits::eR | vk::ColorComponentFlagBits::eG |
+-                              vk::ColorComponentFlagBits::eB | vk::ColorComponentFlagBits::eA,
++            .colorWriteMask = PICTURE_COLORS,
+         };
+ 
+         const vk::PipelineColorBlendStateCreateInfo cursor_color_blending = {

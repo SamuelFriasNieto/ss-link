@@ -89,6 +89,8 @@ export type FromEngine =
   | { t: 'av'; av: AvInfo }
   /** `wide`: la proporción con la que hay que enseñar la pantalla principal (ADR 0064); null, la suya. */
   | { t: 'frame'; rgba: ArrayBuffer; width: number; height: number; wide: number | null }
+  /** La misma imagen otra vez: no lleva nada, pero ocupa su turno en la ventana y se confirma como las demás (ADR 0023). */
+  | { t: 'frame-repeated' }
   | { t: 'audio'; samples: ArrayBuffer }
   /** Una vez por segundo: a qué velocidad va de verdad el juego (puede no llegar a la elegida). */
   | { t: 'speed'; real: number }
