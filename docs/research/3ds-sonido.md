@@ -1,8 +1,9 @@
 # 3DS: música y efectos a su ritmo con el juego acelerado (#505)
 
-**Se puede, con unas pocas líneas en el núcleo y para todos los juegos de 3DS.** Medido a 3× y a 5× con los dos juegos:
-Pokémon Y (`EK2A`), con el núcleo compilado con el parche, y Pokémon X (`EKJA`), con el núcleo publicado y el mismo cambio hecho
-en memoria. Tiene un límite: donde el juego espera a que acabe un sonido, espera lo mismo que a 1× (ver «Dónde espera el juego»).
+**Se puede, con unas pocas líneas en el núcleo y para todos los juegos de 3DS.** Medido a 3× y a 5× con Pokémon X,
+dos veces: con el núcleo compilado con el parche, y con el núcleo publicado (`sslink.2`) y el mismo cambio hecho en memoria.
+**Pokémon Y no se ha probado.** La primera versión de este documento llamaba `EK2A` a Pokémon X; ese código es el de Y, y el de X es
+`EKJA`. Quien hizo esas medidas dice en #568 y #594 que usó X y que no tenía Y. Tiene un límite: donde el juego espera a que acabe un sonido, espera lo mismo que a 1× (ver «Dónde espera el juego»).
 
 ## Cómo
 
@@ -23,7 +24,7 @@ Un estado guardado no la lleva: vale la última que se puso.
 `3ds-slow-published.ts` las cambia en la memoria del proceso, sin tocar el archivo. Solo vale para la versión `2127.1.1-sslink.2`:
 comprueba su huella y se niega con otra.
 
-## Lo medido en Y
+## Lo medido con el parche
 
 Núcleo compilado con el parche, y una copia de una partida.
 
@@ -41,7 +42,7 @@ Núcleo compilado con el parche, y una copia de una partida.
 - **Cambiar de velocidad en marcha** (1, 3, 1, 5, 2, 3) y cargar un estado: siempre 2,0 s de sonido por cada 2 s del jugador.
 - El parecido del combate entero (0,31 y 0,47) no dice nada: los golpes caen en otro punto de la canción.
 
-## Lo medido en X
+## Lo medido con el núcleo publicado
 
 Núcleo publicado con el cambio en memoria, sin ventana. A cada velocidad, desde el mismo estado y con las mismas pulsaciones.
 
@@ -58,8 +59,8 @@ Núcleo publicado con el cambio en memoria, sin ventana. A cada velocidad, desde
 - **A 5× ya se corta alguno**: el de Fennekin se queda en unos 0,35 s de 0,6. El de Chespin sale como a 3×.
 - **El ruido de sacar al Pokémon de la Poké Ball pierde el final**: a 3×, 0,1 o 0,2 s de los 0,5; a 5×, unos 0,3 s. No se ha buscado
   por qué; a esas velocidades el grito empieza antes de que acabe.
-- **El combate acaba y sube de nivel**, y el jugador espera unos 0,4 s más a 3× y unos 0,7 s más a 5×. En Y, en el combate entero,
-  son 0,7 y 1,1 s.
+- **El combate acaba y sube de nivel**, y el jugador espera unos 0,4 s más a 3× y unos 0,7 s más a 5×. Con el parche, en el combate
+  entero, son 0,7 y 1,1 s.
 
 ### Dónde espera el juego
 
@@ -82,9 +83,10 @@ Las escenas de vídeo no se portan todas igual:
 ## Sin comprobar
 
 - **Nadie lo ha escuchado todavía**: son medidas. Las canciones por partes solo se han visto en las músicas de arriba.
-- En X, la función del parche: el cambio en memoria hace lo mismo, pero no es ese código.
-- En Y, los vídeos, los gritos y las melodías que el juego espera.
-- En los dos, ganar una medalla, evolucionar y capturar, y CSND por separado: no se sabe si estos juegos lo usan.
+- Pokémon Y, entero.
+- Los vídeos, los gritos y las melodías que el juego espera, con la función del parche: el cambio en memoria hace lo mismo, pero no
+  es ese código.
+- Ganar una medalla, evolucionar y capturar, y CSND por separado: no se sabe si el juego lo usa.
 - La app: todo se ha medido sin ventana, y la velocidad del jugador se calcula con los fotogramas.
 
 ## Para la segunda parte (#506)
@@ -118,5 +120,5 @@ curl -s --data "state:aqui rec:a-1x wait:718 stop load:aqui slow:3 rec:a-3x wait
 3. `3ds-sound-compare.ts` compara músicas largas. Para melodías cortas, `3ds-sound-wave.ts`: el otro se deja engañar por los silencios.
 
 **Con el PC libre.** Azahar lee los archivos en otro hilo: con el procesador ocupado, el juego tarda más fotogramas en cargar.
-En X, curar, recibir la Carta y el final del combate se repitieron. El combate, con el procesador por debajo del 20 %; los otros dos
+Con el núcleo publicado, curar, recibir la Carta y el final del combate se repitieron. El combate, con el procesador por debajo del 20 %; los otros dos
 acabaron con otros programas ocupándolo (al 90 %) y dieron lo mismo. El resto se midió una vez, casi todo con entre el 30 % y el 100 %.
