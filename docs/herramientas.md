@@ -211,6 +211,13 @@ pnpm --filter @ss-link/tools aids-xy -- "ruta/a/la.rom.3ds" copia-de-main salida
 pnpm --filter @ss-link/tools exp-xy -- "ruta/a/la.rom.3ds" copia-de-main salida [--casos=reparto|tope]
 ```
 
+## Lo mismo en Rubí Omega
+
+`duo-xy`, `story` y `story-scenes` valen también con su ROM: reconocen el juego y usan sus entrenadores, sus jefes y los sitios de su menú. `pnpm ready` no lo prueba. Cambia dónde tiene que estar la partida:
+
+- `duo-xy`: en la hierba de la Ruta 101, con el mapa libre. Están los casos contra entrenadores, los de salvajes, los de dificultad y los retos (`sala-reto…`); los de la Liga y `escena` son de mapas de X e Y. Sin `--casos` pasa solo los suyos.
+- `story-scenes`: justo delante de una puerta, como la del Centro Pokémon de Pueblo Escaso, mirando hacia ella.
+
 ## Comprobar los combates en pareja de X e Y
 
 `tools/duo-battle/xy.ts` abre dos juegos, cada uno en su proceso, con el motor de la app, y lleva los paquetes de uno a otro (ADR 0038). El primero es quien reta. Prepara los equipos en la memoria, crea el combate con la función del juego y comprueba el resultado, lo que cobra y gana cada uno, dónde acaba y que se puede guardar, con la lista de lo que cambia en la partida. Las partidas tienen que estar en la hierba de la Ruta 2, con el mapa libre. Con una sola ROM, los dos lados llevan el mismo juego. Cada caso tarda medio minuto, y se pueden correr varios a la vez en procesos distintos.

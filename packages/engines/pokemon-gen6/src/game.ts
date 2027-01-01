@@ -202,7 +202,7 @@ export const program = {
     badges: 0x0c,
     /** En `misc`: el dinero, de 32 bits. */
     money: 0x08,
-    /** En `events`: primero las variables, de 16 bits, y detrás las marcas (las de `mapItems.flags`). */
+    /** En `events`: primero las variables, de 16 bits, y detrás las marcas (cuántas se usan, en `mapItems.flags`). */
     vars: { first: 16384 },
     flags: 0x2f0,
     /** La marca de vencido de cada entrenador es esta más su número. */
@@ -324,5 +324,5 @@ export const mapItems = {
   /** El brillo de una megapiedra: no la da nadie, se coge del suelo. */
   megaStoneModel: 0x2042,
   /** Las marcas de la partida, de un bit, en los datos de la partida. Las primeras son de un momento, y las de `daily` se borran cada día. */
-  flags: { at: 0x1343c, count: 0xd00, temporary: 100, daily: { from: 2960, to: 3120 }, hidden: 1100 },
+  flags: { count: 0xd00, temporary: 100, daily: { from: 2960, to: 3120 }, hidden: 1100 },
 } as const;

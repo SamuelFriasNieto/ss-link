@@ -40,7 +40,7 @@ import { describe, expect, test } from 'vitest';
 import { EVENTS } from './duo-battle/functions';
 import { archives, program } from './game';
 import { gen6Engine } from './index';
-import { FakeGame, GAME_DATA } from './test/fake-game';
+import { FakeGame, GAME_DATA, ORAS } from './test/fake-game';
 import { BLOCK, FakeMap } from './test/fake-map';
 import { FakeStory } from './test/fake-story';
 import { loadVersions, parseVersions } from './versions';
@@ -401,10 +401,10 @@ describe('combate en curso', () => {
   const setup = 0x08803c2c;
   const fighter = (slot: number) => 0x08203000 + slot * 0x300;
 
-  function fight(format: number, count: number, trainer = false) {
-    const game = new FakeGame();
+  function fight(format: number, count: number, trainer = false, oras = false) {
+    const game = oras ? new FakeGame(ORAS) : new FakeGame();
     game.modules('DllBattle');
-    game.w32(0x081820f0 + 0x472c, context);
+    game.w32(0x081820f0 + (oras ? 0x473c : 0x472c), context);
     game.w32(context + 0x70, context - 0x18);
     game.w32(context - 8, setup);
     game.put(setup, [Number(trainer), format]);
@@ -428,7 +428,7 @@ describe('combate en curso', () => {
       game.put(row + 0x116, [10, 0, 27]);
       game.put(row + 0x14e, [66]);
     }
-    const reader = open(game).capabilities.get(BATTLE) as BattleReader;
+    const reader = open(game, oras ? rom(ORAS.sha1, 'ECRA') : undefined).capabilities.get(BATTLE) as BattleReader;
     return { game, read: () => reader.read() };
   }
 
@@ -488,6 +488,10 @@ describe('combate en curso', () => {
     expect(read()).toMatchObject({ player: { active: [0], mons: [{ hp: 7 }] } });
     game.put(setup + 0x48, [1, 2, 0]);
     expect(read()).toMatchObject({ player: { active: [0], mons: [{ hp: 15 }] } });
+  });
+
+  test('en Rubí Omega, lo mismo desde su sitio', () => {
+    expect(fight(1, 2, true, true).read()).toMatchObject({ kind: 'trainer', foes: [{ trainer: 'Marc', active: [0, 1] }], player: { mons: [{ hp: 15 }] } });
   });
 
   test('contra otro jugador no se enseña su equipo', () => {

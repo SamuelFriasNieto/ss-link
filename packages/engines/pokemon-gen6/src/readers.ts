@@ -55,11 +55,12 @@ export function loadedMap(game: Game): number | null {
 
 /** Si una marca de la partida está puesta, o null si no se pueden leer. */
 export function flagReader(game: Game): ((flag: number) => boolean) | null {
-  const { at, count } = mapItems.flags;
+  const { count } = mapItems.flags;
   const { program } = game.version;
+  const { blocks, flags: first } = program.story;
   const context = running(game);
   const data = typeof context === 'number' && follow(game, context + program.gameData);
-  const flags = data && bytes(game, data + at, count >> 3);
+  const flags = data && bytes(game, data + blocks.events.memory + first, count >> 3);
   return flags ? (flag) => flag < count && (flags[flag >> 3] & (1 << (flag & 7))) !== 0 : null;
 }
 

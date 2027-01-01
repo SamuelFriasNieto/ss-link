@@ -38,6 +38,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { GameExp } from './exp/exp';
 import { gen6Engine } from './index';
 import { createOverworld } from './overworld/overworld';
+import { flagReader } from './readers';
 import { gameRepel } from './repel';
 import { deliver, loadBattle, shareOf } from './test/fake-exp';
 import { FakeGame, GAME_DATA, ORAS } from './test/fake-game';
@@ -292,6 +293,14 @@ describe('la partida', () => {
     broken[0x1405] ^= 1;
     expect(check.accepts(broken)).toBe(false);
   });
+});
+
+test('las marcas de la partida se leen de su sitio', () => {
+  const game = new FakeGame(ORAS);
+  const has = () => flagReader({ memory: game.memory, region: 'main', version: ORAS, texts: texts.es })!;
+  expect(has()(1740 + 561)).toBe(false);
+  game.flag(1740 + 561);
+  expect([has()(1740 + 561), has()(1740 + 560), has()(1740 + 562)]).toEqual([true, false, false]);
 });
 
 test('lo que aún es solo de X e Y se dice', () => {
