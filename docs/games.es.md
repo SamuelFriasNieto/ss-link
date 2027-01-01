@@ -37,11 +37,13 @@ Hacen [casi todo lo que hacen los demás](playing.es.md#pokémon-x-e-y). Además
 
 ### Pokémon Rubí Omega y Zafiro Alfa
 
-Rubí Omega funciona como [X e Y](#pokémon-x-e-y), y necesita lo mismo. Solo hemos probado el cartucho **europeo**, **revisión 2**, jugando en inglés.
+**Todavía no están en la app instalada**: de momento, solo en la versión de desarrollo.
+
+Rubí Omega funciona como [X e Y](#pokémon-x-e-y), y necesita lo mismo. Solo hemos probado el cartucho **europeo**, **revisión 2**, jugando en inglés y en español.
 
 Con tu pareja, de la historia se comparten los ocho líderes y los entrenadores de los mapas: el rival, Blasco, los equipos Aqua y Magma y la Liga los gana cada uno. Todavía no están la revancha ni los objetos de cada mapa.
 
-Zafiro Alfa no lo hemos probado. Si tienes uno, cuéntanoslo en [Discord](https://ss-link-app.vercel.app/discord).
+En Zafiro Alfa puedes jugar y guardar, pero la app todavía no sabe leer el juego.
 
 ### Pokémon Esmeralda
 

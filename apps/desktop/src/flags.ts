@@ -7,6 +7,8 @@ declare const __PRODUCT__: object | null | undefined;
 export const FLAGS = {
   /** Pokémon Esmeralda y su consola, la Game Boy Advance. Al encenderlo, quita los avisos del README, `docs/games*.md` y `docs/playing*.md`, y ponla en la portada de `apps/site`. */
   gen3: false,
+  /** Pokémon Rubí Omega y Zafiro Alfa, del mismo motor que X e Y (#619). Al encenderlo, quita los avisos de `docs/games*.md`, y ponlos en el README, `docs/playing*.md` y la portada de `apps/site`. */
+  oras: false,
 };
 
 export type Flags = Record<keyof typeof FLAGS, boolean>;

@@ -37,11 +37,13 @@ They do [almost everything the others do](playing.md#pokémon-x-and-y). They als
 
 ### Pokémon Omega Ruby and Alpha Sapphire
 
-Omega Ruby works like [X and Y](#pokémon-x-and-y), and needs the same. We've only tested the **European** cartridge, **revision 2**, playing in English.
+**They aren't in the installed app yet**: for now, only in the development version.
+
+Omega Ruby works like [X and Y](#pokémon-x-and-y), and needs the same. We've only tested the **European** cartridge, **revision 2**, playing in English and in Spanish.
 
 With your partner, you share the eight Gym Leaders and the Trainers on the maps: each of you beats the rival, Wally, Team Aqua, Team Magma and the League on your own. Rematches and the items on each map aren't there yet.
 
-We haven't tested Alpha Sapphire. If you have one, tell us on [Discord](https://ss-link-app.vercel.app/discord).
+In Alpha Sapphire you can play and save, but the app can't read the game yet.
 
 ### Pokémon Emerald
 

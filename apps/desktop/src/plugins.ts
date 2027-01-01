@@ -1,5 +1,5 @@
 // Raíz de composición (ADR 0002): la lista fija de plugins de la app de escritorio (lógica, en el motor).
-import type { Plugins } from '@ss-link/core';
+import type { EnginePlugin, Plugins } from '@ss-link/core';
 import { gen3Engine } from '@ss-link/engine-pokemon-gen3';
 import { gen4Engine } from '@ss-link/engine-pokemon-gen4';
 import { gen5Engine } from '@ss-link/engine-pokemon-gen5';
@@ -20,10 +20,20 @@ import { rematchLogic } from '@ss-link/feature-rematch/logic';
 import { instantTextLogic } from '@ss-link/feature-instant-text/logic';
 import { flags, type Flags } from './flags';
 
+/** El motor sin esos juegos: sus ROMs son para él como las de cualquier otro juego que no conoce. */
+const without = (engine: EnginePlugin, hidden: readonly string[]): EnginePlugin => ({
+  ...engine,
+  games: engine.games.filter((g) => !hidden.includes(g.id)),
+  identify: (rom) => {
+    const match = engine.identify(rom);
+    return match && hidden.includes(match.gameId) ? null : match;
+  },
+});
+
 export const pluginsFor = (on: Flags): Plugins => ({
   systems: [ndsSystem, n3dsSystem, ...(on.gen3 ? [gbaSystem] : [])],
   families: [pokemonFamily],
-  engines: [gen4Engine, gen5Engine, gen6Engine, ...(on.gen3 ? [gen3Engine] : [])],
+  engines: [gen4Engine, gen5Engine, on.oras ? gen6Engine : without(gen6Engine, ['omega-ruby', 'alpha-sapphire']), ...(on.gen3 ? [gen3Engine] : [])],
   features: [
     statusPanelLogic,
     friendPanelLogic,
