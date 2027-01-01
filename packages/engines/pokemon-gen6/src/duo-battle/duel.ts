@@ -215,6 +215,9 @@ function addEvs(data: DataView, gained: readonly number[]): void {
 }
 
 const canFight = ({ mon }: Pick<Member, 'mon'>): boolean => !mon.egg && mon.hp > 0;
+/** Si el juego conoce su objeto, su habilidad y sus movimientos: los topes de la red son los del programa que más tiene. */
+const knownTo = ({ texts }: ProgramData['archives'], mon: PartyMon): boolean =>
+  mon.item < texts.item.count && mon.ability < texts.ability.count && mon.moves.every(({ id }) => id < texts.move.count);
 const rivalMon = (mon: WirePokemon): PartyMon | null => (mon.format === 'pk6' && parseWirePokemon(mon) ? decodePartyPk6(fromWire(mon)) : null);
 
 export class Duel implements DuoBattle {
@@ -336,6 +339,7 @@ export class Duel implements DuoBattle {
       if (!contest || contest.prepared || !Number.isInteger(wager) || wager < 0 || wager > Math.min(this.money(), MONEY.wager)) return false;
       const mons = rival.map(rivalMon);
       if (mons.length > this.layout.partySize || mons.includes(null) || mons.filter((mon) => mon && canFight({ mon })).length < needed) return false;
+      if (!mons.every((mon) => mon && knownTo(this.game.version.archives, mon))) return false;
       if (contest.before.filter(canFight).length < needed) return false;
       Object.assign(contest, { wager, exp, double, prepared: true });
       this.side = side;

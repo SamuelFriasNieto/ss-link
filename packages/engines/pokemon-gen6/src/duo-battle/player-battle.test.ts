@@ -1,4 +1,4 @@
-import { type BattleOptions, type DuoPacket, emptyPk6, toWire, type WirePokemon } from '@ss-link/family-pokemon';
+import { type BattleOptions, type DuoPacket, editPartyPk6, emptyPk6, toWire, type WirePokemon } from '@ss-link/family-pokemon';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { FakeDuo, mon } from '../test/fake-duo';
 import { ORAS } from '../test/fake-game';
@@ -129,6 +129,21 @@ describe('antes de empezar', () => {
     expect(tryIt({ double: true }, [theirs[0], fallen])).toBe(false);
     expect(tryIt({ double: true })).toBe(true);
     expect(tryIt({})).toBe(false); // ya está
+  });
+
+  test.each([
+    ['un objeto', (data: DataView) => data.setUint16(0x0a, 718, true)],
+    ['una habilidad', (data: DataView) => data.setUint8(0x14, 189)],
+    ['un movimiento', (data: DataView) => data.setUint16(0x5a, 618, true)],
+  ])('en X e Y no se admite %s que solo está en Rubí Omega', async (_, change) => {
+    const newer = [toWire(editPartyPk6(mon({ pid: 9, level: 5 }), change)!, 'pk6')];
+    player(a).reserve();
+    expect(player(a).prepare(0, PLAIN, newer)).toBe(false);
+    const oras = new FakeDuo([mon({ pid: 1, level: 10 })], ORAS);
+    oras.money(1000);
+    await ready(oras);
+    player(oras).reserve();
+    expect(player(oras).prepare(0, PLAIN, newer)).toBe(true);
   });
 
   test('una partida cargada mientras se espera suelta la reserva', () => {
