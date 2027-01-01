@@ -42,6 +42,6 @@ La app pasa a **Tauri**, con una sola base para Windows, Linux y Android.
 - **Las pruebas con el juego ya no comprueban el anfitrión de Electron,** aunque es el que se publica hoy. Le quedan los tests de `adapter-libretro-desktop`, que pasan con los dos anfitriones.
 - **Para probar con el juego hay que compilar Rust** (`docs/herramientas.md`, «El motor de Rust»).
 - **Hay código en Rust que mantener,** con su compilación y sus tests. `tauri.yml` los corre en Windows y en Linux.
-- **Cada plataforma necesita sus núcleos.** El de 3DS aún no está para Android.
+- **Cada plataforma necesita sus núcleos.** El de 3DS para Android se compila con su propia receta (ADR 0073) y aún no se publica.
 - **En Android, el móvil probado sin ventana da entre 3,5× y 4× cuando se pide 5×.** Con la ventana, un móvil con Snapdragon 695 y Android 14 aguanta 2× con Blanco. No trae ADPF, y Android pasa el motor a ratos a los núcleos lentos: por eso `pace.rs` lo deja en los rápidos. A 2×, en un combate, las imágenes tarde bajan de 654 a 24 por minuto, y en el arranque, a 1×, de 30 a 11.
 - Antes de publicarla faltan el instalador, las actualizaciones y las partidas de quien viene de Electron, y probar la ventana en un Linux con pantalla y en más móviles.
