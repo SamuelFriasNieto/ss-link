@@ -50,13 +50,14 @@ import { loadVersions } from './versions';
 const [LITTLEROOT, ROUTE101] = [6, 23];
 const rom = (sha1: string, gameCode: string) => ({ sha1, header: { title: 'Pokémon', gameCode }, systemId: '3ds' });
 const OR = rom(ORAS.sha1, 'ECRA');
+const AS = rom('5eb9ee07f3dba39da4da375266d6c5cdbebf048f', 'ECLA');
 
-function open(game: FakeGame | null = new FakeGame(ORAS), file?: RomReader) {
-  const match = gen6Engine.identify(OR)!;
+function open(game: FakeGame | null = new FakeGame(ORAS), file?: RomReader, rom = OR) {
+  const match = gen6Engine.identify(rom)!;
   const [capabilities, ports] = [new CapabilityRegistry(), new PortRegistry()];
   if (game) ports.set(MEMORY, game.memory);
   if (file) ports.set(ROM, file);
-  gen6Engine.activate({ locale: 'es', rom: OR, match, capabilities, ports, events: new EventBus<CoreEvents>(), memory: () => null }, match);
+  gen6Engine.activate({ locale: 'es', rom, match, capabilities, ports, events: new EventBus<CoreEvents>(), memory: () => null }, match);
   /** La capacidad, que tiene que estar. */
   return <T>(key: Parameters<typeof capabilities.get<T>>[0]): T => {
     const found = capabilities.get(key);
@@ -65,10 +66,24 @@ function open(game: FakeGame | null = new FakeGame(ORAS), file?: RomReader) {
   };
 }
 
-test('se reconoce por su huella y por su código; de Zafiro Alfa, que no se ha probado, solo el juego', () => {
+test('se reconocen por su huella y por su código', () => {
   expect(gen6Engine.identify(OR)).toMatchObject({ gameId: 'omega-ruby', level: 'exact', versionId: 'omega-ruby-eu' });
   expect(gen6Engine.identify(rom('0', 'ECRA'))).toMatchObject({ gameId: 'omega-ruby', level: 'code', versionId: 'omega-ruby-eu' });
-  expect(gen6Engine.identify(rom('0', 'ECLA'))).toMatchObject({ gameId: 'alpha-sapphire', level: 'prefix', versionId: null });
+  expect(gen6Engine.identify(AS)).toMatchObject({ gameId: 'alpha-sapphire', level: 'exact', versionId: 'alpha-sapphire-eu' });
+  expect(gen6Engine.identify(rom('0', 'ECLA'))).toMatchObject({ gameId: 'alpha-sapphire', level: 'code', versionId: 'alpha-sapphire-eu' });
+});
+
+test('Zafiro Alfa lo tiene todo en el mismo sitio que Rubí Omega; solo cambia qué juego dice ser', () => {
+  const sapphire = loadVersions().find((v) => v.gameId === 'alpha-sapphire')!;
+  const { id, label, sha1, gameId, gameCode } = sapphire;
+  expect(sapphire).toEqual({ ...ORAS, id, label, sha1, gameId, gameCode, number: 26 });
+  expect(ORAS.number).toBe(27);
+  const game = new FakeGame(ORAS);
+  game.party([rawPk6({ species: 258 })]);
+  game.place({ map: ROUTE101, x: 100, y: 149 });
+  const get = open(game, undefined, AS);
+  expect(get(PARTY).read()).toMatchObject({ mons: [{ species: 258 }] });
+  expect(get(POSITION).read()).toEqual({ world: 'hoenn', mapId: ROUTE101, x: 100, y: 149 });
 });
 
 test('el nombre de cada versión es el de su juego y su idioma: por él se sabe si un amigo juega a lo mismo', () => {

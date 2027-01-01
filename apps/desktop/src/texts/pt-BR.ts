@@ -32,6 +32,7 @@ export const ptBR: Texts = {
     'x-eu': 'Pokémon X (Europa)',
     'y-eu': 'Pokémon Y (Europa)',
     'omega-ruby-eu': 'Pokémon Omega Ruby (Europa, rev. 2)',
+    'alpha-sapphire-eu': 'Pokémon Alpha Sapphire (Europa, rev. 2)',
     'emerald-es': 'Pokémon Emerald (Espanha)',
     'emerald-en': 'Pokémon Emerald (EUA, inglês)',
   },

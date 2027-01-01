@@ -211,9 +211,9 @@ pnpm --filter @ss-link/tools aids-xy -- "ruta/a/la.rom.3ds" copia-de-main salida
 pnpm --filter @ss-link/tools exp-xy -- "ruta/a/la.rom.3ds" copia-de-main salida [--casos=reparto|tope]
 ```
 
-## Lo mismo en Rubí Omega
+## Lo mismo en Rubí Omega y Zafiro Alfa
 
-`duo-xy`, `story` y `story-scenes` valen también con su ROM: reconocen el juego y usan sus entrenadores, sus jefes y los sitios de su menú. `pnpm ready` no lo prueba. Cambia dónde tiene que estar la partida:
+`duo-xy`, `story` y `story-scenes` valen también con sus ROMs, y `duo-xy`, con una de cada: reconocen el juego y usan sus entrenadores, sus jefes y los sitios de su menú. `pnpm ready` no lo prueba. Cambia dónde tiene que estar la partida:
 
 - `duo-xy`: en la hierba de la Ruta 101, con el mapa libre. Están los casos contra entrenadores, los de salvajes, los de dificultad y los retos (`sala-reto…`); los de la Liga y `escena` son de mapas de X e Y. Sin `--casos` pasa solo los suyos.
 - `story-scenes`: justo delante de una puerta, como la del Centro Pokémon de Pueblo Escaso, mirando hacia ella.

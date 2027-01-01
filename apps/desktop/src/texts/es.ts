@@ -32,6 +32,7 @@ export const es = {
     'x-eu': 'Pokémon X (Europa)',
     'y-eu': 'Pokémon Y (Europa)',
     'omega-ruby-eu': 'Pokémon Rubí Omega (Europa, rev. 2)',
+    'alpha-sapphire-eu': 'Pokémon Zafiro Alfa (Europa, rev. 2)',
     'emerald-es': 'Pokémon Edición Esmeralda (España)',
     'emerald-en': 'Pokémon Emerald (EE. UU., inglés)',
   },

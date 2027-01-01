@@ -32,6 +32,7 @@ export const en: Texts = {
     'x-eu': 'Pokémon X (Europe)',
     'y-eu': 'Pokémon Y (Europe)',
     'omega-ruby-eu': 'Pokémon Omega Ruby (Europe, rev. 2)',
+    'alpha-sapphire-eu': 'Pokémon Alpha Sapphire (Europe, rev. 2)',
     'emerald-es': 'Pokémon Emerald (Spain)',
     'emerald-en': 'Pokémon Emerald (USA, English)',
   },

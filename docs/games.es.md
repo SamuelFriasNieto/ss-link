@@ -16,7 +16,7 @@ Busca tu juego y su idioma antes de descargar [ss-link](playing.es.md).
 | Pokémon X | ✅ Probado | ✅ Probado | ✅ Probado |
 | Pokémon Y | ✅ Probado | ✅ Probado | ✅ Probado |
 | Pokémon Rubí Omega | ✅ Probado | ✅ Probado | ✅ Probado |
-| Pokémon Zafiro Alfa | ❌ Todavía no | ❌ Todavía no | ❌ Todavía no |
+| Pokémon Zafiro Alfa | ✅ Probado | ✅ Probado | ✅ Probado |
 | Pokémon Esmeralda | ✅ Probado | ✅ Probado | ❌ Todavía no |
 
 - ✅ **Probado**: lo hemos jugado con ss-link.
@@ -39,11 +39,9 @@ Hacen [casi todo lo que hacen los demás](playing.es.md#pokémon-x-e-y). Además
 
 **Todavía no están en la app instalada**: de momento, solo en la versión de desarrollo.
 
-Rubí Omega funciona como [X e Y](#pokémon-x-e-y), y necesita lo mismo. Solo hemos probado el cartucho **europeo**, **revisión 2**, jugando en inglés y en español.
+Funcionan como [X e Y](#pokémon-x-e-y), y necesitan lo mismo. Solo hemos probado los cartuchos **europeos**, **revisión 2**, jugando en inglés y en español.
 
 Con tu pareja, de la historia se comparten los ocho líderes y los entrenadores de los mapas: el rival, Blasco, los equipos Aqua y Magma y la Liga los gana cada uno. Todavía no están la revancha ni los objetos de cada mapa.
-
-En Zafiro Alfa puedes jugar y guardar, pero la app todavía no sabe leer el juego.
 
 ### Pokémon Esmeralda
 

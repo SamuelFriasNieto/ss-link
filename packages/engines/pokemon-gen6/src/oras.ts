@@ -1,5 +1,5 @@
 // El programa de Rubí Omega y Zafiro Alfa: el de X e Y vuelto a compilar, con casi todo en el mismo sitio. Aquí va solo lo que
-// cambia, sacado comparando las funciones de los dos y visto en el juego (Rubí Omega europeo, revisión 2).
+// cambia, sacado comparando las funciones de los dos y visto en los dos juegos (los europeos, revisión 2), que lo tienen todo en el mismo sitio.
 import { archives as xyArchives, program as xy, saveFile as xySave } from './game';
 import type { Archives, Program, SaveFile } from './programs';
 

@@ -16,7 +16,7 @@ Look for your game and its language before you download [ss-link](playing.md).
 | Pokémon X | ✅ Tested | ✅ Tested | ✅ Tested |
 | Pokémon Y | ✅ Tested | ✅ Tested | ✅ Tested |
 | Pokémon Omega Ruby | ✅ Tested | ✅ Tested | ✅ Tested |
-| Pokémon Alpha Sapphire | ❌ Not yet | ❌ Not yet | ❌ Not yet |
+| Pokémon Alpha Sapphire | ✅ Tested | ✅ Tested | ✅ Tested |
 | Pokémon Emerald | ✅ Tested | ✅ Tested | ❌ Not yet |
 
 - ✅ **Tested**: we've played it with ss-link.
@@ -39,11 +39,9 @@ They do [almost everything the others do](playing.md#pokémon-x-and-y). They als
 
 **They aren't in the installed app yet**: for now, only in the development version.
 
-Omega Ruby works like [X and Y](#pokémon-x-and-y), and needs the same. We've only tested the **European** cartridge, **revision 2**, playing in English and in Spanish.
+They work like [X and Y](#pokémon-x-and-y), and need the same. We've only tested the **European** cartridges, **revision 2**, playing in English and in Spanish.
 
 With your partner, you share the eight Gym Leaders and the Trainers on the maps: each of you beats the rival, Wally, Team Aqua, Team Magma and the League on your own. Rematches and the items on each map aren't there yet.
-
-In Alpha Sapphire you can play and save, but the app can't read the game yet.
 
 ### Pokémon Emerald
 

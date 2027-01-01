@@ -1,5 +1,5 @@
 // Los jefes y los entrenadores de Rubí Omega y Zafiro Alfa, y lo que el juego hace al vencerlos (ADR 0030, 0033 y 0053). Es dato del
-// juego: sale de sus guiones, leídos en la ROM de Rubí Omega, y las reglas son las de `bosses.ts`.
+// juego: sale de sus guiones, leídos en la ROM de Rubí Omega e iguales en la de Zafiro Alfa, y las reglas son las de `bosses.ts`.
 //
 // Por ahora solo están los líderes. Faltan, y cada uno gana los suyos: el rival, Blasco, los jefes de los equipos Aqua y Magma,
 // la Liga y lo de después.
