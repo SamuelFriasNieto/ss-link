@@ -184,7 +184,7 @@ None of this is on when you start. You can change it at any time in **Settings �
 - **Match levels**: your opponents' levels go up to match your team's. They never go down.
 - **Exp. Points for the rest of the team**: Pokémon that don't battle earn between 50 and 100% of what the others do. The ones that battle don't lose anything.
 - **Level cap**: your Pokémon stop gaining Exp. Points when they reach the level of the next Gym Leader. You can move it up or down with **Offset**.
-- **Rematches with beaten Trainers**: talk to a Trainer or a Gym Leader you've already beaten and you can battle them again, with their usual team. Rivals and the Elite Four don't offer it. In Emerald, if a Trainer is waiting for a rematch on your PokéNav, you get that one first, with the team the game gives them.
+- **Rematches with beaten Trainers**: talk to a Trainer or a Gym Leader you've already beaten and you can battle them again, with their usual team. Rivals and the Elite Four don't offer it. In Emerald, Omega Ruby and Alpha Sapphire, if a Trainer is waiting for a rematch on your PokéNav, you get that one first, with the team the game gives them.
 - **Instant text**: messages appear all at once.
 - **Repel**, in the column: **Weak** keeps away wild Pokémon with a lower level than the first one in your team, and **All** keeps away every one of them as you walk. It turns off when you close the game.
 - **Heal**, next to your team in the room: it leaves your team as if you'd been to a Pokémon Center. It works on the map, not in battles.

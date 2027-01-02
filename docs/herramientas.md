@@ -215,10 +215,10 @@ pnpm --filter @ss-link/tools exp-xy -- "ruta/a/la.rom.3ds" copia-de-main salida 
 
 ## Lo mismo en Rubí Omega y Zafiro Alfa
 
-`duo-xy`, `story` y `story-scenes` valen también con sus ROMs, y `duo-xy`, con una de cada: reconocen el juego y usan sus entrenadores, sus jefes y los sitios de su menú. `pnpm ready` no lo prueba. Cambia dónde tiene que estar la partida:
+`duo-xy`, `story`, `story-scenes` y `rematch` valen también con sus ROMs, y `duo-xy`, con una de cada: reconocen el juego y usan sus entrenadores, sus jefes y los sitios de su menú. `pnpm ready` no lo prueba. Cambia dónde tiene que estar la partida:
 
 - `duo-xy`: en la hierba de la Ruta 101, con el mapa libre. Están los casos contra entrenadores, los de salvajes, los de dificultad y los retos (`sala-reto…`); los de la Liga y `escena` son de mapas de X e Y. Sin `--casos` pasa solo los suyos.
-- `story-scenes`: justo delante de una puerta, como la del Centro Pokémon de Pueblo Escaso, mirando hacia ella.
+- `story-scenes` y `rematch`: justo delante de una puerta, como la del Centro Pokémon de Pueblo Escaso, mirando hacia ella.
 
 ## Comprobar los combates en pareja de X e Y
 
@@ -324,6 +324,8 @@ pnpm --filter @ss-link/tools rematch -- "ruta/a/la.rom.nds" copia.sav --lideres 
 En Esmeralda los casos son `ganar`, `perder`, `no`, `sin-app`, `estado`, `hermanas`, `hermanas-perder`, `hermanas-no`, `lider-perder`, `lider-no` (contra la primera líder) y `pokenav` (que la revancha del propio juego va antes). Guarda en el juego tras cada combate, compara esa partida con la misma guardada sin combatir y la vuelve a abrir. Todos los casos y los ocho líderes van en varios procesos a la vez, y tardan menos de un minuto.
 
 En X e Y (`tools/rematch/xy.ts`) la copia es del archivo `main` y tiene que estar en la Ruta 2, como las fijas. Trae al entrenador delante del jugador, y hay dos casos más: `primera`, que hasta vencerlo no pregunta, y `guardar`, que guarda antes y después, compara las dos partidas y abre la segunda en otro proceso.
+
+En Rubí Omega y Zafiro Alfa hay otro más, `pokenav`: con una revancha del PokéNav pendiente, va la del juego, sin preguntar. Los líderes son 561, 563, 567, 569, 570, 571, 552 y 572. Si dice «No ha llegado al mapa», es el arranque en negro (#613): repítelo.
 
 ## Comprobar los intercambios
 

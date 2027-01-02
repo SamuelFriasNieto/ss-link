@@ -177,12 +177,7 @@ export async function rematchInXY(
       check(side?.kind === 'trainer' && side.foes[0].active.length === foes, `es un combate de entrenador, con ${foes} en el campo (${said})`);
       shot('combate');
       // Al caer un rival el juego pregunta si se cambia de Pokémon: que no. Hay quien duerme, y entonces tarda más.
-      // Y si ha caído el primero del jugador, hay que elegir al segundo.
-      const fallen = () => {
-        const now = battles.read();
-        return !isUnavailable(now) && now.player?.mons[0]?.hp === 0;
-      };
-      for (let i = 0; i < 1000 && fighting(); i++) await press(i % 14 > 8 ? 'B' : i % 14 === 4 && fallen() ? 'RIGHT' : 'A', 20, 4);
+      for (let i = 0; i < 1000 && fighting(); i++) await press(i % 14 > 8 ? 'B' : 'A', 20, 4);
       const back = await until('vuelve al mapa', free, 100, 'B');
       await run(200);
       shot('despues');
@@ -195,7 +190,7 @@ export async function rematchInXY(
     editTeamXY(emu, (mon, i) => (i ? mon.faint() : mon.hurt()));
     const weak = emu.saveState()!;
     editTeamXY(emu, (mon) => {
-      mon.veteran();
+      mon.veteran(100); // si sube de nivel, el juego le rehace las estadísticas
       mon.strong(ROCK_SLIDE);
     });
     const route = emu.saveState()!;
