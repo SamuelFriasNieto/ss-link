@@ -324,7 +324,7 @@ test('lo que aún es solo de X e Y se dice', () => {
   ports.set(MEMORY, new FakeGame(ORAS).memory);
   ports.set(ROM, fakeRom().reader);
   gen6Engine.activate({ locale: 'es', rom: OR, match, capabilities, ports, events: new EventBus<CoreEvents>(), memory: () => null }, match);
-  for (const key of [MAP_ITEMS, REMATCH, SAVE_REPAIR]) expect(capabilities.get<unknown>(key), key.id).toEqual({ unavailable: true, reason: texts.es.notHere });
-  for (const key of [DUO_BATTLE, PLAYER_BATTLE, REPEL, EXP_SHARE, LEVEL_CAP, STORY])
+  for (const key of [MAP_ITEMS, SAVE_REPAIR]) expect(capabilities.get<unknown>(key), key.id).toEqual({ unavailable: true, reason: texts.es.notHere });
+  for (const key of [DUO_BATTLE, PLAYER_BATTLE, REPEL, EXP_SHARE, LEVEL_CAP, REMATCH, STORY])
     expect(capabilities.get<unknown>(key), key.id).not.toHaveProperty('unavailable');
 });
