@@ -26,6 +26,7 @@ import { gbaSystem } from '@ss-link/system-gba';
 import { battleReader } from './battle';
 import { Cartridge } from './cartridge';
 import { games } from './game';
+import { GameExp } from './exp/exp';
 import { ENGINE_ID, identifyGen3, sameProgram } from './identify';
 import { GameInstantText } from './instant-text';
 import { mapItems } from './items/map-items';
@@ -50,7 +51,7 @@ export { type GameVersion, loadVersions } from './versions';
 const versions = loadVersions();
 
 /** Lo que aún no hace este motor (#491 y #492). */
-const NOT_YET = [DUO_BATTLE, EXP_SHARE, LEVEL_CAP, PLAYER_BATTLE];
+const NOT_YET = [DUO_BATTLE, PLAYER_BATTLE];
 
 /** Motor Pokémon (3.ª generación): Esmeralda. */
 export const gen3Engine: EnginePlugin = {
@@ -70,6 +71,7 @@ export const gen3Engine: EnginePlugin = {
     const game = !version ? unavailable(t.cannotRead) : memory && region !== undefined ? { memory, region, version, texts: t } : unavailable(t.noMemory);
     // Los amigos y la cura piden las cosas al juego por el mismo buzón.
     const code = 'version' in game ? new GameCode(game.memory, game.region, game.version) : null;
+    const exp = 'version' in game ? new GameExp(game) : game;
     const overworld = 'version' in game ? createOverworld(game, code!) : game;
     const file = ctx.ports.get(ROM);
     const rom = !version ? unavailable(t.cannotRead) : file ? new Cartridge(file, version) : unavailable(t.noRom);
@@ -90,6 +92,8 @@ export const gen3Engine: EnginePlugin = {
       ctx.capabilities.provide(WILD_ENCOUNTERS, !('version' in game) ? game : rom instanceof Cartridge ? wildEncounters(game, rom) : rom, 'engine'),
       ctx.capabilities.provide(STORY, 'version' in game ? createStory(game, ctx.ports) : game, 'engine'),
       ctx.capabilities.provide(REMATCH, 'version' in game ? new GameRematch(game) : game, 'engine'),
+      ctx.capabilities.provide(EXP_SHARE, exp, 'engine'),
+      ctx.capabilities.provide(LEVEL_CAP, exp, 'engine'),
       ctx.capabilities.provide(INSTANT_TEXT, 'version' in game ? new GameInstantText(game) : game, 'engine'),
       ctx.capabilities.provide(WIDE_VIEW, unavailable(t.noWideView), 'engine'),
       ctx.capabilities.provide(MAP_ITEMS, !('version' in game) ? game : rom instanceof Cartridge ? mapItems(game, rom) : rom, 'engine'),

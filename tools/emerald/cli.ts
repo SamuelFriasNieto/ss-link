@@ -2,7 +2,7 @@
 // equipo y la Pokédex (que esté Torchic) y la posición, contra la memoria del juego y sin saltos en ningún fotograma. También,
 // que los datos con los que se confirma una ROM modificada (`usedAt`) son los de esta. Por el camino deja
 // tres partidas de prueba: `inicial.sav` (recién elegido el inicial), `hierba.sav` y `entrenador.sav` (sin que la haya visto).
-// Con la última comprueba después los combates (`battle.ts`); con `hierba.sav`, el texto instantáneo (`text.ts`), los salvajes (`wild.ts`), los objetos (`items.ts`), las ayudas (`care.ts`) la historia (`story.ts`) y la revancha (`rematch.ts`), y con la primera, los amigos en el mapa
+// Con la última comprueba después los combates (`battle.ts`) y la experiencia (`exp.ts`); con `hierba.sav`, el texto instantáneo (`text.ts`), los salvajes (`wild.ts`), los objetos (`items.ts`), las ayudas (`care.ts`), la historia (`story.ts`) y la revancha (`rematch.ts`), y con la primera, los amigos en el mapa
 // (`../overworld/gba.ts`).
 // En dos partes, que juegan cada una el camino, para que `pnpm ready` las corra a la vez: `historia` son la historia y la revancha, y
 // `equipo`, lo demás. Sin decirla, todo.
@@ -17,6 +17,7 @@ import { plugins } from '../../apps/desktop/src/plugins';
 import { checkBattles } from './battle';
 import { checkCare } from './care';
 import { check, openGame, ready } from './game';
+import { checkExp } from './exp';
 import { checkItems } from './items';
 import { Player } from './player';
 import { checkRematch } from './rematch';
@@ -131,10 +132,11 @@ async function main() {
   if (part === 'historia') return;
   await checkBattles(romPath, outDir);
   await checkText(romPath, outDir);
-  const [, , , onMap] = await Promise.all([
+  const [, , , , onMap] = await Promise.all([
     checkWild(romPath, outDir),
     checkItems(romPath, outDir),
     checkCare(romPath, outDir),
+    checkExp(romPath, outDir),
     overworldGba(romPath, join(outDir, 'inicial.sav'), outDir),
   ]);
   check('los amigos en el mapa', onMap);

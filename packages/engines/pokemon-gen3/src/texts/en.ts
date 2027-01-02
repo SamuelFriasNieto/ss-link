@@ -12,6 +12,8 @@ export const en: Texts = {
   readingWild: "Reading the map's wild Pokémon",
   noWild: "This map's wild Pokémon can't be read",
   noInstantText: "This version of the game doesn't support instant text",
+  noExp: "This version of the game doesn't support changing experience",
+  champion: 'Wallace',
   noWideView: "The Game Boy Advance can't draw wider than its screen",
   readingItems: "Reading the map's items",
   noItems: "This map's items can't be read",

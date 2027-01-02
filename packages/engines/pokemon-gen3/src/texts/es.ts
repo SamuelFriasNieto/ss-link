@@ -46,6 +46,9 @@ export interface Texts {
   readingWild: string;
   noWild: string;
   noInstantText: string;
+  noExp: string;
+  /** A quien se vence al final de la Liga. */
+  champion: string;
   noWideView: string;
   readingItems: string;
   noItems: string;
@@ -67,6 +70,8 @@ export const es: Texts = {
   readingWild: 'Leyendo los salvajes del mapa',
   noWild: 'No se pueden leer los salvajes de este mapa',
   noInstantText: 'Esta versión del juego no permite el texto instantáneo',
+  noExp: 'Esta versión del juego no permite cambiar la experiencia',
+  champion: 'Plubio',
   noWideView: 'La Game Boy Advance no dibuja más ancho que su pantalla',
   readingItems: 'Leyendo los objetos del mapa',
   noItems: 'No se pueden leer los objetos de este mapa',

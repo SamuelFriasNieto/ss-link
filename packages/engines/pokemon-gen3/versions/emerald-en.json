@@ -55,6 +55,7 @@
   },
   "namedAt": {
     "trainers": "0x03587C",
+    "experience": "0x0690B8",
     "learnsets": "0x06930C",
     "moveInfo": "0x1C3EFC",
     "maps": "0x084AA4",
@@ -88,6 +89,8 @@
     "destroySprite": "0x080070E8",
     "renderFont": "0x08004818",
     "copyWindow": "0x08003658",
-    "healParty": "0x080F9180"
+    "healParty": "0x080F9180",
+    "getExp": "0x0804A32C",
+    "getMonData": "0x0806A518"
   }
 }

@@ -2,6 +2,7 @@
 // tocan. `step` hace un fotograma ejecutando de verdad nuestro código; lo que hace el juego se imita en `calls`.
 import { type Cpu, runThumb } from '@ss-link/system-nds/testing';
 import { COPIES, FINGERPRINTS, fingerprint, FIRST_ID } from '../overworld/code';
+import { PRINTS as EXP } from '../exp/code';
 import { HEAL } from '../party-care';
 import { type GameFunction, MAP_FUNCTIONS, type MapFunction, type GameVersion } from '../versions';
 import { BLOCK1, FakeGame } from './fake-game';
@@ -39,6 +40,8 @@ const functionBytes = () =>
   (forged ??= new Map<GameFunction, Uint8Array>([
     ...MAP_FUNCTIONS.map((name) => [name, forge(...FINGERPRINTS[name])] as const),
     ['healParty', forge(HEAL.size, HEAL.hash)],
+    ['getExp', forge(...EXP.getExp)],
+    ['getMonData', forge(...EXP.getMonData)],
   ]));
 
 export interface Person {

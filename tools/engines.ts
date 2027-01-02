@@ -17,6 +17,7 @@ export {
   type EmeraldMoment,
   emeraldMount,
   emeraldPlay,
+  emeraldTables,
   emeraldText,
   emeraldWild,
   findFoeEmerald,

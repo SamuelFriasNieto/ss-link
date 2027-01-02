@@ -53,6 +53,8 @@ export type Address = (typeof ADDRESSES)[number];
 export const TABLES = [
   /** Los entrenadores. */
   'trainers',
+  /** La experiencia de cada nivel, por curvas. */
+  'experience',
   /** Lo que aprende cada especie por nivel. */
   'learnsets',
   /** Lo que cuenta el juego de cada movimiento, desde el 1. */
@@ -112,6 +114,9 @@ export const FUNCTIONS = [
   'copyWindow',
   /** La que cura el equipo en un Centro Pokémon. */
   'healParty',
+  /** La que reparte la experiencia en un combate, y la que da un dato de un Pokémon del equipo. */
+  'getExp',
+  'getMonData',
 ] as const;
 export type GameFunction = (typeof FUNCTIONS)[number];
 

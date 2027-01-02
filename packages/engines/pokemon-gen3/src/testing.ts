@@ -128,3 +128,6 @@ export const emeraldWild = {
 export { compareEmeraldSaves } from './testing/save-diff';
 export { bossesEmerald, type Moment as EmeraldMoment, progressEmerald, savedMapEmerald } from './testing/story-test';
 export { battleChangesEmerald, findFoeEmerald, type RematchFoe as EmeraldFoe, rematchEmerald, waitRematchEmerald } from './testing/rematch-test';
+
+/** En la ROM, el puntero a los datos de las especies, lo que ocupa cada una y, en ella, la experiencia que da. */
+export const emeraldTables = { species: 0x1bc, speciesRow: 28, yield: 9 } as const;
