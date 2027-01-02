@@ -256,6 +256,9 @@ export const fr: Texts = {
     column: 'Colonne',
     showColumn: 'Afficher la colonne',
     hint: 'Chaque panneau apparaît quand il a quelque chose à montrer. Les demandes pour jouer à deux apparaissent même si vous masquez le salon.',
+    discord: 'Afficher sur mon profil à quoi je joue',
+    discordHint:
+      'Avec Discord ouvert sur cet ordinateur, vos amis voient que vous jouez avec SS Link, à quel jeu et depuis combien de temps. Jamais le salon ni son code.',
   },
   video: {
     resolution: 'Résolution',

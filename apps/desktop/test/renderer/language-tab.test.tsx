@@ -33,6 +33,7 @@ beforeEach(() => {
     onUpdateReady: () => {},
     openUpdateNews: async () => {},
     openDiscord,
+    setPresence: () => {},
     restartToUpdate: async () => {},
     reportFailure: () => {},
   } satisfies SslinkApi;

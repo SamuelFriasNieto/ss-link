@@ -176,6 +176,8 @@ El buscador no lo tiene todo: faltan los árboles de Golpe Cabeza, la Zona Safar
 
 Si no quieres la columna, **Opciones → Ocultar la columna** le da su hueco al juego. En **Ajustes → Aspecto** puedes quitar solo algunas de sus partes.
 
+Con Discord abierto en el mismo equipo, tu perfil enseña que juegas con SS Link, a qué juego y desde cuándo, pero nunca tu sala. Se apaga en **Ajustes → Aspecto**.
+
 ## Más fácil, más difícil o más rápido
 
 Nada de esto viene encendido. Se cambia cuando quieras en **Ajustes → Partida**, salvo lo que diga otro sitio. En Esmeralda, de momento solo están el **Texto instantáneo**, el **Repelente**, **Curar** y la **Revancha con entrenadores vencidos**.

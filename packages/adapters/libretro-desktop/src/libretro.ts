@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import type { Locale } from '@ss-link/core';
 import koffi from 'koffi';
 import { CoreOptions } from './core-options';
@@ -166,6 +166,8 @@ export class LibretroCore {
       serialize: f('bool retro_serialize(void *data, size_t size)'),
       unserialize: f('bool retro_unserialize(const void *data, size_t size)'),
     };
+    // Cores such as Azahar create their subfolder with a single-level mkdir and fall back to a global folder if save does not exist yet (#588).
+    if (dirs.save) mkdirSync(dirs.save, { recursive: true });
     this.systemDir = cString(dirs.system);
     this.saveDir = cString(dirs.save);
 

@@ -35,7 +35,9 @@ Each time you open a game, the installed app sends an anonymous notice to [PostH
 
 If something goes wrong, the app also sends the error and which part of our code it happened in, or what didn't work (for example, a feature that isn't available in that game, or a file it couldn't open, without saying which), with the game and the app version. It removes file paths, the names of your games and saves, and your Windows user name from the error first.
 
-The rooms server only reports how many players and rooms there are and how busy it is, never codes, names or messages. There is no setting to turn this off. An app you build yourself sends nothing.
+The rooms server only reports how many players and rooms there are and how busy it is, never codes, names or messages. There is no setting to turn these anonymous notices off. An app you build yourself doesn't send them.
+
+With Discord open on the same computer, your Discord profile shows the game you're playing and the elapsed time, never your room. You can turn it off in **Settings → Appearance**.
 
 ## Found a bug?
 

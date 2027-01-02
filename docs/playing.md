@@ -176,6 +176,8 @@ The search doesn't include everything: headbutt trees, the Safari Zone, some swa
 
 If you don't want the column, **Options → Hide the column** gives its space to the game. In **Settings → Appearance** you can remove only some of its parts.
 
+With Discord open on the same computer, your profile shows that you're playing SS Link, which game and for how long, but never your room. You can turn it off in **Settings → Appearance**.
+
 ## Make the game easier, harder or faster
 
 None of this is on when you start. You can change it at any time in **Settings → Game**, unless we say otherwise.
