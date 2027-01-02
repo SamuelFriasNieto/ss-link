@@ -16,6 +16,7 @@ cambios:
 | `patches/08-sound-slowdown.patch` | `sslink_set_sound_slowdown`: el sonido, más despacio que el juego |
 | `patches/09-repeated-pictures.patch` | Tampoco trae las imágenes repetidas: un juego a 30 por segundo enseña cada una dos veces |
 | `patches/10-rgba-picture.patch` | Ofrece la imagen con los colores como los dan la tarjeta y como los quiere la ventana, para copiarla una sola vez |
+| `patches/11-file-timing.patch` | Las operaciones con archivos tardan siempre lo mismo en tiempo de la consola, no lo que tarde el PC: sin esto, Rubí Omega se queda a veces en negro al arrancar |
 | `build.sh` | Lo compila (MSYS2 MINGW64) y lo empaqueta con su licencia, los parches y `FUENTES.txt` |
 
 Para usarlo, la opción `citra_graphics_api` tiene que ser `Vulkan`. Con OpenGL hace falta una ventana oculta y, en tarjetas
@@ -30,6 +31,12 @@ siguiente `retro_run`. Si lo rechaza, va en XRGB8888, como en cualquier otro nú
 Si ninguna pantalla ha cambiado desde la última entregada, llega un fotograma repetido (sin datos). Lo que cambie mientras
 la imagen no se ve cuenta para la siguiente que sí. Una de cada diez repetidas llega con datos, por si algún programa pintara
 en el búfer que se está viendo, que el núcleo no da por cambio. Pokémon X e Y no lo hacen: jugando, no se ha perdido ninguna.
+
+## Lo que tardan los archivos
+
+El PC lee en segundo plano, pero el juego recibe cada archivo cuando lo recibiría en una consola. Si el PC tarda más que
+ella, la emulación espera. Así el juego carga siempre en el mismo orden: **sin tocar la memoria, dos arranques con los mismos
+botones van iguales fotograma a fotograma**. Si dejan de ir iguales, algo ha vuelto a depender del reloj del PC.
 
 ## La memoria del juego
 
@@ -86,7 +93,8 @@ le pone la etiqueta `core-unchanged` y relanza el job que falló.
    Vuelve `SSLINK_BUILD` a 1. Cambiar solo un parche es otra versión: sube `SSLINK_BUILD`.
 2. Compila. Si un parche no se aplica, rehazlo sobre el código nuevo.
 3. Prueba con un juego real y **gráficos que el controlador no haya visto** (con su caché apartada): entrar al mapa y a un
-   combate sin parones de más de un segundo, la imagen, los estados guardados y la memoria.
+   combate sin parones de más de un segundo, la imagen, los estados guardados y la memoria. Arranca también Rubí Omega
+   unas 70 veces, de seis en seis: con el fallo de los archivos, se queda en negro una de cada nueve.
 4. Une el cambio: el workflow publica la release. Después, en otro cambio, apunta `pinned-core.mjs` a ella con sus huellas.
 
 Azahar no admite contribuciones hechas en gran parte con IA (`AI-POLICY.md` en su repositorio): estos parches no se les
