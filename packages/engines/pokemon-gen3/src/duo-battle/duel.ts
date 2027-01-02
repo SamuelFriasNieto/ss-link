@@ -314,7 +314,8 @@ export class Duel implements DuoBattle {
     },
     reserve: () => {
       if (this.player.status().busy !== null) return null;
-      const now = this.team()!;
+      const now = this.team();
+      if (!now) return null;
       const before = { ...now, raw: now.raw.slice() };
       const mons = Array.from({ length: now.count }, (_, i) => toWire(slotOf(before.raw, i), 'pk3'));
       const wayBack = mons.every((mon) => parseWirePokemon(mon)) ? this.game.memory.checkpoint() : null;
@@ -639,6 +640,7 @@ export class Duel implements DuoBattle {
     if (began && wager && (result === 'won' || result === 'lost')) this.pay(result === 'won' ? wager : -wager);
     this.contest = null;
     this.versusResult = result;
+    if (this.program) this.set({ versus: 0 });
     this.counted.at = -Infinity;
     this.deps.code.letGo();
     this.reset();

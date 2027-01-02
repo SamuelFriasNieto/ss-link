@@ -113,6 +113,12 @@ describe('antes de empezar', () => {
     expect(player(a).reserve()).toEqual(mine);
   });
 
+  test('si el equipo ya no se puede leer, no se reserva', () => {
+    expect(player(a).status().busy).toBeNull();
+    a.game.set(a.game.version.partyCount, [200]);
+    expect([player(a).reserve(), a.duel.phase()]).toEqual([null, 'idle']);
+  });
+
   test('sin punto de retorno no se reserva', () => {
     a.game.memory.checkpoint = () => null;
     expect([player(a).reserve(), a.duel.phase(), a.duel.outcome()]).toEqual([null, 'idle', null]);
@@ -189,6 +195,7 @@ describe('el combate', () => {
     expect([outcomes(), money(), [team(a), team(b)]]).toEqual([results, after, before]);
     [a, b].forEach((side, i) => {
       expect([side.duel.phase(), fighting(side), side.holding, side.back, side.duel.outcome()]).toEqual(['idle', 0, 0, 0, null]);
+      expect(side.word('versus')).toBe(0); // los combates de después ya no son de estos
       expect(side.raw(side.game.version.functions.playerDone, 0x80)).toEqual(code[i]); // sin nada prestado
       player(side).opponentLeft();
       player(side).surrender();
