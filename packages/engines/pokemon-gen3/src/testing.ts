@@ -55,6 +55,25 @@ export const emeraldBattle = {
   looking: { UP: 7, DOWN: 8 },
 } as const;
 
+/** Para luchar con los menús y comprobar una captura. */
+export const emeraldCatch = {
+  /** Un bit por cada combatiente con una orden sin acabar, lo que se le ha ordenado a cada uno, y dónde está el cursor de su menú y el de sus ataques. */
+  busy: 0x02024068,
+  orders: { at: 0x02023064, size: 0x200, action: 18, move: 20 },
+  cursors: { action: 0x020244ac, move: 0x020244b0 },
+  /** El bolsillo que enseña la bolsa, y el de las Balls. */
+  pocket: { at: 0x0203ce5d, balls: 1 },
+  /** En el segundo bloque, los capturados; y en el primero, las Balls de la bolsa y cuántos se han capturado. */
+  owned: { at: 0x28, size: 52 },
+  balls: { at: 0x650, slots: 16 },
+  captures: 0x15c8,
+  /** El puntero a las cajas: los huecos, tras cuatro bytes. */
+  storage: 0x03005d94,
+  boxes: { at: 4, slots: 14 * 30, size: 80 },
+  /** El identificador del jugador. */
+  trainer: 0x0a,
+} as const;
+
 /** En la ROM, donde el código nombra la tabla de entrenadores, y lo que ocupa cada uno. */
 const TRAINERS = { namedAt: 0x03587c, row: 0x28 };
 

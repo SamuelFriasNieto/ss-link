@@ -24,7 +24,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { FriendPanelRequest } from '../../packages/features/friend-panel/src/messages';
-import { compareEmeraldSaves, emeraldBattle, emeraldPlay, emeraldWild, progressEmerald, replaceEmeraldTrainer } from '../engines';
+import { compareEmeraldSaves, emeraldBattle, emeraldCatch, emeraldPlay, emeraldWild, progressEmerald, replaceEmeraldTrainer } from '../engines';
 import { half, openSave } from '../emerald/travel';
 import { type App, openApp } from './app';
 import type { Seen } from './xy-game';
@@ -38,7 +38,7 @@ export type Order =
   | { op: 'mark' | 'marked'; flag: number }
   /** Otro entrenador: las dos partidas salen de la misma. */
   | { op: 'stranger' }
-  /** A la sala de un miembro de la Liga, o a la del pasillo de antes. */
+  /** A la sala de un miembro de la Liga, o a la del pasillo de antes. Otro mapa cualquiera es la sala de Sixto. */
   | { op: 'travel'; map: number }
   /** Hasta que ese miembro le reta. */
   | { op: 'tread' }
@@ -48,7 +48,14 @@ export type Order =
   | { op: 'panel' }
   | { op: 'click'; request: FriendPanelRequest }
   | { op: 'keepSave'; path: string }
-  | { op: 'expect'; partner: boolean }
+  /** `wild`: además está cerca, y los salvajes también se retienen (ADR 0050). */
+  | { op: 'expect'; partner: boolean; wild?: boolean }
+  /** Anda por la hierba hasta que sale un salvaje. */
+  | { op: 'grass' }
+  /** Lo único que hay en el bolsillo de las Balls. */
+  | { op: 'balls'; item: number; count: number }
+  | { op: 'repel'; steps: number }
+  | { op: 'wildReady' | 'drop' | 'catches' }
   /** Provoca el combate: `one`, hablando con el primer entrenador; `two`, poniéndose donde lo ven dos a la vez; `facing`, con quien tiene delante; `steven`, con Máximo, eligiendo a los tres primeros. */
   | { op: 'provoke'; who: 'one' | 'two' | 'facing' | 'steven' }
   | { op: 'step'; frames: number; keys: string[]; packets: WirePacket[] }
@@ -72,6 +79,21 @@ export interface Step {
   battle: { mine: string; active: string; foes: string[]; foeLevels: string[] } | null;
   /** Lo que lee `PARTY`. */
   party: string;
+  /** Lo que el juego le pregunta a su jugador: qué hace, o con qué ataca. Y por dónde va el cursor. */
+  asks: 'action' | 'move' | null;
+  cursor: number;
+  /** El bolsillo que enseña la bolsa es el de las Balls. */
+  onBalls: boolean;
+}
+/** Lo que deja una captura en la partida. */
+export interface Catches {
+  trainer: number;
+  /** Los de la Pokédex, por su número nacional. */
+  owned: number[];
+  captures: number;
+  balls: number;
+  party: { pid: number; species: number; owner: number }[];
+  boxes: { pid: number; species: number; owner: number }[];
 }
 export interface State {
   /** -1, en el título. */
@@ -147,6 +169,8 @@ async function main() {
   let options: { share?: number; cap?: number } = {};
   const progress = progressEmerald(emu);
   let app: App | null = null;
+  /** El combatiente de este jugador: en el combate de otro, el tercero. */
+  let seat = 0;
   frame = () => {
     if (app) return app.frame(); // lo lleva el panel
     share.share(options.share ?? 0);
@@ -187,6 +211,17 @@ async function main() {
   const here = () => (u32(emeraldPlay.header) === 0 || u32(emeraldPlay.block) === 0 ? -1 : player.place.map);
   const waiting = () => ['challenged', 'joining', 'fighting'].includes(duel.phase());
 
+  /** Con la sala, al paso de los mensajes: hay que dejarlos entrar. */
+  const stroll = async (): Promise<boolean> => {
+    player.toGrass();
+    for (let turn = 0; turn < 600 && duel.phase() === 'idle'; turn++) {
+      const before = player.frames;
+      player.wander(turn);
+      if (app) await new Promise((done) => setTimeout(done, (player.frames - before) / ROOM_SPEED));
+    }
+    return duel.phase() !== 'idle';
+  };
+
   const obey = (o: Order): unknown => {
     switch (o.op) {
       case 'boot': {
@@ -203,7 +238,7 @@ async function main() {
         return null;
       }
       case 'expect':
-        duel.expect(o.partner);
+        duel.expect(o.partner, o.wild);
         player.run(10);
         return duel.available();
       case 'provoke': {
@@ -231,6 +266,47 @@ async function main() {
         }
         return duel.phase();
       }
+      case 'grass':
+        return stroll();
+      case 'balls': {
+        const key = u32(u32(emeraldPlay.block + 4) + MONEY.key) & 0xffff;
+        inSave(emeraldCatch.balls.at, new Uint8Array(emeraldCatch.balls.slots * 4));
+        return inSave(emeraldCatch.balls.at, half(o.item, o.count ^ key));
+      }
+      case 'repel':
+        return progress.put({ set: [], clear: [], vars: [[0x4021, o.steps]] });
+      case 'wildReady':
+        return duel.wildReady!();
+      case 'drop':
+        return duel.drop!();
+      case 'catches': {
+        const [one, two] = [u32(emeraldPlay.block), u32(emeraldPlay.block + 4)];
+        const key = u32(two + MONEY.key);
+        const { owned, balls, boxes } = emeraldCatch;
+        const flags = view(two + owned.at, owned.size);
+        const who = (raw: Uint8Array) => {
+          const mon = decodePartyPk3(raw);
+          return mon ? [{ pid: mon.pid, species: mon.species, owner: new DataView(raw.buffer, raw.byteOffset).getUint32(PK3.trainerId, true) }] : [];
+        };
+        const bytes = (at: number, size: number) => emu.read('main', { address: at, length: size })!.raw.slice();
+        return {
+          trainer: u32(two + emeraldCatch.trainer),
+          owned: Array.from({ length: owned.size * 8 }, (_, i) => i).flatMap((i) => ((flags.getUint8(i >> 3) >> (i & 7)) & 1 ? [i + 1] : [])),
+          captures: (u32(one + emeraldCatch.captures) ^ key) >>> 0,
+          balls: view(one + balls.at + 2, 2).getUint16(0, true) ^ (key & 0xffff),
+          party: Array.from({ length: view(emeraldPlay.partyCount, 1).getUint8(0) }).flatMap((_, i) =>
+            who(bytes(emeraldPlay.party + i * PK3_PARTY_SIZE, PK3_PARTY_SIZE)),
+          ),
+          boxes: Array.from({ length: boxes.slots }).flatMap((_, i) => {
+            // En la caja no van el nivel ni los PS: con cualquiera se puede leer.
+            const raw = new Uint8Array(PK3_PARTY_SIZE);
+            raw.set(bytes(u32(emeraldCatch.storage) + boxes.at + i * boxes.size, boxes.size));
+            raw.set([1], PK3.level);
+            raw.set([1, 0, 1, 0], PK3.hp);
+            return who(raw);
+          }),
+        } satisfies Catches;
+      }
       case 'step': {
         for (const [from, type, data] of o.packets) received.push({ from, type, data: new Uint8Array(Buffer.from(data, 'base64')) });
         player.run(o.frames, ...o.keys);
@@ -239,7 +315,13 @@ async function main() {
         // Al principio aún es la que lo prepara.
         if (isUnavailable(fight)) fightScreen = inFight = 0;
         else if (fight.player?.active.length && (inFight += o.frames) > 300) fightScreen ||= u32(emeraldPlay.screen);
+        const { orders, cursors, pocket } = emeraldCatch;
+        const asked = (u32(emeraldCatch.busy) >> seat) & 1 ? view(orders.at + seat * orders.size, 1).getUint8(0) : 0;
+        const asks = asked === orders.action ? 'action' : asked === orders.move ? 'move' : null;
         const now = {
+          asks,
+          cursor: view((asks === 'move' ? cursors.move : cursors.action) + seat, 1).getUint8(0),
+          onBalls: view(pocket.at, 1).getUint8(0) === pocket.balls,
           out: out.splice(0),
           phase: duel.phase(),
           challenge: duel.challenge(),
@@ -267,12 +349,14 @@ async function main() {
       case 'level':
         return duel.fighterLevel!();
       case 'together':
+        seat = 0;
         return duel.fightTogether(o.settings, o.level);
       case 'alone':
         return duel.fightAlone();
       case 'gone':
         return duel.partnerGone();
       case 'join':
+        seat = 2;
         return duel.join(o.challenge);
       case 'beside':
         return duel.fightBeside!(o.challenge);
@@ -289,12 +373,15 @@ async function main() {
       case 'marked':
         return progress.flag(o.flag);
       case 'stranger':
+        // Se llama «BB» y es la chica.
+        write(u32(emeraldWild.block2), Uint8Array.of(0xbc, 0xbc, 0xff, 0, 0, 0, 0, 0, 1));
         return write(u32(emeraldWild.block2) + TRAINER_ID, half(0x5678, 0x1234));
       case 'travel':
         return travel(o.map === PLACES.wallace.map ? 'wallace' : 'sidney');
       case 'tread':
         return player.until('el combate', waiting, here() === PLACES.sidney.map ? PLACES.sidney.keys : PLACES.wallace.keys, 20_000);
       case 'app':
+        if (here() === ROUTE_102) player.toGrass(); // con la sala ya en marcha, mandaría demasiado deprisa por dónde va
         duel.expect(true);
         player.run(10);
         if (duel.available() !== true) throw new Error('No puede unirse a combates');
@@ -327,9 +414,9 @@ async function main() {
         return void game.shot(o.name);
     }
   };
-  process.on('message', ({ id, order }: { id: number; order: Order }) => {
+  process.on('message', async ({ id, order }: { id: number; order: Order }) => {
     try {
-      const result = obey(order) ?? null;
+      const result = (await obey(order)) ?? null;
       const rest = app && order.op === 'step' ? order.frames / ROOM_SPEED : 0;
       setTimeout(() => process.send!({ id, result }), rest);
     } catch (e) {

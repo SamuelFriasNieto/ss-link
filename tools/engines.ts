@@ -12,6 +12,7 @@ export {
   bossesEmerald,
   compareEmeraldSaves,
   emeraldBattle,
+  emeraldCatch,
   type EmeraldFoe,
   emeraldFriends,
   type EmeraldMoment,
