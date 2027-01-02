@@ -34,9 +34,11 @@ const EMERALD_READS = EMERALD.flatMap((code) => on(code, 'equipo-gba'));
 const EMERALD_STORY = EMERALD.flatMap((code) => on(code, 'historia-gba'));
 const EMERALD_ENGINE = [...EMERALD_READS, ...EMERALD_STORY];
 
-/** Los combates en pareja de Esmeralda (ADR 0038), su dificultad y la Liga. */
+/** Los combates en pareja de Esmeralda (ADR 0038), su dificultad y la Liga, los salvajes y los retos entre jugadores. */
 const duoGba = (...names: string[]) => EMERALD.flatMap((code) => on(code, ...names));
-const DUO_GBA = duoGba('pareja-gba', 'pareja-mas-gba', 'acompanante-gba', 'dificultad-gba', 'liga-gba', 'sala-liga-gba');
+const WILD_GBA = ['salvaje-gba', 'salvaje-mas-gba', 'sala-salvaje-gba'];
+const VERSUS_GBA = ['reto-gba', 'reto-mas-gba', 'sala-reto-gba'];
+const DUO_GBA = duoGba('pareja-gba', 'pareja-mas-gba', 'acompanante-gba', 'dificultad-gba', 'liga-gba', 'sala-liga-gba', ...WILD_GBA, ...VERSUS_GBA);
 
 /** Los combates en pareja y los retos de X e Y. */
 const DUO_XY = [Y, X].flatMap((code) =>
@@ -129,7 +131,8 @@ const RULES: Rule[] = [
   { files: /^(tools\/n3ds\/aids|packages\/engines\/pokemon-gen6\/src\/(party-care|repel|instant-text))\./, tests: [...on(Y, 'aids-xy'), ...on(X, 'aids-xy')] },
 
   // Los jugadores y la sala son un código para X e Y y para Esmeralda.
-  { files: /^tools\/duo-battle\/xy-(room|player)\./, tests: [...DUO_XY, ...duoGba('pareja-gba', 'sala-liga-gba')] },
+  { files: /^tools\/duo-battle\/xy-(room|player)\./, tests: [...DUO_XY, ...duoGba('pareja-gba', 'sala-liga-gba', 'sala-salvaje-gba', 'sala-reto-gba')] },
+  { files: /^tools\/duo-battle\/xy-versus\./, tests: [...DUO_XY, ...duoGba('sala-reto-gba')] },
   { files: /^tools\/duo-battle\/gba/, tests: DUO_GBA },
   {
     files: /^(tools\/duo-battle\/xy|packages\/engines\/pokemon-gen6\/src\/duo-battle\/)/,
@@ -177,6 +180,8 @@ const RULES: Rule[] = [
   // 3.ª generación.
   { files: at(GEN3_SRC, 'duo-battle/league'), tests: duoGba('liga-gba', 'sala-liga-gba') },
   { files: at(GEN3_SRC, 'duo-battle/difficulty'), tests: duoGba('dificultad-gba') },
+  { files: at(GEN3_SRC, 'duo-battle/(wild|catch)'), tests: duoGba(...WILD_GBA) },
+  { files: at(GEN3_SRC, 'duo-battle/versus'), tests: duoGba(...VERSUS_GBA) },
   { files: at(GEN3_SRC, 'duo-battle/'), tests: DUO_GBA },
   { files: at(GEN3_SRC, 'exp/'), tests: duoGba('equipo-gba', 'pareja-gba') },
   { files: /^(tools\/emerald|packages\/engines\/pokemon-gen3|packages\/families\/pokemon\/src\/gen3)\//, tests: EMERALD_ENGINE },
@@ -269,7 +274,11 @@ const RULES: Rule[] = [
   { files: /^packages\/features\/friend-panel\/src\/logic\/trade\//, tests: TRADES, look: LOOK.app },
   {
     files: /^packages\/features\/friend-panel\//,
-    tests: [...on(HG, 'sala', 'sala-corte', 'sala-salvaje', 'sala-liga', 'solo-app'), ...on(BW, 'sala'), ...on('BPES', 'sala-liga-gba')],
+    tests: [
+      ...on(HG, 'sala', 'sala-corte', 'sala-salvaje', 'sala-liga', 'solo-app'),
+      ...on(BW, 'sala'),
+      ...on('BPES', 'sala-liga-gba', 'sala-salvaje-gba', 'sala-reto-gba'),
+    ],
     look: LOOK.app,
   },
   {

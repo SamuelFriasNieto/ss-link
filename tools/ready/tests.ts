@@ -26,6 +26,18 @@ const TOOLS: Record<string, (rom: string, sav: string, out: string) => [cli: str
   'dificultad-gba': (rom, _sav, out) => ['duo-battle/gba.ts', rom, rom, out, '--casos=jefe-hard,lider-harder,niveles,solo-hard,solo-niveles'],
   'liga-gba': (rom, _sav, out) => ['duo-battle/gba.ts', rom, rom, out, '--casos=liga,liga-veterano,liga-perder,liga-corte'],
   'sala-liga-gba': (rom, _sav, out) => ['duo-battle/gba.ts', rom, rom, out, '--casos=sala-liga,sala-liga-desde-aqui'],
+  'salvaje-gba': (rom, _sav, out) => ['duo-battle/gba.ts', rom, rom, out, '--casos=salvaje,salvaje-huir-b,salvaje-perder,salvaje-corte,salvaje-anular'],
+  'salvaje-mas-gba': (rom, _sav, out) => [
+    'duo-battle/gba.ts',
+    rom,
+    rom,
+    out,
+    '--casos=salvaje-huir,salvaje-capturar,salvaje-capturar-b,salvaje-capturar-segundo,salvaje-capturar-lleno',
+  ],
+  'sala-salvaje-gba': (rom, _sav, out) => ['duo-battle/gba.ts', rom, rom, out, '--casos=sala-salvaje,sala-salvaje-lejos,sala-salvaje-repelente'],
+  'reto-gba': (rom, _sav, out) => ['duo-battle/gba.ts', rom, rom, out, '--casos=individual,individual-exp,huir,empate'],
+  'reto-mas-gba': (rom, _sav, out) => ['duo-battle/gba.ts', rom, rom, out, '--casos=doble,doble-exp,huir-a,corte1,corte1-exp'],
+  'sala-reto-gba': (rom, _sav, out) => ['duo-battle/gba.ts', rom, rom, out, '--casos=sala-reto,sala-reto-exp,sala-reto-hablando'],
   'estados-gba': (rom, _sav, out) => ['gba-save/states.ts', rom, out, 'estados'],
   'hora-gba': (rom, _sav, out) => ['gba-save/states.ts', rom, out, 'hora'],
   // La música del título, acelerada: tiene que parecerse a la de siempre.

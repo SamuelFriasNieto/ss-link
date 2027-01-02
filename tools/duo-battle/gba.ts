@@ -7,8 +7,11 @@ import { fork } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import type { Mon, Order, PlaceName, State, Step } from './gba-game';
+import { EMERALD, playVersus, VERSUS_CASES } from './gba-versus';
+import { playWild, WILD_CASES } from './gba-wild';
 import { check, failed, Game } from './xy-player';
-import { type LeagueWorld, type Side, throughTheRoom } from './xy-room';
+import { challengeThroughTheRoom, VERSUS_ROOM_CASES } from './xy-versus';
+import { type LeagueWorld, type Side, throughTheRoom, WILD_ROOM_CASES, wildThroughTheRoom } from './xy-room';
 
 const from = process.env.INIT_CWD ?? process.cwd();
 const all = process.argv.slice(2).filter((a) => a !== '--');
@@ -184,8 +187,16 @@ const walk = ([rom, save]: Side) =>
 
 async function play(title: string): Promise<void> {
   if (ROOM.includes(title)) return throughTheRoom(title, { a: sides[0], b: sides[1], outDir: dirA }, WORLD);
+  if (WILD_ROOM_CASES.includes(title))
+    return wildThroughTheRoom(title, { a: sides[0], b: sides[1], outDir: dirA }, { open: WORLD.open, far: WORLD.member.map });
+  if (VERSUS_ROOM_CASES.includes(title)) return challengeThroughTheRoom(title, { a: sides[0], b: sides[1], outDir: dirA }, EMERALD);
+  if (title in VERSUS_CASES) return playVersus(title, sides, dirA, EVERY, usual);
+  if (title in WILD_CASES) return playWild(title, sides, dirA, EVERY, usual);
   const c = CASES[title];
-  if (!c) throw new Error(`No hay caso ${title}. Hay ${[...Object.keys(CASES), ...ROOM].join(', ')}`);
+  if (!c)
+    throw new Error(
+      `No hay caso ${title}. Hay ${[...Object.keys(CASES), ...Object.keys(WILD_CASES), ...Object.keys(VERSUS_CASES), ...ROOM, ...WILD_ROOM_CASES, ...VERSUS_ROOM_CASES].join(', ')}`,
+    );
   const games = [new Player('A', sides[0], c.one), new Player('B', sides[1], c.one)];
   const [a, b] = games;
   const each = <T>(f: (g: Player, i: number) => Promise<T>) => Promise.all(games.map(f));
@@ -358,7 +369,7 @@ async function play(title: string): Promise<void> {
 (async () => {
   if (romA !== romB && dirA === dirB) throw new Error('Con dos ROMs, cada una necesita su carpeta');
   for (const side of dirA === dirB ? [sides[0]] : sides) if (!existsSync(side[1])) await walk(side);
-  for (const title of option('casos', Object.keys(CASES).join()).split(',')) await play(title);
+  for (const title of option('casos', [...Object.keys(CASES), ...Object.keys(WILD_CASES), ...Object.keys(VERSUS_CASES)].join()).split(',')) await play(title);
 })().then(
   () => process.exit(failed() ? 1 : 0),
   (e: Error) => {

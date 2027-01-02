@@ -2,7 +2,7 @@
 // de amigos (`sala-reto…`).
 import type { BattleOptions, BattleResult, PlayerStatus, WirePokemon } from '@ss-link/family-pokemon';
 import { startLocalServer } from '../../apps/rooms-server/src/node-server';
-import type { Seen, State, Step, Team, WirePacket } from './xy-game';
+import type { Order, Seen, State, Step, Team, WirePacket } from './xy-game';
 import { check, Game, sameTeam } from './xy-player';
 import { inTheRoom, type Side } from './xy-room';
 
@@ -44,20 +44,21 @@ const CASES: Record<string, Case> = {
   // Quien se va es quien ha ganado experiencia: es quien podría perderla.
   'corte1-exp': { winner: 1, leaves: 1, exp: true },
 };
-const ROOM = ['sala-reto', 'sala-reto-exp', 'sala-reto-hablando'];
-export const VERSUS_CASES: readonly string[] = [...Object.keys(CASES), ...ROOM];
+export const VERSUS_ROOM_CASES: readonly string[] = ['sala-reto', 'sala-reto-exp', 'sala-reto-hablando'];
+export const VERSUS_CASES: readonly string[] = [...Object.keys(CASES), ...VERSUS_ROOM_CASES];
 
 export const versus = (title: string, sides: { a: Side; b: Side; outDir: string }): Promise<void> =>
-  ROOM.includes(title) ? throughTheRoom(title, sides) : direct(title, sides);
+  VERSUS_ROOM_CASES.includes(title) ? challengeThroughTheRoom(title, sides) : direct(title, sides);
 
 const teamOf = (c: Pick<Case, 'winner' | 'team'>, side: number): Team => (side === c.winner ? (c.team ?? 'strong') : 'weak');
-const outline = (s: State) => ({ team: s.team, map: s.map, at: s.at });
+type Outline = Pick<State, 'map' | 'money'> & { at: unknown; team: { id?: unknown; pid?: number; species: number; level: number; hp: number; exp: number }[] };
+const outline = (s: Outline) => ({ team: s.team, map: s.map, at: s.at });
 
 /** Lo que tiene que quedar: el dinero, una vez; quien gana, donde estaba; y el equipo como antes, salvo la experiencia. */
-async function settled(
+export async function settled(
   title: string,
-  games: Game[],
-  before: State[],
+  games: { name: string; state(): Promise<Outline> }[],
+  before: Outline[],
   results: (BattleResult | null)[],
   { wager, exp, evolves }: { wager: number; exp: boolean; evolves?: boolean },
   winner: 0 | 1,
@@ -186,22 +187,41 @@ async function direct(title: string, { a: sideA, b: sideB, outDir }: { a: Side; 
   }
 }
 
+/** Lo de un juego: cómo se abre, con qué equipo, y qué botones toca en cada vuelta, sabiendo solo lo que dijo el juego en la anterior. */
+export interface VersusWorld {
+  open(name: string, side: Side, outDir: string): Game;
+  boot(side: 0 | 1): Order;
+  press(turn: number, last: Step | null): Touch;
+}
+// Aquí los paquetes no pasan por la herramienta, así que no se sabe qué pide el juego: las dos cosas, una tras otra.
+// Con otro `B` en medio: al pedir relevo, lo de la orden toca al que ha caído, y hay que salir del aviso y de su ficha.
+const BLIND: Touch[] = [...FIGHT, 'B', null, ...SWAP];
+const KALOS: VersusWorld = {
+  open: (name, side, outDir) => new Game(name, ...side, outDir),
+  boot: (side) => ({ op: 'boot', team: side === 0 ? 'strong' : 'weak', size: 2 }),
+  press: (turn) => BLIND[turn % BLIND.length],
+};
+
 /** Con el panel de amigos y la sala. `-hablando`: el reto sale de pulsar A ante el amigo en el mapa. */
-async function throughTheRoom(title: string, { a: sideA, b: sideB, outDir }: { a: Side; b: Side; outDir: string }): Promise<void> {
+export async function challengeThroughTheRoom(
+  title: string,
+  { a: sideA, b: sideB, outDir }: { a: Side; b: Side; outDir: string },
+  world: VersusWorld = KALOS,
+): Promise<void> {
   const [exp, talking] = [title.endsWith('-exp'), title.endsWith('-hablando')];
   const server = await startLocalServer();
-  const games: [Game, Game] = [new Game('A', ...sideA, outDir), new Game('B', ...sideB, outDir)];
+  const games: [Game, Game] = [world.open('A', sideA, outDir), world.open('B', sideB, outDir)];
   const [a, b] = games;
   const { each, shots, friend, seen, click, step, until, frames } = inTheRoom(title, games);
   const dialog = async (g: Game) => (await seen(g)).panel?.dialog;
   try {
     await each((g) => g.ready);
-    await each((g, i) => g.ask({ op: 'boot', team: i === 0 ? 'strong' : 'weak', size: 2 }));
+    await each((g, i) => g.ask(world.boot(i as 0 | 1)));
     await b.ask({ op: 'stranger' });
     await each((g) => g.ask({ op: 'money', value: MONEY }));
     if (talking) for (let i = 0; i < 20; i++) await b.ask({ op: 'step', frames: 4, keys: i < 4 ? ['DOWN'] : [], packets: [] });
-    const before = await each((g) => g.state());
     await each((g, i) => g.ask({ op: 'app', url: server.url, name: ['Ana', 'Leo'][i], onMap: talking }));
+    const before = await each((g) => g.state()); // Esmeralda los lleva antes a la hierba
     await each((g) => g.ask({ op: 'enter', code: 'PRUEBA' }));
     await until(async () => (await each(friend)).every((x) => x?.challenge && !x.challenge.reason), 'los dos se ven en la sala, y se pueden retar');
     const leo = (await friend(a))!.id;
@@ -226,15 +246,15 @@ async function throughTheRoom(title: string, { a: sideA, b: sideB, outDir }: { a
     await until(async () => (await each(dialog)).every((d) => d?.step === 'fighting'), 'empieza');
     const results: (BattleResult | null)[] = [null, null];
     const end = frames() + LIMIT;
-    // Aquí los paquetes no pasan por la herramienta, así que no se sabe qué pide el juego: las dos cosas, una tras otra.
-    // Con otro `B` en medio: al pedir relevo, lo de la orden toca al que ha caído, y hay que salir del aviso y de su ficha.
-    const plan = [...FIGHT, 'B', null, ...SWAP];
+    let last: (Step | null)[] = [null, null];
     for (let n = 0; frames() < end && !results.every(Boolean); n++) {
-      const touch = plan[n % plan.length];
-      const held = Array.isArray(touch) ? { keys: [], tap: touch } : { keys: touch ? [touch] : [] };
-      const steps = await each((g) => g.ask<Step>({ op: 'step', frames: 4, packets: [], ...held }));
+      const steps = await each((g, i) => {
+        const touch = world.press(n, last[i]);
+        const held = Array.isArray(touch) ? { keys: [], tap: touch } : { keys: touch ? [touch] : [] };
+        return g.ask<Step>({ op: 'step', frames: 4, packets: [], ...held });
+      });
       steps.forEach((s, i) => (results[i] ??= s.versus));
-      await step(undefined, BEAT - 4);
+      last = await step(undefined, BEAT - 4);
       if (n % 30 === 0) await shots(String(frames()).padStart(5, '0'));
     }
     let quiet = 0;

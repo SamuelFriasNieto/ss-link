@@ -18,6 +18,12 @@ export const PACKET = {
   end: 0xf5,
   /** Del retado, antes de los equipos: lo que dice cada entrenador al perder, con las letras del juego y su final. */
   speech: 0xf6,
+  /** Del retado, justo antes del final: el salvaje que ha capturado el compañero. */
+  caught: 0xf7,
+  /** Entre jugadores, cada juego al empezar: quién es (`Rival`). */
+  rival: 0xf8,
+  /** Entre jugadores, del lado 0: cómo ha quedado, en cuanto se sabe. El final (`end`) llega cuando ya se ha visto todo. */
+  score: 0xf9,
 } as const;
 
 /** Los que lleva cada uno, y los de un equipo. */
@@ -59,6 +65,12 @@ function isHello(data: Uint8Array): boolean {
   return isName(name) && mons.every(isMon);
 }
 
+/** Un jugador que lucha contra el otro. Los equipos ya los tienen los dos, y el fondo es el del sitio de cada uno. */
+export type Rival = Pick<Hello, 'name' | 'girl'>;
+export const rivalPacket = (from: number, { name, girl }: Rival): DuoPacket => ({ from, type: PACKET.rival, data: Uint8Array.of(...name, girl ? 1 : 0) });
+export const readRival = (data: Uint8Array): Rival => ({ name: data.slice(0, NAME_SIZE), girl: data[NAME_SIZE] === 1 });
+const isRival = (data: Uint8Array): boolean => data.length === NAME_SIZE + 1 && isName(readRival(data).name);
+
 /** Los dos textos seguidos. El que no hay, solo con su final. */
 export const speechPacket = (texts: readonly Uint8Array[]): DuoPacket => {
   const data = new Uint8Array(texts.reduce((n, t) => n + t.length, 0));
@@ -80,7 +92,7 @@ export interface Teams {
   /** Dónde es: lo que decide el fondo. */
   environment: number;
   scene: number;
-  /** Solo hay un entrenador enfrente. */
+  /** Solo hay un entrenador enfrente, o dos salvajes: los de ese lado van seguidos. */
   single: boolean;
   /** Los dos equipos enteros: los tres primeros nuestros son del retado, y los demás, del compañero. Los huecos vacíos, a cero. */
   ours: Uint8Array;
@@ -198,34 +210,55 @@ export function orderPackets(notes: readonly Note[]): DuoPacket[] {
   return packets;
 }
 
-export const ANSWER_BYTES = 8;
-export const answerPacket = (data: Uint8Array): DuoPacket => ({ from: 1, type: PACKET.answer, data });
+/** De qué combatiente es, y lo que dice, tal como lo deja el juego. */
+export const ANSWER_BYTES = 9;
+export const answerPacket = (battler: number, data: Uint8Array): DuoPacket => ({ from: 1, type: PACKET.answer, data: Uint8Array.of(battler, ...data) });
+export const readAnswer = (data: Uint8Array) => ({ battler: data[0], data: data.subarray(1) });
+/** El que lleva el compañero en un combate en pareja. Entre jugadores, los del lado 1 son los impares. */
+export const PARTNER = 2;
 
-/** Cómo acaba, con los números del juego: ganado, perdido o empatado, que es como perder. */
-export const OUTCOME = { won: 1, lost: 2, drawn: 3 } as const;
-export const endPacket = (won: boolean, prize: number): DuoPacket => ({
+/** Cómo acaba, con los números del juego. Empatar es como perder; con unos salvajes, lo demás es que se ha huido o que se ha capturado a uno. */
+export const OUTCOME = { won: 1, lost: 2, drawn: 3, ran: 4, caught: 7 } as const;
+const LAST_OUTCOME = 10;
+export const isLost = (outcome: number): boolean => outcome === OUTCOME.lost || outcome === OUTCOME.drawn;
+export const endPacket = (outcome: number, prize: number): DuoPacket => ({
   from: 0,
   type: PACKET.end,
-  data: new Uint8Array(Uint32Array.of(won ? 1 : 0, prize).buffer),
+  data: new Uint8Array(Uint32Array.of(outcome, prize).buffer),
 });
-export const readEnd = (data: Uint8Array) => ({ won: data[0] === 1, prize: new DataView(data.buffer, data.byteOffset).getUint32(4, true) });
+export const readEnd = (data: Uint8Array) => ({ outcome: data[0], prize: new DataView(data.buffer, data.byteOffset).getUint32(4, true) });
+/** Entre jugadores: 1, gana el lado 0; 2, gana el otro; 3, empate. */
+export const scorePacket = (outcome: number): DuoPacket => ({ from: 0, type: PACKET.score, data: Uint8Array.of(outcome) });
+const isScore = (outcome: number): boolean => outcome >= OUTCOME.won && outcome <= OUTCOME.drawn;
+export const caughtPacket = (mon: Uint8Array): DuoPacket => ({ from: 0, type: PACKET.caught, data: mon });
 const MOST_MONEY = 999_999;
 
-/** Si ese paquete se puede usar: lo manda otra persona, y el juego no comprueba nada. */
+/** Si ese paquete de un combate en pareja se puede usar: lo manda otra persona, y el juego no comprueba nada. */
 export function isSafe({ from, type, data }: DuoPacket): boolean {
   if (type === PACKET.hello) return (from === 0 || from === 1) && isHello(data);
   if (type === PACKET.ready) return from === 1 && data.length === 0;
-  if (type === PACKET.answer) return from === 1 && data.length === ANSWER_BYTES;
+  if (type === PACKET.answer) return from === 1 && data.length === ANSWER_BYTES && data[0] === PARTNER;
   if (from !== 0) return false;
   if (type === PACKET.teams) return isTeams(data);
   if (type === PACKET.speech) return isSpeech(data);
   if (type === PACKET.orders) return data.length > 0 && data.length <= MOST_BYTES && (readNotes(data)?.every(isNote) ?? false);
-  return type === PACKET.end && data.length === 8 && data[0] <= 1 && readEnd(data).prize <= MOST_MONEY;
+  if (type === PACKET.caught) return isMon(data);
+  return type === PACKET.end && data.length === 8 && data[0] >= 1 && data[0] <= LAST_OUTCOME && readEnd(data).prize <= MOST_MONEY;
+}
+
+/** Lo mismo, de uno entre jugadores: no hay equipos ni capturas, y los combatientes del lado 1 son los impares. */
+export function fitsVersus(packet: DuoPacket): boolean {
+  const { from, type, data } = packet;
+  if (type === PACKET.rival) return (from === 0 || from === 1) && isRival(data);
+  if (type === PACKET.answer) return from === 1 && data.length === ANSWER_BYTES && (data[0] === 1 || data[0] === 3);
+  if (type === PACKET.score) return from === 0 && data.length === 1 && isScore(data[0]);
+  if (type === PACKET.end) return isSafe(packet) && isScore(data[0]) && readEnd(data).prize === 0;
+  return (type === PACKET.ready || type === PACKET.orders) && isSafe(packet);
 }
 
 /** La clase de combate, y cómo la ve cada parte del juego que no tiene que saber que hay un compañero. */
-export function flagsFor(single: boolean) {
-  const all = FLAG.trainer | FLAG.double | FLAG.multi | FLAG.partner | (single ? 0 : FLAG.twoTrainers);
+export function flagsFor({ single, wild = false }: { single: boolean; wild?: boolean }) {
+  const all = (wild ? 0 : FLAG.trainer) | FLAG.double | FLAG.multi | FLAG.partner | (single ? 0 : FLAG.twoTrainers);
   const without = (...bits: number[]) => all & ~bits.reduce((a, b) => a | b, 0);
   return {
     all,

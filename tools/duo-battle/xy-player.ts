@@ -11,9 +11,12 @@ export const check = (ok: boolean, what: string) => {
   console.log(`${ok ? 'bien' : 'MAL '} ${what}`);
 };
 
+/** Quién es: en la 3DS, `id`; en Esmeralda (gba.ts), su PID. */
+type Known = { id?: unknown; pid?: number };
+const who = ({ id, pid }: Known) => id ?? pid;
 /** Los de antes, cada uno en su sitio. Detrás puede haber uno recién capturado. */
-export const sameTeam = (was: State, now: State): boolean =>
-  was.team.every(({ id }, i) => now.team[i]?.id === id) && new Set(now.team.map(({ id }) => id)).size === now.team.length;
+export const sameTeam = (was: { team: readonly Known[] }, now: { team: readonly Known[] }): boolean =>
+  was.team.every((mon, i) => now.team[i] !== undefined && who(now.team[i]) === who(mon)) && new Set(now.team.map(who)).size === now.team.length;
 
 /** `O` y `S`: las órdenes que entiende el juego y lo que cuenta de su partida. `script`: el que lo lleva, en su proceso. */
 export class Game<O = Order, S = State> {

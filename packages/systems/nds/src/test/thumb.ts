@@ -120,6 +120,9 @@ export function runThumb(cpu: Cpu, start: number, maxSteps = 500, free: readonly
           if (by) c = by <= 32 && ((left ? r[d] >>> (32 - by) : r[d] >>> (by - 1)) & 1) === 1;
           set(d, by > 31 ? 0 : left ? r[d] << by : r[d] >>> by);
         } else if (w >> 6 === 0b0100001100) set(d, r[d] | r[s]);
+        else if (w >> 6 === 0b0100000000) set(d, r[d] & r[s]);
+        else if (w >> 6 === 0b0100000001) set(d, r[d] ^ r[s]);
+        else if (w >> 6 === 0b0100001110) set(d, r[d] & ~r[s]);
         else if (w >> 6 === 0b0100001101) set(d, Math.imul(r[d], r[s]));
         else if ((w & 0xff87) === 0x4780) next = call(r[(w >> 3) & 15], pc + 2);
         else if (w === 0x4770) next = (r[LR] & ~1) >>> 0; // bx lr

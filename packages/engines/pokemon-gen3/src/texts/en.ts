@@ -19,7 +19,8 @@ export const en: Texts = {
   noWideView: "The Game Boy Advance can't draw wider than its screen",
   readingItems: "Reading the map's items",
   noItems: "This map's items can't be read",
-  notYet: "This isn't supported in Pokémon Emerald yet",
+  noVersus: "This version of the game doesn't support battles between players",
+  battleBusy: "Can't battle right now",
   unknownProgram: "This version's program isn't recognized: friends aren't shown on the map",
   unreadableSavedGame: "Can't read the saved game",
   story: {

@@ -21,7 +21,13 @@ export const SHIFT = 4;
 const TABLES: Partial<Record<GameFunction, readonly [at: number, to: number]>> = {
   partnerRun: [0x44, 0x0870_0000],
   opponentRun: [0x44, 0x0870_1000],
+  playerRun: [0x44, 0x0870_3000],
+  faintedActions: [0x44, 0x0870_4000],
+  throwBall: [0x2b4, 0x0870_5000],
   runScript: [0x24, 0x0870_2000],
+  rivalRun: [0x44, 0x0870_6000],
+  battleWon: [0x5c, 0x0870_7000],
+  drawScene: [0x10c, 0x0860_0000], // el sitio de `namedAt.trainers`
 };
 /** Código inventado con esa huella: los dos últimos números se buscan para que salga. */
 function forge(size: number, hash: number, table?: readonly [at: number, to: number]): Uint8Array {

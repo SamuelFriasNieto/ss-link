@@ -16,7 +16,8 @@ const HALF = PARTY_SIZE / 2;
 
 type Slots = (PartyMon3 | null)[];
 
-export function battleReader(game: Game, rom: Cartridge | null, shared: Shared = () => null): BattleReader {
+/** `hidden`: se está preparando un combate contra otro jugador. No se lee ninguno: enseñaría su equipo. */
+export function battleReader(game: Game, rom: Cartridge | null, shared: Shared = () => null, hidden: () => boolean = () => false): BattleReader {
   const { version, texts } = game;
   let before: { own: Slots; foes: Slots } = { own: [], foes: [] };
   /** Tu equipo al empezar este combate, por su PID: el orden al que se refieren los huecos. */
@@ -60,7 +61,7 @@ export function battleReader(game: Game, rom: Cartridge | null, shared: Shared =
       const { battle } = program;
       const flags = u32(game, version.battleFlags);
       const is = (bits: number) => (flags & bits) !== 0;
-      if (is(battle.unreadable)) return unavailable(texts.unknownBattle);
+      if (is(battle.unreadable) || hidden()) return unavailable(texts.unknownBattle);
 
       const positions = view(game, version.battlerPositions, BATTLERS);
       const slots = view(game, version.battlerSlots, BATTLERS * 2);

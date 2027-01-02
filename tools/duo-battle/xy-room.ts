@@ -233,17 +233,22 @@ export async function throughTheRoom(title: string, { a: sideA, b: sideB, outDir
  */
 export const WILD_ROOM_CASES: readonly string[] = ['sala-salvaje', 'sala-salvaje-lejos', 'sala-salvaje-repelente'];
 
-export async function wildThroughTheRoom(title: string, { a: sideA, b: sideB, outDir }: { a: Side; b: Side; outDir: string }): Promise<void> {
+/** `open` y `far`: lo de un juego, el motor y un mapa donde no está A. En Esmeralda (gba.ts), en la Ruta 102. */
+export async function wildThroughTheRoom(
+  title: string,
+  { a: sideA, b: sideB, outDir }: { a: Side; b: Side; outDir: string },
+  { open, far }: { open: LeagueWorld['open']; far: number } = { open: worldOf(false).open, far: leagueOf(false).member.map },
+): Promise<void> {
   const alone = title !== 'sala-salvaje';
   const server = await startLocalServer();
-  const games: [Game, Game] = [new Game('A', ...sideA, outDir), new Game('B', ...sideB, outDir)];
+  const games: [Game, Game] = [open('A', sideA, outDir), open('B', sideB, outDir)];
   const [a, b] = games;
   const { each, shots, seen, step, pairUp, frames } = inTheRoom(title, games);
   try {
     await each((g) => g.ready);
     await each((g) => g.ask({ op: 'boot', team: 'strong', size: 2 }));
     await b.ask({ op: 'stranger' });
-    if (title === 'sala-salvaje-lejos') await b.ask({ op: 'travel', map: leagueOf(false).member.map });
+    if (title === 'sala-salvaje-lejos') await b.ask({ op: 'travel', map: far });
     await pairUp(server.url);
     if (title === 'sala-salvaje-repelente') await b.ask({ op: 'repel', steps: 250 });
     await step(undefined, 60);
