@@ -111,6 +111,14 @@ export interface Texts {
   battleBusy: string;
   unknownBattle: string;
   noneAble: string;
+  tradeBusy: string;
+  noTrade: string;
+  tradeLast: string;
+  tradeBroken: string;
+  tradeItem: string;
+  tradeForm: string;
+  /** En las calles de Luminalia, por el fallo de X e Y 1.0 al guardar en ellas. */
+  tradeStreets: string;
   /** A quién se espera con cada número de medallas (ADR 0056). */
   leaders: Record<
     | 'viola'
@@ -159,6 +167,13 @@ export const es: Texts = {
   battleBusy: 'No se puede combatir ahora',
   unknownBattle: 'Esta clase de combate aún no se sabe leer',
   noneAble: 'No te queda ningún Pokémon que pueda luchar',
+  tradeBusy: 'No se puede intercambiar ahora',
+  noTrade: 'Esta versión del juego no permite intercambiar',
+  tradeLast: 'Es el último que puede luchar',
+  tradeBroken: 'Sus datos no son válidos',
+  tradeItem: 'Lleva un objeto que no existe en este juego',
+  tradeForm: 'Este juego no conoce esa forma',
+  tradeStreets: 'Aquí, guardar puede estropear la partida: sal de las calles de Ciudad Luminalia',
   leaders: {
     viola: 'Violeta',
     grant: 'Lino',

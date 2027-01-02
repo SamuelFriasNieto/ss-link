@@ -567,16 +567,19 @@ export class FakeMap extends FakeGame {
   /** Un evento suyo de los de mentira, que solo acaba cuando lo dice la prueba. */
   protected isTheirs = (event: number): boolean => event >= GAME_EVENT && event < GAME_EVENT + 0x200;
 
+  /** Ejecuta una función de las nuestras que recibe un evento, como las de sus tablas. */
+  protected runOwn(func: number, event: number): number {
+    const r = new Uint32Array(16);
+    [r[0], r[1], r[13]] = [event, GAME, STACK];
+    runArm({ r, load32: this.r32, store32: this.w32, calls: this.calls }, func, { maxSteps: 1000 });
+    return r[0];
+  }
+
   /** Lo que hace el juego con el evento en marcha (`0x117bb8`). */
   private runEvent() {
     const event = this.currentEvent;
     if (!event || this.isTheirs(event)) return;
-    const call = (entry: number) => {
-      const r = new Uint32Array(16);
-      [r[0], r[1], r[13]] = [event, GAME, STACK];
-      runArm({ r, load32: this.r32, store32: this.w32, calls: this.calls }, this.r32(this.r32(event) + entry), { maxSteps: 100 });
-      return r[0];
-    };
+    const call = (entry: number) => this.runOwn(this.r32(this.r32(event) + entry), event);
     if (this.r32(event + 0x10) === 0) {
       if (call(0x08) === 0) return;
       call(0x0c);

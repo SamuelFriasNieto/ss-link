@@ -10,6 +10,7 @@ import {
   PortRegistry,
   ROM,
   type SessionContext,
+  STATE_LOCK,
   WIDE_VIEW,
 } from '@ss-link/core';
 import {
@@ -33,6 +34,7 @@ import {
   REMATCH,
   REPEL,
   STORY,
+  TRADE,
 } from '@ss-link/family-pokemon';
 import { rawPk6 } from '@ss-link/family-pokemon/testing';
 import { cartridge, garcFile } from '@ss-link/system-3ds/testing';
@@ -338,6 +340,20 @@ describe('los combates entre jugadores (ADR 0058)', () => {
   test('X e Y son el mismo juego, y con uno de DS no se cruzan', () => {
     const player = open(undefined, undefined, 'es', new Uint8Array(0x200)).capabilities.get(PLAYER_BATTLE);
     expect(!isUnavailable(player) && player.status()).toMatchObject({ rules: 'xy', format: 'pk6' });
+  });
+});
+
+describe('los intercambios (ADR 0082)', () => {
+  test('X e Y se cambian entre sí, y mientras tanto no se puede volver a un estado', () => {
+    const { capabilities } = open(undefined, undefined, 'es', new Uint8Array(0x200));
+    const [trade, lock] = [capabilities.get(TRADE), capabilities.get(STATE_LOCK)];
+    if (isUnavailable(trade) || isUnavailable(lock)) throw new Error('No se ofrecen');
+    expect(trade.status()).toMatchObject({ rules: 'gen6', format: 'pk6', busy: expect.any(String) });
+    expect(lock.locked).toBe(false);
+  });
+
+  test('sin la ROM no se puede, y se dice', () => {
+    expect(open().capabilities.get(TRADE)).toEqual(absent('ROM'));
   });
 });
 

@@ -21,6 +21,13 @@ export const ptBR: Texts = {
   battleBusy: 'Não é possível batalhar agora',
   unknownBattle: 'Ainda não é possível ler este tipo de batalha',
   noneAble: 'Você não tem mais nenhum Pokémon que possa batalhar',
+  tradeBusy: 'Não é possível trocar agora',
+  noTrade: 'Esta versão do jogo não permite trocas',
+  tradeLast: 'É o último que pode batalhar',
+  tradeBroken: 'Os dados dele não são válidos',
+  tradeItem: 'Ele segura um item que não existe neste jogo',
+  tradeForm: 'Este jogo não conhece essa forma',
+  tradeStreets: 'Salvar aqui pode estragar o jogo salvo: saia antes das ruas da Cidade de Lumiose',
   // Estos juegos no salieron en portugués: los nombres propios van en inglés, como en la ROM.
   leaders: {
     viola: 'Viola',

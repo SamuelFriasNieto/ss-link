@@ -21,6 +21,13 @@ export const en: Texts = {
   battleBusy: "Can't battle right now",
   unknownBattle: "This kind of battle can't be read yet",
   noneAble: 'You have no Pokémon left that can battle',
+  tradeBusy: "Can't trade right now",
+  noTrade: "This version of the game doesn't allow trading",
+  tradeLast: "It's the last one that can battle",
+  tradeBroken: 'Its data is not valid',
+  tradeItem: "It's holding an item this game doesn't have",
+  tradeForm: "This game doesn't know that form",
+  tradeStreets: 'Saving here can break your save: leave the streets of Lumiose City first',
   leaders: {
     viola: 'Viola',
     grant: 'Grant',

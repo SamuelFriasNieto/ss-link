@@ -347,6 +347,12 @@ En Rubí Omega y Zafiro Alfa hay otro más, `pokenav`: con una revancha del Pok�
 pnpm --filter @ss-link/tools trade -- "ruta/a/la.rom.nds" copia.sav [--casos evoluciona,cierre] [--capturas carpeta]
 ```
 
+En X e Y es `tools/trade/xy.ts`, con los mismos casos, `mutuo` incluido. La copia es del archivo `main`, y tiene que estar en el mapa, a pie y fuera de las calles de Luminalia:
+
+```bash
+pnpm --filter @ss-link/tools trade-xy -- "ruta/a/la.rom.3ds" copia-de-main salida [--casos=evoluciona,cierre]
+```
+
 El acuerdo entre los dos jugadores no pasa por aquí: lo prueban los tests del panel de amigos y `app open --two`.
 
 ## Comprobar los iconos de los Pokémon

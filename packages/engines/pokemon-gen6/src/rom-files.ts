@@ -6,6 +6,8 @@ import type { Archives } from './programs';
 export interface RomStore {
   /** Un archivo de un paquete, o null si no lo hay. Rechaza si falla la lectura. */
   file(archive: string, index: number): Promise<Uint8Array | null>;
+  /** El último archivo de un paquete: en algunos, los datos de todos los demás juntos. Null y rechaza como `file`. */
+  last(archive: string): Promise<Uint8Array | null>;
   /** Un trozo de un archivo suelto, o null si no está entero. Rechaza si falla la lectura. */
   part(path: string, at: number, length: number): Promise<Uint8Array | null>;
   /** Lee una vez, y comparte la lectura en curso. Nunca rechaza: un fallo de lectura es null y se reintenta. */
@@ -24,13 +26,16 @@ export function romStore(rom: RomReader): RomStore {
     return value;
   };
   const open = async (path: string) => (await remember('archivos', () => romFiles(rom)))?.open(path) ?? null;
+  const garcOf = (archive: string) =>
+    remember(`paquete ${archive}`, async () => {
+      const file = await open(archive);
+      return file ? openGarc(file) : null;
+    });
   return {
-    async file(archive, index) {
-      const garc = await remember(`paquete ${archive}`, async () => {
-        const file = await open(archive);
-        return file ? openGarc(file) : null;
-      });
-      return garc?.file(index) ?? null;
+    file: async (archive, index) => (await garcOf(archive))?.file(index) ?? null,
+    async last(archive) {
+      const garc = await garcOf(archive);
+      return garc?.file(garc.count - 1) ?? null;
     },
     part: (path, at, length) =>
       remember(`trozo ${path} ${at}`, async () => {

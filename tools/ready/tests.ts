@@ -86,6 +86,8 @@ const TOOLS: Record<string, (rom: string, sav: string, out: string) => [cli: str
   'intercambio-mas': (rom, sav, out) => ['trade/cli.ts', rom, sav, '--casos', 'objeto,piedra,huevo,seguidos', '--capturas', out],
   // Solo en Blanco y Negro.
   'intercambio-mutuo': (rom, sav, out) => ['trade/cli.ts', rom, sav, '--casos', 'mutuo', '--capturas', out],
+  'intercambio-xy': (rom, sav, out) => ['trade/xy.ts', rom, sav, out, '--casos=evoluciona,cierre,cancelar'],
+  'intercambio-mas-xy': (rom, sav, out) => ['trade/xy.ts', rom, sav, out, '--casos=objeto,piedra,huevo,seguidos,mutuo'],
   saves: (rom, sav) => ['story/saves.ts', rom, sav],
   'story-xy': (rom, sav, out) => ['story/cli.ts', rom, sav, '--capturas', out],
   sprites: (rom, sav, out) => ['sprites/cli.ts', rom, sav, out],

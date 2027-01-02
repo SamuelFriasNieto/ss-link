@@ -32,7 +32,7 @@ import {
 } from '@ss-link/family-pokemon';
 import { type CallPlace, type GameCall, GameCaller, moduleSegment, OwnMemory } from '@ss-link/system-3ds';
 import type { Field as MapField } from '../overworld/field';
-import type { ProgramData } from '../programs';
+import { knownTo, type ProgramData } from '../programs';
 import { bytes, flagReader, follow, type Game, isGirl, loadedMap, modules, pokedex, pokemon, readProgram, started, variableReader } from '../readers';
 import { loadedTable } from '../wild/loaded';
 import { TABLES } from '../wild/table';
@@ -215,9 +215,6 @@ function addEvs(data: DataView, gained: readonly number[]): void {
 }
 
 const canFight = ({ mon }: Pick<Member, 'mon'>): boolean => !mon.egg && mon.hp > 0;
-/** Si el juego conoce su objeto, su habilidad y sus movimientos: los topes de la red son los del programa que más tiene. */
-const knownTo = ({ texts }: ProgramData['archives'], mon: PartyMon): boolean =>
-  mon.item < texts.item.count && mon.ability < texts.ability.count && mon.moves.every(({ id }) => id < texts.move.count);
 const rivalMon = (mon: WirePokemon): PartyMon | null => (mon.format === 'pk6' && parseWirePokemon(mon) ? decodePartyPk6(fromWire(mon)) : null);
 
 export class Duel implements DuoBattle {
