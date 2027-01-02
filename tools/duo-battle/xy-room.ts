@@ -283,9 +283,10 @@ async function reopened(title: string, games: Game[], after: State[], { a, b, ou
     try {
       await again.ready;
       const now = await again.state();
+      // En Rubí Omega y Zafiro Alfa se abre en la escena de después de los créditos, que empieza en otro mapa.
       check(await again.ask<boolean>({ op: 'marked', flag: leagueOf(oras).cleared }), `${title}: la partida guardada de ${g.name} se abre, con la Liga ganada`);
       check(
-        now.map === after[i].map && now.team.map((m) => m.exp).join() === after[i].team.map((m) => m.exp).join(),
+        (oras || now.map === after[i].map) && now.team.map((m) => m.exp).join() === after[i].team.map((m) => m.exp).join(),
         `${title}: donde estaba, y con su equipo (mapa ${now.map})`,
       );
       await again.ask({ op: 'shot', name: `${title}-guardada-${g.name}` });
