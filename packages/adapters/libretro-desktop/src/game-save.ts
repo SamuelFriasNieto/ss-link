@@ -3,6 +3,8 @@ import type { LibretroCore } from './libretro';
 
 /** Dónde tiene cada núcleo la partida guardada (ADR 0074): detrás de `saveRam` y `writeSaveRam`. */
 export interface GameSave {
+  /** Una partida de este juego que el núcleo dejó fuera de la carpeta de partidas, o null. Antes de `start`. */
+  misplaced?(romPath: string): Uint8Array | null;
   /** Antes de que el núcleo cargue la ROM. */
   start(romPath: string): void;
   /** La última partida completa, o null si no hay. */
@@ -13,7 +15,7 @@ export interface GameSave {
   advanced(): void;
   /** Si los estados del núcleo no reponen la partida: uno suyo, con ella detrás. */
   addToState?(state: Uint8Array): Uint8Array;
-  /** Separa lo que juntó `addToState`, o null si no lo es. `restore` pone la partida: después de que el núcleo acepte su estado. */
+  /** Separa lo que juntó `addToState`, o null si no lo es. `restore` pone la partida, o se prepara para la que guarde: después de que el núcleo acepte su estado. */
   fromState?(data: Uint8Array): { state: Uint8Array; restore(): boolean } | null;
 }
 

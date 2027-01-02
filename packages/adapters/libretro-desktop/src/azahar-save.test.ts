@@ -26,7 +26,7 @@ function rom(titleId: bigint, name = 'juego.3ds'): string {
   return path;
 }
 
-const dataOf = (low: string) => join(dir, 'Azahar', 'sdmc', 'Nintendo 3DS', ZEROS, ZEROS, 'title', '00040000', low, 'data');
+const dataOf = (low: string, root = dir) => join(root, 'Azahar', 'sdmc', 'Nintendo 3DS', ZEROS, ZEROS, 'title', '00040000', low, 'data');
 const mainY = () => join(dataOf('00055e00'), '00000001', 'main');
 
 /** Lo que hace el juego al guardar. */
@@ -34,11 +34,18 @@ function gameSaves(...bytes: number[]) {
   mkdirSync(dirname(mainY()), { recursive: true });
   writeFileSync(mainY(), Uint8Array.from(bytes));
 }
+/** La carpeta de la cuenta, donde Azahar guarda por su cuenta cuando no puede crear la suya en la de partidas (#588). */
+const appData = () => join(dir, 'cuenta');
+const strayY = () => join(dataOf('00055e00', appData()), '00000001', 'main');
+function straySaves(...bytes: number[]) {
+  mkdirSync(dirname(strayY()), { recursive: true });
+  writeFileSync(strayY(), Uint8Array.from(bytes));
+}
 const play = (save: AzaharSave, frames: number) => {
   for (let i = 0; i < frames; i++) save.advanced();
 };
 function started(path = rom(Y)): AzaharSave {
-  const save = new AzaharSave(dir);
+  const save = new AzaharSave(dir, appData());
   save.start(path);
   return save;
 }
@@ -121,4 +128,56 @@ test('si no se puede colocar la partida, lo dice', () => {
   mkdirSync(mainY(), { recursive: true }); // una carpeta donde va el archivo
   expect(save.write(Uint8Array.of(1))).toBe(false);
   expect(save.read()).toBeNull();
+});
+
+test('encuentra la partida que el núcleo dejó en la carpeta de la cuenta, y no la toca', () => {
+  straySaves(4, 4);
+  expect([...new AzaharSave(dir, appData()).misplaced(rom(Y))!]).toEqual([4, 4]);
+  expect([...readFileSync(strayY())]).toEqual([4, 4]);
+});
+
+test('sin partida en la cuenta, vacía, de otro juego o de un programa sin título, no hay nada que traer', () => {
+  const save = new AzaharSave(dir, appData());
+  expect(save.misplaced(rom(Y))).toBeNull();
+  straySaves();
+  expect(save.misplaced(rom(Y))).toBeNull();
+  straySaves(4);
+  expect(save.misplaced(rom(X, 'x.3ds'))).toBeNull();
+  const program = join(dir, 'programa.3dsx');
+  writeFileSync(program, 'corto');
+  expect(save.misplaced(program)).toBeNull();
+  expect(new AzaharSave(dir, '').misplaced(rom(Y))).toBeNull(); // Windows no dice cuál es
+});
+
+test('si el juego ya ha guardado donde debe, la de la cuenta no es suya: otra ROM del mismo juego empieza de cero', () => {
+  straySaves(4);
+  started().write(Uint8Array.of(1));
+  const second = started(rom(Y, 'otra.3ds')); // vacía la carpeta, pero el juego ya ha pasado por ella
+  expect(second.misplaced(rom(Y, 'otra.3ds'))).toBeNull();
+});
+
+test('tras cargar un estado, lo que el juego guarde en la carpeta de la cuenta también se entrega', () => {
+  straySaves(4, 4);
+  const save = started();
+  save.write(Uint8Array.of(1, 1));
+  const state = Uint8Array.of(8);
+  const parts = save.fromState(state);
+  expect(parts.state).toBe(state);
+  expect(parts.restore()).toBe(true);
+  play(save, 3 * QUIET_FRAMES);
+  expect([...save.read()!]).toEqual([1, 1]); // la que ya estaba allí no es de ahora
+  straySaves(5, 5, 5);
+  play(save, 3 * QUIET_FRAMES);
+  expect([...save.read()!]).toEqual([5, 5, 5]);
+  gameSaves(6);
+  play(save, 3 * QUIET_FRAMES);
+  expect([...save.read()!]).toEqual([6]);
+});
+
+test('sin cargar un estado, lo que otro programa guarde en la carpeta de la cuenta no cuenta', () => {
+  const save = started();
+  save.write(Uint8Array.of(1, 1));
+  straySaves(5, 5, 5);
+  play(save, 3 * QUIET_FRAMES);
+  expect([...save.read()!]).toEqual([1, 1]);
 });

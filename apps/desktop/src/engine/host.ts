@@ -75,6 +75,8 @@ export interface EngineHostDeps {
   plugins: Plugins;
   /** Antes de volver copia lo que lleva el mensaje, salvo lo que se le transfiera. */
   post: (m: FromEngine, transfer?: Transferable[]) => void;
+  /** Una partida de esta ROM que el emulador dejó en otro sitio, o null. Solo se pide si no hay `.sav`, y antes de cargarla. */
+  misplacedSave?: (romPath: string) => Uint8Array | null;
   /** Los bytes de la ROM, para cambiarlos antes de cargarla. Solo se piden si la consola lo necesita (ADR 0072). */
   readRom: (path: string) => Promise<Uint8Array>;
   /** La ROM a trozos: para identificarla (ADR 0072) y para los plugins (puerto `ROM`, ADR 0035). */
@@ -290,6 +292,10 @@ export class EngineHost {
 
       if (this.stopped) return;
       if (binding && binding.sha1 !== id.rom.sha1) return post({ t: 'error', message: this.t.romChanged });
+      const save = binding?.save ?? romName(romPath);
+      const key = `saves/${save}.sav`;
+      await this.recoverSave(key, romPath);
+      if (this.stopped) return;
       const system = plugins.systems.find((s) => s.id === id.rom.systemId);
       // Solo se lee entera para cambiarla (ADR 0072): `readFile` no admite 2 GB. Si no, el emulador abre el archivo por su cuenta.
       const rom = system?.soundPacing ? await this.deps.readRom(romPath) : null;
@@ -298,8 +304,6 @@ export class EngineHost {
       const av = emulator.load(rom, romPath);
       this.fps = av.fps;
       this.sound = new SoundSpeed(av.sampleRate);
-      const save = binding?.save ?? romName(romPath);
-      const key = `saves/${save}.sav`;
       const saved = await storage.get(key);
       const savedAt = await this.lastSave(key);
       if (this.stopped) return; // llegó stop mientras se leía: no arrancar ni guardar nada
@@ -358,6 +362,14 @@ export class EngineHost {
       console.error('No se pudo cargar el juego:', err);
       post({ t: 'error', message: this.t.loadFailed(this.why(err)) });
     }
+  }
+
+  /** Se escribe antes de arrancar: después, el emulador ya no la daría por perdida, y un corte la dejaría donde estaba. */
+  private async recoverSave(key: string, romPath: string): Promise<void> {
+    const { storage, misplacedSave } = this.deps;
+    if (!misplacedSave || (await storage.get(key))) return;
+    const found = misplacedSave(romPath);
+    if (found) await storage.put(key, found);
   }
 
   /** Solo informa al jugador: si no se puede saber, no pasa nada. */

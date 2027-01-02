@@ -60,8 +60,9 @@ export interface Boss extends Changes {
    * dado antes, saltaría al llegar a la ciudad por cualquier otro sitio, con los personajes colocados para la puerta.
    * Mientras tanto, la partida lleva puesta la marca de entrenador vencido del jefe (`leader`), que el juego ni pone ni
    * mira. No se puede deducir de la medalla y las variables: alguna baja después (la del almacén de Rocavelo, en Platino).
+   * `room`: la sala del jefe, si no es el mapa por el que se entra. De ella solo se sale por él, así que también vale.
    */
-  exit?: Changes & { map: number; place: string; leader: number };
+  exit?: Changes & { map: number; room?: number; place: string; leader: number };
   /**
    * Mientras el jugador esté en uno de estos mapas no se da: donde está él, y donde salta una escena que deja lista. El mapa
    * solo crea a los personajes al cargarse, y una escena con alguien que falta puede colgar el juego.

@@ -115,6 +115,11 @@ export class LibretroEmulator implements Emulator, Memory {
     return `${name} ${version}`;
   }
 
+  /** Una partida de esta ROM que el núcleo dejó en otro sitio (#588), o null. Antes de `load`, y solo si no hay otra. */
+  misplacedSave(romPath: string): Uint8Array | null {
+    return this.save.misplaced?.(romPath) ?? null;
+  }
+
   load(rom: Uint8Array | null, path: string): AvInfo {
     if (!this.alive) throw new Error('El emulador ya se descargó: cada ROM necesita un proceso nuevo');
     this.save.start(path);
