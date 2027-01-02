@@ -299,6 +299,17 @@ describe('los amigos en el mapa', () => {
     }));
   });
 
+  test.each([
+    ['walk', 29],
+    ['run', 30],
+  ] as const)('con paso `%s` mueve las piernas: sus animaciones tienen aquí otro número', (pace, action) => {
+    put({ pace });
+    put({ pace, x: 103 }, 3);
+    expect(game.friends[0].action).toBe(action);
+    run(40);
+    expect(game.friends[0].action).toBe(1);
+  });
+
   test('a ti se te ve como Bruno o como Aura, también con el traje de los concursos', () => {
     expect(overworld.self()).toMatchObject({ world: 'hoenn', mapId: ROUTE101, x: 100, y: 149, area: 8, look: 'boy', pace: 'walk' });
     for (const [model, look] of [

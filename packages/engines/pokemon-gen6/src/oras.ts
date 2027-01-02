@@ -15,6 +15,8 @@ export const program: Program = {
     matrix: 0xb80,
     slots: 0x369c,
     slotCount: 0x36a0,
+    /** Hay tres más delante de las de andar y correr sin moverse del sitio; con las de X e Y, los amigos se deslizaban. */
+    actions: { ...xy.map.actions, walk: 29, run: 30 },
     /** El segundo de cada uno, con el traje de los concursos. */
     looks: { 172: 'boy', 174: 'boy', 171: 'girl', 173: 'girl' },
     /** Como aquí nadie se viste, a los amigos se les ve con los del jugador. */

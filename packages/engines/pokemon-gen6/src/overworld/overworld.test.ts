@@ -243,6 +243,18 @@ describe('show: los amigos', () => {
     expect(game.shaded).toBe(2); // una por casilla, no por fotograma
   });
 
+  test('su sombra se inclina con el suelo que pisa, no con el de donde nació', () => {
+    const [flat, stairs] = [
+      [0, 1, 0],
+      [0, 0.5, 0.5],
+    ];
+    game.slope = (x, z) => (x < 458 * 18 && z < 468 * 18 ? stairs : flat);
+    put();
+    expect(game.friends[0].up).toEqual(stairs);
+    put({ x: 459 }, 60);
+    expect(game.friends[0].up).toEqual(flat);
+  });
+
   test.each([
     ['run', 27],
     ['skate', 27],

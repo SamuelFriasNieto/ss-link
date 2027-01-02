@@ -31,6 +31,7 @@ const SHIFTS = ['lsl', 'lsr', 'asr'];
 const CALC = new RegExp(`^(${Object.keys(DATA).join('|')})(s?)${CONDITION}$`);
 const SHIFT = new RegExp(`^(${SHIFTS.join('|')})(s?)${CONDITION}$`);
 const ACCESS = new RegExp(`^(ldr|str)(b|h)?${CONDITION}$`);
+const LOAD_FLOAT = new RegExp(`^vldr${CONDITION}$`);
 const LIST = new RegExp(`^(push|pop)${CONDITION}$`);
 const JUMP = new RegExp(`^(bl|b)${CONDITION}$`);
 const JUMP_REGISTER = new RegExp(`^(blx|bx)${CONDITION}$`);
@@ -180,6 +181,17 @@ export function assemble(source: string, origin: number, symbols: Record<string,
       const up = negative ? 0 : 1 << 23;
       if (half) return word(condition, bits | up | (1 << 22) | ((offset & 0xf0) << 4) | 0xb0 | (offset & 0xf));
       return word(condition, bits | up | 0x04000000 | (size ? 1 << 22 : 0) | offset);
+    }
+
+    const float = LOAD_FLOAT.exec(op);
+    if (float) {
+      count(2);
+      const target = Number(/^s(\d+)$/.exec(args[0])?.[1] ?? fail());
+      const [base, index = '#0', ...more] = split(/^\[(.*)\]$/.exec(args[1])?.[1] ?? fail());
+      const negative = index.startsWith('#-');
+      const offset = small(negative ? `#${index.slice(2)}` : index, 0x3fc);
+      if (target > 31 || more.length || offset % 4) return fail();
+      return word(float[1], 0x0d100a00 | (negative ? 0 : 1 << 23) | ((target & 1) << 22) | (reg(base) << 16) | ((target >> 1) << 12) | (offset / 4));
     }
 
     const list = LIST.exec(op);

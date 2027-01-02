@@ -16,13 +16,14 @@ const { loader: LOADER, heaps: HEAPS, outfit: OUTFIT } = xy.dress;
  * Las funciones, por sus primeras instrucciones: la que crea un personaje y carga su modelo si no lo está, como hace el
  * juego en sus escenas (la otra, `0x3D41D8`, se para si falta); la que lo quita, y el juego suelta su modelo poco después
  * (la que además lo descarga, `0x3D5818`, se queda esperando con uno cargado así); las que lo ponen en un sitio, lo
- * giran y le dan una acción; y las que miran el suelo de su casilla, dicen si ahí hay sombra (en la hierba alta, no) y se
+ * giran y le dan una acción; la que dice cómo de alto e inclinado está el suelo en un punto; y las que miran el suelo de su casilla, dicen si ahí hay sombra (en la hierba alta, no) y se
  * la hacen si no tenía. En Rubí Omega y Zafiro Alfa son las mismas, con otros desplazamientos.
  */
 const SHARED = {
   place: fingerprint('e92d4010 e1a04000 ec910a08 e28000e8'),
   turn: fingerprint('e92d4070 e1a04000 e1a05001 e2841028'),
   animate: fingerprint('e92d4070 e3520008 e1a04000'),
+  slope: fingerprint('e92d40f0 e1a06001 e1a04000 e1a05002 ed2d8b04'),
 };
 const PRINTS = {
   xy: {
@@ -120,7 +121,10 @@ counted:
 /** Lo de cada uno en la lista de `UPDATE`: quién, su marca, hacia dónde mira (o nada), qué hace (o nada), dónde está y su casilla. */
 const ENTRY = { size: 0x48, at: 0, tag: 4, facing: 8, action: 12, actionFacing: 16, transform: 20, newX: 64, newZ: 68 } as const;
 const NOTHING = -1;
-/** Recibe la lista: cuántos son, y lo de cada uno. Si en ese hueco ya no está quien era, lo salta. */
+/**
+ * Recibe la lista: cuántos son, y lo de cada uno. Si en ese hueco ya no está quien era, lo salta. La inclinación del suelo se
+ * mira en cada paso, como hace el juego con los suyos: con la de donde nació, en otra cuesta el suelo le corta la sombra.
+ */
 const UPDATE = `
 update:
   push {r4, r5, r6, lr}
@@ -143,6 +147,15 @@ one:
   add r1, r4, #transform
   ldr r12, =placeCharacter
   blx r12
+  sub sp, sp, #8
+  mov r0, r6
+  mov r1, sp
+  add r2, r6, #up
+  vldr s0, [r6, #placeX]
+  vldr s1, [r6, #placeZ]
+  ldr r12, =groundSlope
+  blx r12
+  add sp, sp, #8
   ldr r1, [r4, #newX]
   ldr r2, [r4, #newZ]
   ldr r3, [r6, #tileX]
@@ -277,6 +290,7 @@ function ourCode(
   dressing: Dressing | null,
 ): { bytes: Uint8Array; create: number; update: number; wear: number; wait: Uint8Array } {
   const { status, used, ready, noCollision, stays, more, unsaved, id, tileX, tileZ } = C;
+  const place = C.transform + C.position;
   const { size: entrySize, tag, facing, action, actionFacing, transform, newX, newZ } = ENTRY;
   const { bytes, labels } = assemble(`${CREATE}\n${UPDATE}\n${WAIT}\n${WEAR}`, OWN.at + OWN.code, {
     slots,
@@ -298,11 +312,15 @@ function ourCode(
     newZ,
     tileX,
     tileZ,
+    up: C.transform + C.up,
+    placeX: place,
+    placeZ: place + 8,
     createCharacter: functions.create,
     placeCharacter: functions.place,
     turnCharacter: functions.turn,
     animateCharacter: functions.animate,
     countdown: OWN.at + OWN.countdown,
+    groundSlope: functions.slope,
     treadTile: functions.tread,
     shadeCharacter: functions.shade,
     shadowCharacter: functions.shadow,
