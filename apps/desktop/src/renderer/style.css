@@ -986,7 +986,7 @@ select {
 .person-head {
   position: relative;
   display: flex;
-  gap: 10px;
+  gap: 8px;
   align-items: center;
   min-height: 54px; /* la cara, a 8px por arriba y por los lados */
   padding: 4px 0;
@@ -1062,7 +1062,7 @@ button.person-name:focus-visible::after {
   flex: none;
   width: 8px;
   height: 8px;
-  margin: 0 4px 4px 2px;
+  margin: 0 -4px 4px -3px; /* entre las miniaturas y el borde: no quita sitio al nombre */
   border: solid var(--muted);
   border-width: 0 2px 2px 0;
   transform: rotate(45deg);
