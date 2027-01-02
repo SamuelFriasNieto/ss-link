@@ -11,6 +11,9 @@
 // La experiencia no se reparte durante el combate: se apunta quién ha caído y contra quiénes (`gains`), y cada juego hace al final
 // la cuenta de los suyos.
 //
+// Entre jugadores (ADR 0058) es lo mismo, con el otro enfrente: los combatientes impares son los suyos. Solo ahí el juego cree que el
+// combate es por cable, desde el primer fotograma (`launch`), y a lo que le habla al cable se le esconde.
+//
 // Hay dos clases de cambios. Los de siempre (`always`) están puestos mientras dure la sesión y, con todo a cero, hacen lo del juego.
 // Los del combate (`during`) se ponen al empezarlo y se quitan al acabar.
 import type { MemoryPiece } from '@ss-link/core';

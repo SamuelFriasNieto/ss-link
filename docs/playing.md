@@ -81,7 +81,7 @@ The chat is below. It works whatever game each of you is playing.
 | Diamond or Pearl | Diamond, Pearl or Platinum | Diamond or Pearl |
 | Black or White | Black or White | Black or White |
 | X or Y | X or Y | X or Y |
-| Emerald | Emerald | Emerald (you can't battle against each other yet) |
+| Emerald | Emerald | Emerald |
 
 Your games can be in different languages. HeartGold, SoulSilver, Platinum, Diamond and Pearl players also see each other's team and location, even if they can't meet on the map. With any other mix, you share the room and the chat.
 
@@ -89,7 +89,7 @@ Your games can be in different languages. HeartGold, SoulSilver, Platinum, Diamo
 
 When a friend is on your map, they walk around in your game like any other character. Outdoors, you see them up to 20 tiles away. You can walk through them.
 
-- **Talk to them** with A to open a menu where you can challenge them or trade. In Emerald the menu opens, but you can't challenge them yet.
+- **Talk to them** with A to open a menu where you can challenge them or trade.
 - **Send an emote** with keys `1` to `8` or the right stick of the controller: a bubble appears over your character for 2 seconds.
 - **Follow** them to always know where they are. A label tells you how far away they are, with an arrow in their color. You can follow several people at once.
 
@@ -146,7 +146,7 @@ Each of you wins your own League, but you can fight it side by side. If you both
 
 Click a friend in the room and then **Challenge**, or talk to them on the map with A. You choose a single or a double battle, whether it gives Exp. Points, and whether you bet money.
 
-It isn't available in Emerald yet, and you can't battle in the Underground of Diamond, Pearl and Platinum.
+You can't battle in the Underground of Diamond, Pearl and Platinum.
 
 ## Trade Pokémon
 
@@ -322,16 +322,15 @@ It's the first Game Boy Advance game, and it has just arrived. What works:
 - Items on the map: on the ground, hidden, the ones people give you, and the berries on the trees.
 - Playing the story together: Gym Leaders, your rival, Wally, Team Aqua, Team Magma and the Trainers along the way. Everyone wins their own Pokémon League, but you can fight it side by side. The optional battle against your rival in Rustboro City, the family that battles you in a row on Route 111 and the Trainers in the Seashore House aren't shared either.
 - Battling Trainers with your partner, with the game in Spanish or English on either side. You each bring your first three Pokémon able to battle. If one of you leaves halfway, you both go back to just before the battle.
+- Wild Pokémon with your partner, on grass, in caves and on the water. Your Poké Ball goes to the one in front of you, or to the other one if it has fainted, and a catch ends the battle for both of you. From the Bag you can only use Poké Balls. You fight alone in the Safari Zone, in the Battle Pyramid and the Battle Pike, and against legendary, roaming and mass outbreak Pokémon.
+- Battling against a friend, in single or double battles. Running away counts as giving up.
 - In the battle next to Steven at the Mossdeep Space Center, your partner takes his place. You each fight with three, so choose yours as usual.
 - Difficulty, matching levels, Exp. Points for the rest of the team and the level cap. The Gym Leaders, your rival, Wally, Shelly, Maxie and Tabitha get extra Pokémon. The rest keep their team.
 - Rematches with beaten Trainers and Gym Leaders. Wattson leaves his Gym for a while during the story: until he's back, he can't be battled again.
 - Your opponent, during a battle. In the Battle Frontier it shows the team but not the Trainer's name.
 - Rooms: the chat, and with your friends who play Emerald, their team, and you see each other on the map, with emotes and the arrow to follow someone, and you can talk to them with A. On a bike, friends always ride the Mach Bike.
 
-What's still missing:
-
-- Battling against each other, and wild Pokémon together.
-- Trading.
+What's still missing: trading.
 
 What's different:
 

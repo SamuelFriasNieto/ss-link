@@ -81,7 +81,7 @@ Debajo está el chat. Funciona juegue cada uno a lo que juegue.
 | Diamante o Perla | Diamante, Perla o Platino | Diamante o Perla |
 | Negro o Blanco | Negro o Blanco | Negro o Blanco |
 | X o Y | X o Y | X o Y |
-| Esmeralda | Esmeralda | Esmeralda (todavía no podéis combatir entre vosotros) |
+| Esmeralda | Esmeralda | Esmeralda |
 
 Vuestros juegos pueden estar en idiomas distintos. Quienes juegan a HeartGold, SoulSilver, Platino, Diamante y Perla ven también el equipo de los demás y dónde están, aunque no puedan encontrarse en el mapa. Con cualquier otra mezcla compartís la sala y el chat.
 
@@ -89,7 +89,7 @@ Vuestros juegos pueden estar en idiomas distintos. Quienes juegan a HeartGold, S
 
 Cuando un amigo está en tu mapa, anda por tu juego como un personaje más. En la calle lo ves hasta a 20 casillas. Puedes atravesarlo.
 
-- **Habla con él** con la A para abrir un menú en el que puedes retarlo o intercambiar. En Esmeralda el menú se abre, pero todavía no se puede retar.
+- **Habla con él** con la A para abrir un menú en el que puedes retarlo o intercambiar.
 - **Manda un emote** con las teclas `1` a `8` o el stick derecho del mando: sale un bocadillo sobre tu personaje durante 2 segundos.
 - **Síguelo** para saber siempre dónde está. Una etiqueta te dice a qué distancia, con una flecha de su color. Puedes seguir a varios a la vez.
 
@@ -146,7 +146,7 @@ Cada uno gana su propia Liga, pero podéis hacerla codo con codo. Si los dos hab
 
 Pulsa a un amigo en la sala y luego **Retar**, o háblale en el mapa con la A. Eliges si es individual o doble, si da experiencia y si apostáis dinero.
 
-En Esmeralda todavía no se puede, y tampoco en el Subsuelo de Diamante, Perla y Platino.
+En el Subsuelo de Diamante, Perla y Platino no se puede.
 
 ## Intercambiar Pokémon
 
@@ -320,16 +320,15 @@ Es el primer juego de Game Boy Advance y acaba de llegar. Lo que funciona:
 - Los objetos del mapa: los del suelo, los ocultos, los que te dan y las bayas de los árboles.
 - Hacer la historia juntos: los líderes, tu rival, Blasco, los equipos Aqua y Magma y los entrenadores del camino. Cada uno gana su Liga Pokémon, pero podéis pelearla juntos. Tampoco se comparten el combate opcional con tu rival en Ciudad Férrica, la familia que reta seguida en la Ruta 111 ni los entrenadores de la caseta de la playa.
 - Combatir en pareja contra entrenadores, con el juego de cada uno en español o en inglés. Lleváis cada uno a vuestros tres primeros Pokémon que puedan luchar. Si uno se va a mitad, los dos volvéis a justo antes del combate.
+- Los salvajes con tu pareja, en la hierba, las cuevas y el agua. Tu Poké Ball va al que tienes enfrente, o al otro si ese ha caído, y capturar a uno acaba el combate para los dos. De la bolsa solo se pueden usar Poké Balls. Luchas a solas en la Zona Safari, en la Pirámide y el Pike Batalla, y contra los legendarios, los errantes y los de un brote.
+- Combatir contra un amigo, en individual o en doble. Huir es rendirse.
 - En el combate junto a Máximo, en el Centro Espacial de Ciudad Algaria, tu pareja ocupa su sitio. Cada uno lucha con tres: elige los tuyos como siempre.
 - La dificultad, igualar niveles, la experiencia para el resto del equipo y el tope de nivel. Llevan más Pokémon los líderes, tu rival, Blasco, Silvina, Magno y Tatiano. Los demás conservan su equipo.
 - La revancha con entrenadores y líderes vencidos. Erico deja su gimnasio una temporada durante la historia: hasta que vuelve, no se puede repetir.
 - Tu rival, durante un combate. En el Frente de Batalla sale su equipo, pero no el nombre del entrenador.
 - Las salas: el chat y, con los amigos que juegan a Esmeralda, su equipo, y os veis por el mapa, con los emotes y la flecha para seguir a alguien, y podéis hablaros con la A. En bici, los amigos llevan siempre la de carreras.
 
-Lo que aún falta:
-
-- Combatir uno contra otro, y en pareja contra los salvajes.
-- Los intercambios.
+Lo que aún falta: los intercambios.
 
 Lo que cambia:
 
