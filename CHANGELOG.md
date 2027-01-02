@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.20.0](https://github.com/SamuelFriasNieto/ss-link/compare/v0.19.0...v0.20.0) (2027-01-02)
+
+
+### Features
+
+* **desktop:** show the game you are playing on Discord ([#623](https://github.com/SamuelFriasNieto/ss-link/issues/623)) ([b157e32](https://github.com/SamuelFriasNieto/ss-link/commit/b157e3222b6e35338a544986c5e1293100eab3da))
+
+
+### Bug fixes
+
+* **3ds:** bring back Pokémon X and Y saves left in Azahar's own folder ([#626](https://github.com/SamuelFriasNieto/ss-link/issues/626)) ([3f3d15a](https://github.com/SamuelFriasNieto/ss-link/commit/3f3d15a12294e88f569abdec645bab1b45ec008d))
+* **3ds:** keep Pokémon X and Y saves in the app's folder when they are the first game opened ([#624](https://github.com/SamuelFriasNieto/ss-link/issues/624)) ([787f902](https://github.com/SamuelFriasNieto/ss-link/commit/787f90282b17150569fd742fe8bc1ff2b269bb4b))
+* **desktop:** use the 3DS core that hands files over at the console's pace ([#637](https://github.com/SamuelFriasNieto/ss-link/issues/637)) ([1872c28](https://github.com/SamuelFriasNieto/ss-link/commit/1872c2890de840a51235e95272e39bcd9a2ab8d9))
+* **pokemon-gen6:** give the partner the badge and TM inside the gym too ([#627](https://github.com/SamuelFriasNieto/ss-link/issues/627)) ([e18af02](https://github.com/SamuelFriasNieto/ss-link/commit/e18af028ac6e4cfe2d1c16e987a1fedddb7d5b47))
+* **pokemon-gen6:** leave Sky Battles out of battles together ([#636](https://github.com/SamuelFriasNieto/ss-link/issues/636)) ([efcec75](https://github.com/SamuelFriasNieto/ss-link/commit/efcec7595163b1b29301f40f5f80198cb3e6964e))
+
 ## [0.19.0](https://github.com/SamuelFriasNieto/ss-link/compare/v0.18.1...v0.19.0) (2027-01-01)
 
 
