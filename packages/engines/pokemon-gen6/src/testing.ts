@@ -11,8 +11,9 @@ import { type MapCharacter, readField, WAYS } from './overworld/field';
 import { isOurs } from './overworld/overworld';
 import { bytes, follow, type Game, modules, pokemon, readProgram, started, teamSlots } from './readers';
 import { REPEATABLE } from './rematch/leaders';
-import { BOSSES } from './story/bosses';
+import { BOSSES, type BossTable } from './story/bosses';
 import { ORAS_BOSSES } from './story/oras';
+import type { Given } from './story/save-diff';
 import { texts } from './texts';
 import { loadVersions } from './versions';
 import { TABLES } from './wild/table';
@@ -355,11 +356,14 @@ export function weakenFoesXY(memory: Memory): boolean {
   return any;
 }
 
-export { compareSaves, type Given, type SaveChange } from './story/save-diff';
+export { compareSaves, type SaveChange } from './story/save-diff';
+export type { Given };
 /** Los jefes de la historia, para saber qué deja y qué espera cada uno. */
 export { BOSSES as bossesXY };
 /** Los jefes de cada programa. */
 export const bossesOf = { xy: BOSSES, oras: ORAS_BOSSES } as const;
+/** Lo que esos jefes cambian en una partida de ese juego (`games`): lo de siempre y lo que es solo suyo. La memoria no dice cuál de los dos del programa es. */
+export const changesIn = (gameId: string, bosses: readonly BossTable[]): Given[] => bosses.flatMap((b) => [b, b.editions?.[gameId] ?? {}]);
 
 /** Lo que se le puede poner a la partida en marcha, para llevarla a un momento de la historia. */
 export interface Moment {
@@ -367,12 +371,14 @@ export interface Moment {
   set?: number[];
   clear?: number[];
   vars?: [number, number][];
+  /** Objetos clave y MO. */
+  items?: number[];
 }
 /** La partida en marcha, sin pasar por el motor: para ponerla en un momento de la historia y ver qué cambia el juego. */
 export function progressXY(memory: Memory) {
   const game = gameOf(memory);
   const { program } = game.version;
-  const { blocks, badges, flags, vars } = program.story;
+  const { blocks, badges, flags, vars, pockets } = program.story;
   const at = started(game);
   const data = typeof at === 'number' && follow(game, at + program.gameData);
   if (!data) throw new Error('No hay una partida en marcha');
@@ -396,6 +402,12 @@ export function progressXY(memory: Memory) {
       ] as const)
         for (const f of list ?? []) setBit(events + flags + (f >> 3), f & 7, on);
       for (const [id, value] of moment.vars ?? []) memory.write(game.region, events + 2 * (id - vars.first), Uint8Array.of(value & 0xff, value >> 8));
+      for (const item of moment.items ?? []) {
+        const { at, slots } = item >= 328 && item <= 425 ? pockets.machines : pockets.key;
+        const held = Array.from({ length: slots }, (_, i) => bytes(game, data + blocks.bag.memory + at + 4 * i, 2)!).map(([low, high]) => low | (high << 8));
+        const free = held.indexOf(0);
+        if (!held.includes(item) && free >= 0) memory.write(game.region, data + blocks.bag.memory + at + 4 * free, Uint8Array.of(item & 0xff, item >> 8, 1, 0));
+      }
     },
   };
 }

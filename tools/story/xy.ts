@@ -8,7 +8,7 @@ import { execFile } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { bossesOf, compareSaves, progressXY, programInXY } from '../engines';
+import { bossesOf, changesIn, compareSaves, progressXY, programInXY } from '../engines';
 import { closeGame, play } from '../n3ds/play';
 
 /** Con esto delante, solo abre la partida y dice qué hay vencido en ella. */
@@ -74,7 +74,7 @@ export async function storyXY(rom: string, sav: string, only: readonly string[],
     right &&= ok;
   };
   try {
-    const { emu, now, onFrame, position, press, repel, run, saved, shot, story, touch } = await open(rom, sav, dir);
+    const { emu, gameId, now, onFrame, position, press, repel, run, saved, shot, story, touch } = await open(rom, sav, dir);
     const program = programInXY(emu);
     const { save: SAVE, bag: BAG, trainer: TRAINER } = MENU[program];
     const all = bossesOf[program] as readonly (typeof bossesOf)['xy'][number][];
@@ -106,8 +106,9 @@ export async function storyXY(rom: string, sav: string, only: readonly string[],
           if ('var' in c && progress.variable(c.var) < c.min) progress.put({ vars: [[c.var, c.min]] });
           if ('badge' in c) progress.put({ badges: [c.badge] });
           if ('flag' in c) progress.put({ set: [c.flag] });
+          if ('item' in c) progress.put({ items: [c.item] });
         }
-        progress.put({ set: boss.clear, clear: boss.set });
+        for (const c of changesIn(gameId, [boss])) progress.put({ set: c.clear, clear: c.set });
         const gifts = giving ? story.catchUp([boss.key]) : [];
         if (giving) check(gifts.length === 1, `${boss.key}: ${gifts[0]?.got.join(', ') || 'nada más'}`);
         await run(2);
@@ -134,7 +135,7 @@ export async function storyXY(rom: string, sav: string, only: readonly string[],
     const given = await save();
     check(saved() === after, `tras guardar, lo guardado es lo último: ${saved()}`);
 
-    const changes = compareSaves(without, given, bosses);
+    const changes = compareSaves(without, given, changesIn(gameId, bosses));
     const wrong = changes.filter((c) => !c.expected);
     console.log(
       `      en la partida guardada cambian ${changes.length} cosas${bosses.length > 3 ? '' : `:${changes.map((c) => `\n        ${c.what}`).join('')}`}`,

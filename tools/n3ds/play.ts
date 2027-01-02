@@ -98,7 +98,7 @@ export async function play(romPath: string, saved: Uint8Array, outDir: string) {
   // Avisa de que la partida viene de otra consola, y hasta que se cierra el aviso el menú no se abre.
   await run(200);
   for (let i = 0; i < 4; i++) await press('A', 60);
-  return { cap, ctx: session.ctx, emu, onFrame, party, position, press, rom, run, shot, touch, image: () => frame };
+  return { cap, ctx: session.ctx, emu, gameId: id.match.gameId, onFrame, party, position, press, rom, run, shot, touch, image: () => frame };
 }
 
 export type Game3ds = Awaited<ReturnType<typeof play>>;

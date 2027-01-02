@@ -37,6 +37,7 @@ export {
   bossesXY,
   bringXY,
   callRematchXY,
+  changesIn,
   lendXY,
   brokenStreet,
   challengeXY,
