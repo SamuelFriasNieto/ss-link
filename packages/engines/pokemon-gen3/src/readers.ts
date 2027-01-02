@@ -71,7 +71,9 @@ export function partyReader(game: Game, shared: Shared = () => null): PartyReade
       const own = shared();
       const count = own?.count ?? view(game, version.partyCount, 1)?.u8(version.partyCount);
       const team = own?.team ?? view(game, version.party, PARTY_SIZE * PK3_PARTY_SIZE);
-      const mons = count != null && team && readParty3(team, version.party, count, before);
+      const beside = !own && inBattle(game) && (u32(game, version.battleFlags) & program.battle.partner) !== 0;
+      // Junto a Máximo, el juego cuenta también a los tres que lleva él, detrás de los tuyos.
+      const mons = count != null && team && readParty3(team, version.party, beside ? Math.min(count, PARTY_SIZE / 2) : count, before);
       if (!mons || (count && !mons.length)) return unavailable(texts.cannotRead);
       before = mons;
       return mons.length ? { mons, source: 'engine' } : unavailable(texts.noParty);

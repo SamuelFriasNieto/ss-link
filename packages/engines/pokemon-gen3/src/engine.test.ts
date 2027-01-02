@@ -60,6 +60,13 @@ describe('reconocer el juego', () => {
 });
 
 describe('el equipo', () => {
+  test('junto a Máximo, sin los tres que lleva él', () => {
+    const mons = [1, 2, 3, 4, 5, 6].map((pid) => partyMon({ pid, species: 263, nickname: 'UNO', level: 5, hp: 10, maxHp: 10 }));
+    const game = new FakeGame().playing(0, 1, 3, 3);
+    game.party(mons);
+    game.battle({ flags: 0x40_0049, foes: [mons[0]] });
+    expect(capability(game, PARTY).read()).toMatchObject({ mons: [{ pid: 1 }, { pid: 2 }, { pid: 3 }] });
+  });
   const mudkip = partyMon({ pid: 0x1234_5678, species: 258, nickname: 'MUDKIP', level: 5, hp: 18, maxHp: 20, ability: 67 });
   const ralts = partyMon({ pid: 0x0bad_cafe, species: 280, nickname: 'RALTS', level: 4, hp: 16, maxHp: 16, ability: 28 });
 

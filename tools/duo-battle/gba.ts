@@ -1,62 +1,34 @@
 // Los combates en pareja de Pokémon Esmeralda (ADR 0038), con dos juegos de verdad, cada uno en su proceso, y el motor de la app. Aquí se
 // hace de jugadores y de sala: los paquetes de los dos llegan a los dos en el mismo orden.
-// Uso (desde la raíz): pnpm --filter @ss-link/tools duo-gba -- <rom de quien reta> <rom del otro> <carpeta con entrenador.sav> [la del otro] [--casos=ganar,perder…] [--cada=600]
+// Las partidas son las `entrenador.sav` que deja `emerald` en su carpeta; si falta alguna, la hace antes.
+// Uso (desde la raíz): pnpm --filter @ss-link/tools duo-gba -- <rom de quien reta> <rom del otro> <carpeta> [la del otro] [--casos=ganar,perder…] [--cada=600]
 import type { DuoMove, DuoOutcome, DuoSettings } from '@ss-link/family-pokemon';
-import { type ChildProcess, fork } from 'node:child_process';
-import { join, resolve } from 'node:path';
-import type { Mon, Order, State, Step, WirePacket } from './gba-game';
+import { fork } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import type { Mon, Order, PlaceName, State, Step } from './gba-game';
+import { check, failed, Game } from './xy-player';
+import { type LeagueWorld, type Side, throughTheRoom } from './xy-room';
 
 const from = process.env.INIT_CWD ?? process.cwd();
 const all = process.argv.slice(2).filter((a) => a !== '--');
 const [romA, romB, dirA, dirB = dirA] = all.filter((a) => !a.startsWith('--')).map((a) => resolve(from, a));
 const option = (name: string, or: string) => all.find((a) => a.startsWith(`--${name}=`))?.split('=')[1] ?? or;
+const sides: [Side, Side] = [
+  [romA, join(dirA, 'entrenador.sav')],
+  [romB, join(dirB, 'entrenador.sav')],
+];
 const EVERY = Number(option('cada', '0'));
 const [STEP, LIMIT] = [8, Number(option('hasta', '40000'))];
 
 /** Fotogramas sin que pase nada tras los que se da por parado. */
 const STALLED = 3000;
 
-let failures = 0;
-const check = (ok: boolean, what: string) => {
-  if (!ok) failures++;
-  console.log(`${ok ? 'bien' : 'MAL '} ${what}`);
-};
-
-class Game {
-  private readonly child: ChildProcess;
-  private next = 0;
-  private readonly wait = new Map<number, { ok(v: never): void; no(e: Error): void }>();
-  readonly ready: Promise<unknown>;
-  inbox: WirePacket[] = [];
-  outcomes: DuoOutcome[] = [];
+class Player extends Game<Order, State> {
   last: Step | null = null;
-  constructor(
-    readonly name: string,
-    rom: string,
-    swap = 0,
-  ) {
-    this.child = fork(join(__dirname, 'gba-game.ts'), [rom, name === 'A' ? dirA : dirB, 'entrenador.sav', String(swap)], {
-      execArgv: process.execArgv,
-      stdio: ['ignore', 'inherit', 'inherit', 'ipc'],
-    });
-    this.ready = new Promise((ok, no) => this.wait.set(0, { ok: ok as never, no }));
-    this.child.on('message', (a: { id: number; result?: unknown; error?: string }) => {
-      const w = this.wait.get(a.id);
-      this.wait.delete(a.id);
-      if (a.error) w?.no(new Error(`${name}: ${a.error}`));
-      else w?.ok(a.result as never);
-    });
-    this.child.on('exit', (code) => this.wait.forEach((w) => w.no(new Error(`${name} se ha cerrado (${code})`))));
+  constructor(name: string, side: Side, trainer = 0) {
+    super(name, ...side, dirA, 'gba-game.ts', String(trainer));
   }
-  ask<T = unknown>(order: Order): Promise<T> {
-    const id = ++this.next;
-    return new Promise<T>((ok, no) => {
-      this.wait.set(id, { ok: ok as never, no });
-      this.child.send({ id, order });
-    });
-  }
-  state = () => this.ask<State>({ op: 'state' });
-  kill = () => this.child.kill();
 }
 
 /** Gana de un golpe a los dos de enfrente; cae al primero que le den; o no hace nada y aguanta. */
@@ -72,17 +44,22 @@ const each = (a: Mon[], b: Mon[]): [Mon[], Mon[]] => [both(...a)[0], both(...b)[
 const RESERVE: Mon = {};
 
 interface Case {
-  /** Un entrenador en el sitio del primero de la Ruta 102; sin él, los dos que ven al jugador a la vez. 318 es él mismo, que lleva uno solo. */
+  /** El primero de la Ruta 102 reta como ese entrenador; sin él, los dos que ven al jugador a la vez. 318 es él mismo, que lleva uno solo. */
   one?: number;
   team?: [Mon[], Mon[]];
   answer?: 'alone';
+  /** El combate espera en ese sitio de la historia. */
+  at?: PlaceName;
+  /** Los dos ante el mismo miembro de la Liga (ADR 0057), y si A ya la ha ganado. */
+  league?: { seat: string; cleared?: boolean };
   /** Quién se va a mitad. */
   leaves?: 0 | 1;
   /** La parte de la experiencia para quien no lucha, y el tope, en cada juego. */
   share?: [number, number];
-  cap?: [number, number];
+  cap?: [number | null, number | null];
   weaken?: boolean;
   settings?: DuoSettings;
+  /** Los rivales, y lo que se cobra. */
   foes?: string[];
   learns?: { moves: number[]; asked?: number };
   evolves?: number;
@@ -91,6 +68,13 @@ interface Case {
   prize?: number;
   result: DuoOutcome['result'] | null;
 }
+/** De nivel 60, con lo que hace falta para cualquiera de esos rivales. */
+const FIRM: Mon = { ...strong, level: 60, moves: [57, 85, 94, 89].map((id) => ({ id, pp: 40 })) };
+const SIDNEY = { at: 'sidney', team: both(FIRM, FIRM), league: { seat: 'league-sidney' } } as const satisfies Partial<Case>;
+/** La marca de haber ganado la Liga, y la de haber vencido a Sixto en este intento. */
+const [CLEARED, SIDNEY_BEATEN] = [0x864, 0x4fb];
+/** Petra, con dos de sus equipos de revancha: especie, nivel y movimientos. */
+const ROXANNE_HARD = ['74 55 33.111.88.317, 74 55 33.111.88.317, 299 55 335.106.33.317, 140 55 203.319.72.246, 95 55 201.21.231.328'];
 const CASES: Record<string, Case> = {
   ganar: { team: each([strong, RESERVE, RESERVE, RESERVE], [strong, RESERVE]), share: [100, 0], prize: 112, result: 'won' },
   perder: { team: both(weak), result: 'lost' },
@@ -108,6 +92,56 @@ const CASES: Record<string, Case> = {
     result: 'won',
   },
   'aprende-hueco': { team: both({ species: 255, level: 9, exp: 500, ...strong }, RESERVE), learns: { moves: [57, 52] }, result: 'won' },
+  // B no pasa del 20; A, al que no le han puesto tope, sí podría.
+  tope: { team: both({ level: 19, exp: 7950, ...strong }, RESERVE), cap: [null, 1], result: 'won' },
+  acompanante: { at: 'steven', team: both(FIRM, FIRM, FIRM, RESERVE), result: 'won' },
+  'acompanante-perder': { at: 'steven', team: both(weak, weak, weak, RESERVE), result: 'lost' },
+  'acompanante-solo': { at: 'steven', team: both(FIRM, FIRM, FIRM, RESERVE), answer: 'alone', result: null },
+  'acompanante-se-va-b': { at: 'steven', team: both(FIRM, FIRM, FIRM, RESERVE), leaves: 1, result: 'void' },
+  'jefe-hard': {
+    one: 265,
+    team: both(FIRM, RESERVE),
+    settings: { difficulty: 'Hard', bosses: -5, trainers: null },
+    foes: ROXANNE_HARD,
+    prize: 1500,
+    result: 'won',
+  },
+  'lider-harder': {
+    one: 265,
+    team: both(FIRM, RESERVE),
+    settings: { difficulty: 'Harder', bosses: null, trainers: null },
+    foes: ['74 12 33.111.88.317, 74 12 33.111.88.317, 299 15 335.106.33.317, 140 15 10.106.71, 95 15 33.103.20.88, 138 15 132.110.44'],
+    prize: 1500,
+    result: 'won',
+  },
+  niveles: {
+    team: both(strong, RESERVE),
+    settings: { difficulty: 'Harder', bosses: null, trainers: -2 },
+    foes: ['265 18 33.81.40, 265 18 33.81.40', '263 18 39.29.28.316, 276 18 45.116.98.17'],
+    prize: 112,
+    result: 'won',
+  },
+  'solo-hard': {
+    one: 265,
+    team: both(FIRM, RESERVE),
+    settings: { difficulty: 'Hard', bosses: -5, trainers: null },
+    answer: 'alone',
+    foes: ROXANNE_HARD,
+    result: null,
+  },
+  'solo-niveles': {
+    one: 616,
+    team: both(strong, RESERVE),
+    settings: { difficulty: 'Normal', bosses: null, trainers: -2 },
+    answer: 'alone',
+    foes: [Array(4).fill('265 18 33.81.40').join(', ')],
+    result: null,
+  },
+  liga: { ...SIDNEY, result: 'won' },
+  'liga-veterano': { ...SIDNEY, league: { seat: 'league-sidney', cleared: true }, result: 'won' },
+  'liga-perder': { ...SIDNEY, team: both(weak), result: 'lost' },
+  'liga-solo': { ...SIDNEY, answer: 'alone', result: null },
+  'liga-corte': { ...SIDNEY, leaves: 0, result: 'void' },
   evoluciona: { team: both({ species: 263, level: 19, exp: 7980, ...strong }, RESERVE), evolves: 264, result: 'won' },
 };
 
@@ -129,15 +163,38 @@ function usual(what: string): boolean {
   return PLACES.some(([a, b]) => from >= a && to <= b);
 }
 
+/** Los de la sala (xy-room.ts), ante Sixto y, en `-campeona`, ante Plubio: hasta los créditos, la vuelta al mapa y la partida guardada. */
+const ROOM = ['sala-liga', 'sala-liga-veterano', 'sala-liga-desde-aqui', 'sala-liga-fuera', 'sala-liga-fuera-perder', 'sala-liga-campeona'];
+const WORLD: LeagueWorld = {
+  member: { map: 0x1000, seat: 'league-sidney', beaten: SIDNEY_BEATEN },
+  champion: { map: 0x1008, room: 0x1004, seat: 'league-wallace', beaten: null },
+  cleared: CLEARED,
+  hall: 0x100b,
+  open: (name, [rom, sav], outDir, where = '') => new Game(name, rom, sav, outDir, 'gba-game.ts', '0', where) as unknown as Game,
+};
+
+/** La partida desde la que se prueba, jugada desde cero. */
+const walk = ([rom, save]: Side) =>
+  new Promise<void>((ok, no) =>
+    fork(join(__dirname, '..', 'emerald', 'cli.ts'), [rom, dirname(save), 'camino'], {
+      execArgv: process.execArgv,
+      stdio: ['ignore', 'ignore', 'inherit', 'ipc'],
+    }).on('exit', (code) => (code ? no(new Error(`No se ha podido hacer ${save}`)) : ok())),
+  );
+
 async function play(title: string): Promise<void> {
+  if (ROOM.includes(title)) return throughTheRoom(title, { a: sides[0], b: sides[1], outDir: dirA }, WORLD);
   const c = CASES[title];
-  const games = [new Game('A', romA, c.one), new Game('B', romB, c.one)];
+  if (!c) throw new Error(`No hay caso ${title}. Hay ${[...Object.keys(CASES), ...ROOM].join(', ')}`);
+  const games = [new Player('A', sides[0], c.one), new Player('B', sides[1], c.one)];
   const [a, b] = games;
-  const each = <T>(f: (g: Game, i: number) => Promise<T>) => Promise.all(games.map(f));
+  const each = <T>(f: (g: Player, i: number) => Promise<T>) => Promise.all(games.map(f));
   const log = (what: string) => process.env.LOG && console.log(what);
   try {
     await each((g) => g.ready);
-    await each((g, i) => g.ask({ op: 'boot', team: (c.team ?? both(strong))[i], share: c.share?.[i], cap: c.cap?.[i] }));
+    await each((g, i) =>
+      g.ask({ op: 'boot', team: (c.team ?? both(strong))[i], share: c.share?.[i], cap: c.cap?.[i] ?? undefined, at: c.league || i === 0 ? c.at : undefined }),
+    );
     await each((g) => g.ask({ op: 'saveGame' }));
     const before = await each((g) => g.state());
     const solo = c.settings && c.answer === 'alone';
@@ -147,7 +204,9 @@ async function play(title: string): Promise<void> {
       can.every((x) => x === true),
       `${title}: los dos pueden (${JSON.stringify(can)})`,
     );
-    await a.ask({ op: 'provoke', who: c.one ? 'one' : 'two' });
+    if (c.league?.cleared) await a.ask({ op: 'mark', flag: CLEARED });
+    if (c.league) await each((g) => g.ask({ op: 'provoke', who: 'facing' }));
+    else await a.ask({ op: 'provoke', who: c.at ? 'steven' : c.one ? 'one' : 'two' });
     let [answered, weakened, left, ended] = [false, false, false, false];
     let [quiet, fought, moved] = [0, 0, 0];
     let [shown, foes] = ['', ''];
@@ -177,7 +236,21 @@ async function play(title: string): Promise<void> {
       if (now !== shown) moved = f;
       if (now !== shown) log(`f${f} ${(shown = now)}`);
       if (EVERY && f % EVERY === 0) await each((g) => g.ask({ op: 'shot', name: `${title}-${String(f).padStart(5, '0')}-${g.name}` }));
-      if (!answered && steps[0].challenge) {
+      const retos = steps.map((s) => s.challenge);
+      if (c.league && !answered && retos[0] && retos[1]) {
+        answered = true;
+        log(JSON.stringify(retos));
+        check(
+          retos.every((r) => r!.seat === c.league!.seat) && retos[0].cleared === c.league.cleared && !retos[1].cleared,
+          `${title}: los dos retos dicen que es el mismo miembro de la Liga, y si ya se ha ganado`,
+        );
+        if (c.answer) await each((g) => g.ask({ op: 'alone' }));
+        else {
+          const [first, second, lead] = c.league.cleared ? [b, a, retos[1]] : [a, b, retos[0]];
+          await first.ask({ op: 'together' });
+          await second.ask({ op: 'beside', challenge: lead });
+        }
+      } else if (!c.league && !answered && steps[0].challenge) {
         answered = true;
         const challenge = steps[0].challenge;
         log(JSON.stringify(challenge));
@@ -199,7 +272,7 @@ async function play(title: string): Promise<void> {
         await games[c.leaves].ask({ op: 'gone' });
       }
       ended ||= c.result ? games.every((g) => g.outcomes.length > 0) : fought > 0 && !steps[0].battle;
-      quiet = ended && steps.every((s) => s.phase === 'idle' && s.onField && !s.battle) ? quiet + STEP : 0;
+      quiet = ended && steps.every((s) => s.phase === 'idle' && !s.busy && !s.battle) ? quiet + STEP : 0;
     }
     check(ended && quiet > 0, `${title}: acaba, y los dos siguen en el mapa`);
     if (c.result)
@@ -225,8 +298,12 @@ async function play(title: string): Promise<void> {
       `${title}: cada uno sigue con los suyos`,
     );
     check(
-      partySeen.every((seen, i) => [...seen].every((p) => p === before[i].team.map((m) => m.pid).join(' '))),
-      `${title}: PARTY ha sido siempre el equipo de cada uno`,
+      partySeen.every((seen, i) => {
+        // Junto a Máximo, los tres elegidos. Y a solas, el juego cambia el orden al sacar a otro.
+        const own = before[i].team.slice(0, c.at === 'steven' && i === 0 ? 3 : 6).map((m) => String(m.pid));
+        return [...seen].every((p) => (c.answer || c.league ? p.split(' ').toSorted().join() === own.toSorted().join() : p === own.join(' ')));
+      }),
+      `${title}: PARTY ha sido siempre el equipo de cada uno ${partySeen.map((s) => [...s].join(' | ')).join(' y ')}`,
     );
     if (c.result === 'won') {
       const prize = after.map((s, i) => s.money - before[i].money);
@@ -244,7 +321,7 @@ async function play(title: string): Promise<void> {
         after.every((s, i) => s.money === Math.floor(before[i].money / 2) && s.at.map !== before[i].at.map),
         `${title}: los dos vuelven a curarse, con la mitad del dinero`,
       );
-    if (c.result === 'void') check(JSON.stringify(after[1]) === JSON.stringify(before[1]), `${title}: B está como estaba`);
+    if (c.result === 'void' && !c.league) check(JSON.stringify(after[1]) === JSON.stringify(before[1]), `${title}: B está como estaba`);
     if (c.share)
       check(
         after.every((s, i) => s.team.slice(1).every((m, k) => m.exp > before[i].team[k + 1].exp === c.share![i] > 0)),
@@ -261,12 +338,16 @@ async function play(title: string): Promise<void> {
         after.every((s) => s.team[0].species === c.evolves),
         `${title}: evolucionan`,
       );
+    if (c.cap) check(after[1].team[0].exp === 8000 && after[0].team[0].exp > 8000, `${title}: B se queda en el 20 justo, y A no`);
+    if (c.league && c.result !== 'lost')
+      check((await each((g) => g.ask<boolean>({ op: 'marked', flag: SIDNEY_BEATEN }))).every(Boolean), `${title}: el guion de los dos da a Sixto por vencido`);
     if (c.foes) check(foes.startsWith(c.foes.join(' / ')), `${title}: los rivales son ${foes}`);
     const saves = await each((g) => g.ask<string[]>({ op: 'saveGame' }));
     saves.forEach((changes, i) => {
       log(`  ${games[i].name} guarda: ${changes.join(' · ') || 'nada'}`);
       // Los entrenadores ganados, y la música que pone al verlos, solo en la partida del retado.
-      const odd = changes.filter((what) => !usual(what) && !(i === 0 && /^marca 0x([5-8])/.test(what)));
+      const story = c.at && (c.league || i === 0) ? /^(marca|variable) / : i === 0 ? /^marca 0x[5-8]/ : /^$/;
+      const odd = changes.filter((what) => !usual(what) && !story.test(what));
       check(!odd.length, `${title}: en la partida de ${games[i].name} solo cambia lo del combate ${odd.join(' · ')}`);
     });
     await each((g) => g.ask({ op: 'shot', name: `${title}-final-${g.name}` }));
@@ -275,9 +356,11 @@ async function play(title: string): Promise<void> {
   }
 }
 (async () => {
+  if (romA !== romB && dirA === dirB) throw new Error('Con dos ROMs, cada una necesita su carpeta');
+  for (const side of dirA === dirB ? [sides[0]] : sides) if (!existsSync(side[1])) await walk(side);
   for (const title of option('casos', Object.keys(CASES).join()).split(',')) await play(title);
 })().then(
-  () => process.exit(failures ? 1 : 0),
+  () => process.exit(failed() ? 1 : 0),
   (e: Error) => {
     console.error(e.message);
     process.exit(1);

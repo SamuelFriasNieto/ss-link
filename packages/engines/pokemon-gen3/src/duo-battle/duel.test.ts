@@ -272,6 +272,7 @@ describe('el juego del retado', () => {
     });
     expect(side.hps()).toEqual([7, 0, 40, 40, 40]);
     expect([side.duel.phase(), side.duel.sharing(), side.money]).toEqual(['idle', null, 3500]);
+    expect(side.game.u32(RAM.battleFlags) & (FLAG.multi | FLAG.partner)).toBe(0); // si no, PARTY daría solo los tres primeros
   });
 
   test('lo que se cambia durante el combate se devuelve al acabar', () => {

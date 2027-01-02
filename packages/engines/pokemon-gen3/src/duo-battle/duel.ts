@@ -37,6 +37,7 @@ import {
   DATA_SIZE,
   type DuoProgram,
   type DuringOptions,
+  FLAG,
   IN,
   KIND,
   LINKED,
@@ -719,6 +720,8 @@ export class Duel implements DuoBattle {
     if (won) this.keepOneUp(party, own.count);
     this.own = null;
     this.writeParty({ ...own, raw: party });
+    // Ya es el combate de siempre, sin nadie más: los tres últimos huecos vuelven a ser de esta partida.
+    if (!this.beside) this.write(this.game.version.battleFlags, words(this.u32(this.game.version.battleFlags) & ~(FLAG.multi | FLAG.partner)));
     const exp = yield* this.share(before, own.count);
     this.loans.back();
     this.set({ keep: 0, record: 0, func: 0 });

@@ -27,6 +27,10 @@ En X e Y la tabla es la de sus ocho líderes y, con las ocho medallas, Dianta (N
 entrega la suma de todos los rivales, no donde calcula lo de cada uno: contra una horda, cada parte cabría en el tope y
 la suma no. A quien se queda sin nada el juego tampoco le da EVs.
 
+En Esmeralda la tabla es la de sus ocho líderes y, con las ocho medallas, Plubio (Nv. 58), sin parar en el Alto Mando. El
+recorte va en la función que reparte la experiencia, con la cantidad ya calculada y antes de decirla: quien ya está en el
+tope no gana nada, tampoco esfuerzo.
+
 ## Alternativas consideradas
 
 Cambiar solo la comparación permite rebasar el tope. Modificar la subida de nivel

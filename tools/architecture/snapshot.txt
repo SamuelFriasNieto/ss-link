@@ -160,10 +160,13 @@ puerto core.ui-bridge: @ss-link/core
 @ss-link/desktop usa si está pokemon.position
 @ss-link/engine-pokemon-gen3 da core.save-check
 @ss-link/engine-pokemon-gen3 da pokemon.battle
+@ss-link/engine-pokemon-gen3 da pokemon.duo-battle
+@ss-link/engine-pokemon-gen3 da pokemon.exp-share
 @ss-link/engine-pokemon-gen3 da pokemon.friend-interaction
 @ss-link/engine-pokemon-gen3 da pokemon.game-text
 @ss-link/engine-pokemon-gen3 da pokemon.instant-text
 @ss-link/engine-pokemon-gen3 da pokemon.learnsets
+@ss-link/engine-pokemon-gen3 da pokemon.level-cap
 @ss-link/engine-pokemon-gen3 da pokemon.map-items
 @ss-link/engine-pokemon-gen3 da pokemon.on-screen
 @ss-link/engine-pokemon-gen3 da pokemon.overworld
@@ -322,6 +325,7 @@ puerto core.ui-bridge: @ss-link/core
 formato de red apps/desktop/src/renderer/room-chat.ts
 formato de red packages/adapters/network-websocket/src/protocol.ts
 formato de red packages/core/src/room.ts
+formato de red packages/engines/pokemon-gen3/src/duo-battle/wire.ts
 formato de red packages/engines/pokemon-gen4/src/duo-battle/wire.ts
 formato de red packages/engines/pokemon-gen5/src/duo-battle/wire.ts
 formato de red packages/engines/pokemon-gen6/src/duo-battle/wire.ts

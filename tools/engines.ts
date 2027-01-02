@@ -25,6 +25,7 @@ export {
   rematchEmerald,
   savedMapEmerald,
   setEmeraldTeam,
+  replaceEmeraldTrainer,
   swapEmeraldTrainer,
   waitRematchEmerald,
   warpEmerald,
