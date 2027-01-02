@@ -253,10 +253,13 @@ export class Duel implements DuoBattle {
 
   /** Mientras el juego tiene el equipo de los dos: el de esta partida, con los suyos al día, y desde qué hueco luchan. */
   sharing(): { team: MemoryView; count: number; side: 0 | 1 } | null {
-    if (!this.own) return null;
+    // Mientras se prepara, el combate ya es con compañero, pero el equipo aún es el de siempre.
+    const preparing = (this.state === 'joining' || this.state === 'fighting') && !this.settled;
+    const own = this.own ?? (preparing ? this.team() : null);
+    if (!own) return null;
     const { party } = this.game.version;
-    const raw = this.updated(this.own);
-    return { team: new MemoryView({ name: 'equipo', base: party, size: raw.length }, raw), count: this.own.count, side: this.side };
+    const raw = this.updated(own);
+    return { team: new MemoryView({ name: 'equipo', base: party, size: raw.length }, raw), count: own.count, side: this.side };
   }
 
   fightAlone(): void {
@@ -465,12 +468,12 @@ export class Duel implements DuoBattle {
 
   /** Un entrenador ha retado al jugador, y el combate espera. */
   private hold(): void {
-    this.beside = this.word('held') === HELD.beside;
+    const beside = this.word('held') === HELD.beside;
     const flags = this.u32(this.game.version.battleFlags);
     const ids = new DataView(this.read(this.game.version.opponents, 4).slice().buffer);
     const trainers = [ids.getUint16(0, true), ...(flags & layout.battle.twoTrainers ? [ids.getUint16(2, true)] : [])];
     const seat = seatOf(trainers);
-    const transition = this.beside ? MAGMA : this.transition();
+    const transition = beside ? MAGMA : this.transition();
     const challenge: DuoChallenge = {
       trainers,
       names: trainers.map((id) => this.nameOf(id)),
@@ -478,6 +481,7 @@ export class Duel implements DuoBattle {
       ...(seat && { seat, ...(this.flag(CLEARED) ? { cleared: true } : {}) }),
     };
     if (!this.usual() || !this.canLoad(challenge)) return this.set({ release: 1 });
+    this.beside = beside;
     this.current = challenge;
     this.state = 'challenged';
   }

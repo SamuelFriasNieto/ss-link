@@ -1,7 +1,10 @@
-import { type DuoPacket, editPk3, encodePartyPk3, type PartyMon, PK3, PK3_PARTY_SIZE } from '@ss-link/family-pokemon';
+import { isUnavailable } from '@ss-link/core';
+import { BATTLE, DUO_BATTLE, type DuoPacket, editPk3, encodePartyPk3, type PartyMon, PARTY, PK3, PK3_PARTY_SIZE } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { beforeEach, describe, expect, test } from 'vitest';
-import { BLOCK1, BLOCK2 } from '../test/fake-game';
+import { battleReader } from '../battle';
+import { partyReader } from '../readers';
+import { BLOCK1, BLOCK2, sessionOf } from '../test/fake-game';
 import { FakeMap } from '../test/fake-map';
 import { texts } from '../texts';
 import { Duel } from './duel';
@@ -35,7 +38,7 @@ const teamOf = (...mons: (Uint8Array | null)[]) => {
 /** Un juego con su app. `tick` hace lo que haría el juego en un fotograma con lo que le pide `Duel`. */
 class Side {
   readonly game = new FakeMap();
-  readonly duel: Duel;
+  duel: Duel;
   time = 0;
   back = 0;
   asked = { percent: 0, cap: null as number | null };
@@ -81,6 +84,16 @@ class Side {
       { code: code as never, asked: () => this.asked, now: () => this.time },
     );
   }
+  /** Lo que enseñan `PARTY` y `BATTLE`: de quiénes, y quiénes luchan. */
+  private readonly readers = () => {
+    const game = { memory: this.game.memory, region: this.game.memory.regions()[0].name, version: this.game.version, texts: texts.es };
+    return [partyReader(game, () => this.duel.sharing()), battleReader(game, null, () => this.duel.sharing())] as const;
+  };
+  shown = () => readAs(...this.readers());
+  party(): number[] {
+    const team = this.readers()[0].read();
+    return isUnavailable(team) ? [] : team.mons.map((m) => m.pid);
+  }
   get money(): number {
     return (this.game.u32(BLOCK1 + 0x490) ^ MONEY_KEY) >>> 0;
   }
@@ -122,6 +135,13 @@ class Side {
     editPk3(this.raw(at, PK3_PARTY_SIZE), (plain) => (exp = plain.getUint32(PK3.exp, true)));
     return exp;
   }
+  /** Salen los cuatro: el primero de cada mitad. */
+  fielded(): void {
+    const { version } = this.game;
+    this.game.set(version.battlerPositions, [0, 1, 2, 3]);
+    this.game.set(version.battlerSlots, new Uint8Array(Uint16Array.of(0, 0, 3, 3).buffer));
+    [0, 2].forEach((i) => this.game.word(version.battlers + i * 0x58 + 0x48, new DataView(this.slot(i ? 3 : 0).buffer).getUint32(0, true)));
+  }
   /** Un entrenador reta al jugador, y el juego lo retiene. */
   challenged(...trainers: number[]): void {
     this.frame();
@@ -132,6 +152,12 @@ class Side {
     this.frame();
   }
 }
+
+const readAs = (party: ReturnType<typeof partyReader>, battle: ReturnType<typeof battleReader>) => {
+  const [team, now] = [party.read(), battle.read()];
+  if (isUnavailable(team) || isUnavailable(now) || !now.player) throw new Error('No se lee');
+  return { party: team.mons.map((m) => m.pid), mine: now.player.mons.map((m) => m.pid), active: now.player.active };
+};
 
 let side: Side;
 const TEAM_A = () => [mon(1), mon(2, { hp: 0 }), mon(3), mon(4), mon(5)];
@@ -187,6 +213,17 @@ describe('un combate retenido', () => {
     side.frame();
     expect([side.duel.challenge(), side.word('held')]).toEqual([null, 0]);
   });
+  test('uno junto a Máximo que se suelta no deja el equipo en tres', () => {
+    side.frame();
+    side.game.word(RAM.battleFlags, FLAG.trainer | 0x100);
+    side.game.set(side.game.version.opponents, [YOUNGSTER & 0xff, YOUNGSTER >> 8]);
+    side.set('held', 2);
+    side.frame();
+    expect(side.duel.challenge()).toBeNull();
+    // Del cuarto hueco en adelante solo puede luchar el quinto.
+    side.game.party([...[1, 2, 3, 4].map((pid) => mon(pid, { hp: 0 })), mon(5)]);
+    expect(side.duel.available()).toBe(true);
+  });
   test('si se carga un estado de antes, el reto ya no vale', () => {
     side.challenged(YOUNGSTER);
     side.set('held', 0);
@@ -228,6 +265,32 @@ describe('el juego del retado', () => {
     expect(side.hps()).toHaveLength(6);
     const shared = side.duel.sharing()!;
     expect([shared.count, shared.side, shared.team.u32(side.game.version.party + PK3_PARTY_SIZE)]).toEqual([5, 0, 2]);
+  });
+
+  test('su equipo y su bando son los suyos, también con los del otro detrás', () => {
+    fight();
+    side.fielded();
+    expect(side.shown()).toEqual({ party: [1, 2, 3, 4, 5], mine: [1, 3, 4], active: [0] });
+  });
+
+  test('con las capacidades de la sesión, lo mismo', () => {
+    const { capabilities } = sessionOf(side.game).ctx;
+    const [duel, party, battle] = [capabilities.get(DUO_BATTLE), capabilities.get(PARTY), capabilities.get(BATTLE)];
+    if (isUnavailable(duel) || isUnavailable(party) || isUnavailable(battle)) throw new Error('No está');
+    side.duel = duel as Duel;
+    fight();
+    side.fielded();
+    expect(readAs(party, battle)).toEqual({ party: [1, 2, 3, 4, 5], mine: [1, 3, 4], active: [0] });
+  });
+
+  test('mientras se prepara, su equipo sigue entero', () => {
+    side.duel.expect(true);
+    side.challenged(YOUNGSTER, LASS);
+    side.duel.fightTogether();
+    side.frame();
+    side.frame(hello(1));
+    side.game.inBattle(true);
+    expect([side.game.u32(RAM.battleFlags) & FLAG.partner, side.party()]).toEqual([FLAG.partner, [1, 2, 3, 4, 5]]);
   });
 
   test('manda las órdenes, y le da al juego lo que elige el otro', () => {
@@ -366,6 +429,12 @@ describe('el juego del compañero', () => {
     expect(types(sent)).toEqual([PACKET.hello, PACKET.ready]);
     expect([side.duel.phase(), side.duel.sharing()?.side, side.duel.sharing()?.count]).toEqual(['fighting', 1, 5]);
     expect(side.raw(side.game.version.party, 4)).toEqual(mon(0x11).slice(0, 4));
+  });
+
+  test('su equipo es el suyo, y su bando, los tres últimos huecos', () => {
+    fight();
+    side.fielded();
+    expect(side.shown()).toEqual({ party: [1, 2, 3, 4, 5], mine: [1, 3, 4], active: [0] });
   });
 
   test('al ganar cobra el premio y su experiencia, y recupera su equipo', () => {
