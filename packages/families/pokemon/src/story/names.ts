@@ -58,6 +58,8 @@ export function nameBosses<T extends BossTexts>(table: readonly BossData<T>[], t
     ...(bonus && { bonus: bonus.map((b) => ({ ...b, name: texts.items[b.name] })) }),
     ...(steps && { steps: steps.map((s) => ({ ...named(s), unless: s.unless })) }),
     ...(editions && { editions: Object.fromEntries(Object.entries(editions).map(([k, c]) => [k, named(c)])) }),
-    ...(exit && { exit: { ...named(exit), map: exit.map, leader: exit.leader, place: texts.places[exit.place] } }),
+    ...(exit && {
+      exit: { ...named(exit), map: exit.map, ...(exit.room !== undefined && { room: exit.room }), leader: exit.leader, place: texts.places[exit.place] },
+    }),
   }));
 }

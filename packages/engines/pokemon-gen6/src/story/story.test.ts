@@ -150,6 +150,24 @@ describe('dar un jefe', () => {
     expect(s.story.pending!()).toEqual([]);
   });
 
+  test.each([
+    ['gym-viola', 56],
+    ['gym-grant', 160],
+    ['gym-korrina', 175],
+    ['gym-ramos', 191],
+    ['gym-clemont', 78],
+    ['gym-valerie', 203],
+    ['gym-olympia', 215],
+    ['gym-wulfric', 226],
+  ])('%s llega también a quien está con él en su sala, y allí no queda nada pendiente', (key, map) => {
+    const s = playing(upTo(key));
+    s.goTo(map);
+    expect(s.story.catchUp([key]).map((g) => g.boss.key)).toEqual([key]);
+    expect(s.keys()).toContain(key);
+    expect(s.story.pending!()).toEqual([]);
+    for (const [id, value] of byKey(key).exit?.vars ?? []) expect(s.now().value(id)).toBe(value);
+  });
+
   test('una variable que ya va más allá no baja', () => {
     const s = playing(new FakeStory().variable(16543, 6));
     expect(s.story.catchUp(['gym-grant'])).toHaveLength(1);
@@ -314,6 +332,11 @@ describe('las tablas', () => {
       [16565, 2, 222],
     ];
     for (const b of BOSSES)
-      for (const [id, value] of b.vars ?? []) for (const [v, x, map] of scenes) if (v === id && x === value) expect(b.awayFrom, b.key).toContain(map);
+      for (const [id, value] of b.vars ?? [])
+        for (const [v, x, map] of scenes) {
+          // La casilla de la sala de Valeria: el juego la deja lista ahí mismo, con el jugador dentro.
+          if (b.key === 'gym-valerie' && map === 203) continue;
+          if (v === id && x === value) expect(b.awayFrom, b.key).toContain(map);
+        }
   });
 });
