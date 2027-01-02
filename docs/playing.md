@@ -63,12 +63,11 @@ A **room** is where you meet. It holds 8 players.
 
 You can join a room before or after opening a game, and you stay in it if you change games. The app remembers your name and the last code, so next time you only have to click **Join**. Anyone with the code can come in, so only give it to people you want there.
 
-In the column to the right of the game you'll see each person, with where they are and their team in small. Click one to see their whole team and these buttons:
+In the column to the right of the game you'll see each person, with where they are and their team in small. Under a friend you can partner up with, **Partner up** lets you [play the story and battle together](#play-the-story-together). Click a person (the arrow shows who can be opened) to see their whole team and, for a friend, these buttons:
 
 - **Follow**: an arrow over the game takes you to them.
 - **Challenge**: you [battle against each other](#battle-against-a-friend).
 - **Trade**: you [trade a Pokémon](#trade-pokémon) (HeartGold, SoulSilver, Platinum, Diamond, Pearl, Black and White).
-- **Story together**: you [play the story together](#play-the-story-together).
 
 The chat is below. It works whatever game each of you is playing.
 
@@ -97,7 +96,7 @@ While you're in a menu, a conversation or a battle, friends may disappear for a 
 
 ## Play the story together
 
-Click a friend in the room and then **Story together**. The app tells you both what is shared before you start (if you turn that notice off when asking, you can bring it back in **Settings → Game**). If they accept, you are partners in those two saves, and the app remembers it for next time.
+Click **Partner up** under your friend's name in the room. With five or more people in the room, click the friend first. The app tells you both what is shared before you start (if you turn that notice off when asking, you can bring it back in **Settings → Game**). If they accept, you are partners in those two saves, and the app remembers it for next time.
 
 You don't need this to see each other on the map: being in the same room is enough.
 

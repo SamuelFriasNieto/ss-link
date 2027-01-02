@@ -56,11 +56,26 @@ test('al pulsar su nombre avisa; abierto, enseña lo de dentro en vez de las min
   expect(screen.getByText('siempre')).toBeTruthy();
   fireEvent.click(button);
   fireEvent.click(minis()[0]);
-  expect(toggle).toHaveBeenCalledTimes(2);
+  fireEvent.click(document.querySelector('.person-arrow')!);
+  expect(toggle).toHaveBeenCalledTimes(3);
   rerender(row(true));
   expect(button.getAttribute('aria-expanded')).toBe('true');
   expect(screen.getByText('dentro')).toBeTruthy();
   expect(minis()).toHaveLength(0);
+});
+
+test('una flecha dice que se puede abrir, también en una línea; sin nada que abrir, no sale', () => {
+  const row = (onToggle?: () => void, compact = false) => (
+    <Person locale="es" name="Ana" mons={mons} channel={channel()} onToggle={onToggle} compact={compact} />
+  );
+  const { container, rerender } = render(row(() => {}));
+  const arrows = () => container.querySelectorAll('.person-arrow');
+  expect(arrows()).toHaveLength(1);
+  expect(arrows()[0].getAttribute('aria-hidden')).toBe('true'); // ya lo dice el botón con aria-expanded
+  rerender(row(() => {}, true));
+  expect(arrows()).toHaveLength(1);
+  rerender(row());
+  expect(arrows()).toHaveLength(0);
 });
 
 test('al abrirse se desplaza hasta verse entera: puede ser la última de la lista', () => {
