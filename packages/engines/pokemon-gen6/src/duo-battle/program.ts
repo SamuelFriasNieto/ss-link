@@ -93,6 +93,11 @@ export const SETUP = {
   marks: 0xa8,
   /** Lo que multiplica el premio al acabar, en coma flotante. */
   prizeTimes: 0xac,
+  /**
+   * A 1, un combate aéreo: en su equipo solo están los que vuelan, y el evento apunta de qué hueco es cada uno. Al acabar los devuelve
+   * por esa lista, así que con el equipo entero duplicaría a uno y perdería a otro.
+   */
+  sky: 0xb0,
   /** Al principio de la aventura, a 1: la Ball no falla. */
   sure: 0xb2,
   /** El puntero a los Poderes O de la partida. */

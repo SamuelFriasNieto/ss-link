@@ -1,0 +1,295 @@
+diff --git a/src/core/hle/kernel/hle_ipc.h b/src/core/hle/kernel/hle_ipc.h
+--- a/src/core/hle/kernel/hle_ipc.h
++++ b/src/core/hle/kernel/hle_ipc.h
+@@ -270,6 +270,10 @@
+ 
+         void WakeUp(std::shared_ptr<Kernel::Thread> thread, Kernel::HLERequestContext& ctx,
+                     Kernel::ThreadWakeupReason reason) override {
++            // ss-link: with RunAsyncFor and RunOnThreadWorker the work may still be running
++            if (future.valid()) {
++                future.wait();
++            }
+             functor(ctx);
+             kernel.ReportAsyncState(false);
+         }
+@@ -328,9 +332,33 @@
+         }
+     }
+ 
++    /// ss-link: what a file operation other than reading takes, in nanoseconds of the console. It is
++    /// the delay measured for a romfs open
++    static constexpr s64 FileOperationNs = 9438006;
++
++    /**
++     * ss-link: same as RunAsync, but the game always waits for the same time of the console, no
++     * matter how long the PC takes. With RunAsync, the order in which the threads of a game finish
++     * loading depends on the PC, and some games do not stand every order: Pokemon Omega Ruby runs
++     * out of memory and hangs. If the PC needs longer, the emulation stops until it finishes.
++     * @param duration_ns Time the game waits, in nanoseconds of the console. Greater than 0.
++     * @param async_section Callable that takes Kernel::HLERequestContext& as argument. This callable
++     * is ran asynchronously, and what it returns is ignored.
++     * @param result_function Same as in RunAsync.
++     */
++    template <typename AsyncFunctor, typename ResultFunctor>
++    void RunAsyncFor(s64 duration_ns, AsyncFunctor async_section, ResultFunctor result_function) {
++        kernel.ReportAsyncState(true);
++        auto future =
++            std::async(std::launch::async, [this, async_section] { async_section(*this); });
++        this->SleepClientThread("RunAsyncFor", std::chrono::nanoseconds(duration_ns),
++                                std::make_shared<AsyncWakeUpCallback<ResultFunctor>>(
++                                    kernel, result_function, std::move(future)));
++    }
++
+     /**
+      * Same as RunAsync, but runs the async operation on a specific thread worker provided by the
+-     * caller.
++     * caller. ss-link: only the file services use it, and the game waits for FileOperationNs.
+      * @param worker The thread worker where the operation will be run.
+      * @param async_section Callable that takes Kernel::HLERequestContext& as argument
+      * and returns the amount of nanoseconds to wait before calling result_function.
+@@ -349,16 +377,14 @@
+             kernel.ReportAsyncState(true);
+ 
+             // We use packaged_task so we can retrieve a std::future to pass to AsyncWakeUpCallback
+-            auto task = std::make_shared<std::packaged_task<void()>>([this, async_section] {
+-                s64 sleep_for = async_section(*this);
+-                this->thread->WakeAfterDelay(sleep_for, true);
+-            });
++            auto task = std::make_shared<std::packaged_task<void()>>(
++                [this, async_section] { async_section(*this); });
+ 
+             auto future = task->get_future();
+ 
+             worker.QueueWork([task]() { (*task)(); });
+ 
+-            this->SleepClientThread("RunOnThread", std::chrono::nanoseconds(-1),
++            this->SleepClientThread("RunOnThread", std::chrono::nanoseconds(FileOperationNs),
+                                     std::make_shared<AsyncWakeUpCallback<ResultFunctor>>(
+                                         kernel, result_function, std::move(future)));
+ 
+diff --git a/src/core/hle/service/fs/directory.cpp b/src/core/hle/service/fs/directory.cpp
+--- a/src/core/hle/service/fs/directory.cpp
++++ b/src/core/hle/service/fs/directory.cpp
+@@ -57,7 +57,8 @@
+     async_data->count = rp.Pop<u32>();
+     async_data->buffer = &rp.PopMappedBuffer();
+ 
+-    ctx.RunAsync(
++    ctx.RunAsyncFor(
++        Kernel::HLERequestContext::FileOperationNs,
+         [this, async_data](Kernel::HLERequestContext& ctx) {
+             std::vector<FileSys::Entry> entries(async_data->count);
+             LOG_TRACE(Service_FS, "Read {}: count={}", GetName(), async_data->count);
+@@ -72,15 +73,15 @@
+             rb.Push(ResultSuccess);
+             rb.Push(async_data->read);
+             rb.PushMappedBuffer(*async_data->buffer);
+-        },
+-        Settings::values.async_fs_operations.GetValue());
++        });
+ }
+ 
+ void Directory::Close(Kernel::HLERequestContext& ctx) {
+     IPC::RequestParser rp(ctx);
+     LOG_TRACE(Service_FS, "Close {}", GetName());
+ 
+-    ctx.RunAsync(
++    ctx.RunAsyncFor(
++        Kernel::HLERequestContext::FileOperationNs,
+         [this](Kernel::HLERequestContext& ctx) {
+             backend->Close();
+             return 0;
+@@ -88,8 +89,7 @@
+         [](Kernel::HLERequestContext& ctx) {
+             IPC::RequestBuilder rb(ctx, 1, 0);
+             rb.Push(ResultSuccess);
+-        },
+-        Settings::values.async_fs_operations.GetValue());
++        });
+ }
+ 
+ } // namespace Service::FS
+diff --git a/src/core/hle/service/fs/file.cpp b/src/core/hle/service/fs/file.cpp
+--- a/src/core/hle/service/fs/file.cpp
++++ b/src/core/hle/service/fs/file.cpp
+@@ -108,7 +108,6 @@
+         // Input
+         u32 length;
+         u64 offset;
+-        std::chrono::steady_clock::time_point pre_timer;
+         bool cache_ready;
+ 
+         // Output
+@@ -123,58 +122,43 @@
+     async_data->length = length;
+     async_data->offset = offset;
+     async_data->cache_ready = backend->CacheReady(offset, length);
+-    const bool really_async = !async_data->cache_ready;
+-    if (really_async) {
+-        async_data->pre_timer = std::chrono::steady_clock::now();
+-    }
++
++    // ss-link: the PC reads in the background, but the game gets the data when a console would
++    const auto read_delay = static_cast<s64>(backend->GetReadDelayNs(length));
+ 
+     // LOG_DEBUG(Service_FS, "cache={}, offset={}, length={}", cache_ready, offset, length);
+-    ctx.RunAsync(
+-        [this, async_data](Kernel::HLERequestContext& ctx) {
+-            async_data->data = std::make_unique_for_overwrite<u8[]>(async_data->length);
+-            const auto read =
+-                backend->Read(async_data->offset, async_data->length, async_data->data.get());
+-            if (read.Failed()) {
+-                async_data->ret = read.Code();
+-                async_data->read_size = 0;
+-            } else {
+-                async_data->ret = ResultSuccess;
+-                // Never copy more than was requested, even if the backend reports more.
+-                async_data->read_size = std::min<std::size_t>(*read, async_data->length);
+-            }
++    auto read_section = [this, async_data, read_delay](Kernel::HLERequestContext& ctx) {
++        async_data->data = std::make_unique_for_overwrite<u8[]>(async_data->length);
++        const auto read =
++            backend->Read(async_data->offset, async_data->length, async_data->data.get());
++        if (read.Failed()) {
++            async_data->ret = read.Code();
++            async_data->read_size = 0;
++        } else {
++            async_data->ret = ResultSuccess;
++            // Never copy more than was requested, even if the backend reports more.
++            async_data->read_size = std::min<std::size_t>(*read, async_data->length);
++        }
+ 
+-            const auto read_delay = static_cast<s64>(backend->GetReadDelayNs(async_data->length));
+-            if (!async_data->cache_ready) {
+-                auto time_took = std::chrono::duration_cast<std::chrono::nanoseconds>(
+-                                     std::chrono::steady_clock::now() - async_data->pre_timer)
+-                                     .count();
+-                if (Settings::values.deterministic_async_operations) {
+-                    time_took = std::chrono::nanoseconds(0).count();
+-                }
+-                /*
+-                if (time_took > read_delay) {
+-                    LOG_DEBUG(Service_FS, "Took longer! length={}, time_took={}, read_delay={}",
+-                              async_data->length, time_took, read_delay);
+-                }
+-                */
+-                return static_cast<s64>((read_delay > time_took) ? (read_delay - time_took) : 0);
+-            } else {
+-                return static_cast<s64>(read_delay);
+-            }
+-        },
+-        [async_data](Kernel::HLERequestContext& ctx) {
+-            IPC::RequestBuilder rb(ctx, 0x0802, 2, 2);
+-            if (async_data->ret.IsError()) {
+-                rb.Push(async_data->ret);
+-                rb.Push<u32>(0);
+-            } else {
+-                async_data->buffer->Write(async_data->data.get(), 0, async_data->read_size);
+-                rb.Push(ResultSuccess);
+-                rb.Push<u32>(static_cast<u32>(async_data->read_size));
+-            }
+-            rb.PushMappedBuffer(*async_data->buffer);
+-        },
+-        really_async);
++        return read_delay;
++    };
++    auto result_section = [async_data](Kernel::HLERequestContext& ctx) {
++        IPC::RequestBuilder rb(ctx, 0x0802, 2, 2);
++        if (async_data->ret.IsError()) {
++            rb.Push(async_data->ret);
++            rb.Push<u32>(0);
++        } else {
++            async_data->buffer->Write(async_data->data.get(), 0, async_data->read_size);
++            rb.Push(ResultSuccess);
++            rb.Push<u32>(static_cast<u32>(async_data->read_size));
++        }
++        rb.PushMappedBuffer(*async_data->buffer);
++    };
++    if (async_data->cache_ready) {
++        ctx.RunAsync(read_section, result_section, false);
++    } else {
++        ctx.RunAsyncFor(read_delay, read_section, result_section);
++    }
+ }
+ 
+ void File::Write(Kernel::HLERequestContext& ctx) {
+@@ -240,7 +224,8 @@
+     async_data->buffer = &buffer;
+     async_data->file = file;
+ 
+-    ctx.RunAsync(
++    ctx.RunAsyncFor(
++        Kernel::HLERequestContext::FileOperationNs,
+         [this, async_data](Kernel::HLERequestContext& ctx) {
+             std::vector<u8> data(async_data->length);
+             async_data->buffer->Read(data.data(), 0, data.size());
+@@ -261,8 +246,7 @@
+                 rb.Push<u32>(static_cast<u32>(*async_data->written));
+             }
+             rb.PushMappedBuffer(*async_data->buffer);
+-        },
+-        true);
++        });
+ }
+ 
+ void File::GetSize(Kernel::HLERequestContext& ctx) {
+@@ -296,7 +280,8 @@
+         return;
+     }
+ 
+-    ctx.RunAsync(
++    ctx.RunAsyncFor(
++        Kernel::HLERequestContext::FileOperationNs,
+         [file, size, this](Kernel::HLERequestContext& ctx) {
+             file->size = size;
+             backend->SetSize(size);
+@@ -305,8 +290,7 @@
+         [](Kernel::HLERequestContext& ctx) {
+             IPC::RequestBuilder rb(ctx, 1, 0);
+             rb.Push(ResultSuccess);
+-        },
+-        true);
++        });
+ }
+ 
+ void File::Close(Kernel::HLERequestContext& ctx) {
+@@ -324,7 +308,8 @@
+         return;
+     }
+ 
+-    ctx.RunAsync(
++    ctx.RunAsyncFor(
++        Kernel::HLERequestContext::FileOperationNs,
+         [this](Kernel::HLERequestContext& ctx) {
+             backend->Close();
+             return 0;
+@@ -332,8 +317,7 @@
+         [](Kernel::HLERequestContext& ctx) {
+             IPC::RequestBuilder rb(ctx, 1, 0);
+             rb.Push(ResultSuccess);
+-        },
+-        true);
++        });
+ }
+ 
+ void File::Flush(Kernel::HLERequestContext& ctx) {
+@@ -354,7 +338,8 @@
+         rb.Push(ResultSuccess);
+     }
+ 
+-    ctx.RunAsync(
++    ctx.RunAsyncFor(
++        Kernel::HLERequestContext::FileOperationNs,
+         [this](Kernel::HLERequestContext& ctx) {
+             backend->Flush();
+             return 0;
+@@ -362,8 +347,7 @@
+         [](Kernel::HLERequestContext& ctx) {
+             IPC::RequestBuilder rb(ctx, 1, 0);
+             rb.Push(ResultSuccess);
+-        },
+-        true);
++        });
+ }
+ 
+ void File::SetPriority(Kernel::HLERequestContext& ctx) {

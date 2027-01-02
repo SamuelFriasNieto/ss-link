@@ -3,7 +3,7 @@
 import type { BattleOptions, BattleResult, PlayerStatus, WirePokemon } from '@ss-link/family-pokemon';
 import { startLocalServer } from '../../apps/rooms-server/src/node-server';
 import type { Order, Seen, State, Step, Team, WirePacket } from './xy-game';
-import { check, Game } from './xy-player';
+import { check, Game, sameTeam } from './xy-player';
 import { inTheRoom, type Side } from './xy-room';
 
 /** Fotogramas entre entregas, y los que se dan a un combate y a quedarse quietos en el mapa después. */
@@ -51,7 +51,7 @@ export const versus = (title: string, sides: { a: Side; b: Side; outDir: string 
   VERSUS_ROOM_CASES.includes(title) ? challengeThroughTheRoom(title, sides) : direct(title, sides);
 
 const teamOf = (c: Pick<Case, 'winner' | 'team'>, side: number): Team => (side === c.winner ? (c.team ?? 'strong') : 'weak');
-type Outline = Pick<State, 'map' | 'money'> & { at: unknown; team: { species: number; level: number; hp: number; exp: number }[] };
+type Outline = Pick<State, 'map' | 'money'> & { at: unknown; team: { id?: unknown; pid?: number; species: number; level: number; hp: number; exp: number }[] };
 const outline = (s: Outline) => ({ team: s.team, map: s.map, at: s.at });
 
 /** Lo que tiene que quedar: el dinero, una vez; quien gana, donde estaba; y el equipo como antes, salvo la experiencia. */
@@ -70,6 +70,7 @@ export async function settled(
     console.log(
       `  ${g.name} dinero ${was.money} → ${now.money}, mapa ${was.map} → ${now.map}, equipo ${was.team.map((m) => `${m.species} ${m.level} ${m.hp}`)} → ${now.team.map((m) => `${m.species} ${m.level} ${m.hp}`)}, experiencia +${now.team.map((m, n) => m.exp - was.team[n].exp)}`,
     );
+    check(sameTeam(was, now), `${title}: ${g.name} sigue con los mismos, en el mismo orden`);
     check(now.money - was.money === (won ? wager : -wager), `${title}: ${g.name} ${won ? 'cobra' : 'paga'} la apuesta una vez`);
     check(JSON.stringify([now.map, now.at]) === JSON.stringify([was.map, was.at]), `${title}: ${g.name} sigue donde estaba`);
     if (exp && won) {
