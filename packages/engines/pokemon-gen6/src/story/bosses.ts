@@ -1,7 +1,8 @@
 // Los jefes de X e Y y lo que el juego hace al vencerlos (ADR 0030 y 0053). Es dato del juego, igual en los dos: sale de sus
 // guiones (`script.ts`). Va en el orden de la historia, que es en el que se dan. Los mapas de `awayFrom` son donde está el
-// jefe, donde hay alguien que viene o se va con lo que cambia y donde salta una escena que deja lista. Las claves viajan a la
-// pareja: no cambian. De dónde sale cada fila, en la investigación:
+// jefe, donde hay alguien que viene o se va con lo que cambia y donde salta una escena que deja lista. La sala de un líder no
+// está: su guion lo cambia todo allí mismo, con él delante, así que a la pareja también le puede llegar allí. Las claves viajan
+// a la pareja: no cambian. De dónde sale cada fila, en la investigación:
 // https://github.com/SamuelFriasNieto/ss-link/blob/research/issue-452/docs/research/xy-historia.md
 //
 // No están (ADR 0053): los combates que siguen aunque pierdas, Corelia en lo alto de la Torre Maestra (da el Mega-Aro, y a
@@ -64,7 +65,7 @@ export const BOSSES: readonly BossTable[] = [
     set: [617],
     clear: [717],
     vars: [[VAR.santalune, 1], [VAR.santaluneGym, 1]],
-    awayFrom: [55, 56],
+    awayFrom: [55],
   },
   {
     key: 'tierno-route-5',
@@ -81,7 +82,7 @@ export const BOSSES: readonly BossTable[] = [
     gym: [63, 64, 105, 106],
     clear: [676, 867],
     vars: [[VAR.geosengeGate, 1], [VAR.geosenge, 1]],
-    awayFrom: [21, 160, 268],
+    awayFrom: [21, 268],
   },
   {
     key: 'korrina-geosenge',
@@ -109,7 +110,7 @@ export const BOSSES: readonly BossTable[] = [
     gym: [83, 84, 146, 147],
     set: [702],
     vars: [[VAR.tower, 8], [VAR.shalour, 7]],
-    awayFrom: [172, 175, 181],
+    awayFrom: [172, 181],
   },
   {
     // Con la Torre Maestra hecha y Surf en la mochila.
@@ -128,7 +129,7 @@ export const BOSSES: readonly BossTable[] = [
     gym: [121, 122, 123, 124],
     clear: [711, 2689],
     vars: [[VAR.coumarine, 2], [VAR.route13, 1], [VAR.monorail, 1]],
-    awayFrom: [188, 189, 191, 272],
+    awayFrom: [188, 189, 272],
   },
   {
     key: 'aliana-power-plant',
@@ -146,8 +147,8 @@ export const BOSSES: readonly BossTable[] = [
     badge: { bit: 4, name: 'voltage' },
     tm: { item: 351 /* MT24 */ },
     vars: [[VAR.prismTower, 10]],
-    exit: { map: 77, place: 'prismTower', leader: 23, vars: [[VAR.prismPlaza, 3]] },
-    awayFrom: [77, 78, 79, 80, 81, 82],
+    exit: { map: 77, room: 78, place: 'prismTower', leader: 23, vars: [[VAR.prismPlaza, 3]] },
+    awayFrom: [77, 79, 80, 81, 82],
   },
   {
     key: 'rival-route-14',
@@ -167,7 +168,7 @@ export const BOSSES: readonly BossTable[] = [
     clear: [2690],
     vars: [[VAR.laverreGym, 1]],
     exit: { map: 203, place: 'laverreGym', leader: 24, clear: [718, 720], vars: [[VAR.laverre, 1]] },
-    awayFrom: [203, 273],
+    awayFrom: [273],
   },
   {
     // Caléndula y Begonia, con el rival al lado. De la Master Ball y la Maxipepita dan una a elegir, y luego la otra.
@@ -207,7 +208,7 @@ export const BOSSES: readonly BossTable[] = [
     set: [2688],
     clear: [1032],
     exit: { map: 215, place: 'anistarGym', leader: 25, clear: [748], vars: [[VAR.anistar, 3]] },
-    awayFrom: [211, 215],
+    awayFrom: [211],
   },
   {
     key: 'lysandre-labs',
@@ -282,7 +283,7 @@ export const BOSSES: readonly BossTable[] = [
     gym: [31, 32, 168, 169],
     clear: [2692],
     exit: { map: 226, place: 'snowbelleGym', leader: 26, clear: [770], vars: [[VAR.snowbelle, 2]] },
-    awayFrom: [226],
+    awayFrom: [],
   },
   {
     key: 'rival-victory-road',

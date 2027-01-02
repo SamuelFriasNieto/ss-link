@@ -199,7 +199,7 @@ export function gameStory(tables: BossTables, game: StoryGame): Story {
       }
       for (const b of bosses) {
         const exit = pendingIn(save, b);
-        if (!exit || exit.map !== map) continue;
+        if (!exit || map === null || (exit.map !== map && exit.room !== map)) continue;
         apply(save, exit);
         save.beat(exit.leader, false);
       }
