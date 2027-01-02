@@ -33,12 +33,12 @@ import {
 import { type CallPlace, type GameCall, GameCaller, moduleSegment, OwnMemory } from '@ss-link/system-3ds';
 import type { Field as MapField } from '../overworld/field';
 import type { ProgramData } from '../programs';
-import { bytes, flagReader, follow, type Game, loadedMap, modules, pokedex, pokemon, readProgram, started } from '../readers';
+import { bytes, flagReader, follow, type Game, isGirl, loadedMap, modules, pokedex, pokemon, readProgram, started, variableReader } from '../readers';
 import { loadedTable } from '../wild/loaded';
 import { TABLES } from '../wild/table';
 import { BOSSES, extrasFor } from './difficulty';
 import { type DuoCode, findDeliver, findDuoCode, oneFoePieces, PATCH_SIZE, rollLinks, type RollQuestion, versusExpPieces } from './functions';
-import { aheadOf, CLEARED, seatOf } from './league';
+import { aheadOf, clearedFlag, seatOf } from './league';
 import {
   BOX_SIZE,
   boxAt,
@@ -464,8 +464,8 @@ export class Duel implements DuoBattle {
   }
 
   ahead(): string[] {
-    const [map, flag] = [loadedMap(this.game), flagReader(this.game)];
-    return map !== null && flag ? aheadOf(this.game.version.programId, map, flag) : [];
+    const [map, flag, variable, girl] = [loadedMap(this.game), flagReader(this.game), variableReader(this.game), isGirl(this.game)];
+    return map !== null && flag && variable && girl !== null ? aheadOf(this.game.version.programId, { map, flag, variable, girl }) : [];
   }
 
   join(challenge: DuoChallenge): void {
@@ -864,11 +864,12 @@ export class Duel implements DuoBattle {
       this.u8(event + EVENT.canLose) === 0 &&
       this.u8(setup + SETUP.sky) === 0 &&
       !(this.u32(setup + SETUP.marks) & CAN_LOSE);
+    const { programId } = this.game.version;
     const seat = seatOf(
-      this.game.version.programId,
+      programId,
       trainers.map(({ id }) => id),
     );
-    const shared = seat && { seat, ...(flagReader(this.game)?.(CLEARED) ? { cleared: true } : {}) };
+    const shared = seat && { seat, ...(flagReader(this.game)?.(clearedFlag(programId)) ? { cleared: true } : {}) };
     const challenge: DuoChallenge = { trainers: trainers.map(({ id }) => id), names: trainers.map(({ name }) => name), ...shared };
     if (!usual || !this.canLoad(challenge)) return void this.box('phase', PHASE.alone);
     this.event = event;

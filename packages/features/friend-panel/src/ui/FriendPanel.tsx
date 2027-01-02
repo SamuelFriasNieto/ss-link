@@ -19,17 +19,10 @@ export interface RoomPerson {
   note?: string;
 }
 
-/** La pareja entre lo que se puede hacer con un amigo: el botón para pedirlo o para deshacerla (ADR 0030). Los dos preguntan antes. */
-function DuoButton({ t, f, onAsk, onEnd }: { t: Texts; f: FriendView; onAsk: () => void; onEnd: () => void }) {
-  if (f.duo?.state === 'partner')
-    return (
-      <button type="button" onClick={onEnd}>
-        {t.duo.end}
-      </button>
-    );
-  if (f.duo?.state !== 'none') return null;
+/** Pedir a un amigo ser su pareja (ADR 0030). Destaca a propósito: había quien no lo encontraba (#612). */
+function PartnerUp({ t, onAsk }: { t: Texts; onAsk: () => void }) {
   return (
-    <button type="button" onClick={onAsk}>
+    <button type="button" className="primary partner-up" onClick={onAsk}>
       {t.duo.ask}
     </button>
   );
@@ -69,7 +62,7 @@ function FriendMore({
   partner,
   actions,
   send,
-  onAsk,
+  partnerUp,
   onEnd,
   channel,
 }: {
@@ -79,7 +72,8 @@ function FriendMore({
   partner?: DuoPanel['partner'];
   actions?: ReactNode;
   send: Send;
-  onAsk: () => void;
+  /** El botón de pedirle ser pareja, si no está ya a la vista bajo su nombre. */
+  partnerUp?: ReactNode;
   onEnd: () => void;
   channel: SpriteChannel & LearnsetChannel;
 }) {
@@ -88,6 +82,7 @@ function FriendMore({
   return (
     <>
       <div className="person-actions">
+        {partnerUp}
         {f.challenge && (
           <button type="button" disabled={fighting || !!f.challenge.reason} onClick={() => send({ t: 'challenge-open', id: f.id })}>
             {t.challenge.button}
@@ -99,7 +94,11 @@ function FriendMore({
           </button>
         )}
         {actions}
-        <DuoButton t={t} f={f} onAsk={onAsk} onEnd={onEnd} />
+        {f.duo?.state === 'partner' && (
+          <button type="button" onClick={onEnd}>
+            {t.duo.end}
+          </button>
+        )}
       </div>
       {why && <p className="muted">{why}</p>}
       {f.trade?.reason && f.trade.reason !== why && <p className="muted">{t.trade.unavailable(f.trade.reason)}</p>}
@@ -193,6 +192,7 @@ function BattleDialog({ locale, battle, partner, send, names }: { locale: Locale
 function Shares({ t }: { t: Texts['duo']['shares'] }) {
   return (
     <>
+      <p>{t.battles}</p>
       <p>{t.bosses}</p>
       <p>{t.trainers}</p>
       <p>
@@ -333,7 +333,7 @@ function useFriends(channel: UiChannel<FriendPanelMessage>) {
   return msg;
 }
 
-/** Lo de Amigos en Ajustes → Partida: los combates y si se explica la historia en pareja antes de pedirla. */
+/** Lo de Amigos en Ajustes → Partida: los combates y si se explica lo de la pareja antes de pedirla. */
 export function BattleSettings({ locale, channel }: { locale: Locale; channel: UiChannel<FriendPanelMessage> }) {
   return (
     <>
@@ -472,6 +472,8 @@ export function FriendPanel({ locale, channel, people, compact, actions }: Frien
   const [open, setOpen] = useState<string | null>(null);
   const send: Send = (m) => channel.post(m);
   const partner = msg?.duo?.partner;
+  // Solo se le pide a uno cada vez: mientras contesta, no se ofrece con los demás.
+  const waiting = msg?.friends.some((f) => f.duo?.state === 'asking');
   const onEnd = () => setEnding(true);
   // Con su otro juego no se sabe qué partida es la suya: se la reconoce por el nombre.
   const away = msg?.friends.some((f) => f.otherGeneration && f.name === partner?.name) ? t.duo.otherGeneration : t.duo.notInRoom;
@@ -494,6 +496,9 @@ export function FriendPanel({ locale, channel, people, compact, actions }: Frien
         const f = msg?.friends.find((v) => v.id === p.id);
         const mine = f?.duo?.state === 'partner';
         const warning = f?.otherGeneration && 'reason' in f.party ? f.party.reason : undefined;
+        const partnerUp = f?.duo?.state === 'none' && !waiting && (
+          <PartnerUp t={t} onAsk={() => (explains() ? setAsking(f.id) : send({ t: 'duo-ask', id: f.id }))} />
+        );
         const opens = !!f && !f.otherGeneration; // de otra generación, no hay nada que hacer con él
         return (
           <Person
@@ -511,6 +516,7 @@ export function FriendPanel({ locale, channel, people, compact, actions }: Frien
                 <>
                   {msg?.trade?.step === 'trading' && msg.trade.peer === f.id && <p className="person-waiting">{t.trade.trading(f.name)}</p>}
                   <Waiting t={t} f={f} awaits={mine && partner?.here ? msg?.duo?.awaits : undefined} send={send} />
+                  {!compact && partnerUp}
                 </>
               )
             }
@@ -525,7 +531,7 @@ export function FriendPanel({ locale, channel, people, compact, actions }: Frien
                 partner={mine ? partner : undefined}
                 actions={actions?.(p)}
                 send={send}
-                onAsk={() => (explains() ? setAsking(f.id) : send({ t: 'duo-ask', id: f.id }))}
+                partnerUp={compact && partnerUp}
                 onEnd={onEnd}
                 channel={channel}
               />

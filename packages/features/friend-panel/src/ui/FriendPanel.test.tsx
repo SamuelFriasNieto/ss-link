@@ -88,10 +88,10 @@ describe('FriendPanel', () => {
       ],
     });
     expect(screen.queryByText('Brasita')).toBeNull();
-    expect(screen.getAllByRole('button')).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: 'Retar' })).toBeNull();
     open('Pablo');
     expect(screen.getByText('Brasita')).toBeTruthy();
-    for (const name of ['Retar', 'Seguir a Pablo', 'Historia en pareja']) expect(screen.getByRole('button', { name })).toBeTruthy();
+    for (const name of ['Retar', 'Seguir a Pablo']) expect(screen.getByRole('button', { name })).toBeTruthy();
     open('Ana');
     expect(screen.queryByRole('button', { name: 'Seguir a Pablo' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Seguir a Ana' })).toBeTruthy();
@@ -185,16 +185,16 @@ describe('FriendPanel: la historia en pareja', () => {
     const c = channel();
     render(<InRoom channel={c.ch} />);
     c.send({ friends: [{ ...pablo, duo: { state: 'none' } }] });
-    open('Pablo');
     c.asked.length = 0;
-    fireEvent.click(screen.getByRole('button', { name: 'Historia en pareja' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Jugar en pareja' }));
     return c;
   };
 
-  test('junto a quien puede emparejarse sale «Historia en pareja»: explica lo que se comparte antes de pedirlo', () => {
+  test('junto a quien puede emparejarse sale «Jugar en pareja»: explica lo que se comparte antes de pedirlo', () => {
     const { asked } = askPablo();
-    const dialog = screen.getByRole('dialog', { name: '¿Hacer la historia en pareja con Pablo?' });
+    const dialog = screen.getByRole('dialog', { name: '¿Jugar en pareja con Pablo?' });
     for (const line of [
+      'Podréis unir fuerzas en los combates contra entrenadores y Pokémon salvajes, si vuestro juego lo permite.',
       'Lo que gane cada uno contra un jefe contará en la partida del otro.',
       'Los entrenadores que venza cada uno contarán en la partida del otro.',
       undone,
@@ -207,11 +207,41 @@ describe('FriendPanel: la historia en pareja', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  const pairUp = () => screen.queryAllByRole('button', { name: 'Jugar en pareja' });
+
+  test('el botón se ve sin abrir al amigo, y abierto no sale dos veces', () => {
+    const { ch, send } = channel();
+    render(<InRoom channel={ch} />);
+    send({ friends: [{ ...pablo, duo: { state: 'none' } }] });
+    expect(pairUp()).toHaveLength(1);
+    open('Pablo');
+    expect(pairUp()).toHaveLength(1);
+  });
+
+  test('con mucha gente, cada uno en una línea, el botón sale al abrirlo', () => {
+    const { ch, send } = channel();
+    render(<InRoom channel={ch} compact />);
+    send({ friends: [{ ...pablo, duo: { state: 'none' } }] });
+    expect(pairUp()).toHaveLength(0);
+    open('Pablo');
+    expect(pairUp()).toHaveLength(1);
+  });
+
+  test('mientras se espera la respuesta de uno, no se ofrece con otro: no se le podría pedir', () => {
+    const { ch, send } = channel();
+    render(<InRoom channel={ch} />);
+    const ana = { ...pablo, id: 'p2', name: 'Ana', duo: { state: 'none' as const } };
+    send({ friends: [{ ...pablo, duo: { state: 'asking' } }, ana] });
+    expect(pairUp()).toHaveLength(0);
+    send({ friends: [{ ...pablo, duo: { state: 'none' } }, ana] });
+    expect(pairUp()).toHaveLength(2);
+  });
+
   test('cancelar, o cerrarlo con Esc, no pide nada', () => {
     const { asked } = askPablo();
     fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
     expect(screen.queryByRole('dialog')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Historia en pareja' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Jugar en pareja' }));
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape', code: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(asked).toEqual([]);
@@ -238,7 +268,7 @@ describe('FriendPanel: la historia en pareja', () => {
     // Es otro diálogo, no el mismo con otro texto: un clic a medias en «Pedírselo» no puede acabar en «Aceptar».
     expect(yes.isConnected).toBe(false);
     expect(document.activeElement).toBe(screen.getByRole('dialog'));
-    expect(screen.getByRole('dialog', { name: '¿Hacer la historia en pareja?' })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: '¿Jugar en pareja?' })).toBeTruthy();
     send({ friends });
     expect(screen.queryByRole('dialog')).toBeNull();
   });
@@ -258,7 +288,7 @@ describe('FriendPanel: la historia en pareja', () => {
 
   const skip = 'No volver a mostrar este aviso';
   const setting = 'Explicar lo que se comparte antes de pedirla';
-  const again = () => fireEvent.click(screen.getByRole('button', { name: 'Historia en pareja' }));
+  const again = () => fireEvent.click(screen.getByRole('button', { name: 'Jugar en pareja' }));
 
   test('con «No volver a mostrar», la próxima vez lo pide sin explicarlo, también al volver a abrir la app', () => {
     askPablo();
@@ -320,7 +350,7 @@ describe('FriendPanel: la historia en pareja', () => {
     render(<InRoom channel={ch} />);
     send({ friends: [pablo] });
     open('Pablo');
-    expect(screen.queryByRole('button', { name: 'Historia en pareja' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Jugar en pareja' })).toBeNull();
   });
 
   test('una notificación no cambia lo que enseña el panel: la pinta la app', () => {
@@ -345,8 +375,8 @@ describe('FriendPanel: la historia en pareja', () => {
     const { ch, send, asked } = channel();
     render(<InRoom channel={ch} />);
     send({ friends: [{ ...pablo, duo: { state: 'none' } }], duo: { asked: { id: 'p1', name: 'Pablo' }, partner: null } });
-    const dialog = screen.getByRole('dialog', { name: '¿Hacer la historia en pareja?' });
-    expect(within(dialog).getByText('Pablo quiere hacer la historia contigo en esta partida.')).toBeTruthy();
+    const dialog = screen.getByRole('dialog', { name: '¿Jugar en pareja?' });
+    expect(within(dialog).getByText('Pablo quiere jugar en pareja contigo en esta partida.')).toBeTruthy();
     expect(within(dialog).getByText('Los entrenadores que venza cada uno contarán en la partida del otro.')).toBeTruthy();
     expect(within(dialog).getByText(undone)).toBeTruthy();
     expect(within(dialog).getByText(map)).toBeTruthy();

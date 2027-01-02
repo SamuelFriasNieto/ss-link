@@ -63,12 +63,11 @@ Una **sala** es el sitio donde os juntáis. Caben 8 jugadores.
 
 Puedes entrar en una sala antes o después de abrir un juego, y sigues en ella si cambias de juego. La app recuerda tu nombre y el último código, así que la próxima vez basta con pulsar **Unirse**. Cualquiera que tenga el código puede entrar: dáselo solo a quien quieras que esté.
 
-En la columna de la derecha del juego sale cada persona, con dónde está y su equipo en pequeño. Pulsa una para ver su equipo entero y estos botones:
+En la columna de la derecha del juego sale cada persona, con dónde está y su equipo en pequeño. Debajo de un amigo con el que puedas emparejarte, **Jugar en pareja** os permite [hacer la historia y combatir juntos](#haced-la-historia-juntos). Pulsa a una persona (la flecha indica a quién se puede abrir) para ver su equipo entero y, si es un amigo, estos botones:
 
 - **Seguir**: una flecha encima del juego te lleva hasta ella.
 - **Retar**: [combatís uno contra otro](#combate-contra-un-amigo).
 - **Intercambiar**: [os cambiáis un Pokémon](#intercambiar-pokémon) (HeartGold, SoulSilver, Platino, Diamante, Perla, Negro y Blanco).
-- **Historia en pareja**: [hacéis la historia juntos](#haced-la-historia-juntos).
 
 Debajo está el chat. Funciona juegue cada uno a lo que juegue.
 
@@ -97,7 +96,7 @@ Mientras estás en un menú, una conversación o un combate, puede que tus amigo
 
 ## Haced la historia juntos
 
-Pulsa a un amigo en la sala y luego **Historia en pareja**. La app os explica a los dos lo que se comparte antes de empezar (si quitas ese aviso al pedirlo, se recupera en **Ajustes → Partida**). Si acepta, sois pareja en esas dos partidas, y la app lo recuerda para la próxima vez.
+Pulsa **Jugar en pareja** debajo del nombre de tu amigo en la sala. Si sois cinco o más, pulsa antes al amigo. La app os explica a los dos lo que se comparte antes de empezar (si quitas ese aviso al pedirlo, se recupera en **Ajustes → Partida**). Si acepta, sois pareja en esas dos partidas, y la app lo recuerda para la próxima vez.
 
 Para veros en el mapa no hace falta: basta con estar en la misma sala.
 

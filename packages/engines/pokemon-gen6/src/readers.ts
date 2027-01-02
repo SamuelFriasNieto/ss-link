@@ -64,6 +64,28 @@ export function flagReader(game: Game): ((flag: number) => boolean) | null {
   return flags ? (flag) => flag < count && (flags[flag >> 3] & (1 << (flag & 7))) !== 0 : null;
 }
 
+/** Una variable de la partida, o null si no se pueden leer. Cada una son 16 bits. */
+export function variableReader(game: Game): ((id: number) => number) | null {
+  const { program } = game.version;
+  const { blocks, vars, flags } = program.story;
+  const context = running(game);
+  const data = typeof context === 'number' && follow(game, context + program.gameData);
+  const raw = data && bytes(game, data + blocks.events.memory, flags);
+  if (!raw) return null;
+  const view = new DataView(raw.buffer, raw.byteOffset, raw.length);
+  return (id) => view.getUint16(2 * (id - vars.first), true);
+}
+
+/** Si se juega con la chica, o null si no se puede leer. */
+export function isGirl(game: Game): boolean | null {
+  const { program } = game.version;
+  const { blocks, profile } = program.story;
+  const context = running(game);
+  const data = typeof context === 'number' && follow(game, context + program.gameData);
+  const gender = data && bytes(game, data + blocks.trainer.memory + profile.gender, 1);
+  return gender ? gender[0] === 1 : null;
+}
+
 // Zukan6XY y Zukan6AO de PKHeX. X e Y distinguen los traídos de generaciones anteriores.
 export function pokedex(game: Game): Pokedex {
   const { program } = game.version;

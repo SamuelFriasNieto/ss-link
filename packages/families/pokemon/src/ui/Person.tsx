@@ -30,7 +30,7 @@ export interface PersonProps {
   /** Lo que se ve debajo sin abrirla: lo que está esperando una respuesta. */
   below?: ReactNode;
   open?: boolean;
-  /** Sin esto, no hay nada que abrir. */
+  /** Sin esto, no hay nada que abrir, ni flecha que lo diga. */
   onToggle?(): void;
   /** Lo que sale debajo al abrirla. */
   children?: ReactNode;
@@ -97,6 +97,7 @@ export function Person({
             ))}
           </span>
         )}
+        {onToggle && <span className="person-arrow" aria-hidden="true" onClick={onToggle} />}
       </div>
       {note && <p className="person-note">{note}</p>}
       {below}

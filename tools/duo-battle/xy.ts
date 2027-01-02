@@ -12,7 +12,8 @@ import { romFile } from '../../apps/desktop/src/engine/rom-file';
 import type { State, Step, Team } from './xy-game';
 import { check, failed, Game, sameTeam } from './xy-player';
 import { VERSUS_CASES, versus } from './xy-versus';
-import { LEAGUE_ROOM_CASES, throughTheRoom, WILD_ROOM_CASES, wildThroughTheRoom } from './xy-room';
+import { leagueOf, type Member, type Meet, type Moment } from './xy-league';
+import { LEAGUE_ROOM_CASES, throughTheRoom, WILD_ROOM_CASES, wildThroughTheRoom, worldOf } from './xy-room';
 
 const from = process.env.INIT_CWD ?? process.cwd();
 const all = process.argv.slice(2).filter((a) => a !== '--');
@@ -24,8 +25,6 @@ const EVERY = Number(option('cada', '600'));
 const [STEP, LIMIT] = [2, 24_000];
 /** Sin que nadie mande nada ni cambie de estado, está parado. */
 const STALLED = 4000;
-/** La marca de haber ganado la Liga. */
-const CLEARED = 2640;
 /** Con los dos en el mapa, los que se esperan para darlo por terminado. */
 const QUIET = 200;
 
@@ -54,16 +53,16 @@ interface Case {
   trainers: number[];
   /** El entrenador que pelea al lado del jugador, que lo sustituye el compañero. */
   ally?: number;
-  /** El combate de la historia que se abre pisando una casilla, en vez de uno suelto. */
-  scene?: { map: number; tile: number; vars: [number, number][] };
+  /** El combate de la historia que se abre allí, en vez de uno suelto. */
+  scene?: { map: number; meet: Meet; moment?: Moment };
   team?: [Team, Team];
   /** Los de los dos, de ese nivel. */
   veteran?: number;
   /**
-   * Los dos ante el mismo miembro de la Liga, cada uno desde su propia escena (ADR 0057), y la marca que deja vencerlo.
+   * Los dos ante el mismo miembro de la Liga, cada uno desde su propia escena (ADR 0057).
    * `cleared`: A ya ha ganado la Liga, así que decide B.
    */
-  league?: { seat: string; beaten: number; cleared?: true };
+  league?: { member: Member; cleared?: true };
   /** Los rivales, a un PS, a los tantos fotogramas del combate. */
   weaken?: boolean;
   answer?: 'alone';
@@ -104,8 +103,13 @@ const PEACEFUL = {
   peace: PEACE,
   result: 'won',
 } satisfies Partial<Case>;
-/** Malva, del Alto Mando, en su sala. Al nivel 100 los suyos no suben, que rehace sus estadísticas. */
-const MALVA = { trainers: [], scene: { map: 251, tile: 1, vars: [] }, veteran: 100, league: { seat: 'league-malva', beaten: 375 } } satisfies Partial<Case>;
+/** Ante Malva o Sixto, del Alto Mando, en su sala. Al nivel 100 los suyos no suben, que rehace sus estadísticas. */
+const atLeague = (oras: boolean) => {
+  const member = leagueOf(oras).member;
+  return { trainers: [], scene: { map: member.map, meet: member.meet }, veteran: 100, league: { member } } satisfies Partial<Case>;
+};
+const MALVA = atLeague(false);
+const SIDNEY = atLeague(true);
 /** Entrenadores de verdad y de poco nivel, por su número en la ROM. El 573, de la historia, lleva varios; el 52, uno solo. */
 const CASES: Record<string, Case> = {
   ganar: { trainers: [49, 55], share: [100, 0], result: 'won' },
@@ -192,11 +196,11 @@ const CASES: Record<string, Case> = {
   },
   'salvaje-anular': { trainers: [], wild: 'dropped', result: 'won' },
   'salvaje-corte': { trainers: [], wild: 'met', leaves: 1, taps: [[WHIP], [WHIP]], result: 'void' },
-  escena: { trainers: [], scene: { map: 262, tile: 2, vars: [[16509, 1]] }, weaken: true, result: 'won' },
+  escena: { trainers: [], scene: { map: 262, meet: { tile: 2 }, moment: { vars: [[16509, 1]] } }, weaken: true, result: 'won' },
 };
 /** El rival de la Ruta 110, con los de sus combates siguientes. */
 const RIVAL = ['218 -35, 320 -35, 253 -35, 276 -35, 172 -35'];
-/** Los mismos casos en Rubí Omega y Zafiro Alfa, con sus entrenadores. Los de la Liga y el de la escena no están: son de mapas de X e Y. */
+/** Los mismos casos en Rubí Omega y Zafiro Alfa, con sus entrenadores. El de la escena no está: es de un mapa de X e Y. */
 const ORAS_CASES: Record<string, Partial<Case>> = {
   ganar: { trainers: [7, 8] },
   'aprende-lleno': { trainers: [7, 8] },
@@ -220,6 +224,11 @@ const ORAS_CASES: Record<string, Partial<Case>> = {
   niveles: { trainers: [16, 17], foes: ['273 +10, 276 +10', '270 +10, 285 +10'], prize: 224 },
   'solo-hard': { trainers: [289], foes: RIVAL, prize: 1000 },
   'solo-niveles': { trainers: [16], foes: ['273 -45, 276 -45'], prize: 240 },
+  liga: SIDNEY,
+  'liga-veterano': { ...SIDNEY, league: { ...SIDNEY.league, cleared: true } },
+  'liga-perder': SIDNEY,
+  'liga-solo': SIDNEY,
+  'liga-corte': SIDNEY,
   ...Object.fromEntries(
     Object.keys(CASES)
       .filter((c) => c.startsWith('salvaje'))
@@ -262,9 +271,10 @@ async function play(title: string, oras: boolean): Promise<void> {
       can.every((x) => x === true),
       `${title}: los dos pueden (${JSON.stringify(can)})`,
     );
-    if (c.league?.cleared) await a.ask({ op: 'mark', flag: CLEARED });
-    if (c.scene) await Promise.all((c.league ? games : [a]).map((g) => g.ask({ op: 'scene', ...c.scene! })));
-    else if (c.wild) {
+    if (c.scene) {
+      const moments = [c.league?.cleared ? leagueOf(oras).veteran : c.scene.moment, c.scene.moment];
+      await Promise.all((c.league ? games : [a]).map((g, i) => g.ask({ op: 'scene', ...c.scene!, moment: moments[i] })));
+    } else if (c.wild) {
       if (c.wild === 'dropped') {
         check(await a.ask<boolean>({ op: 'grass' }), `${title}: sale un salvaje`);
         await a.ask({ op: 'drop' });
@@ -353,7 +363,7 @@ async function play(title: string, oras: boolean): Promise<void> {
         answered = true;
         console.log(`  f${f} retos ${JSON.stringify([challenge, other])}`);
         check(
-          [challenge, other].every(({ seat }) => seat === c.league!.seat) && challenge.cleared === c.league.cleared && !other.cleared,
+          [challenge, other].every(({ seat }) => seat === c.league!.member.seat) && challenge.cleared === c.league.cleared && !other.cleared,
           `${title}: los dos retos dicen que es el mismo miembro de la Liga, y si ya se ha ganado`,
         );
         if (c.answer === 'alone') await each((g) => g.ask({ op: 'alone' }));
@@ -462,7 +472,8 @@ async function play(title: string, oras: boolean): Promise<void> {
       if (!c.wild && (c.result === 'void' || c.result === null) && (i === 0 || c.league))
         check(now.money > was.money, `${title}: ${g.name} gana el suyo a solas`);
       if (c.league) {
-        const beaten = await g.ask<boolean>({ op: 'marked', flag: c.league.beaten });
+        const { beaten: mark, again } = c.league.member;
+        const beaten = await g.ask<boolean>({ op: 'marked', flag: (c.league.cleared && i === 0 && again) || mark! });
         check(beaten === (c.result !== 'lost'), `${title}: el guion de ${g.name} ${c.result === 'lost' ? 'no lo da por vencido' : 'lo da por vencido'}`);
       }
     }
@@ -525,11 +536,11 @@ function firstInBox(file: Uint8Array): number | null {
 
 async function main() {
   const oras = await isOras();
-  const all = oras ? [...Object.keys(ORAS_CASES), ...VERSUS_CASES] : [...Object.keys(CASES), ...ROOM_CASES];
+  const all = oras ? [...Object.keys(ORAS_CASES), ...LEAGUE_ROOM_CASES, ...VERSUS_CASES] : [...Object.keys(CASES), ...ROOM_CASES];
   for (const title of wanted.length ? wanted : all) {
     const began = Date.now();
     const room = LEAGUE_ROOM_CASES.includes(title)
-      ? throughTheRoom
+      ? (name: string, sides: Parameters<typeof throughTheRoom>[1]) => throughTheRoom(name, sides, worldOf(oras))
       : WILD_ROOM_CASES.includes(title)
         ? wildThroughTheRoom
         : VERSUS_CASES.includes(title)

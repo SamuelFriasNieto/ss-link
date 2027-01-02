@@ -62,7 +62,7 @@ test('un amigo abierto, con todo lo que se puede hacer con él, en inglés', () 
 });
 
 test.each<[string, FriendPanelMsg]>([
-  ['Play the story together?', panel({ asked: { id: 'p1', name: 'Pablo' } })],
+  ['Partner up?', panel({ asked: { id: 'p1', name: 'Pablo' } })],
   ['Duo battle!', panel({ battle: { state: 'asked', names: ['Falkner', 'Bugsy'] } })],
   ['Waiting for Pablo', panel({ battle: { state: 'waiting', coming: false, later: true } })],
   ['Waiting for Pablo', panel({ battle: { state: 'waiting', coming: true } })],
@@ -76,12 +76,11 @@ test.each<[string, FriendPanelMsg]>([
   expect(all()).not.toMatch(SPANISH);
 });
 
-test('la explicación antes de pedir la historia en pareja, en inglés', () => {
+test('la explicación antes de pedir la pareja, en inglés', () => {
   const { send } = start();
   send({ friends: [pablo] });
-  fireEvent.click(screen.getByRole('button', { name: 'Pablo' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Story together' }));
-  expect(screen.getByRole('dialog', { name: 'Play the story together with Pablo?' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Partner up' }));
+  expect(screen.getByRole('dialog', { name: 'Partner up with Pablo?' })).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Ask' })).toBeTruthy();
   expect(screen.getByLabelText("Don't show this again")).toBeTruthy();
   expect(all()).not.toMatch(SPANISH);

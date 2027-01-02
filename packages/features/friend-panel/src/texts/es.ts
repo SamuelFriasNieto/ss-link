@@ -35,7 +35,7 @@ export const es = {
 
   /** La historia en pareja. */
   duo: {
-    ask: 'Historia en pareja',
+    ask: 'Jugar en pareja',
     end: 'Deshacer pareja',
     waiting: (name: string) => `Esperando a que ${name} conteste…`,
     tag: 'tu pareja',
@@ -46,15 +46,16 @@ export const es = {
     goTo: (place: string) => `Para seguir la historia, entra en ${place} y vuelve a salir.`,
     /** Antes de pedirlo. Lo que se comparte (`shares`) lo leen los dos. */
     asking: {
-      title: (name: string) => `¿Hacer la historia en pareja con ${name}?`,
+      title: (name: string) => `¿Jugar en pareja con ${name}?`,
       yes: 'Pedírselo',
       skip: 'No volver a mostrar este aviso',
     },
     asked: {
-      title: '¿Hacer la historia en pareja?',
-      who: (name: string) => `${name} quiere hacer la historia contigo en esta partida.`,
+      title: '¿Jugar en pareja?',
+      who: (name: string) => `${name} quiere jugar en pareja contigo en esta partida.`,
     },
     shares: {
+      battles: 'Podréis unir fuerzas en los combates contra entrenadores y Pokémon salvajes, si vuestro juego lo permite.',
       bosses: 'Lo que gane cada uno contra un jefe contará en la partida del otro.',
       trainers: 'Los entrenadores que venza cada uno contarán en la partida del otro.',
       forGood: 'No se puede deshacer: lo que recibas se queda en tu partida cuando guardes, aunque luego deshagáis la pareja.',
@@ -143,7 +144,7 @@ export const es = {
     bosses: 'Jefes',
     trainers: 'Entrenadores',
     asInGame: 'Como en el juego',
-    story: 'Historia en pareja',
+    story: 'Jugar en pareja',
     /** Recupera la explicación que se quita con `duo.asking.skip`. */
     explain: 'Explicar lo que se comparte antes de pedirla',
     soloLevelsMore:
