@@ -56,7 +56,8 @@ test('al pulsar su nombre avisa; abierto, enseña lo de dentro en vez de las min
   expect(screen.getByText('siempre')).toBeTruthy();
   fireEvent.click(button);
   fireEvent.click(minis()[0]);
-  expect(toggle).toHaveBeenCalledTimes(2);
+  fireEvent.click(document.querySelector('.person-arrow')!);
+  expect(toggle).toHaveBeenCalledTimes(3);
   rerender(row(true));
   expect(button.getAttribute('aria-expanded')).toBe('true');
   expect(screen.getByText('dentro')).toBeTruthy();

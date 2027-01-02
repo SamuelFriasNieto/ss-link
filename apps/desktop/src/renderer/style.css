@@ -1057,7 +1057,7 @@ button.person-name:focus-visible::after {
   color: var(--accent);
 }
 
-/* Dice que la línea se abre. El botón la cubre, así que pulsarla es pulsar a la persona. */
+/* Dice que la línea se abre. Por el `transform` queda encima del botón: pulsarla es pulsar a la persona (Person). */
 .person-arrow {
   flex: none;
   width: 8px;

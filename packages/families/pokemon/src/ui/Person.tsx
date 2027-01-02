@@ -97,7 +97,7 @@ export function Person({
             ))}
           </span>
         )}
-        {onToggle && <span className="person-arrow" aria-hidden="true" />}
+        {onToggle && <span className="person-arrow" aria-hidden="true" onClick={onToggle} />}
       </div>
       {note && <p className="person-note">{note}</p>}
       {below}
