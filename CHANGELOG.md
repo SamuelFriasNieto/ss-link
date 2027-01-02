@@ -6,6 +6,7 @@
 ### Features
 
 * **desktop:** show the game you are playing on Discord ([#623](https://github.com/SamuelFriasNieto/ss-link/issues/623)) ([b157e32](https://github.com/SamuelFriasNieto/ss-link/commit/b157e3222b6e35338a544986c5e1293100eab3da))
+* **friend-panel:** make partnering up easy to find and show that teams open ([#638](https://github.com/SamuelFriasNieto/ss-link/issues/638)) ([3c71ddf](https://github.com/SamuelFriasNieto/ss-link/commit/3c71ddfa7c34bd5ababba0f4ae514cfefa361b67))
 
 
 ### Bug fixes
