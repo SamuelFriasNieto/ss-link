@@ -135,6 +135,14 @@ class Side {
     editPk3(this.raw(at, PK3_PARTY_SIZE), (plain) => (exp = plain.getUint32(PK3.exp, true)));
     return exp;
   }
+  /** El combate lo lleva el de una sesión entera. Devuelve cómo ver lo que enseñan sus capacidades. */
+  inSession(): () => ReturnType<typeof readAs> {
+    const { capabilities } = sessionOf(this.game).ctx;
+    const [duel, party, battle] = [capabilities.get(DUO_BATTLE), capabilities.get(PARTY), capabilities.get(BATTLE)];
+    if (isUnavailable(duel) || isUnavailable(party) || isUnavailable(battle)) throw new Error('No está');
+    this.duel = duel as Duel;
+    return () => readAs(party, battle);
+  }
   /** Salen los cuatro: el primero de cada mitad. */
   fielded(): void {
     const { version } = this.game;
@@ -274,13 +282,10 @@ describe('el juego del retado', () => {
   });
 
   test('con las capacidades de la sesión, lo mismo', () => {
-    const { capabilities } = sessionOf(side.game).ctx;
-    const [duel, party, battle] = [capabilities.get(DUO_BATTLE), capabilities.get(PARTY), capabilities.get(BATTLE)];
-    if (isUnavailable(duel) || isUnavailable(party) || isUnavailable(battle)) throw new Error('No está');
-    side.duel = duel as Duel;
+    const shown = side.inSession();
     fight();
     side.fielded();
-    expect(readAs(party, battle)).toEqual({ party: [1, 2, 3, 4, 5], mine: [1, 3, 4], active: [0] });
+    expect(shown()).toEqual({ party: [1, 2, 3, 4, 5], mine: [1, 3, 4], active: [0] });
   });
 
   test('mientras se prepara, su equipo sigue entero', () => {
@@ -435,6 +440,18 @@ describe('el juego del compañero', () => {
     fight();
     side.fielded();
     expect(side.shown()).toEqual({ party: [1, 2, 3, 4, 5], mine: [1, 3, 4], active: [0] });
+  });
+
+  test('con las capacidades de la sesión, lo mismo', () => {
+    const shown = side.inSession();
+    side.duel.expect(true);
+    side.challenged(YOUNGSTER, LASS);
+    side.duel.fightBeside(challenge);
+    for (let i = 0; i < 3; i++) side.frame();
+    side.frame(hello(0), speechPacket([Uint8Array.of(0xbb, 0xff), Uint8Array.of(0xff)]), teams());
+    for (let i = 0; i < 4; i++) side.frame();
+    side.fielded();
+    expect(shown()).toEqual({ party: [1, 2, 3, 4, 5], mine: [1, 3, 4], active: [0] });
   });
 
   test('al ganar cobra el premio y su experiencia, y recupera su equipo', () => {
