@@ -34,6 +34,7 @@ runEngineProcess(process.parentPort as unknown as ParentLike, (config, post, rom
     plugins,
     // MessagePortMain no transfiere ArrayBuffers: se copian (~0,4 MB por fotograma, y 3,5 al triple de resolución).
     post,
+    misplacedSave: (path) => emulator.misplacedSave(path),
     readRom: async (path) => new Uint8Array(await readFile(path)),
     romFile,
     locale: config.locale,

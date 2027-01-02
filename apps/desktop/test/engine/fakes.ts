@@ -173,6 +173,7 @@ export function setup(
     coreVersion?: string;
     resolution?: () => { wanted: number; shown: number } | null;
     probe?: () => unknown;
+    misplacedSave?: (romPath: string) => Uint8Array | null;
     locale?: Locale;
   } = {},
 ) {
@@ -202,6 +203,7 @@ export function setup(
     resolution: opts.resolution,
     locale: opts.locale ?? 'es',
     probe: opts.probe,
+    misplacedSave: opts.misplacedSave,
     problem: (...args) => void problems.push(args),
     now: () => now,
     schedule: () => (scheduled++, () => {}), // el bucle se mueve a mano con step()
