@@ -9,7 +9,7 @@ export interface SaveChange {
 }
 
 /** Lo que se le ha dado a la partida: un jefe, o solo parte de lo que tiene. Lo de su `exit` no llega con él, pero sí la marca de que falta. */
-export type Given = Partial<Pick<Boss, 'set' | 'clear' | 'vars' | 'gym'>> & {
+export type Given = Partial<Pick<Boss, 'set' | 'clear' | 'vars' | 'take' | 'gym'>> & {
   badge?: { bit: number };
   tm?: { item: number };
   items?: { item: number }[];
@@ -110,6 +110,7 @@ export function compareSaves(before: Uint8Array, after: Uint8Array, given: reado
   const gifts = new Map<number, number>();
   for (const { item, quantity = 1 } of [...all((g) => g.items), ...all((g) => g.tm && [g.tm]), ...all((g) => g.bonus)] as { item: number; quantity?: number }[])
     gifts.set(item, (gifts.get(item) ?? 0) + quantity);
+  for (const item of all((g) => g.take)) gifts.set(item, (gifts.get(item) ?? 0) - 1);
   for (const [name, [at, slots]] of Object.entries(pockets)) {
     const [was, is] = [a, b].map((v) => {
       const held = new Map<number, number>();

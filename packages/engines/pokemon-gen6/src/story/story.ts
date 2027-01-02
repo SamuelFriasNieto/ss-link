@@ -28,6 +28,8 @@ const MACHINES = [
 ] as const;
 const isMachine = (item: number) => MACHINES.some(([from, to]) => item >= from && item <= to);
 const isBerry = (item: number) => (item >= 149 && item <= 212) || (item >= 686 && item <= 688);
+/** El Prisma Rojo y el Azul. */
+const isOrb = (item: number) => item === 534 || item === 535;
 /** De lo que regalan los jefes, lo que va con las medicinas. */
 const isMedicine = (item: number) => item >= 17 && item <= 54;
 
@@ -43,6 +45,8 @@ class Save implements StorySave {
   /** `part`: cada bloque, entero. `write`: lleva un trozo de un bloque al juego. */
   constructor(
     private readonly layout: Layout,
+    /** De qué juego es, con la clave de `Boss.editions`. */
+    private readonly gameId: string,
     private readonly part: (name: Name) => Uint8Array,
     private readonly write: (name: Name, at: number, bytes: Uint8Array) => void = () => {},
   ) {
@@ -64,8 +68,7 @@ class Save implements StorySave {
     const name = decodeName6(Uint16Array.from({ length: profile.nameChars }, (_, i) => trainer.getUint16(profile.name + i * 2, true)));
     return name ? { story, name, trainerId: trainer.getUint32(profile.trainerId, true) } : null;
   }
-  /** Lo que deja un jefe es igual en los dos juegos. */
-  edition = () => undefined;
+  edition = () => this.gameId;
 
   badges = () => this.parts.misc.getUint8(this.layout.badges);
   giveBadge = (bit: number) => this.parts.misc.setUint8(this.layout.badges, this.badges() | (1 << bit));
@@ -107,14 +110,24 @@ class Save implements StorySave {
     return true;
   }
 
-  /** Lo que un jefe da y hace falta para seguir: una MO o un objeto clave. */
-  private needed = (item: number) => (isMachine(item) ? this.layout.pockets.machines : this.layout.pockets.key);
+  /** Lo que un jefe da y hace falta para seguir: una MO, un objeto clave o un prisma, que el juego guarda con los objetos. */
+  private needed(item: number): Pocket {
+    const { machines, items, key } = this.layout.pockets;
+    return isMachine(item) ? machines : isOrb(item) ? items : key;
+  }
   hasItem = (item: number) => this.content(this.needed(item)).some((s) => s.item === item);
   fitsItems = (items: number[]) =>
-    [this.layout.pockets.machines, this.layout.pockets.key].every(
+    [this.layout.pockets.machines, this.layout.pockets.items, this.layout.pockets.key].every(
       (p) => this.content(p).length + items.filter((item) => this.needed(item) === p).length <= p.slots,
     );
   addItem = (item: number) => void this.put(this.needed(item), { item, quantity: 1 });
+  removeItem(item: number): void {
+    const pocket = this.needed(item);
+    this.fill(
+      pocket,
+      this.content(pocket).filter((s) => s.item !== item),
+    );
+  }
   addTm = (item: number) => isMachine(item) && !this.hasItem(item) && this.put(this.layout.pockets.machines, { item, quantity: 1 });
 
   addBonus(item: number, quantity: number): boolean {
@@ -139,7 +152,7 @@ class Save implements StorySave {
 /** `file`: el archivo de la partida, con lo último que ha guardado el juego (`Emulator.saveRam`). */
 export function createStory(game: Game, file: () => Uint8Array | null): Story {
   const { cannotRead, notStarted, story } = game.texts;
-  const { program, programId, saveFile } = game.version;
+  const { gameId, program, programId, saveFile } = game.version;
   const { blocks } = program.story;
   const { bosses, trainers } = TABLES[programId];
   return gameStory(
@@ -153,6 +166,7 @@ export function createStory(game: Game, file: () => Uint8Array | null): Story {
         if (!parts || parts.includes(null)) return unavailable(cannotRead);
         const save = new Save(
           program.story,
+          gameId,
           (name) => parts[NAMES.indexOf(name)]!,
           (name, offset, now) => void game.memory.write(game.region, data + blocks[name].memory + offset, now),
         );
@@ -162,7 +176,7 @@ export function createStory(game: Game, file: () => Uint8Array | null): Story {
         const now = file();
         if (!now) return unavailable(cannotRead);
         if (!hasBlocks(now, Object.values(blocks), saveFile)) return null;
-        return new Save(program.story, (name) => now.subarray(blocks[name].at, blocks[name].at + blocks[name].size));
+        return new Save(program.story, gameId, (name) => now.subarray(blocks[name].at, blocks[name].at + blocks[name].size));
       },
       free: () => readField(game)?.busy === false,
     },

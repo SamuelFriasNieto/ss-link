@@ -49,3 +49,11 @@ test('de un líder con escena en la puerta, la marca de que le falta también se
   const given = new FakeStory().badge(6).trainer(25).file();
   expect(says(given, [{ badge: { bit: 6 }, exit: { leader: 25 } }])).toEqual(['medalla 6: 0 → 1', 'marca 1765 (entrenador 25): 0 → 1']);
 });
+
+test('un objeto que se lleva el jefe también se espera', () => {
+  const before = new FakeStory().item(0xa40, 0, 751).file();
+  const after = new FakeStory().item(0xa40, 0, 771).file();
+  const changes = (given: Parameters<typeof compareSaves>[2]) => compareSaves(before, after, given).map((c) => c.expected);
+  expect(changes([{ take: [751], items: [{ item: 771 }] }])).toEqual([true, true]);
+  expect(changes([{ items: [{ item: 771 }] }])).toEqual([false, true]);
+});

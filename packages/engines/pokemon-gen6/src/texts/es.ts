@@ -35,7 +35,18 @@ export interface StoryTexts {
     | 'gym-norman'
     | 'gym-winona'
     | 'gym-tate-liza'
-    | 'gym-wallace',
+    | 'gym-wallace'
+    | 'rival-route-103'
+    | 'rival-route-110'
+    | 'wally-mauville'
+    | 'team-meteor-falls'
+    | 'team-mt-chimney'
+    | 'team-weather-institute'
+    | 'rival-route-119'
+    | 'rival-lilycove'
+    | 'team-mt-pyre'
+    | 'team-hideout'
+    | 'wally-victory-road',
     string
   >;
   badges: Record<
@@ -57,7 +68,23 @@ export interface StoryTexts {
     | 'rain',
     string
   >;
-  items: Record<'honey' | 'fullRestores' | 'masterBall' | 'bigNugget' | 'elevatorKey' | 'waterfall' | 'maxRevives', string>;
+  items: Record<
+    | 'honey'
+    | 'fullRestores'
+    | 'masterBall'
+    | 'bigNugget'
+    | 'elevatorKey'
+    | 'waterfall'
+    | 'maxRevives'
+    | 'dowsingMachine'
+    | 'rockSmash'
+    | 'fly'
+    | 'meteorite'
+    | 'redOrb'
+    | 'blueOrb'
+    | 'dawnStone',
+    string
+  >;
   places: Record<'prismTower' | 'laverreGym' | 'anistarGym' | 'snowbelleGym' | 'rustboroGym' | 'lavaridgeGym' | 'petalburgGym' | 'mossdeepGym', string>;
   tm(number: string): string;
 }
@@ -191,6 +218,17 @@ export const es: Texts = {
       'gym-winona': 'Alana',
       'gym-tate-liza': 'Vito y Leti',
       'gym-wallace': 'Plubio',
+      'rival-route-103': 'vuestro rival en la Ruta 103',
+      'rival-route-110': 'vuestro rival en la Ruta 110',
+      'wally-mauville': 'Blasco en Ciudad Malvalona',
+      'team-meteor-falls': 'el Equipo Aqua o Magma en la Cascada Meteoro',
+      'team-mt-chimney': 'el Equipo Aqua o Magma en el Monte Cenizo',
+      'team-weather-institute': 'el Equipo Aqua o Magma en el Instituto Meteorológico',
+      'rival-route-119': 'vuestro rival en la Ruta 119',
+      'rival-lilycove': 'vuestro rival en Ciudad Calagua',
+      'team-mt-pyre': 'el Equipo Aqua o Magma en el Monte Pírico',
+      'team-hideout': 'el Equipo Aqua o Magma en su guarida',
+      'wally-victory-road': 'Blasco en la Calle Victoria',
     },
     badges: {
       bug: 'Medalla Insecto',
@@ -218,6 +256,13 @@ export const es: Texts = {
       elevatorKey: 'la Llave Ascensor',
       waterfall: 'la MO05 (Cascada)',
       maxRevives: '2 Revivir Máximo',
+      dowsingMachine: 'el Zahorí',
+      rockSmash: 'la MO06 (Golpe Roca)',
+      fly: 'la MO02 (Vuelo)',
+      meteorite: 'el Meteorito',
+      redOrb: 'el Prisma Rojo',
+      blueOrb: 'el Prisma Azul',
+      dawnStone: 'una Piedra Alba',
     },
     places: {
       prismTower: 'la Torre Prisma',
