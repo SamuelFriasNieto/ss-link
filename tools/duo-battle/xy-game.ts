@@ -25,6 +25,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   allowMegaXY,
+  bringXY,
   challengeXY,
   compareSaves,
   duoReadyXY,
@@ -45,6 +46,7 @@ import type { FriendPanelMsg, FriendPanelRequest } from '../../packages/features
 import { closeGame, play } from '../n3ds/play';
 import { traveller } from '../n3ds/travel';
 import { type App, openApp } from './app';
+import type { Meet, Moment } from './xy-league';
 
 /** Cómo empieza el equipo: gana de un golpe, a los dos rivales o a uno; todos en pie, y caen de uno; con uno solo en pie, que cae en el primer turno o que gana; con uno que megaevoluciona;
  * o con uno a punto de subir de nivel, que aprende con sitio o sin él, o evoluciona. */
@@ -64,11 +66,11 @@ export type Order =
   | { op: 'item'; id: number }
   /** Los pasos que le quedan a un Repelente. */
   | { op: 'repel'; steps: number }
-  /** Va a un mapa y pisa la casilla de un guion, con la historia en ese momento. */
-  | { op: 'scene'; map: number; tile: number; vars: [number, number][] }
-  /** Las dos mitades de `scene`: llegar al mapa, y pisar la casilla. */
-  | { op: 'travel'; map: number; vars?: [number, number][] }
-  | { op: 'tread'; tile: number }
+  /** Va a un mapa, con la historia en ese momento, y hace que allí le reten. */
+  | { op: 'scene'; map: number; meet: Meet; moment?: Moment }
+  /** Las dos mitades de `scene`. */
+  | { op: 'travel'; map: number; moment?: Moment }
+  | { op: 'tread'; how: Meet }
   /** Pone una marca de la partida, o dice si está. */
   | { op: 'mark' | 'marked'; flag: number }
   /** Otro número de entrenador: con la misma partida en los dos lados, no son el mismo jugador. */
@@ -205,28 +207,41 @@ async function main() {
     stop();
     if (!isUnavailable(repel)) repel.apply('off');
   };
-  const travel = (map: number, vars: [number, number][]) =>
+  const travel = (map: number, moment: Moment) =>
     quietly(async () => {
       await toShop();
-      progressXY(emu).put({ vars });
+      progressXY(emu).put(moment);
       await goTo(map);
       // En las salas grandes, la posición tarda en ser la de la sala.
-      for (let i = 0; i < 100 && (at().mapId !== map || scenes.busy()); i++) await run(20);
+      // Sixto, la primera vez, se presenta al entrar: se pasan sus textos.
+      for (let quiet = 0, i = 0; quiet < 8 && i < 200; i++) {
+        if (at().mapId === map) await press('B', 10);
+        else await run(20);
+        quiet = at().mapId !== map || scenes.busy() ? 0 : quiet + 1;
+      }
       if (at().mapId !== map) throw new Error(`No llega: ${JSON.stringify(at())}`);
       await run(200);
     });
-  /** Pisa la casilla de un guion y sigue hasta que reta un entrenador. */
-  const tread = (tile: number) =>
+  /** Pisa la casilla de un guion. */
+  const tread = async (tile: number) => {
+    for (const way of ['UP', 'LEFT', 'RIGHT', 'DOWN', 'UP']) {
+      await held([way], () => false, 30);
+      await run(20);
+      if (scenes.busy()) break;
+      if (!scenes.bringTile(tile)) throw new Error('No está la casilla');
+      await press(way, 10, 20);
+      await run(30);
+      if (scenes.busy()) break;
+    }
+  };
+  /** Hace que empiece la escena de un entrenador, y sigue hasta que reta. */
+  const meet = (how: Meet) =>
     quietly(async () => {
-      for (const way of ['UP', 'LEFT', 'RIGHT', 'DOWN', 'UP']) {
-        await held([way], () => false, 30);
-        await run(20);
-        if (scenes.busy()) break;
-        if (!scenes.bringTile(tile)) throw new Error('No está la casilla');
-        await press(way, 10, 20);
-        await run(30);
-        if (scenes.busy()) break;
-      }
+      if ('tile' in how) await tread(how.tile);
+      else if ('when' in how) {
+        progressXY(emu).put({ vars: [how.when] });
+        for (let i = 0; i < 200 && !scenes.busy(); i++) await run(1);
+      } else if (!(await bringXY(emu, end, how.talk, run))) throw new Error(`No está quien abre el guion ${how.talk}`);
       // Por el panel puede empezar solo, si la pareja ya espera ante el mismo.
       for (let i = 0; i < 200 && !['challenged', 'joining', 'fighting'].includes(duel.phase()); i++) await press('A', 14, 2);
       if (!['challenged', 'joining', 'fighting'].includes(duel.phase()))
@@ -273,12 +288,12 @@ async function main() {
       case 'repel':
         return repelStepsXY(emu, o.steps);
       case 'travel':
-        return travel(o.map, o.vars ?? []);
+        return travel(o.map, o.moment ?? {});
       case 'tread':
-        return tread(o.tile);
+        return meet(o.how);
       case 'scene':
-        await travel(o.map, o.vars);
-        return tread(o.tile);
+        await travel(o.map, o.moment ?? {});
+        return meet(o.meet);
       case 'step': {
         for (const [from, type, data] of o.packets) received.push({ from, type, data: new Uint8Array(Buffer.from(data, 'base64')) });
         emu.setInput(o.tap ? inputState([], o.tap, n3dsSystem.screens) : inputState(o.keys));
@@ -357,6 +372,8 @@ async function main() {
         return asks ?? null;
       }
       case 'state':
+        // En el título, como tras los créditos, no hay partida que leer.
+        if (at().mapId === -1) return { team: [], money: 0, map: -1, at: { x: 0, y: 0 }, caught: [] } satisfies State;
         return {
           team: party().map(({ pid, species, level, hp, maxHp, moves }, i) => ({
             id: pid,
