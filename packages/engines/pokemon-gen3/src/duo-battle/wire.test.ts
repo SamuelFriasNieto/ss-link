@@ -21,6 +21,7 @@ import {
   speechPacket,
   TEAM,
   teamsPacket,
+  OUTCOME,
 } from './wire';
 
 const mon = (pid: number) => encodePartyPk3(partyMon({ pid, species: 263, nickname: 'PRUEBA', level: 20, hp: 20, maxHp: 20 }));
@@ -121,8 +122,8 @@ test('si el juego cambia la orden del mismo fotograma, solo cuenta la última', 
 });
 
 test('el final y las respuestas', () => {
-  expect(readEnd(endPacket(true, 4200).data)).toEqual({ won: true, prize: 4200 });
-  expect([endPacket(true, 999_999), endPacket(false, 1_000_000)].map(isSafe)).toEqual([true, false]);
+  expect(readEnd(endPacket(OUTCOME.won, 4200).data)).toEqual({ outcome: OUTCOME.won, prize: 4200 });
+  expect([endPacket(1, 999_999), endPacket(2, 1_000_000), endPacket(0, 0), endPacket(11, 0)].map(isSafe)).toEqual([true, false, false, false]);
   expect(isSafe(answerPacket(new Uint8Array(8)))).toBe(true);
   expect(isSafe(answerPacket(new Uint8Array(9)))).toBe(false);
   expect(isSafe({ from: 1, type: PACKET.ready, data: new Uint8Array() })).toBe(true);
@@ -130,8 +131,10 @@ test('el final y las respuestas', () => {
 });
 
 test('la clase de combate, con uno y con dos entrenadores', () => {
-  expect(flagsFor(false).all & FLAG.twoTrainers).toBeTruthy();
-  expect(flagsFor(true).all & FLAG.twoTrainers).toBe(0);
-  expect(flagsFor(false).plain).toBe(FLAG.trainer | FLAG.double | FLAG.twoTrainers);
-  expect(flagsFor(true).alone).toBe(FLAG.trainer);
+  expect(flagsFor({ single: false }).all & FLAG.twoTrainers).toBeTruthy();
+  expect(flagsFor({ single: true }).all & FLAG.twoTrainers).toBe(0);
+  expect(flagsFor({ single: false }).plain).toBe(FLAG.trainer | FLAG.double | FLAG.twoTrainers);
+  expect(flagsFor({ single: true }).alone).toBe(FLAG.trainer);
+  const wild = flagsFor({ single: true, wild: true });
+  expect([wild.all, wild.plain, wild.alone]).toEqual([FLAG.double | FLAG.multi | FLAG.partner, FLAG.double, 0]);
 });

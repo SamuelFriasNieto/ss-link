@@ -27,7 +27,7 @@ export const DATA_AT = 0x0203_d000;
 const WORDS = [
   /** Fotogramas que se puede retener el combate de un entrenador antes de que empiece. */
   'armed',
-  /** Hay uno retenido: 1, el de un entrenador; 2, el que se pelea junto a Máximo. */
+  /** Hay uno retenido: 1, el de un entrenador; 2, el que se pelea junto a Máximo; 3, uno salvaje. */
   'held',
   /** Que siga. */
   'release',
@@ -81,6 +81,18 @@ const WORDS = [
   'arg5',
   'arg6',
   'arg7',
+  /** Lo mismo que `armed`, para los encuentros con salvajes. */
+  'wild',
+  /** Fotogramas que se puede retener el combate al capturar a uno, antes de apuntarlo; y si está ahí. */
+  'catch',
+  'caught',
+  /** Por qué punto de su guion sigue después, si no es por el suyo. */
+  'after',
+  /** La música que suena al caer el último salvaje. */
+  'song',
+  /** En los textos de una Ball, los dos códigos que dicen quién la lanza y a quién. */
+  'thrower',
+  'prey',
 ] as const;
 export type Word = (typeof WORDS)[number];
 export const wordAt = (word: Word): number => DATA_AT + WORDS.indexOf(word) * 4;
@@ -90,7 +102,10 @@ export const ANSWER_SIZE = 8;
 /** Las órdenes que salen y las que entran: cuántos bytes hay, y en las que entran, por cuál se va. Detrás, las órdenes. */
 export const OUT = { at: 0x0203_d100, head: 4, size: 0xf00 };
 export const IN = { at: 0x0203_e000, head: 8, size: 0xd00 };
-/** En el juego del compañero, lo que dicen los dos entrenadores al perder: en el del retado lo lleva el guion de cada uno. */
+/**
+ * En el juego del compañero, lo que dicen los dos entrenadores al perder: en el del retado lo lleva el guion de cada uno. Con unos
+ * salvajes, en los dos juegos, los textos de quien lanza una Ball y de lo capturado.
+ */
 export const SPEECH = { at: 0x0203_ee00, size: 0x100 };
 /** Delante de cada una: qué es, de quién, quién ataca, a quién, quién falta, a quién le pasa algo, y su tamaño (16 bits). Van de cuatro en cuatro. */
 export const RECORD = { head: 8, kind: 0, battler: 1, attacker: 2, target: 3, absent: 4, effect: 5, size: 6 };
@@ -107,8 +122,8 @@ export const KIND = {
   /** Sumado, y solo entre el juego del retado y su app: el juego ya le había ordenado otra cosa al mismo en este fotograma, y vale esta. */
   again: 0x40,
 } as const;
-/** Lo que se apunta de un rival que ha caído: especie, nivel, qué huecos lucharon contra él y quiénes seguían en pie. */
-export const GAINS = { size: 8, species: 0, level: 2, sent: 3, alive: 4 };
+/** Lo que se apunta de un rival que ha caído: especie, nivel, qué huecos lucharon contra él, quiénes seguían en pie y si era el último. */
+export const GAINS = { size: 8, species: 0, level: 2, sent: 3, alive: 4, last: 5 };
 
 /** Lo que nombran esas funciones de la RAM: lo comprueban sus huellas, que lo llevan dentro. */
 export const RAM = {
@@ -123,6 +138,8 @@ export const RAM = {
   busy: 0x0202_4068,
   slots: 0x0202_406e,
   positions: 0x0202_4076,
+  /** Por qué combatiente va el turno, y qué hace. */
+  turn: 0x0202_4082,
   action: 0x0202_4083,
   battlers: 0x0202_4084,
   attacker: 0x0202_420b,
@@ -144,6 +161,11 @@ export const RAM = {
   tasks: 0x0300_5e00,
   sprites: 0x0202_0630,
   battlerSprites: 0x0202_41e4,
+  /** Hay una animación en marcha, y el puntero a lo que se dibuja de cada combatiente. */
+  animating: 0x0202_44b9,
+  drawn: 0x0202_44d0,
+  /** El puntero a las cajas del PC. */
+  storage: 0x0300_5d94,
   /** Los datos de los jugadores por cable: `LINKED`. */
   linked: 0x0202_29e8,
 } as const;
@@ -159,15 +181,27 @@ export const FLAG = {
   twoTrainers: 0x8000,
   partner: 0x40_0000,
 } as const;
-const ORDER = { drawTrainer: 7, print: 16, ask: 18, lastAsk: 22 };
+export const ORDER = { drawTrainer: 7, throwBall: 13, print: 16, ask: 18, lastAsk: 22 };
 const TEXT = { intro: 0, sendOut: 1 };
-const GET_EXP = 0x23;
+/** En un guion: dar la experiencia, lanzar una Ball y apuntar lo capturado. */
+const STEP = { getExp: 0x23, throwBall: 0xef, markCaught: 0xf1 };
+/** Las Balls son los objetos del 1 al 12. */
+export const LAST_BALL = 12;
+const USABLE = 2;
+/** Quién y a quién, en un texto del combate: el jugador, su compañero de cable, y el rival de cada lado. */
+export const NAME = { escape: 0xfd, player: 0x23, partner: 0x1f, left: 0x06, right: 0x08 };
+/** De lo que se dibuja: lo de cada combatiente, que ocupa `each`, y lo de la animación en marcha, con cómo acaba la Ball. */
+const DRAWN = { boxes: 4, each: 12, special: 0x40, animation: 8, ball: 8 };
+const BALL_ANIMATION = 3;
 const TASK = { size: 0x28 };
 const SPRITE = { size: 0x44, marks: 0x3e, hidden: 4 };
 const MON = { size: 100, hp: 0x56 };
-const BATTLER = { size: 0x58, level: 0x2a };
+const BATTLER = { size: 0x58, hp: 0x28, level: 0x2a };
 
 const at = (word: Word) => `#${WORDS.indexOf(word) * 4}`;
+/** Desde `more`: las últimas no están al alcance de `box`. */
+const MORE = WORDS.indexOf('wild');
+const past = (word: Word) => `#${(WORDS.indexOf(word) - MORE) * 4}`;
 
 const ALWAYS = `
 hold: ; r0: la tarea que empieza el combate de un entrenador
@@ -178,9 +212,22 @@ hold: ; r0: la tarea que empieza el combate de un entrenador
   ldr r0, =battleFlags
   ldr r0, [r0]
   lsls r0, r0, #28
-  bpl holdGo ; un salvaje
+  bpl holdWild
   movs r1, #1
   b holdMaybe
+holdWild:
+  ldr r2, =more
+  ldr r0, [r2, ${past('wild')}]
+  cmp r0, #0
+  beq holdGo
+  ldr r1, [r5, ${at('release')}]
+  cmp r1, #0
+  bne holdGo
+  subs r0, r0, #1
+  str r0, [r2, ${past('wild')}]
+  movs r1, #3
+  str r1, [r5, ${at('held')}]
+  pop {r4, r5, r6, pc}
 holdPartner: ; la del que se pelea junto a Máximo
   push {r4, r5, r6, lr}
   movs r4, r0
@@ -203,6 +250,8 @@ holdGo:
   str r0, [r5, ${at('held')}]
   str r0, [r5, ${at('release')}]
   str r0, [r5, ${at('armed')}]
+  ldr r1, =more
+  str r0, [r1, ${past('wild')}]
   movs r0, #${TASK.size}
   muls r0, r4
   ldr r1, =tasks
@@ -251,6 +300,36 @@ settleGo:
   ldr r1, =routine
   ldr r0, =freeBattle
   str r0, [r1]
+  pop {r4, r5, r6, pc}
+
+grab: ; se ha capturado a uno: falta apuntarlo en la Pokédex, ponerle mote y guardarlo
+  push {r4, r5, r6, lr}
+  ldr r0, =busy
+  ldr r0, [r0]
+  cmp r0, #0
+  bne grabDone
+  ldr r4, =more
+  ldr r0, [r4, ${past('catch')}]
+  cmp r0, #0
+  beq grabGo
+  subs r0, r0, #1
+  str r0, [r4, ${past('catch')}]
+  movs r0, #1
+  str r0, [r4, ${past('caught')}]
+  b serve
+grabGo:
+  str r0, [r4, ${past('caught')}]
+  ldr r1, [r4, ${past('after')}]
+  cmp r1, #0
+  beq grabOwn
+  str r0, [r4, ${past('after')}]
+  ldr r0, =script
+  str r1, [r0]
+grabDone:
+  pop {r4, r5, r6, pc}
+grabOwn:
+  ldr r6, =markCaught
+  bl far
   pop {r4, r5, r6, pc}
 
 serve: ; hace la llamada que haya pedida, y sale
@@ -376,6 +455,18 @@ emit: ; r0: si es una orden (0) o una respuesta; r1: los datos; r2: cuántos
   movs r4, r1
   ldr r3, =active
   ldrb r3, [r3]
+  cmp r3, #3 ; el juego dibuja un entrenador en el cuarto puesto de todo combate con compañero, también si es un salvaje
+  bne emitAt
+  cmp r0, #0
+  bne emitAt
+  ldrb r1, [r4, #0]
+  cmp r1, #${ORDER.drawTrainer}
+  bne emitAt
+  ldr r1, =battleFlags
+  ldr r1, [r1]
+  lsls r1, r1, #28
+  bpl emitDone
+emitAt:
   lsls r3, r3, #9
   ldr r2, =orders
   cmp r0, #0
@@ -506,6 +597,31 @@ shade: ; r0: una orden. Si es un texto, qué clase de combate ve
   ldr r2, [r3, ${at('shownOurs')}]
 shadePut:
   str r2, [r3, ${at('shown')}]
+  ldr r0, [r3, ${at('side')}] ; en los de una Ball, quién la lanza y a quién
+  ldr r3, =more
+  ldr r2, [r3, ${past('thrower')}]
+  cmp r2, #0
+  beq shadeDone
+  lsls r0, r0, #1
+  ldr r1, =attacker
+  ldrb r1, [r1]
+  cmp r0, r1
+  bne shadePartner
+  movs r0, #${NAME.player}
+  b shadeThrower
+shadePartner:
+  movs r0, #${NAME.partner}
+shadeThrower:
+  strb r0, [r2]
+  ldr r1, =target
+  ldrb r1, [r1]
+  movs r0, #${NAME.left}
+  cmp r1, #3
+  bne shadePrey
+  movs r0, #${NAME.right}
+shadePrey:
+  ldr r2, [r3, ${past('prey')}]
+  strb r0, [r2]
 shadeDone:
   bx lr
 .pool
@@ -700,6 +816,25 @@ gainsNext:
   subs r2, #1
   bne gainsMon
   str r1, [r5, #${GAINS.alive}]
+  ldr r0, =firstFoeHp ; y si no queda ninguno
+  movs r1, #0
+  movs r2, #6
+gainsFoe:
+  ldrh r3, [r0]
+  orrs r1, r3
+  adds r0, #${MON.size}
+  subs r2, #1
+  bne gainsFoe
+  cmp r1, #0
+  bne gainsDone
+  movs r0, #1
+  strb r0, [r5, #${GAINS.last}]
+  ldr r0, =more
+  ldr r0, [r0, ${past('song')}]
+  cmp r0, #0
+  beq gainsDone
+  ldr r6, =playSong
+  bl away
 gainsDone:
   ldr r0, [r7]
   adds r0, #2
@@ -787,6 +922,97 @@ draw: ; al entrenador solo se le dibuja una vez: el del segundo puesto no se ve
   strb r1, [r0]
 drawDone:
   pop {r4, r5, r6, pc}
+
+pitch: ; una Ball va al salvaje de enfrente y, si ese ya ha caído, al otro
+  push {r4, r5, r6, lr}
+  ldr r4, =attacker
+  ldrb r5, [r4]
+  adds r0, r5, #1
+  movs r1, #${BATTLER.size}
+  muls r0, r1
+  ldr r1, =battlers
+  adds r0, r0, r1
+  ldrh r0, [r0, #${BATTLER.hp}]
+  cmp r0, #0
+  bne pitchGo
+  movs r0, #2
+  subs r0, r0, r5
+  strb r0, [r4] ; el juego le apunta al de enfrente de quien lanza
+pitchGo:
+  ldr r6, =throwBall
+  bl away
+  strb r5, [r4]
+  pop {r4, r5, r6, pc}
+
+toss: ; la animación: la del juego va siempre al primer salvaje, y el compañero no la tiene
+  push {r4, r5, r6, lr}
+  ldr r4, =active
+  ldrb r4, [r4]
+  ldr r0, =orders
+  lsls r1, r4, #9
+  adds r0, r0, r1
+  ldrb r1, [r0, #1]
+  ldr r0, =drawn
+  ldr r0, [r0]
+  ldr r0, [r0, #${DRAWN.animation}]
+  strb r1, [r0, #${DRAWN.ball}]
+  ldr r0, =animating
+  movs r1, #1
+  strb r1, [r0]
+  ldr r2, =target
+  ldrb r2, [r2]
+  movs r0, r4
+  movs r1, r4
+  movs r3, #${BALL_ANIMATION}
+  ldr r6, =launchAnim
+  bl away
+  ldr r0, =controllers
+  lsls r1, r4, #2
+  ldr r2, =tossWaitAt
+  str r2, [r0, r1]
+  pop {r4, r5, r6, pc}
+
+tossWait:
+  push {r4, r5, r6, lr}
+  ldr r4, =active
+  ldrb r4, [r4]
+  ldr r0, =animating
+  ldrb r0, [r0]
+  cmp r0, #0
+  beq tossOver
+  ldr r0, =drawn
+  ldr r0, [r0]
+  ldr r0, [r0, #${DRAWN.boxes}]
+  movs r1, #${DRAWN.each}
+  muls r1, r4
+  ldrb r0, [r0, r1]
+  movs r1, #${DRAWN.special}
+  tst r0, r1
+  bne tossMore
+tossOver:
+  ldr r6, =playerDone
+  ldr r0, =box
+  ldr r0, [r0, ${at('side')}]
+  lsls r0, r0, #1
+  cmp r0, r4
+  beq tossDone
+  ldr r6, =partnerDone
+tossDone:
+  bl away
+tossMore:
+  pop {r4, r5, r6, pc}
+
+usable: ; r0: un objeto. De la bolsa, con unos salvajes, solo las Balls: lo demás cambiaría solo un juego
+  lsls r0, r0, #16
+  lsrs r0, r0, #16
+  beq usableNo
+  cmp r0, #${LAST_BALL}
+  bhi usableNo
+  movs r0, #${USABLE}
+  bx lr
+usableNo:
+  movs r0, #0
+  bx lr
 .pool
 `;
 
@@ -836,6 +1062,18 @@ export const PRINTS = {
   monStats: [0x2f8, 0x2286_29aa],
   loseTextA: [0x3c, 0x62b2_c813],
   loseTextB: [0x24, 0x896a_c2a5],
+  playerRun: [0x50, 0x806f_3a82],
+  playerDone: [0x78, 0x02ae_e0d0],
+  throwBall: [0x3a8, 0x6be9_4a65],
+  markCaught: [0x7c, 0x0982_8710],
+  runAway: [0x228, 0x1c69_4ef7],
+  itemUse: [0x24, 0xd30b_b25f],
+  storageFull: [0x34, 0xc7bb_f677],
+  addItem: [0x17a, 0xf3d0_5d3a],
+  playSong: [0x2c, 0xde7d_ca53],
+  launchAnim: [0x70, 0x3dff_960c],
+  runTurn: [0xa8, 0xe042_a4f4],
+  faintedActions: [0x2f4, 0x4817_de71],
 } as const satisfies Prints;
 
 const halves = (...values: number[]) => new Uint8Array(Uint16Array.from(values).buffer);
@@ -859,7 +1097,15 @@ const LITERALS = {
   chooseActions: { noBag: 0x3e4 },
   standbyText: { flags: 0x24 },
   battleString: { flags: [0x140, 0x210, 0x270] },
+  runAway: { flags: 0x158 },
 } as const;
+/**
+ * En los guiones del juego: el que saca a otro cuando cae uno, al que nombra `faintedActions`, y en él, la clase de combate en la que no
+ * pregunta antes si se quiere huir. Y el de una captura, al que nombra `throwBall`: dónde se apunta y, tras guardarla, por dónde acaba.
+ */
+export const SCRIPTS = { fainted: { in: 0x44, flags: 22 }, caught: { in: 0x2b4, mark: 17, end: 17 + 41 } };
+/** Los dos textos de una Ball, por su número, y el del primero que hay en la tabla. */
+const TEXTS = { used: 257, caught: 267, first: 12 };
 /** El valor de `noBag` en el juego. */
 const NO_BAG = 0x21f_0902;
 /** Dónde nombran su tabla la función que da una orden a un combatiente y la que da un paso en un guion. */
@@ -868,6 +1114,8 @@ const TABLE_IN = { run: 0x44, script: 0x24 };
 export interface DuringOptions {
   side: 0 | 1;
   single: boolean;
+  /** Contra dos salvajes, y si aquí cabe otro Pokémon. */
+  wild?: { room: boolean };
   /** En el del compañero, el fondo del combate del retado. */
   scene?: { environment: number; map: number };
 }
@@ -877,14 +1125,23 @@ export interface Tables {
   partner: number;
   opponent: number;
   script: number;
+  player: number;
+  /** El guion que saca a otro, y los textos. */
+  fainted: number;
+  texts: number;
 }
 
 /** Dónde está cada tabla: el puntero que hay en esas direcciones. */
-export const tablesAt = ({ functions }: GameVersion): Tables => ({
+export const tablesAt = ({ functions, namedAt }: GameVersion): Tables => ({
   partner: functions.partnerRun + TABLE_IN.run,
   opponent: functions.opponentRun + TABLE_IN.run,
   script: functions.runScript + TABLE_IN.script,
+  player: functions.playerRun + TABLE_IN.run,
+  fainted: functions.faintedActions + SCRIPTS.fainted.in,
+  texts: 0x0800_0000 + namedAt.battleStrings,
 });
+/** Dónde está el puntero a cada uno de los textos de una Ball. */
+export const ballTexts = ({ texts }: Tables) => [TEXTS.used, TEXTS.caught].map((id) => texts + (id - TEXTS.first) * 4);
 
 export function buildDuo({ functions, main }: GameVersion, tables: Tables) {
   const game = Object.fromEntries(Object.entries(functions).map(([name, address]) => [name, address | 1]));
@@ -894,6 +1151,7 @@ export function buildDuo({ functions, main }: GameVersion, tables: Tables) {
     main,
     zeroSlots: wordAt('nobody'),
     box: DATA_AT,
+    more: wordAt('wild'),
     served: wordAt('func'),
     curtainWord: wordAt('curtain'),
     out: OUT.at,
@@ -901,16 +1159,34 @@ export function buildDuo({ functions, main }: GameVersion, tables: Tables) {
     in: IN.at,
     ourAnswer: RAM.answers + 2 * 0x200,
     lastHp: RAM.party + 5 * MON.size + MON.hp,
+    firstFoeHp: RAM.foes + MON.hp,
   };
   const first = assemble(ALWAYS, CODE_AT, symbols);
   const from = CODE_AT + first.bytes.length;
-  const pumpAt = assemble(DURING, from, { ...symbols, pumpAt: 0 }).labels.pump | 1;
-  const second = assemble(DURING, from, { ...symbols, pumpAt });
+  const { pump, tossWait } = assemble(DURING, from, { ...symbols, pumpAt: 0, tossWaitAt: 0 }).labels;
+  const second = assemble(DURING, from, { ...symbols, pumpAt: pump | 1, tossWaitAt: tossWait | 1 });
   const bytes = new Uint8Array(first.bytes.length + second.bytes.length);
   bytes.set(first.bytes);
   bytes.set(second.bytes, first.bytes.length);
   const labels = { ...first.labels, ...second.labels } as Record<
-    'hold' | 'holdPartner' | 'gate' | 'settle' | 'curtain' | 'enter' | 'init' | 'emit' | 'wait' | 'pump' | 'gains' | 'none' | 'draw',
+    | 'hold'
+    | 'holdPartner'
+    | 'gate'
+    | 'settle'
+    | 'grab'
+    | 'curtain'
+    | 'enter'
+    | 'init'
+    | 'emit'
+    | 'wait'
+    | 'pump'
+    | 'gains'
+    | 'none'
+    | 'draw'
+    | 'pitch'
+    | 'toss'
+    | 'tossWait'
+    | 'usable',
     number
   >;
   const put = (address: number, value: number): MemoryPiece => ({ address, bytes: words(value) });
@@ -924,7 +1200,7 @@ export function buildDuo({ functions, main }: GameVersion, tables: Tables) {
     put(functions.finishBattle + LITERALS.finishBattle.next, labels.settle | 1),
   ];
 
-  const during = ({ side, single, scene }: DuringOptions): MemoryPiece[] => {
+  const during = ({ side, single, wild, scene }: DuringOptions): MemoryPiece[] => {
     const questions = Array.from({ length: ORDER.lastAsk - ORDER.ask + 1 }, (_, i) => (ORDER.ask + i) * 4);
     const both = [
       put(functions.initBattle + LITERALS.initBattle.flags, wordAt('plain')),
@@ -933,7 +1209,16 @@ export function buildDuo({ functions, main }: GameVersion, tables: Tables) {
       { address: functions.playerNumber, bytes: answer(side) },
       ...LITERALS.battleString.flags.map((literal) => put(functions.battleString + literal, wordAt('shown'))),
       put(functions.standbyText + LITERALS.standbyText.flags, wordAt('cable')),
-      ...(single ? [put(tables.opponent + ORDER.drawTrainer * 4, labels.draw | 1)] : []),
+      ...(single && !wild ? [put(tables.opponent + ORDER.drawTrainer * 4, labels.draw | 1)] : []),
+      ...(wild
+        ? [
+            enter('itemUse', labels.usable),
+            { address: functions.storageFull, bytes: answer(wild.room ? 0 : 1) },
+            put(tables.player + ORDER.throwBall * 4, labels.toss | 1),
+            put(tables.partner + ORDER.throwBall * 4, labels.toss | 1),
+            ...ballTexts(tables).map((text, i) => put(text, SPEECH.at + i * SPEECH.size)),
+          ]
+        : []),
     ];
     if (side === 1)
       return [
@@ -950,10 +1235,18 @@ export function buildDuo({ functions, main }: GameVersion, tables: Tables) {
     return [
       ...both,
       put(functions.checkTeams + LITERALS.checkTeams.partner, wordAt('zero')),
-      put(functions.chooseActions + LITERALS.chooseActions.noBag, NO_BAG | FLAG.trainer),
-      put(tables.script + GET_EXP * 4, labels.gains | 1),
+      ...(wild
+        ? [
+            put(functions.runAway + LITERALS.runAway.flags, wordAt('alone')), // en un doble no deja huir nunca
+            put(tables.script + STEP.throwBall * 4, labels.pitch | 1),
+            put(tables.script + STEP.markCaught * 4, labels.grab | 1),
+            put(tables.fainted + SCRIPTS.fainted.flags, FLAG.double),
+          ]
+        : [put(functions.chooseActions + LITERALS.chooseActions.noBag, NO_BAG | FLAG.trainer)]),
+      put(tables.script + STEP.getExp * 4, labels.gains | 1),
       ...questions.map((order) => put(tables.partner + order, labels.wait | 1)),
-      ...(single ? [enter('noneToSwitch', labels.none), put(functions.trainerMoney + LITERALS.trainerMoney.flags, wordAt('alone'))] : []),
+      ...(single ? [enter('noneToSwitch', labels.none)] : []),
+      ...(single && !wild ? [put(functions.trainerMoney + LITERALS.trainerMoney.flags, wordAt('alone'))] : []),
     ];
   };
   return { bytes, labels, always, during };

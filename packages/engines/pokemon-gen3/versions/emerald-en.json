@@ -72,7 +72,8 @@
     "pikeWild": "0x0B532C",
     "textPrinters": "0x004814",
     "pikeMons": "0x1A7C14",
-    "evolutions": "0x06D140"
+    "evolutions": "0x06D140",
+    "battleStrings": "0x14E6EC"
   },
   "functions": {
     "fieldRoutine": "0x08085E04",
@@ -136,6 +137,18 @@
     "createMon": "0x08067B4C",
     "monStats": "0x08068D0C",
     "loseTextA": "0x080B1CA4",
-    "loseTextB": "0x080B1CE0"
+    "loseTextB": "0x080B1CE0",
+    "playerRun": "0x08057504",
+    "playerDone": "0x0805748C",
+    "throwBall": "0x08056300",
+    "markCaught": "0x08056850",
+    "runAway": "0x0803EC20",
+    "itemUse": "0x080D75FC",
+    "storageFull": "0x0806B8B0",
+    "addItem": "0x080D6928",
+    "playSong": "0x080A3778",
+    "launchAnim": "0x0805DAC4",
+    "runTurn": "0x0803D818",
+    "faintedActions": "0x08041728"
   }
 }

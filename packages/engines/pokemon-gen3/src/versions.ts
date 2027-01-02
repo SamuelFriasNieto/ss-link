@@ -84,6 +84,8 @@ export const TABLES = [
   /** De la sala de los salvajes del Pike Batalla: con qué probabilidad sale cada uno y a qué nivel. */
   'pikeWild',
   'pikeMons',
+  /** Los textos del combate: un puntero por número. */
+  'battleStrings',
   /** Los textos que se están escribiendo. Esta es de la RAM. */
   'textPrinters',
 ] as const;
@@ -154,6 +156,18 @@ export const DUO_FUNCTIONS = [
   /** Lo que dice cada entrenador al perder. */
   'loseTextA',
   'loseTextB',
+  'playerRun',
+  'playerDone',
+  'throwBall',
+  'markCaught',
+  'runAway',
+  'itemUse',
+  'storageFull',
+  'addItem',
+  'playSong',
+  'launchAnim',
+  'runTurn',
+  'faintedActions',
 ] as const;
 
 /** Todas las que se cambian o a las que se llama. Quien las usa mira antes que sean ellas. */

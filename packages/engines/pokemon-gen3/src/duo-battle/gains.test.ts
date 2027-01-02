@@ -12,9 +12,9 @@ const mon = (more: Partial<Fighter> = {}): Fighter => ({
   ...more,
 });
 /** Da 70 × 10 / 7 = 100, y la mitad más por ser de un entrenador. */
-const fallen = (sent: number, alive = 0b11_1111): Fallen => ({ species: 1, level: 10, sent, alive });
+const fallen = (sent: number, alive = 0b11_1111): Fallen => ({ species: 1, level: 10, sent, alive, last: false });
 const give = () => ({ exp: 70, evs: [0, 2, 0, 0, 0, 0] });
-const exps = (list: Fallen[], team: Fighter[], percent = 0) => gainsOf(list, team, give, percent).map(({ exp }) => exp);
+const exps = (list: Fallen[], team: Fighter[], percent = 0) => gainsOf(list, team, give, { percent, trainer: true }).map(({ exp }) => exp);
 const [EXP_SHARE, LUCKY_EGG, MACHO_BRACE] = [182, 197, 181];
 
 test('cobra quien ha luchado, partiendo también con los de la pareja', () => {
@@ -22,6 +22,11 @@ test('cobra quien ha luchado, partiendo también con los de la pareja', () => {
   expect(exps([fallen(0b1)], team)).toEqual([150, 0, 0]);
   expect(exps([fallen(0b1001)], team)).toEqual([75, 0, 0]);
   expect(exps([fallen(0b1000)], team)).toEqual([0, 0, 0]);
+});
+
+test('los salvajes dan lo justo', () => {
+  const [{ exp }] = gainsOf([fallen(0b1)], [mon({ slot: 0 })], give, { percent: 0, trainer: false });
+  expect(exp).toBe(100);
 });
 
 test('quien cae antes que el rival no cobra, ni cuenta al partir', () => {
@@ -52,7 +57,7 @@ test('nadie pasa de lo que le falta para el tope, sumando a todos los rivales', 
 });
 
 test('el esfuerzo se suma hasta donde deja el juego', () => {
-  const evs = (fighter: Partial<Fighter>) => gainsOf([fallen(0b1)], [mon({ slot: 0, ...fighter })], give, 0)[0].evs;
+  const evs = (fighter: Partial<Fighter>) => gainsOf([fallen(0b1)], [mon({ slot: 0, ...fighter })], give, { percent: 0, trainer: true })[0].evs;
   expect(evs({})[1]).toBe(2);
   expect(evs({ item: MACHO_BRACE })[1]).toBe(4);
   expect(evs({ evs: [0, 254, 0, 0, 0, 0] })[1]).toBe(255);

@@ -21,6 +21,9 @@ export const SHIFT = 4;
 const TABLES: Partial<Record<GameFunction, readonly [at: number, to: number]>> = {
   partnerRun: [0x44, 0x0870_0000],
   opponentRun: [0x44, 0x0870_1000],
+  playerRun: [0x44, 0x0870_3000],
+  faintedActions: [0x44, 0x0870_4000],
+  throwBall: [0x2b4, 0x0870_5000],
   runScript: [0x24, 0x0870_2000],
 };
 /** Código inventado con esa huella: los dos últimos números se buscan para que salga. */

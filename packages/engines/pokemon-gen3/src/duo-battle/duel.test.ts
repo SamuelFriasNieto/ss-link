@@ -5,13 +5,17 @@ import { beforeEach, describe, expect, test } from 'vitest';
 import { battleReader } from '../battle';
 import { partyReader } from '../readers';
 import { BLOCK1, BLOCK2, sessionOf } from '../test/fake-game';
-import { FakeMap } from '../test/fake-map';
+import { program as layout } from '../game';
+import { FakeMap, MAP } from '../test/fake-map';
 import { texts } from '../texts';
 import { Duel } from './duel';
-import { CODE_AT, FLAG, IN, OUT, RAM, type Word, wordAt } from './program';
-import { endPacket, helloPacket, PACKET, readEnd, readTeams, speechPacket, TEAM, teamsPacket } from './wire';
+import { ballTexts, CODE_AT, FLAG, IN, NAME, OUT, RAM, SCRIPTS, SPEECH, type Tables, type Word, wordAt } from './program';
+import { caughtPacket, endPacket, helloPacket, PACKET, readEnd, readTeams, speechPacket, TEAM, teamsPacket } from './wire';
 
 const ROM = 0x0800_0000;
+const [TEXTS, WILDS] = [0x0869_0000, 0x086a_0000];
+/** El guion de una captura, al que apunta `throwBall` en `FakeMap`, y por dónde acaba. */
+const [GAME_SCRIPT, AFTER_CATCH] = [0x0870_5000, 0x0870_5800];
 const [TRAINERS, MONS, SPECIES, CURVES, EVOLUTIONS, LEARNSETS, LEARNED, MOVES] = [
   0x0860_0000, 0x0861_0000, 0x0862_0000, 0x0863_0000, 0x0864_0000, 0x0866_0000, 0x0867_0000, 0x0868_0000,
 ];
@@ -43,6 +47,8 @@ class Side {
   back = 0;
   asked = { percent: 0, cap: null as number | null };
   started: number[][] = [];
+  /** Lo que ha vuelto a la bolsa. */
+  added: number[][] = [];
   /** El combate ya se ha acabado: falta soltarlo. */
   over = false;
   constructor(...team: Uint8Array[]) {
@@ -68,6 +74,17 @@ class Side {
       game.word(TRAINERS + id * 0x28 + 0x24, MONS + i * 8);
       game.set(MONS + i * 8, [0, 0, 10, 0, INTERNAL & 0xff, INTERNAL >> 8]);
     });
+    game.word(ROM + namedAt.battleStrings, TEXTS);
+    ballTexts({ texts: TEXTS } as Tables).forEach((text, i) => {
+      game.word(text, TEXTS + 0x1000 + i * 0x10);
+      game.set(TEXTS + 0x1000 + i * 0x10, [0xbb, NAME.escape, [NAME.player, NAME.left][i], 0xff]);
+    });
+    game.word(ROM + namedAt.wild, WILDS);
+    game.set(WILDS, [0, MAP.north, 0, 0, ...new Array(16).fill(0), 0xff, 0xff]);
+    game.word(WILDS + 4, WILDS + 0x100);
+    game.word(WILDS + 0x104, WILDS + 0x200);
+    for (let i = 0; i < 12; i++) game.set(WILDS + 0x200 + i * 4, [9, 10, INTERNAL & 0xff, INTERNAL >> 8]);
+    game.word(GAME_SCRIPT + SCRIPTS.caught.end, AFTER_CATCH);
     game.set(BLOCK2, OTHER_NAME);
     game.saved(0x0a, new Uint8Array(Uint32Array.of(OWNER).buffer), 2);
     game.saved(0xac, new Uint8Array(Uint32Array.of(MONEY_KEY).buffer), 2);
@@ -128,6 +145,9 @@ class Side {
       const level = Math.floor(Math.cbrt(this.experience(at) + 0.5));
       this.game.set(at + PK3.level, [level]);
     }
+    if (func === this.game.version.functions.createMon) this.game.set(this.word('arg0'), mon(0x77, { level: this.word('arg2') }));
+    if (func === this.game.version.functions.addItem) this.added.push([this.word('arg0'), this.word('arg1')]);
+    if (this.word('caught') && !this.word('catch')) this.set('caught', 0);
     if (func) this.set('func', 0);
   }
   experience(at: number): number {
@@ -149,6 +169,26 @@ class Side {
     this.game.set(version.battlerPositions, [0, 1, 2, 3]);
     this.game.set(version.battlerSlots, new Uint8Array(Uint16Array.of(0, 0, 3, 3).buffer));
     [0, 2].forEach((i) => this.game.word(version.battlers + i * 0x58 + 0x48, new DataView(this.slot(i ? 3 : 0).buffer).getUint32(0, true)));
+  }
+  /** Sale un salvaje al andar, y el juego lo retiene. */
+  met(level = 10, change = () => {}): void {
+    this.frame();
+    const { version } = this.game;
+    this.game.word(RAM.battleFlags, 0);
+    this.game.word(version.main + 8, version.functions.endWild | 1);
+    this.game.set(RAM.foes, teamOf(mon(0x50, { level })));
+    this.set('held', 3);
+    change();
+    this.frame();
+  }
+  balls(item: number, count: number): void {
+    this.game.saved(layout.story.bag.balls.at, new Uint8Array(Uint16Array.of(item, count ^ (MONEY_KEY & 0xffff)).buffer));
+  }
+  get captures(): number {
+    return (this.game.u32(BLOCK1 + 0x159c + 44) ^ MONEY_KEY) >>> 0;
+  }
+  set captures(value: number) {
+    this.game.word(BLOCK1 + 0x159c + 44, value ^ MONEY_KEY);
   }
   /** Un entrenador reta al jugador, y el juego lo retiene. */
   challenged(...trainers: number[]): void {
@@ -326,7 +366,7 @@ describe('el juego del retado', () => {
     side.asked.percent = 50;
     fight();
     const sent = finish(true);
-    expect(readEnd(sent.find(({ type }) => type === PACKET.end)!.data)).toEqual({ won: true, prize: 500 });
+    expect(readEnd(sent.find(({ type }) => type === PACKET.end)!.data)).toEqual({ outcome: 1, prize: 500 });
     // 60 × 35 / 7 = 300, la mitad más por ser de un entrenador; los demás, la mitad.
     expect(side.duel.outcome()).toMatchObject({
       result: 'won',
@@ -461,7 +501,7 @@ describe('el juego del compañero', () => {
       type: PACKET.orders,
       data: Uint8Array.of(0x03, 1, 0, 0, 0, 0, 8, 0, INTERNAL & 0xff, INTERNAL >> 8, 35, 0b1000, 0b11_1111, 0, 0, 0),
     });
-    side.frame(endPacket(true, 500));
+    side.frame(endPacket(1, 500));
     side.over = true;
     for (let i = 0; i < 20; i++) side.frame();
     expect(side.duel.outcome()).toMatchObject({ result: 'won', prize: 500, exp: [{ name: 'UNO1', exp: 450 }] });
@@ -480,5 +520,146 @@ describe('el juego del compañero', () => {
     side.frame();
     for (const trainers of [[0], [9999], [], [YOUNGSTER, 9999]]) side.duel.join({ trainers, names: [] });
     expect(side.duel.phase()).toBe('idle');
+  });
+});
+
+describe('unos salvajes', () => {
+  const wild = { species: [ZIGZAGOON, ZIGZAGOON] as [number, number], transition: 3, music: 0 };
+  const [USED, POKE_BALL] = [257, 4];
+  /** La orden de ese combatiente que dice que ha lanzado una Ball. */
+  const thrown = (attacker: number) => [1, 0, attacker, 1, 0, 0, 12, 0, 16, 0, USED & 0xff, USED >> 8, 0, 0, 0, 0, POKE_BALL, 0, 0, 0];
+  const noted = (...bytes: number[]) => {
+    side.game.set(OUT.at + OUT.head, bytes);
+    side.game.word(OUT.at, bytes.length);
+    return side.frame();
+  };
+  const frames = (n: number) => Array.from({ length: n }, () => side.frame()).flat();
+  const pidOf = (raw: Uint8Array) => new DataView(raw.buffer, raw.byteOffset).getUint32(0, true);
+
+  beforeEach(() => {
+    side.duel.expect(true, true);
+    side.captures = 5;
+    side.balls(POKE_BALL, 8);
+  });
+
+  test('se retiene al salir, con el segundo de la tabla del mapa', () => {
+    side.met();
+    expect(side.duel.challenge()).toEqual({ trainers: [], names: [], wild: { species: [ZIGZAGOON, ZIGZAGOON], transition: 0, music: 0 } });
+    side.duel.fightAlone();
+    side.frame();
+    expect([side.duel.phase(), side.word('held')]).toEqual(['busy', 0]);
+  });
+  test.each<[string, number, () => void]>([
+    ['sin la pareja cerca', 10, () => side.duel.expect(true)],
+    ['uno que no es de la tabla', 40, () => {}],
+    ['otra clase de combate', 10, () => side.game.word(RAM.battleFlags, 0x400)],
+    ['uno que vuelve a otro sitio', 10, () => side.game.word(side.game.version.main + 8, 0x0800_0001)],
+  ])('%s sigue a solas', (_what, level, change) => {
+    side.met(level, change);
+    side.frame();
+    expect([side.duel.challenge(), side.word('held')]).toEqual([null, 0]);
+  });
+  test('si la pareja ha encontrado los suyos a la vez, el combate retenido pasa a ser el de los dos', () => {
+    side.met();
+    side.duel.drop();
+    expect([side.duel.phase(), side.duel.available()]).toEqual(['idle', true]);
+    side.duel.join({ trainers: [], names: [], wild });
+    frames(3);
+    expect([side.started, side.duel.phase(), side.word('held')]).toEqual([[], 'fighting', 0]);
+  });
+  test('se puede unir si el mapa está libre y no lleva Repelente', () => {
+    side.frame();
+    expect(side.duel.wildReady()).toBe(true);
+    side.game.saved(layout.repel, [100]);
+    expect(side.duel.wildReady()).toBe(false);
+  });
+
+  /** En el juego del retado, hasta que los dos luchan. */
+  const lead = () => {
+    side.met();
+    side.duel.fightTogether();
+    side.frame();
+    const sent = [...side.frame(hello(1)), ...frames(4)];
+    side.frame({ from: 1, type: PACKET.ready, data: new Uint8Array() });
+    return sent;
+  };
+  /** Ese combatiente ha capturado al segundo. */
+  const catches = (attacker: number) => {
+    side.game.set(RAM.attacker, [attacker, 1]);
+    side.game.set(RAM.slots + 2, [1, 0]);
+    side.set('caught', 1);
+    side.captures += 1; // el juego ya lo cuenta
+    return side.frame();
+  };
+  const over = () => {
+    side.over = true;
+    return frames(20);
+  };
+
+  test('los dos salvajes van seguidos, sin textos de entrenador y con los de una Ball a mano', () => {
+    const sent = lead();
+    expect(types(sent)).toEqual([PACKET.hello, PACKET.teams]);
+    const { single, foes } = readTeams(sent[1].data);
+    expect([single, pidOf(foes), pidOf(foes.subarray(PK3_PARTY_SIZE))]).toEqual([true, 0x50, 0x77]);
+    expect([side.word('thrower'), side.word('prey')]).toEqual([SPEECH.at + 2, SPEECH.at + SPEECH.size + 2]);
+    expect(side.game.u32(RAM.battleFlags)).toBe(FLAG.double | FLAG.multi | FLAG.partner);
+  });
+  test('si captura el retado, sigue el guion de su juego con lo suyo ya en su sitio', () => {
+    lead();
+    const sent = catches(0);
+    expect([types(sent), readEnd(sent[0].data)]).toEqual([[PACKET.end], { outcome: 7, prize: 0 }]);
+    expect([side.word('after'), pidOf(side.raw(RAM.foes, 4)), side.captures, side.hps().length]).toEqual([0, 0x77, 6, 5]);
+    over();
+    expect(side.duel.outcome()).toMatchObject({ result: 'won', caught: ['UNO119'] });
+  });
+  test('si captura el compañero, se lo manda y no lo apunta', () => {
+    lead();
+    const sent = catches(2);
+    expect(types(sent)).toEqual([PACKET.caught, PACKET.end]);
+    expect([pidOf(sent[0].data), side.word('after'), side.captures]).toEqual([0x77, AFTER_CATCH, 5]);
+    over();
+    expect(side.duel.outcome()).not.toHaveProperty('caught');
+  });
+  test('huir no es perder, y la Ball que no se ha llegado a lanzar vuelve a la bolsa', () => {
+    lead();
+    noted(...thrown(0));
+    noted(...thrown(2)); // la del compañero no es suya
+    side.balls(POKE_BALL, 6);
+    side.game.set(RAM.outcome, [4]);
+    const sent = over();
+    expect(readEnd(sent.find(({ type }) => type === PACKET.end)!.data)).toEqual({ outcome: 4, prize: 0 });
+    expect([side.duel.outcome()?.result, side.added]).toEqual(['won', [[POKE_BALL, 1]]]);
+  });
+
+  /** En el del compañero, hasta que los dos luchan. */
+  const follow = () => {
+    side.frame();
+    side.duel.join({ trainers: [], names: [], wild });
+    frames(3);
+    side.game.inBattle(true);
+    const foes = teamOf(mon(0x50, { level: 10 }), mon(0x51, { level: 10 }));
+    side.frame(hello(0), teamsPacket({ environment: 1, scene: 0, single: true, ours: teamOf(mon(0x11), null, null, mon(1), mon(3), mon(4)), foes }));
+    frames(4);
+  };
+  test('el compañero entra por el mismo sitio, con la entrada del otro', () => {
+    follow();
+    expect([side.started, side.duel.phase()]).toEqual([[[expect.any(Number), 3, 0]], 'fighting']);
+  });
+  test('lo que captura el compañero pasa a ser suyo, y lo guarda su juego', () => {
+    follow();
+    side.frame(caughtPacket(mon(0x51, { level: 10 })), endPacket(7, 0));
+    frames(2);
+    expect([side.game.u32(RAM.script), side.raw(RAM.action, 1)[0], side.raw(RAM.outcome, 1)[0]]).toEqual([GAME_SCRIPT + SCRIPTS.caught.mark, 10, 0]);
+    expect([pidOf(side.raw(RAM.foes, 4)), side.captures, side.hps().length]).toEqual([0x51, 6, 5]);
+    over();
+    expect(side.duel.outcome()).toMatchObject({ result: 'won', caught: ['UNO81'] });
+  });
+  test('si uno de los dos huye, también acaba para el compañero', () => {
+    follow();
+    side.frame(endPacket(4, 0));
+    frames(2);
+    expect([side.raw(RAM.action, 1)[0], side.raw(RAM.outcome, 1)[0]]).toEqual([11, 4]);
+    over();
+    expect([side.duel.outcome()?.result, side.hps().length]).toEqual(['won', 5]);
   });
 });

@@ -11,12 +11,15 @@ export interface Fallen {
   /** Un bit por cada hueco del combate: los que se han enfrentado a él, y los que seguían en pie. */
   sent: number;
   alive: number;
+  /** No queda ninguno más. */
+  last: boolean;
 }
 export const readFallen = (data: Uint8Array): Fallen => ({
   species: data[GAINS.species] | (data[GAINS.species + 1] << 8),
   level: data[GAINS.level],
   sent: data[GAINS.sent],
   alive: data[GAINS.alive],
+  last: data[GAINS.last] === 1,
 });
 
 /** Lo que da una especie: la experiencia y el esfuerzo de cada estadística, en el orden del juego. */
@@ -47,7 +50,13 @@ const ITEM = { machoBrace: 181, expShare: 182, luckyEgg: 197 };
 const [MAX_EV, MAX_EVS, MAX_LEVEL] = [255, 510, 100];
 const half = (n: number) => Math.floor((n * 150) / 100);
 
-export function gainsOf(fallen: readonly Fallen[], team: readonly Fighter[], yieldOf: (species: number) => Yield | null, percent: number): Gain[] {
+/** `trainer`: son de un entrenador, y dan la mitad más. */
+export function gainsOf(
+  fallen: readonly Fallen[],
+  team: readonly Fighter[],
+  yieldOf: (species: number) => Yield | null,
+  { percent, trainer }: { percent: number; trainer: boolean },
+): Gain[] {
   const gains = team.map(({ evs }) => ({ exp: 0, evs: [...evs] }));
   for (const { species, level, sent, alive } of fallen) {
     const gives = yieldOf(species);
@@ -68,7 +77,7 @@ export function gainsOf(fallen: readonly Fallen[], team: readonly Fighter[], yie
       const left = mon.room - gains[i].exp;
       if (!up[i] || !exp || mon.level >= MAX_LEVEL || left <= 0) return;
       if (mon.item === ITEM.luckyEgg) exp = half(exp);
-      exp = half(exp); // es de un entrenador
+      if (trainer) exp = half(exp);
       if (mon.traded) exp = half(exp);
       gains[i].exp += Math.min(exp, left);
       const { evs } = gains[i];
