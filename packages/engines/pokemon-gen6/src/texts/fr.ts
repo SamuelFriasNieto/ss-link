@@ -27,7 +27,7 @@ export const fr: Texts = {
   tradeBroken: 'Ses données ne sont pas valides',
   tradeItem: "Il tient un objet qui n'existe pas dans ce jeu",
   tradeForm: 'Ce jeu ne connaît pas cette forme',
-  tradeStreets: "Sauvegarder ici peut abîmer la partie : quittez d'abord les rues d'Illumis",
+  tradeStreets: "Sauvegarder ici peut abîmer la partie : quittez d'abord les rues d'Illumis",
   leaders: {
     viola: 'Violette',
     grant: 'Lino',
