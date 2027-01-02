@@ -89,6 +89,42 @@ describe('EngineHost', () => {
     expect(emulator.written[0]).toEqual(Uint8Array.of(7, 7, 7));
   });
 
+  test('sin partida, se trae la que el emulador dejó en otro sitio: la escribe antes de arrancar, para que no se pierda si algo falla', async () => {
+    const s = setup({
+      misplacedSave: (path) => {
+        expect(path).toBe(PATH);
+        expect(s.emulator.path).toBeNull(); // arrancado el juego, ya no se sabría si es suya
+        return Uint8Array.of(7, 7, 7);
+      },
+    });
+    const load = s.emulator.load.bind(s.emulator);
+    s.emulator.load = (...args) => (expect(s.storage.puts).toEqual(['saves/juego.sav']), load(...args));
+    await s.host.handle({ t: 'load', romPath: PATH });
+    expect(s.posted.some((m) => m.t === 'session')).toBe(true);
+    expect(s.storage.data.get('saves/juego.sav')).toEqual(Uint8Array.of(7, 7, 7));
+    expect(s.emulator.written[0]).toEqual(Uint8Array.of(7, 7, 7));
+  });
+
+  test('con partida, no busca otra', async () => {
+    let looked = 0;
+    const s = setup({ misplacedSave: () => (looked++, Uint8Array.of(7)) });
+    s.storage.data.set('saves/juego.sav', Uint8Array.of(1));
+    await s.host.handle({ t: 'load', romPath: PATH });
+    expect(looked).toBe(0);
+    expect(s.emulator.written[0]).toEqual(Uint8Array.of(1));
+    expect(s.storage.puts).toEqual([]);
+  });
+
+  test('si la partida encontrada no se puede escribir, el juego no arranca sin ella', async () => {
+    const s = setup({ misplacedSave: () => Uint8Array.of(7) });
+    s.storage.put = async () => {
+      throw new Error('disco lleno');
+    };
+    await s.host.handle({ t: 'load', romPath: PATH });
+    expect(s.emulator.path).toBeNull();
+    expect(s.posted).toEqual([{ t: 'error', message: expect.stringContaining('disco lleno') }]);
+  });
+
   test('si la consola no cambia nada en la ROM, no se lee entera: el emulador abre el archivo', async () => {
     const s = setup({ system: { soundPacing: undefined } });
     await s.host.handle({ t: 'load', romPath: PATH });

@@ -44,6 +44,7 @@ Además, hay ROMs de 3DS cifradas. Son de la consola, pero no se pueden jugar, y
 - La buena es el `.sav` de la app, con el contenido de `main`. La de la carpeta es una copia de trabajo: se borra al cargar la ROM y se pone la del `.sav`. La carpeta va por título, y si no, dos ROMs del mismo juego compartirían partida.
 - El núcleo no dice cuándo termina de guardar. Pokémon X e Y escriben el archivo entero en un fotograma, pero otro juego podría tardar varios: `saveRam` solo da un archivo que lleva 30 fotogramas sin cambiar, y mientras, el anterior.
 - La carpeta es siempre la misma, `saves/Azahar`: un estado guardado lleva dentro la ruta de la partida.
+- Si `saves` no existía al cargar la ROM, Azahar guardaba en `%APPDATA%\Azahar` sin avisar (#588). La partida que quedó allí **se copia, no se mueve**, porque esa carpeta puede ser de quien usa Azahar por su cuenta. La app la escribe como `.sav` antes de arrancar, y solo si no hay `.sav` y el juego no ha funcionado nunca con la carpeta buena. Quien juega en Azahar y abre ese juego por primera vez en ss-link empieza con una copia de su partida: no se distingue de quien la perdió, y perderla es peor. Los estados de entonces siguen guardando allí, así que, tras cargar uno, lo nuevo de esa carpeta también llega al `.sav`.
 
 **`SystemPlugin.readHeader` falla, con un mensaje para el jugador, si la ROM es de la consola pero no sirve.** Null sigue siendo «no es de esta consola».
 
