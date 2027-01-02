@@ -194,8 +194,8 @@ export const program = {
       trainer: { id: 17, at: 0x14000, size: 0x170, memory: 0x129b0 },
       events: { id: 19, at: 0x14a00, size: 0x504, memory: 0x1314c },
     },
-    /** En `trainer`: el ID con su parte secreta, y el nombre. */
-    profile: { trainerId: 0, name: 0x48, nameChars: 12 },
+    /** En `trainer`: el ID con su parte secreta, si es chica (1) y el nombre. */
+    profile: { trainerId: 0, gender: 0x05, name: 0x48, nameChars: 12 },
     /** En `trainer`: la ropa, el peinado, el color del pelo y la piel, en cuatro palabras de campos de bits. */
     outfit: { at: 0x30, size: 16 },
     /** En `misc`: un bit por medalla. */

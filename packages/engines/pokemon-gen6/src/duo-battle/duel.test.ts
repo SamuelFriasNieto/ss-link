@@ -668,6 +668,26 @@ describe('los dos ante el mismo miembro de la Liga (ADR 0057)', () => {
     expect(a.duel.ahead()).toEqual([]);
   });
 
+  test('en Rubí Omega y Zafiro Alfa, cada uno en su vuelta: el reto es ante el mismo, y quedan los suyos', async () => {
+    const [SIXTO, SIXTO_AGAIN, LOBBY, WON, BOY] = [553, 909, 364, 2720, 16498];
+    a = new FakeDuo([mon({ pid: 1, level: 60 })], ORAS);
+    b = new FakeDuo([mon({ pid: 3, level: 60 })], ORAS);
+    await Promise.all([ready(a), ready(b)]);
+    for (const g of [a, b]) g.zone(LOBBY, new Uint8Array(0x20));
+    for (const trainer of [553, 554, 555, 556, 557]) b.flag(1740 + trainer);
+    b.flag(WON);
+    expect([a.duel.ahead().length, b.duel.ahead()]).toEqual([5, []]);
+    b.variable(BOY, 6);
+    expect(b.duel.ahead()).toEqual(a.duel.ahead());
+    b.girl();
+    expect(b.duel.ahead()).toEqual([]);
+    a.challenge(SIXTO, 0, { script: SCRIPT });
+    b.challenge(SIXTO_AGAIN, 0, { script: SCRIPT });
+    run(1);
+    expect(a.duel.challenge()).toEqual({ trainers: [SIXTO], names: ['T553'], seat: 'league-sidney' });
+    expect(b.duel.challenge()).toEqual({ trainers: [SIXTO_AGAIN], names: ['T909'], seat: 'league-sidney', cleared: true });
+  });
+
   test('el compañero lucha desde su propio combate, en el puesto 2, y su guion sigue', () => {
     beside();
     const event = b.currentEvent;

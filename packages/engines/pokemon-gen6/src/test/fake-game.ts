@@ -8,8 +8,8 @@ export const XY = loadVersions().find((v) => v.id === 'x-eu')!;
 export const ORAS = loadVersions().find((v) => v.id === 'omega-ruby-eu')!;
 /** Dónde va en cada programa lo que no va en el mismo sitio. Está aquí otra vez a propósito: un número mal puesto en el motor falla. */
 const LAYOUT = {
-  xy: { place: 0x7e4, flags: 0x1343c, language: 0x129dd },
-  oras: { place: 0x7cc, flags: 0x13434, language: 0x129d5 },
+  xy: { place: 0x7e4, vars: 0x1314c, flags: 0x1343c, gender: 0x129b5, language: 0x129dd },
+  oras: { place: 0x7cc, vars: 0x13144, flags: 0x13434, gender: 0x129ad, language: 0x129d5 },
 };
 
 const LIST = 0x012b_6000;
@@ -49,6 +49,7 @@ export class FakeGame {
     this.w32(CONTEXT + 0x14, PARTY);
     this.party([rawPk6()]);
     this.language(7);
+    this.put(GAME_DATA + this.layout.vars, new Uint8Array(0x2f0));
     this.put(GAME_DATA + this.layout.flags, new Uint8Array(0x1a0));
     // Los ocultos, que están en el programa: ninguno en los mapas de las pruebas.
     if (version.hiddenItems !== null)
@@ -86,6 +87,12 @@ export class FakeGame {
 
   /** El idioma de la partida; 7 es español. */
   language = (n: number) => this.put(GAME_DATA + this.layout.language, [n]);
+
+  /** La partida es de una chica. */
+  girl = () => this.put(GAME_DATA + this.layout.gender, [1]);
+
+  /** Una variable de la partida: la primera es la 16384. */
+  variable = (id: number, value: number) => this.put(GAME_DATA + this.layout.vars + 2 * (id - 16384), [value & 0xff, value >> 8]);
 
   /** Una marca de la partida, puesta. */
   flag(n: number) {
