@@ -183,8 +183,8 @@ async function main() {
     progress.put({ set, clear, vars: vars as [number, number][] });
     go(map, at);
   };
-  /** Solo la cabecera del mapa dice que hay partida: en los créditos y en el título no la hay. */
-  const here = () => (u32(emeraldPlay.header) === 0 ? -1 : player.place.map);
+  /** Ni en los créditos ni en el título hay partida: falta la cabecera del mapa, o al arrancar de nuevo, los bloques. */
+  const here = () => (u32(emeraldPlay.header) === 0 || u32(emeraldPlay.block) === 0 ? -1 : player.place.map);
   const waiting = () => ['challenged', 'joining', 'fighting'].includes(duel.phase());
 
   const obey = (o: Order): unknown => {
@@ -314,7 +314,7 @@ async function main() {
         return asks ?? null;
       }
       case 'state':
-        return { map: here(), at: player.place, team: team(), money: money() } satisfies State;
+        return { map: here(), at: player.place, team: team(), money: here() < 0 ? 0 : money() } satisfies State;
       case 'saveState':
         return void (state = emu.saveState());
       case 'loadState':
