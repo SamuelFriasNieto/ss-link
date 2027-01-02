@@ -12,6 +12,7 @@ import type { Product } from '../build/product';
 import { cover, pictureSize } from './covers';
 import { Closing } from './closing';
 import { Language } from './language';
+import { DISCORD_APP_ID, DISCORD_PIPES, DiscordPresence } from './discord';
 import { devOptions, half, pressMs } from './dev-options';
 import { DISCORD_URL } from './links';
 import { crash, isFailure, toFailure, watchConsole, type Problem } from '../failure';
@@ -24,7 +25,7 @@ import { Reports } from './reports';
 import { pickRoomsUrl } from './rooms-url';
 import type { EngineConfig } from '../engine/process';
 import { RESOLUTIONS } from '../engine/protocol';
-import { texts, type Texts } from '../texts';
+import { gameName, texts, type Texts } from '../texts';
 import { lockNavigation } from './secure';
 import { squirrelShortcuts } from './shortcuts';
 import { coresDir, option, startApp } from './startup';
@@ -306,6 +307,11 @@ function run(): void {
   });
 
   if (product) {
+    const discord = new DiscordPresence({ appId: DISCORD_APP_ID, pid: process.pid, pipes: DISCORD_PIPES });
+    ipcMain.on('presence', (_, shown: unknown, playing: { game: string | null } | null) => {
+      const game = games.find((g) => g.id === playing?.game);
+      discord.update(shown === true, playing && { name: game && gameName(game, language.locale) });
+    });
     const updates = new Updates(autoUpdater, { ...product, onReady: (version) => win.webContents.send('update-ready', version) });
     ipcMain.handle('update-news', () => {
       const url = updates.newsUrl();

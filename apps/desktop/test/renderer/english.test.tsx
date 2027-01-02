@@ -40,6 +40,7 @@ beforeEach(() => {
     onUpdateReady: (cb) => cb('0.4.0'),
     openUpdateNews: async () => {},
     openDiscord: async () => {},
+    setPresence: () => {},
     restartToUpdate: async () => {},
     reportFailure: () => {},
   };

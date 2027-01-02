@@ -35,6 +35,7 @@ beforeEach(() => {
     onUpdateReady: () => {},
     openUpdateNews: async () => {},
     openDiscord: async () => {},
+    setPresence: () => {},
     restartToUpdate: async () => {},
     reportFailure: () => {},
   };

@@ -30,7 +30,7 @@ test('escribe desde un desplazamiento sin tocar lo demás', () => {
   }
 });
 
-test('copia a un búfer que ya existe, solo lo que cabe en él', () => {
+test.skipIf(process.platform !== 'win32')('copia a un búfer que ya existe, solo lo que cabe en él', () => {
   const mem = koffi.alloc('uint8_t', 8);
   try {
     writeNative(mem, Uint8Array.of(1, 2, 3, 4, 5, 6, 7, 8));

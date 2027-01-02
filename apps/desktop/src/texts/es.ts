@@ -270,6 +270,8 @@ export const es = {
     column: 'Columna',
     showColumn: 'Mostrar la columna',
     hint: 'Cada panel sale cuando tiene algo que enseñar. Las preguntas de pareja salen aunque ocultes la sala.',
+    discord: 'Mostrar en mi perfil a qué juego',
+    discordHint: 'Con Discord abierto en este equipo, tus amigos ven que juegas con SS Link, a qué juego y desde cuándo. Nunca la sala ni su código.',
   },
   video: {
     resolution: 'Resolución',

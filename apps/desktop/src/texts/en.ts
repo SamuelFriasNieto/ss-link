@@ -243,6 +243,8 @@ export const en: Texts = {
     column: 'Column',
     showColumn: 'Show the column',
     hint: 'Each panel appears when it has something to show. Questions from your partner appear even if you hide the room.',
+    discord: "Show what I'm playing on my profile",
+    discordHint: "With Discord open on this computer, your friends see that you're playing SS Link, which game and for how long. Never the room or its code.",
   },
   video: {
     resolution: 'Resolution',

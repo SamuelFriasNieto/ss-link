@@ -252,6 +252,9 @@ export const ptBR: Texts = {
     column: 'Coluna',
     showColumn: 'Mostrar a coluna',
     hint: 'Cada painel aparece quando tem algo para mostrar. Perguntas da sua dupla aparecem mesmo se você ocultar a sala.',
+    discord: 'Mostrar no meu perfil o que estou jogando',
+    discordHint:
+      'Com o Discord aberto neste computador, seus amigos veem que você está jogando com o SS Link, qual jogo e há quanto tempo. Nunca a sala nem o código dela.',
   },
   video: {
     resolution: 'Resolução',

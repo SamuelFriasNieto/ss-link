@@ -298,6 +298,9 @@ export function App() {
     if (started) client?.send({ t: 'wide', ratio: settings.wide });
   }, [client, started, settings.wide]);
 
+  const gameId = session?.gameId ?? null;
+  useEffect(() => window.sslink.setPresence(settings.discord, started ? { game: gameId } : null), [settings.discord, started, gameId]);
+
   function change(patch: Partial<Settings>) {
     if (patch.speed !== undefined) {
       setRealSpeed(null); // lo medido era a otra velocidad
@@ -680,6 +683,12 @@ export function App() {
                   <h3>{t.look.theme}</h3>
                   <ThemeTab locale={locale} theme={settings.theme} onPick={(theme) => change({ theme })} />
                   <LayoutTab locale={locale} settings={settings} onChange={change} />
+                  <h3>Discord</h3>
+                  <label>
+                    <input type="checkbox" checked={settings.discord} onChange={() => change({ discord: !settings.discord })} />
+                    {t.look.discord}
+                  </label>
+                  <p className="muted">{t.look.discordHint}</p>
                 </>
               ),
             },

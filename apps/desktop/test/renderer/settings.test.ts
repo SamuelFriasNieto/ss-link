@@ -26,6 +26,7 @@ test('de fábrica: a 1×, con todo el volumen, el sonido a 1×, las pantallas co
     column: true,
     theme: 'night',
     hiddenPanels: [],
+    discord: true,
   });
 });
 
@@ -45,6 +46,7 @@ test('lo que se guarda se recupera', () => {
     resolution: 2,
     filter: 'xbrz' as const,
     column: false,
+    discord: false,
     ...looks,
   };
   saveSettings(window.localStorage, mine);
@@ -64,6 +66,7 @@ test.each<[string, unknown]>([
   ['volume', null],
   ['muted', 'sí'],
   ['normalSound', 0],
+  ['discord', 1],
   ['size', 10],
   ['wide', '21:9'],
   ['wide', 'toString'],
@@ -105,6 +108,7 @@ test.each<[string, unknown]>([
     resolution: 1,
     filter: 'lcd',
     column: false,
+    discord: false,
     ...looks,
   };
   raw({ ...others, [key]: value });

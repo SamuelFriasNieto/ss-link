@@ -54,6 +54,8 @@ export interface SslinkApi {
   openUpdateNews(): Promise<void>;
   /** Abre en el navegador la invitación al Discord, donde se cuentan los fallos. */
   openDiscord(): Promise<void>;
+  /** El estado en Discord. `playing` es null sin un juego en marcha, y `game`, si no se reconoce. En desarrollo no hace nada. */
+  setPresence(shown: boolean, playing: { game: string | null } | null): void;
   /** Guarda la partida, cierra y abre la versión nueva. Con un juego abierto, antes pregunta. */
   restartToUpdate(): Promise<void>;
   /** Un error de la ventana, para las estadísticas (ADR 0079). */
@@ -83,6 +85,7 @@ const api: SslinkApi = {
   onUpdateReady: (cb) => void ipcRenderer.on('update-ready', (_e, version: string) => cb(version)),
   openUpdateNews: () => ipcRenderer.invoke('update-news'),
   openDiscord: () => ipcRenderer.invoke('open-discord'),
+  setPresence: (shown, playing) => ipcRenderer.send('presence', shown, playing),
   restartToUpdate: () => ipcRenderer.invoke('update-restart'),
   reportFailure: (failure) => ipcRenderer.send('failure', failure),
 };

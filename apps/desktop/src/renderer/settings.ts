@@ -28,6 +28,8 @@ export interface Settings extends Arrangement {
   theme: ThemeId;
   /** Los paneles de la columna y lo de «Dónde estás» que no se quieren ver. */
   hiddenPanels: readonly string[];
+  /** A qué se juega, en el perfil de Discord. */
+  discord: boolean;
 }
 
 export const DEFAULTS: Settings = {
@@ -47,6 +49,7 @@ export const DEFAULTS: Settings = {
   column: true,
   theme: 'night',
   hiddenPanels: [],
+  discord: true,
 };
 
 const KEY = 'sslink.player';
@@ -71,6 +74,7 @@ const valid: Record<keyof Settings, (v: unknown) => boolean> = {
   column: isFlag,
   theme: (v) => THEMES.some((id) => id === v),
   hiddenPanels: isNames,
+  discord: isFlag,
 };
 
 /** Los ajustes guardados. Cada valor que no se entienda vuelve al de fábrica, sin afectar a los demás. */
