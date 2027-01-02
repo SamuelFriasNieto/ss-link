@@ -1179,6 +1179,7 @@ export const PRINTS = {
   rivalRun: [0x50, 0x806f_3a82],
   markBattler: [0x50, 0xdd8c_286b],
   introSlide: [0xb8, 0x6b20_a4f9],
+  drawScene: [0x334, 0xe599_9fbc],
 } as const satisfies Prints;
 
 const halves = (...values: number[]) => new Uint8Array(Uint16Array.from(values).buffer);
@@ -1207,6 +1208,7 @@ const LITERALS = {
   playerDone: { flags: 0x4c },
   rivalDone: { flags: 0x4c },
   introSlide: { flags: 0x24 },
+  drawScene: { flags: 0x24 },
 } as const;
 /**
  * En los guiones del juego: el que saca a otro cuando cae uno, al que nombra `faintedActions`, y en él, la clase de combate en la que no
@@ -1336,8 +1338,10 @@ export function buildDuo({ functions, main }: GameVersion, tables: Tables) {
         enter('putBuffer', labels.emit),
         enter('initControllers', labels.init),
         { address: functions.playerNumber, bytes: answer(side) },
-        // Lo que le habla al cable no ve que es por cable, y la entrada es la de cualquier combate.
-        ...(['markBattler', 'playerDone', 'rivalDone', 'introSlide'] as const).map((name) => put(functions[name] + LITERALS[name].flags, wordAt('zero'))),
+        // Lo que le habla al cable no ve que es por cable, y la entrada y el fondo son los de cualquier combate.
+        ...(['markBattler', 'playerDone', 'rivalDone', 'introSlide', 'drawScene'] as const).map((name) =>
+          put(functions[name] + LITERALS[name].flags, wordAt('zero')),
+        ),
         { address: tables.over + SCRIPTS.over.close, bytes: Uint8Array.of(SCRIPTS.over.ends) },
         ...backdrop,
         ...(side === 0

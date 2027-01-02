@@ -2,7 +2,7 @@ import { runThumb } from '@ss-link/system-nds/testing';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { FakeGame } from '../test/fake-game';
 import type { GameFunction } from '../versions';
-import { buildDuo, CODE_AT, DATA_AT, DATA_SIZE, FLAG, GAINS, IN, KIND, NAME, ORDER, OUT, RAM, SCRIPTS, VERSUS, type Word, wordAt } from './program';
+import { buildDuo, CODE_AT, DATA_AT, DATA_SIZE, FLAG, GAINS, IN, KIND, NAME, ORDER, OUT, RAM, SCRIPTS, VERSUS, type Word, wordAt, words } from './program';
 import { callNote, type Note, readNotes } from './wire';
 
 const TABLES = {
@@ -371,6 +371,13 @@ test('entre jugadores, el guion del final no cierra el cable', () => {
       address: TABLES.over + SCRIPTS.over.close,
       bytes: Uint8Array.of(SCRIPTS.over.ends),
     });
+});
+
+test('entre jugadores, al volver del menú del equipo el fondo sigue siendo el del sitio', () => {
+  expect(program.during({ side: 1, single: true, versus: true })).toContainEqual({
+    address: game.version.functions.drawScene + 0x24,
+    bytes: words(wordAt('zero')),
+  });
 });
 
 describe('a quién sacar, con un solo entrenador enfrente', () => {

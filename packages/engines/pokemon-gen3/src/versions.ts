@@ -174,6 +174,7 @@ export const DUO_FUNCTIONS = [
   'rivalRun',
   'markBattler',
   'introSlide',
+  'drawScene',
 ] as const;
 
 /** Todas las que se cambian o a las que se llama. Quien las usa mira antes que sean ellas. */

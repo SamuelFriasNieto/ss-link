@@ -220,17 +220,23 @@ describe('las pruebas que tocan', () => {
   test('los combates en pareja de Esmeralda, su experiencia y la Liga, en las dos versiones y desde cero', () => {
     const both = (...names: string[]) => ['BPES', 'BPEE'].flatMap((code) => names.map((name) => `${code}:${name}`));
     const gen3 = 'packages/engines/pokemon-gen3/src/';
-    const all = both('pareja-gba', 'pareja-mas-gba', 'acompanante-gba', 'dificultad-gba', 'liga-gba', 'sala-liga-gba');
+    const wild = ['salvaje-gba', 'salvaje-mas-gba', 'sala-salvaje-gba'];
+    const versus = ['reto-gba', 'reto-mas-gba', 'sala-reto-gba'];
+    const all = both('pareja-gba', 'pareja-mas-gba', 'acompanante-gba', 'dificultad-gba', 'liga-gba', 'sala-liga-gba', ...wild, ...versus);
     for (const file of [gen3 + 'duo-battle/duel.ts', gen3 + 'duo-battle/program.ts', 'tools/duo-battle/gba.ts', 'tools/duo-battle/gba-game.ts'])
       expect(tests(file), file).toEqual(all);
     expect(tests(gen3 + 'duo-battle/league.ts')).toEqual(both('liga-gba', 'sala-liga-gba'));
     expect(tests(gen3 + 'duo-battle/difficulty.ts')).toEqual(both('dificultad-gba'));
+    for (const file of ['wild', 'catch']) expect(tests(gen3 + `duo-battle/${file}.ts`), file).toEqual(both(...wild));
+    expect(tests(gen3 + 'duo-battle/versus.ts')).toEqual(both(...versus));
+    expect(tests('tools/duo-battle/xy-versus.ts')).toEqual(expect.arrayContaining([...both('sala-reto-gba'), 'EK2A:sala-reto-xy']));
     expect(tests(gen3 + 'exp/code.ts')).toEqual(both('equipo-gba', 'pareja-gba'));
     expect(tests('packages/families/pokemon/src/exp.ts')).toEqual(expect.arrayContaining(both('equipo-gba')));
     // Los casos de la sala son un código para Esmeralda y para X e Y.
     for (const file of ['tools/duo-battle/xy-room.ts', 'tools/duo-battle/xy-player.ts'])
-      expect(tests(file), file).toEqual(expect.arrayContaining(['BPES:sala-liga-gba', 'EK2A:sala-liga-xy']));
-    expect(tests('packages/features/friend-panel/src/logic/duo/duo.ts')).toContain('BPES:sala-liga-gba');
+      expect(tests(file), file).toEqual(expect.arrayContaining(['BPES:sala-liga-gba', 'BPES:sala-salvaje-gba', 'BPES:sala-reto-gba', 'EK2A:sala-liga-xy']));
+    for (const name of ['sala-liga-gba', 'sala-salvaje-gba', 'sala-reto-gba'])
+      expect(tests('packages/features/friend-panel/src/logic/duo/duo.ts')).toContain(`BPES:${name}`);
     for (const id of all) expect([systemOf(id), fromScratch(id), exists(id)]).toEqual(['gba', true, true]);
   });
 

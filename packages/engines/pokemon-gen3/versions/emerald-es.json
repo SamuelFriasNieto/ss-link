@@ -154,6 +154,7 @@
     "rivalDone": "0x08065068",
     "rivalRun": "0x080643B0",
     "markBattler": "0x0803F800",
-    "introSlide": "0x08117DEC"
+    "introSlide": "0x08117DEC",
+    "drawScene": "0x08035770"
   }
 }
