@@ -1,7 +1,7 @@
 // El programa de Rubí Omega y Zafiro Alfa: el de X e Y vuelto a compilar, con casi todo en el mismo sitio. Aquí va solo lo que
 // cambia, sacado comparando las funciones de los dos y visto en los dos juegos (los europeos, revisión 2), que lo tienen todo en el mismo sitio.
-import { archives as xyArchives, program as xy, saveFile as xySave } from './game';
-import type { Archives, Program, SaveFile } from './programs';
+import { archives as xyArchives, mapItems as xyItems, program as xy, saveFile as xySave } from './game';
+import type { Archives, MapItemsData, Program, SaveFile } from './programs';
 
 export const program: Program = {
   ...xy,
@@ -66,4 +66,17 @@ export const archives: Archives = {
   texts: { move: { file: 14, count: 622 }, ability: { file: 37, count: 192 }, item: { file: 114, count: 776 }, place: { file: 90, count: 356 } },
   maps: { ...xyArchives.maps, archive: 'a/0/1/3', table: 536, count: 536 },
   icons: { archive: 'a/0/9/1', egg: 973 },
+};
+
+/**
+ * Los objetos del mapa. Cada oculto lleva el suyo en la ficha. Detrás de esa lista hay otra de 33, en los sitios espejismo y el fondo del
+ * mar, que no se da: qué hay en cada uno se sortea y vuelve cada día (`0x4E48DC`).
+ */
+export const mapItems: MapItemsData = {
+  ...xyItems,
+  common: { ...xyItems.common, archive: 'a/0/2/9', ground: 39, hidden: null, stones: { file: 57, script: 10250 } },
+  hidden: { ...xyItems.hidden, count: 171, fields: { ...xyItems.hidden.fields, item: 0 } },
+  megaStoneModel: 0x203d,
+  // Las que se borran cada día las recorre `0x406BA8`.
+  flags: { ...xyItems.flags, daily: { from: 3040, to: 3120 } },
 };

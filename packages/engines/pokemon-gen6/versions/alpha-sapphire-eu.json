@@ -11,5 +11,6 @@
   "pokemonClass": "0x005DE6AC",
   "characterClass": "0x005DF370",
   "loopSite": "0x00106750",
-  "loopStep": "0x001602F0"
+  "loopStep": "0x001602F0",
+  "hiddenItems": "0x005853BA"
 }

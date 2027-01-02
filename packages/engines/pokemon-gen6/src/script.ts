@@ -8,8 +8,9 @@ export const NATIVE = {
   setFlag: 323040406,
   clearFlag: 2899033047,
   getFlag: 322808426,
-  /** En qué juego se está: `GameVersion.number`. */
+  /** En qué juego se está: `GameVersion.number`. En Rubí Omega y Zafiro Alfa se pide con otro nombre. */
   gameVersion: 3949628590,
+  gameVersionOras: 1245588118,
 } as const;
 
 const MAGIC = 0xf1e0;
@@ -93,9 +94,10 @@ function pushed(code: Int32Array, at: number): Arg[] {
 
 /** Los trozos del código que en ese juego no se ejecutan: «si es X, esto; si no, aquello». */
 function otherGame(code: Int32Array, natives: readonly number[], game: number): (at: number) => boolean {
+  const asks: readonly number[] = [NATIVE.gameVersion, NATIVE.gameVersionOras];
   const skipped: [from: number, to: number][] = [];
   for (let at = 0; at + 7 < code.length; at++) {
-    if (code[at] !== OP.native || natives[code[at + 1]] !== NATIVE.gameVersion) continue;
+    if (code[at] !== OP.native || !asks.includes(natives[code[at + 1]])) continue;
     const [equals, test, distance] = code.subarray(at + 5, at + 8);
     if ((equals & 0xffff) !== OP.equalsPacked || test !== OP.jumpIfZero) continue;
     const no = at + 6 + (distance >> 2);
