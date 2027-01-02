@@ -32,8 +32,8 @@ export const fr: Texts = {
   },
 
   duo: {
-    ask: 'Histoire à deux',
-    end: "Arrêter l'histoire à deux",
+    ask: 'Jouer à deux',
+    end: 'Arrêter de jouer à deux',
     waiting: (name) => `${name} n'a pas encore répondu…`,
     tag: 'votre partenaire',
     partner: 'votre partenaire',
@@ -42,29 +42,30 @@ export const fr: Texts = {
     notInRoom: "n'est pas dans le salon",
     goTo: (place) => `Pour continuer l'histoire, entrez dans ${place} puis ressortez.`,
     asking: {
-      title: (name) => `Faire l'histoire à deux avec ${name} ?`,
+      title: (name) => `Jouer à deux avec ${name} ?`,
       yes: 'Demander',
       skip: 'Ne plus afficher ce message',
     },
     asked: {
-      title: "Faire l'histoire à deux ?",
-      who: (name) => `${name} veut faire l'histoire avec vous dans cette sauvegarde.`,
+      title: 'Jouer à deux ?',
+      who: (name) => `${name} veut jouer à deux avec vous dans cette sauvegarde.`,
     },
     shares: {
+      battles: 'Vous pourrez unir vos forces dans les combats contre les Dresseurs et les Pokémon sauvages, si votre jeu le permet.',
       bosses: "Ce que chacun gagne contre un boss comptera dans la sauvegarde de l'autre.",
       trainers: "Les Dresseurs vaincus par chacun compteront dans la sauvegarde de l'autre.",
-      forGood: "C'est définitif : ce que vous recevez reste dans votre partie une fois que vous avez sauvegardé, même si l'histoire à deux s'arrête ensuite.",
+      forGood: "C'est définitif : ce que vous recevez reste dans votre partie une fois que vous avez sauvegardé, même si vous arrêtez ensuite de jouer à deux.",
       map: "Pour se voir sur la carte, ce n'est pas nécessaire : il suffit d'être dans le même salon.",
     },
     ending: {
-      title: (name) => `Arrêter l'histoire à deux avec ${name} ?`,
+      title: (name) => `Arrêter de jouer à deux avec ${name} ?`,
       keep: 'Ce que vous avez déjà reste dans votre sauvegarde.',
       no: 'Non',
       yes: 'Arrêter',
     },
     declined: (name) => `${name} n'a pas accepté`,
     taken: (name) => `${name} a déjà un partenaire dans sa sauvegarde`,
-    ended: (name) => `${name} a arrêté l'histoire à deux`,
+    ended: (name) => `${name} a arrêté de jouer à deux`,
     settingsChanged: (name) => `${name} a changé les paramètres du prochain combat à deux.`,
     news: (name, bosses, got) =>
       `${name} a vaincu ${list(bosses)} : ${got.length ? `vous obtenez ${list(got.map(gift))}` : 'cela compte aussi dans votre partie'}. Sauvegardez dans le jeu pour ne rien perdre.`,
@@ -132,7 +133,7 @@ export const fr: Texts = {
     bosses: 'Boss',
     trainers: 'Dresseurs',
     asInGame: 'Comme dans le jeu',
-    story: 'Histoire à deux',
+    story: 'Jouer à deux',
     explain: 'Expliquer ce qui est partagé avant de demander',
     soloLevelsMore:
       "Seuls les niveaux de l'adversaire augmentent. Le niveau le plus haut de votre équipe sert de référence. Comme le jeu calcule la récompense selon le niveau du dernier Pokémon du Dresseur, vous gagnez plus d'argent en solitaire.",

@@ -30,7 +30,7 @@ export const ptBR: Texts = {
   },
 
   duo: {
-    ask: 'História em dupla',
+    ask: 'Jogar em dupla',
     end: 'Desfazer dupla',
     waiting: (name) => `Esperando ${name} responder…`,
     tag: 'sua dupla',
@@ -40,15 +40,16 @@ export const ptBR: Texts = {
     notInRoom: 'não está na sala',
     goTo: (place) => `Para continuar a história, vá até ${place}, entre e saia de novo.`,
     asking: {
-      title: (name) => `Jogar a história em dupla com ${name}?`,
+      title: (name) => `Jogar em dupla com ${name}?`,
       yes: 'Convidar',
       skip: 'Não mostrar novamente',
     },
     asked: {
-      title: 'Jogar a história em dupla?',
-      who: (name) => `${name} quer jogar a história com você neste save.`,
+      title: 'Jogar em dupla?',
+      who: (name) => `${name} quer jogar em dupla com você neste save.`,
     },
     shares: {
+      battles: 'Vocês poderão unir forças nas batalhas contra treinadores e Pokémon selvagens, se o jogo de vocês permitir.',
       bosses: 'O que cada um ganhar de um chefe vai contar no save do outro.',
       trainers: 'Os treinadores que cada um vencer vão contar no save do outro.',
       forGood: 'Isso não pode ser desfeito: o que você receber fica no seu save quando você salvar o jogo, mesmo que a dupla seja desfeita depois.',
@@ -128,7 +129,7 @@ export const ptBR: Texts = {
     bosses: 'Chefes',
     trainers: 'Treinadores',
     asInGame: 'Como no jogo',
-    story: 'História em dupla',
+    story: 'Jogar em dupla',
     explain: 'Explicar o que é compartilhado antes de convidar',
     soloLevelsMore:
       'Só os níveis dos adversários sobem. É usado o nível mais alto da sua equipe. O jogo calcula o prêmio em dinheiro pelo nível do último Pokémon do treinador, então você ganha mais nas batalhas individuais.',

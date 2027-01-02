@@ -1057,6 +1057,37 @@ button.person-name:focus-visible::after {
   color: var(--accent);
 }
 
+/* Dice que la línea se abre. El botón la cubre, así que pulsarla es pulsar a la persona. */
+.person-arrow {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin: 0 4px 4px 2px;
+  border: solid var(--muted);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.person.open .person-arrow {
+  margin-bottom: -4px;
+  transform: rotate(-135deg);
+}
+
+.person-head:hover .person-arrow {
+  border-color: var(--accent);
+}
+
+/* Pedirle ser pareja: a todo el ancho, que se vea sin buscarlo. */
+.partner-up {
+  display: block;
+  width: 100%;
+  margin: 2px 0 8px;
+}
+
+.person-actions .partner-up {
+  margin: 0;
+}
+
 /* Lo que va detrás del nombre (curar), si cabe en su línea. */
 .person:not(.compact) .person-who > span:first-child {
   margin-right: 10px;
@@ -1187,11 +1218,6 @@ button.person-name:focus-visible::after {
 
 .compact .heal-button {
   padding: 2px 8px;
-  margin-right: -8px;
-}
-
-.compact.open .heal-button {
-  margin-right: 0;
 }
 
 /* La pareja te espera ante un miembro de la Liga (ADR 0057): un aviso en el panel, sin diálogo */

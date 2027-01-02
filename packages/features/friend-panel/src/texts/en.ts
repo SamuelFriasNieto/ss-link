@@ -30,7 +30,7 @@ export const en: Texts = {
   },
 
   duo: {
-    ask: 'Story together',
+    ask: 'Partner up',
     end: 'End partnership',
     waiting: (name) => `Waiting for ${name} to answer…`,
     tag: 'your partner',
@@ -40,15 +40,16 @@ export const en: Texts = {
     notInRoom: 'not in the room',
     goTo: (place) => `To continue the story, go into ${place} and come back out.`,
     asking: {
-      title: (name) => `Play the story together with ${name}?`,
+      title: (name) => `Partner up with ${name}?`,
       yes: 'Ask',
       skip: "Don't show this again",
     },
     asked: {
-      title: 'Play the story together?',
-      who: (name) => `${name} wants to play the story with you in this save.`,
+      title: 'Partner up?',
+      who: (name) => `${name} wants to partner up with you in this save.`,
     },
     shares: {
+      battles: 'You can team up in battles against Trainers and wild Pokémon, if your game supports it.',
       bosses: "What each of you wins from a boss will count in the other's save.",
       trainers: "The Trainers each of you beats will count in the other's save.",
       forGood: "This can't be undone: what you receive stays in your save once you save the game, even if you end the partnership later.",
@@ -127,7 +128,7 @@ export const en: Texts = {
     bosses: 'Bosses',
     trainers: 'Trainers',
     asInGame: 'As in the game',
-    story: 'Story together',
+    story: 'Partner up',
     explain: 'Explain what is shared before asking',
     soloLevelsMore:
       "Only your opponents' levels go up. The highest level on your team is used. The game works out the prize money from the level of the Trainer's last Pokémon, so you earn more when fighting alone.",
