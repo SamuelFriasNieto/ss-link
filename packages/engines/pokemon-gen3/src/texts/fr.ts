@@ -14,6 +14,8 @@ export const fr: Texts = {
   noWild: 'Impossible de lire les Pokémon sauvages de cette carte',
   noInstantText: 'Cette version du jeu ne permet pas le texte instantané',
   noExp: "Cette version du jeu ne permet pas de modifier l'expérience",
+  noDuo: 'Cette version du jeu ne permet pas les combats à deux',
+  noneAble: 'Plus aucun Pokémon en état de combattre',
   champion: 'Marc',
   noWideView: 'La Game Boy Advance ne peut pas afficher plus large que son écran',
   readingItems: 'Lecture des objets de la carte',

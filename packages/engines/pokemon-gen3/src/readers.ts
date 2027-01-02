@@ -1,5 +1,5 @@
 // Lo que se lee de la memoria del juego, siempre a trozos: en la GBA son zonas sueltas (ADR 0074).
-import { isUnavailable, type Memory, unavailable, type Unavailable } from '@ss-link/core';
+import { isUnavailable, type Memory, type MemoryView, unavailable, type Unavailable } from '@ss-link/core';
 import { MAX_SPECIES_GEN3, type PartyMon3, type PartyReader, PK3_PARTY_SIZE, type Pokedex, type PositionReader, readParty3 } from '@ss-link/family-pokemon';
 import { program } from './game';
 import type { Texts } from './texts';
@@ -55,8 +55,11 @@ export function inBlock(game: Game, pointer: number, at: number, size: number): 
   return raw ? new DataView(raw.buffer, raw.byteOffset, raw.byteLength) : null;
 }
 
+/** En un combate en pareja, el juego tiene en su sitio el equipo de los dos: el de esta partida, y de quién son los huecos (`Duel.sharing`). */
+export type Shared = () => { team: MemoryView; count: number; side: 0 | 1 } | null;
+
 /** El equipo en vivo, también en un combate: el juego lucha con él. */
-export function partyReader(game: Game): PartyReader {
+export function partyReader(game: Game, shared: Shared = () => null): PartyReader {
   let before: PartyMon3[] = [];
   return {
     read() {
@@ -65,8 +68,9 @@ export function partyReader(game: Game): PartyReader {
         before = [];
         return unavailable(texts.notStarted);
       }
-      const count = view(game, version.partyCount, 1)?.u8(version.partyCount);
-      const team = view(game, version.party, PARTY_SIZE * PK3_PARTY_SIZE);
+      const own = shared();
+      const count = own?.count ?? view(game, version.partyCount, 1)?.u8(version.partyCount);
+      const team = own?.team ?? view(game, version.party, PARTY_SIZE * PK3_PARTY_SIZE);
       const mons = count != null && team && readParty3(team, version.party, count, before);
       if (!mons || (count && !mons.length)) return unavailable(texts.cannotRead);
       before = mons;

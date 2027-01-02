@@ -13,6 +13,8 @@ export const ptBR: Texts = {
   noWild: 'Não é possível ler os Pokémon selvagens deste mapa',
   noInstantText: 'Esta versão do jogo não permite o texto instantâneo',
   noExp: 'Esta versão do jogo não permite alterar a experiência',
+  noDuo: 'Esta versão do jogo não permite batalhas em dupla',
+  noneAble: 'Você não tem mais nenhum Pokémon que possa batalhar',
   champion: 'Wallace',
   noWideView: 'O Game Boy Advance não consegue mostrar mais do que a largura da sua tela',
   readingItems: 'Lendo os itens do mapa',
