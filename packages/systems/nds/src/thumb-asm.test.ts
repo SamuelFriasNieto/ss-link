@@ -59,6 +59,7 @@ test('da lo mismo que un ensamblador de verdad', () => {
 });
 
 test('las que se añadieron después', () => {
+  expect(asm('lsls r1, r3\nlsrs r2, r3')).toBe('4099 40da');
   expect(asm('orrs r2, r3\nadd r1, sp, #8')).toBe('431a a902');
 });
 

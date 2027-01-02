@@ -26,6 +26,8 @@ En la 4.ª generación (`items/`), todo sale de los eventos y los guiones de la 
 
 **En X e Y** los guiones son programas compilados, con funciones: un regalo es una llamada, con un objeto escrito, a una función que da objetos. Si esa función también apunta la marca, es la que recibe; si no, la primera que se pone después en la misma función o, si no hay, la última de antes. A las condiciones anteriores se suman las marcas que el juego borra cada día: **lo que se da a diario no sale**, y lo que solo da el otro juego tampoco. Una megapiedra que brilla en el suelo está hecha como un regalo, pero sale como del suelo. Dónde están los ocultos no lo dice la ROM en claro, sino el programa ya cargado: se lee de la memoria.
 
+**En Rubí Omega y Zafiro Alfa** es igual, con dos diferencias. Las megapiedras que brillan están en un guion común, y salen como del suelo. Y los objetos ocultos que el juego sortea cada día en los sitios Espejismo y en Isla Creciente no salen, como todo lo que se da a diario.
+
 **En Esmeralda** los guiones no están en archivos, sino sueltos por la ROM, así que no se puede buscar una forma en ellos: se siguen desde cada personaje, cartel y escena. Se puede porque son 227 órdenes de largo fijo, y a cambio se sabe qué viene después de qué. La marca es la primera que se pone después de dar el objeto, o la de justo antes. A las condiciones comunes se suman dos: no valen las marcas que se borran al salir del mapa, y un guion que está en más de dos mapas no es de ninguno (el Ticket Eón de los Centros Pokémon). Lo que se coge de un cartel sale como del suelo. De un árbol con la tierra vacía se da la baya que tenía al empezar la partida.
 
 ## Alternativas consideradas

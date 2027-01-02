@@ -4,7 +4,7 @@ import { unavailable } from '@ss-link/core';
 import { type BattleReader, type BattleSide, type PartyMon3, PK3_PARTY_SIZE, readSlots3 } from '@ss-link/family-pokemon';
 import type { Cartridge } from './cartridge';
 import { cartridge as header, program } from './game';
-import { type Game, inBattle, PARTY_SIZE, started, u32, view } from './readers';
+import { type Game, inBattle, PARTY_SIZE, type Shared, started, u32, view } from './readers';
 
 /** Los combatientes: tú, el rival, tu segundo y su segundo. */
 const BATTLERS = 4;
@@ -16,7 +16,7 @@ const HALF = PARTY_SIZE / 2;
 
 type Slots = (PartyMon3 | null)[];
 
-export function battleReader(game: Game, rom: Cartridge | null): BattleReader {
+export function battleReader(game: Game, rom: Cartridge | null, shared: Shared = () => null): BattleReader {
   const { version, texts } = game;
   let before: { own: Slots; foes: Slots } = { own: [], foes: [] };
   /** Tu equipo al empezar este combate, por su PID: el orden al que se refieren los huecos. */
@@ -94,7 +94,8 @@ export function battleReader(game: Game, rom: Cartridge | null): BattleReader {
         : [side(before.foes, out, 0, PARTY_SIZE, name(0))];
       if (foes.some((foe) => !foe.mons.length)) return unavailable(texts.noBattle);
       // En la Zona Safari estás tú, y no un Pokémon tuyo.
-      const player = side(before.own, is(battle.safari) ? [] : field(PLAYER), 0, is(battle.partner) ? HALF : PARTY_SIZE, null);
+      const from = shared()?.side === 1 ? HALF : 0;
+      const player = side(before.own, is(battle.safari) ? [] : field(PLAYER), from, is(battle.partner) ? from + HALF : PARTY_SIZE, null);
       return { kind: is(battle.trainer) ? 'trainer' : 'wild', foes, player, source: 'engine' };
     },
   };

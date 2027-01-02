@@ -110,7 +110,11 @@ describe('las pruebas que tocan', () => {
       'tools/duo-battle/xy-room.ts',
       'tools/duo-battle/xy-versus.ts',
     ])
-      expect(tests(file), file).toEqual(both);
+      // Los jugadores y la sala, también con Esmeralda.
+      expect(
+        tests(file).filter((id) => !id.endsWith('-gba')),
+        file,
+      ).toEqual(both);
     expect(tests('packages/systems/3ds/src/own-memory.ts')).toEqual(expect.arrayContaining(['EK2A:pareja-xy', 'EKJA:pareja-xy']));
     for (const id of both) {
       expect(systemOf(id)).toBe('3ds');
@@ -211,6 +215,23 @@ describe('las pruebas que tocan', () => {
     for (const file of ['tools/story/cli.ts', 'tools/story/scenes.ts', 'tools/rematch/cli.ts', 'packages/families/pokemon/src/story/story.ts'])
       expect(tests(file), file).toEqual(expect.arrayContaining(story));
     for (const id of both) expect([systemOf(id), fromScratch(id)]).toEqual(['gba', true]);
+  });
+
+  test('los combates en pareja de Esmeralda, su experiencia y la Liga, en las dos versiones y desde cero', () => {
+    const both = (...names: string[]) => ['BPES', 'BPEE'].flatMap((code) => names.map((name) => `${code}:${name}`));
+    const gen3 = 'packages/engines/pokemon-gen3/src/';
+    const all = both('pareja-gba', 'pareja-mas-gba', 'acompanante-gba', 'dificultad-gba', 'liga-gba', 'sala-liga-gba');
+    for (const file of [gen3 + 'duo-battle/duel.ts', gen3 + 'duo-battle/program.ts', 'tools/duo-battle/gba.ts', 'tools/duo-battle/gba-game.ts'])
+      expect(tests(file), file).toEqual(all);
+    expect(tests(gen3 + 'duo-battle/league.ts')).toEqual(both('liga-gba', 'sala-liga-gba'));
+    expect(tests(gen3 + 'duo-battle/difficulty.ts')).toEqual(both('dificultad-gba'));
+    expect(tests(gen3 + 'exp/code.ts')).toEqual(both('equipo-gba', 'pareja-gba'));
+    expect(tests('packages/families/pokemon/src/exp.ts')).toEqual(expect.arrayContaining(both('equipo-gba')));
+    // Los casos de la sala son un código para Esmeralda y para X e Y.
+    for (const file of ['tools/duo-battle/xy-room.ts', 'tools/duo-battle/xy-player.ts'])
+      expect(tests(file), file).toEqual(expect.arrayContaining(['BPES:sala-liga-gba', 'EK2A:sala-liga-xy']));
+    expect(tests('packages/features/friend-panel/src/logic/duo/duo.ts')).toContain('BPES:sala-liga-gba');
+    for (const id of all) expect([systemOf(id), fromScratch(id), exists(id)]).toEqual(['gba', true, true]);
   });
 
   test('la revancha, en un juego de cada programa, y sus líderes sin pasar por lo demás de su juego', () => {

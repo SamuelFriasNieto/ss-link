@@ -1,4 +1,4 @@
-// La Liga de X e Y con el panel de amigos de la app y la sala de verdad (ADR 0057): lo que en xy.ts hace el coordinador, aquí lo
+// La Liga de X e Y, y la de Esmeralda (gba.ts), con el panel de amigos de la app y la sala de verdad (ADR 0057): lo que en xy.ts hace el coordinador, aquí lo
 // deciden las dos apps.
 import { join } from 'node:path';
 import { startLocalServer } from '../../apps/rooms-server/src/node-server';
@@ -22,6 +22,20 @@ export const LEAGUE_ROOM_CASES: readonly string[] = [
   'sala-liga-fuera-perder',
   'sala-liga-campeona',
 ];
+
+/** Lo de un juego para llevar a los dos por su Liga. */
+export interface LeagueWorld {
+  /** Dónde esperan el primer miembro y el último, y la marca de haberlos vencido en este intento. `room`: la sala de ese, si se llega a ella andando. */
+  member: { map: number; tile?: number; seat: string; beaten: number | null };
+  champion: LeagueWorld['member'] & { room?: number };
+  /** La marca de haber ganado la Liga, y el Salón de la Fama. */
+  cleared: number;
+  hall: number;
+  /** En el Salón hay que volver a dar las estadísticas de la prueba: queda un combate. */
+  more?: boolean;
+  /** `where`: `any`, una partida que no está donde empiezan las pruebas. */
+  open(name: string, side: Side, outDir: string, where?: string): Game;
+}
 
 const MALVA = { map: 251, tile: 1, seat: 'league-malva', beaten: 375 };
 const DIANTHA = { map: 256, tile: 1, seat: 'league-diantha', beaten: null };
@@ -83,15 +97,29 @@ export function inTheRoom(title: string, games: [Game, Game]) {
   return { each, shots, friend, seen, click, step, until, duo, pairUp, frames: () => f };
 }
 
-export async function throughTheRoom(title: string, { a: sideA, b: sideB, outDir }: { a: Side; b: Side; outDir: string }): Promise<void> {
+const KALOS: LeagueWorld = {
+  member: MALVA,
+  champion: DIANTHA,
+  cleared: CLEARED,
+  hall: HALL,
+  more: true,
+  open: (name, side, outDir) => new Game(name, ...side, outDir),
+};
+
+export async function throughTheRoom(
+  title: string,
+  { a: sideA, b: sideB, outDir }: { a: Side; b: Side; outDir: string },
+  world: LeagueWorld = KALOS,
+): Promise<void> {
   const mode = title.slice('sala-liga-'.length);
   const [veteran, champion, lose] = [mode === 'veterano', mode === 'campeona', mode === 'fuera-perder'];
   const outside = mode.startsWith('fuera');
   /** B se une desde el mapa, sin su propio combate: su Liga no avanza. */
   const fromMap = outside || mode === 'desde-aqui';
-  const member = champion ? DIANTHA : MALVA;
+  const member = champion ? world.champion : world.member;
+  const rooms = champion ? [member.map, world.champion.room] : [member.map];
   const server = await startLocalServer();
-  const games: [Game, Game] = [new Game('A', ...sideA, outDir), new Game('B', ...sideB, outDir)];
+  const games: [Game, Game] = [world.open('A', sideA, outDir), world.open('B', sideB, outDir)];
   const [a, b] = games;
   const { each, shots, seen, click, step, until, duo, pairUp, frames } = inTheRoom(title, games);
   const boot: Order = { op: 'boot', team: lose ? 'one-weak' : 'strong', size: 2, veteran: 100 };
@@ -99,12 +127,12 @@ export async function throughTheRoom(title: string, { a: sideA, b: sideB, outDir
   const tread = async (g: Game): Promise<void> => {
     let there = false;
     const other = games.find((x) => x !== g)!;
-    const arrives = g.ask({ op: 'tread', tile: member.tile }).finally(() => (there = true));
+    const arrives = g.ask({ op: 'tread', tile: member.tile ?? 0 }).finally(() => (there = true));
     arrives.catch(() => {}); // se espera abajo
     while (!there) await other.ask({ op: 'step', frames: STEP, keys: [], packets: [] });
     await arrives;
   };
-  /** Los que están en el título, tras los créditos: hay que volver a entrar en la partida. */
+  /** Los que están en el título, tras los créditos, o en un Salón de la Fama sin más combates, que espera la A: hay que seguir. */
   const titles = new Set<Game>();
   /** Pulsa hasta que los dos quedan libres en el mapa. `after`: en qué momento cuenta. */
   const play = async (name: string, most: number, after: () => Promise<boolean>): Promise<void> => {
@@ -129,7 +157,7 @@ export async function throughTheRoom(title: string, { a: sideA, b: sideB, outDir
     await each((g) => g.ready);
     await each((g) => g.ask(boot));
     await b.ask({ op: 'stranger' });
-    if (veteran) await a.ask({ op: 'mark', flag: CLEARED });
+    if (veteran) await a.ask({ op: 'mark', flag: world.cleared });
     await Promise.all((outside ? [a] : games).map((g) => g.ask({ op: 'travel', map: member.map })));
     const before = await each((g) => g.state());
     await pairUp(server.url);
@@ -166,11 +194,11 @@ export async function throughTheRoom(title: string, { a: sideA, b: sideB, outDir
       await play('final', TO_THE_END, async () => {
         const now = await each((g) => g.state());
         // El Salón cura al equipo y le devuelve sus estadísticas: para AZ, otra vez las de la prueba.
-        await each(async (g, i) => now[i].map === HALL && g.phase === 'idle' && g.ask(boot));
+        await each(async (g, i) => world.more && now[i].map === world.hall && g.phase === 'idle' && g.ask(boot));
         for (const [i, g] of games.entries())
-          if (now[i].map === NOWHERE) titles.add(g);
+          if (now[i].map === NOWHERE || (!world.more && now[i].map === world.hall)) titles.add(g);
           else titles.delete(g);
-        return now.every(({ map }) => ![member.map, HALL, NOWHERE].includes(map));
+        return now.every(({ map }) => ![...rooms, world.hall, NOWHERE].includes(map));
       });
     await shots('fin');
 
@@ -200,7 +228,7 @@ export async function throughTheRoom(title: string, { a: sideA, b: sideB, outDir
         if (!lose) check(is.map === was.map, `${title}: ${g.name} sigue donde estaba`);
       }
     }
-    if (champion) await reopened(title, games, after, [sideA, sideB], outDir);
+    if (champion) await reopened(title, games, after, [sideA, sideB], outDir, world);
   } finally {
     games.forEach((g) => g.kill());
     await server.close();
@@ -267,15 +295,15 @@ export async function wildThroughTheRoom(title: string, { a: sideA, b: sideB, ou
 }
 
 /** La partida que ha guardado el juego tras los créditos, abierta otra vez. */
-async function reopened(title: string, games: Game[], after: State[], sides: Side[], outDir: string): Promise<void> {
+async function reopened(title: string, games: Game[], after: State[], sides: Side[], outDir: string, world: LeagueWorld): Promise<void> {
   for (const [i, g] of games.entries()) {
     const path = join(outDir, `${title}-${g.name}.main`);
     await g.ask({ op: 'keepSave', path });
-    const again = new Game(`${g.name}-guardada`, sides[i][0], path, outDir);
+    const again = world.open(`${g.name}-guardada`, [sides[i][0], path], outDir, 'any');
     try {
       await again.ready;
       const now = await again.state();
-      check(await again.ask<boolean>({ op: 'marked', flag: CLEARED }), `${title}: la partida guardada de ${g.name} se abre, con la Liga ganada`);
+      check(await again.ask<boolean>({ op: 'marked', flag: world.cleared }), `${title}: la partida guardada de ${g.name} se abre, con la Liga ganada`);
       check(
         now.map === after[i].map && now.team.map((m) => m.exp).join() === after[i].team.map((m) => m.exp).join(),
         `${title}: donde estaba, y con su equipo (mapa ${now.map})`,

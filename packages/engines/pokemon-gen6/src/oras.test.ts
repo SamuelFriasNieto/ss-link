@@ -43,7 +43,8 @@ import { gameRepel } from './repel';
 import { deliver, loadBattle, shareOf } from './test/fake-exp';
 import { FakeGame, GAME_DATA, ORAS } from './test/fake-game';
 import { BLOCK, FakeMap } from './test/fake-map';
-import { archive, fakeRom, icon, list, mapFile, maps } from './test/fake-rom';
+import { archive, type Character, fakeRom, icon, list, mapFile, maps } from './test/fake-rom';
+import { call, ifGameOras, native, scriptFile, setFlag } from './test/fake-script';
 import { texts } from './texts';
 import { loadVersions } from './versions';
 
@@ -189,6 +190,90 @@ describe('los salvajes', () => {
   });
 });
 
+describe('los objetos del mapa', () => {
+  const [POTION, MAX_POTION, NUGGET, CLEAR_BELL, TIDAL_BELL, EON_FLUTE, AMPHAROSITE] = [17, 24, 92, 474, 503, 775, 658];
+  const HIDDEN = 0x5853ba;
+  /** La ficha de un oculto, que aquí lleva el objeto delante. */
+  const buried = (game: FakeGame, n: number, item: number, x: number, y: number) =>
+    game.put(HIDDEN + n * 14, new Uint8Array(Uint16Array.of(item, n + 1, x, 74, y, ROUTE101, 128).buffer));
+  /** El guion común de los destellos: cada rama da una piedra con la marca que esconde el destello y la de haberla cogido. */
+  const stones = scriptFile({
+    functions: { shine: [native(2769510366), setFlag(1)], all: [call('shine', 656, 1055, 320), call('shine', AMPHAROSITE, 1056, 321)] },
+    scripts: { 10250: 'all' },
+  });
+  function items({
+    characters,
+    script = {},
+    as = OR,
+    game = new FakeGame(ORAS),
+  }: {
+    characters?: Character[];
+    script?: Parameters<typeof scriptFile>[0];
+    as?: typeof OR;
+    game?: FakeGame;
+  }) {
+    game.place({ map: ROUTE101, x: 100, y: 149 });
+    const files = {
+      ...Object.fromEntries(Array.from({ length: 536 }, (_, i) => [i, mapFile()])),
+      [ROUTE101]: mapFile({}, characters, { script: scriptFile(script) }),
+    };
+    const ground = scriptFile({ data: [...Array<number>(9).fill(0), POTION, 1, 0, MAX_POTION, 2, 1] });
+    const reader = open(game, fakeRom({ 'a/0/1/3': maps({}, 536, files, 536), 'a/0/2/9': archive(85, { 39: ground, 57: stones }) }).reader, as)(MAP_ITEMS);
+    const read = () =>
+      vi.waitFor(() => {
+        const now = reader.here();
+        if (isUnavailable(now)) throw new Error(now.reason);
+        return now;
+      });
+    return { read, game };
+  }
+  const talk = (...steps: NonNullable<Parameters<typeof scriptFile>[0]['functions']>[string][number][]) => ({
+    functions: { talk: steps },
+    scripts: { 3: 'talk' },
+  });
+  const who: Character[] = [{ model: 50, script: 3, x: 10, y: 20 }];
+
+  test('los del suelo', async () => {
+    const { read, game } = items({ characters: [{ model: 0x2000, flag: 1307, script: 7001, x: 4, y: 5 }] });
+    expect(await read()).toEqual([{ kind: 'ball', item: MAX_POTION, count: 2, taken: false, x: 4, y: 5 }]);
+    game.flag(1307);
+    expect(await read()).toMatchObject([{ taken: true }]);
+  });
+
+  test('los ocultos: el objeto va en la lista de la memoria, que es más larga que la de X e Y', async () => {
+    const game = new FakeGame(ORAS);
+    buried(game, 1, NUGGET, 168, 108);
+    buried(game, 170, 28, 274, 192);
+    game.flag(1100 + 171);
+    expect(await items({ game }).read()).toEqual([
+      { kind: 'hidden', item: NUGGET, count: 1, taken: false, x: 168, y: 108 },
+      { kind: 'hidden', item: 28, count: 1, taken: true, x: 274, y: 192 },
+    ]);
+  });
+
+  test('las megapiedras que brillan: cuál es lo dice la marca de su destello, y que se tiene, otra', async () => {
+    const { read, game } = items({ characters: [{ model: 0x203d, flag: 1056, script: 10250, x: 15, y: 16 }] });
+    // Las que aún no han salido tienen puesta la que las esconde.
+    game.flag(1056);
+    expect(await read()).toEqual([{ kind: 'ball', item: AMPHAROSITE, count: 1, taken: false, x: 15, y: 16 }]);
+    game.flag(321);
+    expect(await read()).toMatchObject([{ taken: true }]);
+  });
+
+  test('un regalo que cambia con el juego: solo el de este', async () => {
+    const script = talk(ifGameOras(26, [call('give', TIDAL_BELL, 1, 1)], [call('give', CLEAR_BELL, 1, 1)]), setFlag(179));
+    expect((await items({ characters: who, script }).read()).map((i) => i.item)).toEqual([CLEAR_BELL]);
+    expect((await items({ characters: who, script, as: AS }).read()).map((i) => i.item)).toEqual([TIDAL_BELL]);
+  });
+
+  test('un objeto que no hay en X e Y, y las marcas de cada día, que aquí empiezan más tarde', async () => {
+    expect(await items({ characters: who, script: talk(call('give', EON_FLUTE, 1, 1), setFlag(3000)) }).read()).toMatchObject([
+      { kind: 'gift', item: EON_FLUTE, x: 10, y: 20 },
+    ]);
+    expect(await items({ characters: who, script: talk(call('give', EON_FLUTE, 1, 1), setFlag(3040)) }).read()).toEqual([]);
+  });
+});
+
 describe('los amigos en el mapa', () => {
   let game: FakeMap;
   let overworld: ReturnType<typeof createOverworld>;
@@ -324,7 +409,8 @@ test('lo que aún es solo de X e Y se dice', () => {
   ports.set(MEMORY, new FakeGame(ORAS).memory);
   ports.set(ROM, fakeRom().reader);
   gen6Engine.activate({ locale: 'es', rom: OR, match, capabilities, ports, events: new EventBus<CoreEvents>(), memory: () => null }, match);
-  for (const key of [MAP_ITEMS, REMATCH, SAVE_REPAIR]) expect(capabilities.get<unknown>(key), key.id).toEqual({ unavailable: true, reason: texts.es.notHere });
-  for (const key of [DUO_BATTLE, PLAYER_BATTLE, REPEL, EXP_SHARE, LEVEL_CAP, STORY])
+  // El fallo que repara es de las calles de Luminalia: en Hoenn nadie va sobre raíles.
+  expect(isUnavailable(capabilities.get(SAVE_REPAIR))).toBe(true);
+  for (const key of [MAP_ITEMS, DUO_BATTLE, PLAYER_BATTLE, REPEL, EXP_SHARE, LEVEL_CAP, REMATCH, STORY])
     expect(capabilities.get<unknown>(key), key.id).not.toHaveProperty('unavailable');
 });

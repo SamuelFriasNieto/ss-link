@@ -34,6 +34,30 @@ const EMERALD_READS = EMERALD.flatMap((code) => on(code, 'equipo-gba'));
 const EMERALD_STORY = EMERALD.flatMap((code) => on(code, 'historia-gba'));
 const EMERALD_ENGINE = [...EMERALD_READS, ...EMERALD_STORY];
 
+/** Los combates en pareja de Esmeralda (ADR 0038), su dificultad y la Liga. */
+const duoGba = (...names: string[]) => EMERALD.flatMap((code) => on(code, ...names));
+const DUO_GBA = duoGba('pareja-gba', 'pareja-mas-gba', 'acompanante-gba', 'dificultad-gba', 'liga-gba', 'sala-liga-gba');
+
+/** Los combates en pareja y los retos de X e Y. */
+const DUO_XY = [Y, X].flatMap((code) =>
+  on(
+    code,
+    'pareja-xy',
+    'pareja-mas-xy',
+    'pareja-unidos-xy',
+    'pareja-historia-xy',
+    'salvaje-xy',
+    'salvaje-mas-xy',
+    'sala-salvaje-xy',
+    'dificultad-xy',
+    'liga-xy',
+    'sala-liga-xy',
+    'reto-xy',
+    'reto-mas-xy',
+    'sala-reto-xy',
+  ),
+);
+
 /** La ropa de los amigos en X e Y. */
 const OUTFITS = [...on(Y, 'ropa-xy', 'ropa-mas-xy'), ...on(X, 'ropa-xy', 'ropa-mas-xy')];
 
@@ -78,6 +102,7 @@ interface Rule {
   look?: string;
 }
 
+const GEN3_SRC = '^packages/engines/pokemon-gen3/src/';
 const GEN4_SRC = '^packages/engines/pokemon-gen4/src/';
 const GEN5_SRC = '^packages/engines/pokemon-gen5/src/';
 const at = (dir: string, rest = '') => new RegExp(dir + rest);
@@ -103,42 +128,12 @@ const RULES: Rule[] = [
   { files: /^(tools\/n3ds\/exp\.|packages\/engines\/pokemon-gen6\/src\/exp\/)/, tests: [...on(Y, 'reparto-xy', 'tope-xy'), ...on(X, 'reparto-xy', 'tope-xy')] },
   { files: /^(tools\/n3ds\/aids|packages\/engines\/pokemon-gen6\/src\/(party-care|repel|instant-text))\./, tests: [...on(Y, 'aids-xy'), ...on(X, 'aids-xy')] },
 
+  // Los jugadores y la sala son un código para X e Y y para Esmeralda.
+  { files: /^tools\/duo-battle\/xy-(room|player)\./, tests: [...DUO_XY, ...duoGba('pareja-gba', 'sala-liga-gba')] },
+  { files: /^tools\/duo-battle\/gba/, tests: DUO_GBA },
   {
     files: /^(tools\/duo-battle\/xy|packages\/engines\/pokemon-gen6\/src\/duo-battle\/)/,
-    tests: [
-      ...on(
-        Y,
-        'pareja-xy',
-        'pareja-mas-xy',
-        'pareja-unidos-xy',
-        'pareja-historia-xy',
-        'salvaje-xy',
-        'salvaje-mas-xy',
-        'sala-salvaje-xy',
-        'dificultad-xy',
-        'liga-xy',
-        'sala-liga-xy',
-        'reto-xy',
-        'reto-mas-xy',
-        'sala-reto-xy',
-      ),
-      ...on(
-        X,
-        'pareja-xy',
-        'pareja-mas-xy',
-        'pareja-unidos-xy',
-        'pareja-historia-xy',
-        'salvaje-xy',
-        'salvaje-mas-xy',
-        'sala-salvaje-xy',
-        'dificultad-xy',
-        'liga-xy',
-        'sala-liga-xy',
-        'reto-xy',
-        'reto-mas-xy',
-        'sala-reto-xy',
-      ),
-    ],
+    tests: DUO_XY,
   },
 
   {
@@ -180,6 +175,10 @@ const RULES: Rule[] = [
   { files: /^tools\/free-memory\//, look: 'Prueba la propia herramienta (docs/herramientas.md).' },
 
   // 3.ª generación.
+  { files: at(GEN3_SRC, 'duo-battle/league'), tests: duoGba('liga-gba', 'sala-liga-gba') },
+  { files: at(GEN3_SRC, 'duo-battle/difficulty'), tests: duoGba('dificultad-gba') },
+  { files: at(GEN3_SRC, 'duo-battle/'), tests: DUO_GBA },
+  { files: at(GEN3_SRC, 'exp/'), tests: duoGba('equipo-gba', 'pareja-gba') },
   { files: /^(tools\/emerald|packages\/engines\/pokemon-gen3|packages\/families\/pokemon\/src\/gen3)\//, tests: EMERALD_ENGINE },
 
   // 4.ª generación.
@@ -262,12 +261,15 @@ const RULES: Rule[] = [
     ],
     look: LOOK.scenes,
   },
-  { files: /^packages\/families\/pokemon\/src\/exp\./, tests: [...on(HG, 'reparto', 'ganar'), ...on(BW, 'reparto'), ...on(Y, 'reparto-xy', 'tope-xy')] },
+  {
+    files: /^packages\/families\/pokemon\/src\/exp\./,
+    tests: [...on(HG, 'reparto', 'ganar'), ...on(BW, 'reparto'), ...on(Y, 'reparto-xy', 'tope-xy'), ...EMERALD_READS],
+  },
   { files: /^packages\/features\/[^/]+\/src\/(ui|desktop)\//, look: LOOK.app },
   { files: /^packages\/features\/friend-panel\/src\/logic\/trade\//, tests: TRADES, look: LOOK.app },
   {
     files: /^packages\/features\/friend-panel\//,
-    tests: [...on(HG, 'sala', 'sala-corte', 'sala-salvaje', 'sala-liga', 'solo-app'), ...on(BW, 'sala')],
+    tests: [...on(HG, 'sala', 'sala-corte', 'sala-salvaje', 'sala-liga', 'solo-app'), ...on(BW, 'sala'), ...on('BPES', 'sala-liga-gba')],
     look: LOOK.app,
   },
   {

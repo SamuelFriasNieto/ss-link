@@ -10,7 +10,7 @@ import { MapCommands } from './overworld/commands';
 import { type MapCharacter, readField, WAYS } from './overworld/field';
 import { isOurs } from './overworld/overworld';
 import { bytes, follow, type Game, modules, pokemon, readProgram, started, teamSlots } from './readers';
-import { LEADERS } from './rematch/leaders';
+import { REPEATABLE } from './rematch/leaders';
 import { BOSSES } from './story/bosses';
 import { ORAS_BOSSES } from './story/oras';
 import { texts } from './texts';
@@ -260,7 +260,26 @@ export async function challengeXY(
 }
 
 /** Para probar la revancha (ADR 0071): los líderes, y la marca de vencido, a la que se le suma el número del entrenador. */
-export const rematchXY = { leaders: LEADERS, trainerFlag: program.story.trainerFlag };
+export const rematchXY = {
+  leaders: { xy: REPEATABLE.xy.leaders, oras: REPEATABLE.oras.leaders },
+  trainerFlag: program.story.trainerFlag,
+};
+
+/**
+ * En el juego en marcha de Rubí Omega y Zafiro Alfa, quien lleva las revanchas del PokéNav; lo primero, el puntero a un byte por
+ * entrenador de su lista. `pending`: lo espera con una. El juego pide además alguna medalla.
+ */
+const CALLS = { at: 0x190, pending: 2 } as const;
+
+/** El entrenador de esa fila de la lista del PokéNav espera al jugador con una revancha. False si no se puede. */
+export function callRematchXY(memory: Memory, row: number): boolean {
+  const game = gameOf(memory);
+  const at = started(game);
+  const calls = typeof at === 'number' && follow(game, at + CALLS.at);
+  const list = calls && follow(game, calls);
+  const now = list && bytes(game, list + row, 1);
+  return !!now && memory.write(game.region, list + row, Uint8Array.of(now[0] | CALLS.pending));
+}
 
 /** En un personaje del mapa en marcha, el guion que abre. */
 const SCRIPT = 0x18;

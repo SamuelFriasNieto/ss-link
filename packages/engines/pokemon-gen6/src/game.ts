@@ -317,10 +317,20 @@ export const trashCans: {
 
 /** De dónde sale cada objeto del mapa, y cómo se sabe si ya se tiene. */
 export const mapItems = {
-  /** Los guiones comunes que dan los del suelo y los ocultos. Qué dan va en sus datos, desde `firstCell`: el objeto, cuántos y su número. */
-  common: { archive: 'a/0/3/1', ground: 17, hidden: 26, firstCell: 9, groundScripts: 7000 },
-  /** Dónde está cada oculto: una lista del programa (`GameVersion.hiddenItems`). Su `flag` cuenta desde `flags.hidden`. */
-  hidden: { count: 151, size: 14, fields: { number: 0, flag: 2, x: 4, y: 8, map: 10 } },
+  /**
+   * Los guiones comunes que dan los del suelo y los ocultos. Qué dan va en sus datos, desde `firstCell`: el objeto, cuántos y su número.
+   * `hidden`, null si el objeto va en la ficha del oculto. `stones`: el archivo y el número del que da las megapiedras que brillan.
+   */
+  common: {
+    archive: 'a/0/3/1' as string,
+    ground: 17,
+    hidden: 26 as number | null,
+    firstCell: 9,
+    groundScripts: 7000,
+    stones: null as { file: number; script: number } | null,
+  },
+  /** Dónde está cada oculto: una lista del programa (`GameVersion.hiddenItems`). Su `flag`, que cuenta desde `flags.hidden`, es su puesto más uno. */
+  hidden: { count: 151, size: 14, fields: { item: null as number | null, flag: 2, x: 4, y: 8, map: 10 } },
   /** El brillo de una megapiedra: no la da nadie, se coge del suelo. */
   megaStoneModel: 0x2042,
   /** Las marcas de la partida, de un bit, en los datos de la partida. Las primeras son de un momento, y las de `daily` se borran cada día. */

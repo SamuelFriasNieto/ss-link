@@ -1,4 +1,4 @@
-// Lo que ve el coordinador de cada uno de los dos juegos de xy.ts, y la cuenta de lo que no está bien.
+// Lo que ve el coordinador de cada uno de los dos juegos de xy.ts y de gba.ts, y la cuenta de lo que no está bien.
 import type { DuoOutcome } from '@ss-link/family-pokemon';
 import { type ChildProcess, fork } from 'node:child_process';
 import { join } from 'node:path';
@@ -15,7 +15,8 @@ export const check = (ok: boolean, what: string) => {
 export const sameTeam = (was: State, now: State): boolean =>
   was.team.every(({ id }, i) => now.team[i]?.id === id) && new Set(now.team.map(({ id }) => id)).size === now.team.length;
 
-export class Game {
+/** `O` y `S`: las órdenes que entiende el juego y lo que cuenta de su partida. `script`: el que lo lleva, en su proceso. */
+export class Game<O = Order, S = State> {
   private readonly child: ChildProcess;
   private next = 0;
   private readonly wait = new Map<number, { ok(v: never): void; no(e: Error): void }>();
@@ -33,8 +34,10 @@ export class Game {
     rom: string,
     sav: string,
     outDir: string,
+    script = 'xy-game.ts',
+    ...more: string[]
   ) {
-    this.child = fork(join(__dirname, 'xy-game.ts'), [rom, sav, outDir], {
+    this.child = fork(join(__dirname, script), [rom, sav, outDir, ...more], {
       execArgv: process.execArgv,
       stdio: ['ignore', 'ignore', process.env.XY_DEBUG ? 'inherit' : 'ignore', 'ipc'],
     });
@@ -47,13 +50,13 @@ export class Game {
     });
     this.child.on('exit', (code) => this.wait.forEach((w) => w.no(new Error(`${name} se ha cerrado (${code})`))));
   }
-  ask<T = unknown>(order: Order): Promise<T> {
+  ask<T = unknown>(order: O): Promise<T> {
     const id = ++this.next;
     return new Promise<T>((ok, no) => {
       this.wait.set(id, { ok: ok as never, no });
       this.child.send({ id, order });
     });
   }
-  state = () => this.ask<State>({ op: 'state' });
+  state = () => this.ask<S>({ op: 'state' } as O);
   kill = () => this.child.kill();
 }

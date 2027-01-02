@@ -81,7 +81,7 @@ Debajo está el chat. Funciona juegue cada uno a lo que juegue.
 | Diamante o Perla | Diamante, Perla o Platino | Diamante o Perla |
 | Negro o Blanco | Negro o Blanco | Negro o Blanco |
 | X o Y | X o Y | X o Y |
-| Esmeralda | Esmeralda | Esmeralda (todavía no podéis combatir en pareja ni entre vosotros) |
+| Esmeralda | Esmeralda | Esmeralda (todavía no podéis combatir entre vosotros) |
 
 Vuestros juegos pueden estar en idiomas distintos. Quienes juegan a HeartGold, SoulSilver, Platino, Diamante y Perla ven también el equipo de los demás y dónde están, aunque no puedan encontrarse en el mapa. Con cualquier otra mezcla compartís la sala y el chat.
 
@@ -180,13 +180,13 @@ Con Discord abierto en el mismo equipo, tu perfil enseña que juegas con SS Link
 
 ## Más fácil, más difícil o más rápido
 
-Nada de esto viene encendido. Se cambia cuando quieras en **Ajustes → Partida**, salvo lo que diga otro sitio. En Esmeralda, de momento solo están el **Texto instantáneo**, el **Repelente**, **Curar** y la **Revancha con entrenadores vencidos**.
+Nada de esto viene encendido. Se cambia cuando quieras en **Ajustes → Partida**, salvo lo que diga otro sitio.
 
 - **Dificultad**: los jefes llevan más Pokémon. Con **Hard**, hasta dos más; con **Harder**, todos los que puedan. Algunos jefes conservan siempre su equipo: mira [cada juego](#lo-propio-de-cada-juego).
 - **Igualar niveles**: los niveles de tus rivales suben hasta los de tu equipo. Nunca bajan.
 - **Experiencia para el resto del equipo**: los Pokémon que no combaten ganan entre el 50 y el 100 % de lo que ganan los demás. Los que combaten no pierden nada.
 - **Tope de nivel**: tus Pokémon dejan de ganar experiencia al llegar al nivel del siguiente líder de gimnasio. Se puede subir o bajar con **Desfase**.
-- **Revancha con entrenadores vencidos**: habla con un entrenador o un líder al que ya hayas vencido y podrás volver a combatir, con su equipo de siempre. Los rivales y el Alto Mando no la ofrecen. En Esmeralda, si un entrenador te espera con una revancha del PokéNav, primero va esa, con el equipo que le pone el juego.
+- **Revancha con entrenadores vencidos**: habla con un entrenador o un líder al que ya hayas vencido y podrás volver a combatir, con su equipo de siempre. Los rivales y el Alto Mando no la ofrecen. En Esmeralda, Rubí Omega y Zafiro Alfa, si un entrenador te espera con una revancha del PokéNav, primero va esa, con el equipo que le pone el juego.
 - **Texto instantáneo**: los mensajes salen enteros de golpe.
 - **Repelente**, en la columna: **Débiles** evita a los salvajes de nivel inferior al primero de tu equipo, y **Todos**, a cualquiera mientras andas. Se apaga al cerrar el juego.
 - **Curar**, junto a tu equipo en la sala: deja a tu equipo como si salieras de un Centro Pokémon. Funciona en el mapa, no en los combates.
@@ -318,16 +318,18 @@ Es el primer juego de Game Boy Advance y acaba de llegar. Lo que funciona:
 - El texto instantáneo, en el mapa y en los combates.
 - Curar el equipo desde la sala, y el repelente. En la Pirámide y el Pike Batalla, **Débiles** no hace nada: ahí tampoco valen los Repelentes del juego.
 - Los objetos del mapa: los del suelo, los ocultos, los que te dan y las bayas de los árboles.
-- Hacer la historia juntos: los líderes, tu rival, Blasco, los equipos Aqua y Magma y los entrenadores del camino. Cada uno gana su Liga Pokémon y, de momento, combate solo. Tampoco se comparten el combate opcional con tu rival en Ciudad Férrica, la familia que reta seguida en la Ruta 111 ni los entrenadores de la caseta de la playa.
+- Hacer la historia juntos: los líderes, tu rival, Blasco, los equipos Aqua y Magma y los entrenadores del camino. Cada uno gana su Liga Pokémon, pero podéis pelearla juntos. Tampoco se comparten el combate opcional con tu rival en Ciudad Férrica, la familia que reta seguida en la Ruta 111 ni los entrenadores de la caseta de la playa.
+- Combatir en pareja contra entrenadores, con el juego de cada uno en español o en inglés. Lleváis cada uno a vuestros tres primeros Pokémon que puedan luchar. Si uno se va a mitad, los dos volvéis a justo antes del combate.
+- En el combate junto a Máximo, en el Centro Espacial de Ciudad Algaria, tu pareja ocupa su sitio. Cada uno lucha con tres: elige los tuyos como siempre.
+- La dificultad, igualar niveles, la experiencia para el resto del equipo y el tope de nivel. Llevan más Pokémon los líderes, tu rival, Blasco, Silvina, Magno y Tatiano. Los demás conservan su equipo.
 - La revancha con entrenadores y líderes vencidos. Erico deja su gimnasio una temporada durante la historia: hasta que vuelve, no se puede repetir.
 - Tu rival, durante un combate. En el Frente de Batalla sale su equipo, pero no el nombre del entrenador.
 - Las salas: el chat y, con los amigos que juegan a Esmeralda, su equipo, y os veis por el mapa, con los emotes y la flecha para seguir a alguien, y podéis hablaros con la A. En bici, los amigos llevan siempre la de carreras.
 
 Lo que aún falta:
 
-- Combatir en pareja o uno contra otro.
+- Combatir uno contra otro, y en pareja contra los salvajes.
 - Los intercambios.
-- La dificultad, y lo de la experiencia y el tope de nivel.
 
 Lo que cambia:
 
