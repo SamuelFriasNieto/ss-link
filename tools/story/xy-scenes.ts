@@ -94,7 +94,7 @@ const ORAS_VISITS: typeof XY_VISITS = {
 
 const KORRINA = { map: 175, script: 2, badge: 2 };
 /** Los líderes de X e Y, con su guion y su sala. Corelia no está en los de la revancha. */
-const LEADERS = [...rematchXY.leaders, KORRINA];
+const LEADERS = [...rematchXY.leaders.xy, KORRINA];
 const VIOLA = 0;
 /** El combate de Lem lo abre una casilla, tras las preguntas de la torre. */
 const CLEMONT = { badge: 4, tile: 2, quiz: [16578, 9] } as const;
