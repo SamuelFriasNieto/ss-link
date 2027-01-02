@@ -95,12 +95,6 @@ test.skipIf(!ready || NO_VULKAN)(
     expect(fresh[0]).toBe(true);
     expect(fresh.slice(1, 5)).toEqual([false, false, false, false]);
     expect(fresh.slice(200)).toContain(true);
-    // Aunque nada diga que ha cambiado, una de cada diez viene: si algo pintara sin avisar, no se quedaría parada.
-    const waits = fresh
-      .join()
-      .split('true')
-      .map((between) => between.split('false').length - 1);
-    expect(Math.max(...waits)).toBe(9);
 
     expect(image).toMatchObject({ width: 400, height: 480 });
     const pixels = new Uint32Array(image!.rgba.buffer, image!.rgba.byteOffset, 400 * 480);
@@ -139,6 +133,16 @@ test.skipIf(!ready || NO_VULKAN)(
     core!.runFrame(); // lo que cambió mientras no se veía no se pierde
     expect(image).toMatchObject({ width: 400, height: 480 });
     expect(new Set(new Uint32Array(image!.rgba.buffer, image!.rgba.byteOffset, 400 * 480)).size).toBeGreaterThan(8);
+
+    // Aunque nada diga que ha cambiado, una de cada diez viene: si algo pintara sin avisar, no se quedaría parada. Para que
+    // la imagen se quede quieta, se para el programa: todo su código pasa a ser un salto a sí mismo.
+    expect(write(code[0], new Uint8Array(new Uint32Array(code[1] / 4).fill(0xeaff_fffe).buffer))).toBe(true);
+    for (let i = 0; i < 10; i++) core!.runFrame();
+    video.mockClear();
+    for (let i = 0; i < 40; i++) core!.runFrame();
+    const came = video.mock.calls.flatMap(([data], i) => (data ? [i] : []));
+    expect(came).toEqual([0, 10, 20, 30].map((i) => came[0] + i));
+    expect(came[0]).toBeLessThan(10);
   },
   120_000,
 );
