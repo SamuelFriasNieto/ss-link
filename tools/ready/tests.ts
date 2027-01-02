@@ -41,7 +41,7 @@ const TOOLS: Record<string, (rom: string, sav: string, out: string) => [cli: str
   'pareja-xy': (rom, sav, out) => ['duo-battle/xy.ts', rom, sav, out, '--casos=ganar,perder,uno-prestado,se-va-b'],
   'pareja-mas-xy': (rom, sav, out) => ['duo-battle/xy.ts', rom, sav, out, '--casos=relevo,uno,mega,aprende-lleno,evoluciona'],
   'pareja-unidos-xy': (rom, sav, out) => ['duo-battle/xy.ts', rom, sav, out, '--casos=unidos,uno-unidos'],
-  'pareja-historia-xy': (rom, sav, out) => ['duo-battle/xy.ts', rom, sav, out, '--casos=solo,se-va-a,acompanante,escena'],
+  'pareja-historia-xy': (rom, sav, out) => ['duo-battle/xy.ts', rom, sav, out, '--casos=solo,aereo,se-va-a,acompanante,escena'],
   'salvaje-xy': (rom, sav, out) => ['duo-battle/xy.ts', rom, sav, out, '--casos=salvaje,salvaje-huir-b,salvaje-perder,salvaje-corte,salvaje-anular'],
   'salvaje-mas-xy': (rom, sav, out) => [
     'duo-battle/xy.ts',

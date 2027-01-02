@@ -11,6 +11,10 @@ export const check = (ok: boolean, what: string) => {
   console.log(`${ok ? 'bien' : 'MAL '} ${what}`);
 };
 
+/** Los de antes, cada uno en su sitio. Detrás puede haber uno recién capturado. */
+export const sameTeam = (was: State, now: State): boolean =>
+  was.team.every(({ id }, i) => now.team[i]?.id === id) && new Set(now.team.map(({ id }) => id)).size === now.team.length;
+
 /** `O` y `S`: las órdenes que entiende el juego y lo que cuenta de su partida. `script`: el que lo lleva, en su proceso. */
 export class Game<O = Order, S = State> {
   private readonly child: ChildProcess;
