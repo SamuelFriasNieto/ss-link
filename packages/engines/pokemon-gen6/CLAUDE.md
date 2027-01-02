@@ -31,7 +31,7 @@ Motor Pokémon (6.ª generación): X e Y, y Rubí Omega y Zafiro Alfa (capa `eng
   - `commands.ts`: las funciones del juego, por su huella, y nuestro código, en una página pedida a la consola. `field.ts`: el mapa en marcha y sus 32 huecos de personaje. `zones.ts`: los exteriores de cada mapa (`area` de `Actor`), de la tabla de zonas de la ROM. `overworld.ts`: a quién crear, mover o quitar, una orden por fotograma.
   - **Ninguno nuestro puede existir sin `unsaved` ni sin `stays`**: con la primera no entra en la partida, y sin la segunda el juego se cuelga al pasar andando a otra zona.
   - No quites a nadie con `0x3D5818`, que descarga también su modelo: se cuelga.
-  - De pie es la acción 1: la 0 para la animación donde esté, a medio paso. Al cambiar de casilla hay que ponérsela y pedir que mire el suelo: si no, conserva la sombra (o la falta de ella) de donde nació.
+  - De pie es la acción 1: la 0 para la animación donde esté, a medio paso. Al cambiar de casilla hay que ponérsela y pedir que mire el suelo: si no, conserva la sombra (o la falta de ella) de donde nació. Lo inclinada que está (`up`) se le pide al juego en cada paso (`slope`).
   - Sin modelo es `drawing` a 0. La marca `0x800000` de `more` solo dice que está fuera de la pantalla.
   - Antes de crear: el jugador ha podido moverse, no hay evento en marcha, quedan más de seis huecos y caben los datos de un modelo (`largestFree`). Sin ese sitio, el juego se para.
   - Cómo va el jugador es `controller.form` (`FORMS`): a pie, en bici, en patines, con Surf o montado. Los modelos 147 y 148 solo saben andar y correr: los demás corren a su velocidad, y con Surf van 12 unidades hundidos (`SUNK`). En lo que no se conoce (una cascada…) se manda `hidden`.

@@ -133,6 +133,8 @@ export const program = {
       transform: 0xe8,
       transformSize: 0x2c,
       position: 0x04,
+      /** Hacia dónde apunta el suelo que pisa: así de inclinada se dibuja su sombra. */
+      up: 0x20,
       /** Por un raíl, hacia dónde queda en el mapa su «abajo»: X y Z. */
       railX: 0x14,
       railZ: 0x1c,

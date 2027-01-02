@@ -10,7 +10,7 @@ export class FakeLoop {
   readonly memory = new GappyMemory();
   /** Lo que ha recibido la función del juego en cada vuelta. */
   readonly steps: number[][] = [];
-  readonly calls = new Map<number, (r: Uint32Array) => number | void>([[STEP, (r) => void this.steps.push([...r.subarray(0, 4)])]]);
+  readonly calls = new Map<number, (r: Uint32Array, s: Float32Array) => number | void>([[STEP, (r) => void this.steps.push([...r.subarray(0, 4)])]]);
 
   constructor() {
     this.memory.put(STACK - 0x1000, new Uint8Array(0x1000));

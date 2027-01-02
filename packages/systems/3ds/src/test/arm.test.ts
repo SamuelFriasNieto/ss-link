@@ -3,7 +3,7 @@ import { assemble } from '../arm-asm';
 import { GappyMemory, runArm } from '../testing';
 
 const [CODE, DATA, STACK] = [0x0053b000, 0x00661000, 0x0fff0000];
-function run(source: string, args: number[] = [], calls: Record<number, (r: Uint32Array) => number | void> = {}, options = {}) {
+function run(source: string, args: number[] = [], calls: Record<number, (r: Uint32Array, s: Float32Array) => number | void> = {}, options = {}) {
   const memory = new GappyMemory();
   memory.put(DATA, new Uint8Array(0x100));
   memory.put(STACK - 0x100, new Uint8Array(0x100));
@@ -52,6 +52,14 @@ describe('el intérprete de ARM', () => {
       [0x11223344],
     );
     expect([r0, memory.u32(DATA)]).toEqual([0x11220033, 0x11223344]);
+  });
+
+  test('le pasa al juego los números con decimales en los registros `s`', () => {
+    const got: number[] = [];
+    const game = (_r: Uint32Array, s: Float32Array) => void got.push(s[0], s[1]);
+    const source = 'push {r4, lr}\nldr r2, =data\nstr r0, [r2]\nstr r1, [r2, #4]\nvldr s0, [r2, #4]\nvldr s1, [r2]\nbl game\npop {r4, pc}';
+    run(source, [0x3fc00000, 0xc0000000], { 0x15f860: game });
+    expect(got).toEqual([-2, 1.5]);
   });
 
   test('llama a una función del juego, que deja cualquier cosa en los registros que no guarda', () => {

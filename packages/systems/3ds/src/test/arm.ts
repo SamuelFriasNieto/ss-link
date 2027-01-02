@@ -5,8 +5,8 @@ export interface Cpu {
   r: Uint32Array;
   load32(address: number): number;
   store32(address: number, value: number): void;
-  /** Funciones del juego a las que se llama: al saltar a su dirección, se ejecuta esto y se vuelve. Lo que devuelve va a r0. */
-  calls: Map<number, (r: Uint32Array) => number | void>;
+  /** Funciones del juego a las que se llama: al saltar a su dirección, se ejecuta esto y se vuelve. Lo que devuelve va a r0. `s`: los números con decimales. */
+  calls: Map<number, (r: Uint32Array, s: Float32Array) => number | void>;
 }
 
 const STOP = 0xfffffffc;
@@ -20,6 +20,7 @@ const SAVED = [4, 5, 6, 7, 8, 9, 10, 11];
  */
 export function runArm(cpu: Cpu, start: number, { maxSteps = 1000, free = [] }: { maxSteps?: number; free?: readonly number[] } = {}): void {
   const { r } = cpu;
+  const s = new Float32Array(32);
   const entry = r.slice();
   let [n, z, c, v] = [false, false, false, false];
   r[LR] = STOP;
@@ -49,8 +50,9 @@ export function runArm(cpu: Cpu, start: number, { maxSteps = 1000, free = [] }: 
     if (game) {
       if (r[SP] % 8 !== 0) throw new Error('la pila no está alineada a 8 al llamar a una función');
       const back = r[LR];
-      r[0] = game(r) ?? 0xdeadbeef;
+      r[0] = game(r, s) ?? 0xdeadbeef;
       [r[1], r[2], r[3], r[IP], r[LR]] = [0xbad00001, 0xbad00002, 0xbad00003, 0xbad0000c, 0xbad0000e]; // puede dejar cualquier cosa
+      s.fill(NaN, 0, 16);
       pc = back;
       continue;
     }
@@ -101,6 +103,10 @@ export function runArm(cpu: Cpu, start: number, { maxSteps = 1000, free = [] }: 
       const size = half ? 2 : w & (1 << 22) ? 1 : 4;
       if (w & (1 << 20)) set(rd, load(at, size));
       else store(at, size, reg(rd));
+    } else if ((w & 0x0f300f00) === 0x0d100a00) {
+      const offset = (w & 0xff) * 4; // vldr
+      const at = (reg(rn) + (w & (1 << 23) ? offset : -offset)) >>> 0;
+      s[(rd << 1) | ((w >>> 22) & 1)] = new Float32Array(Uint32Array.of(load(at, 4)).buffer)[0];
     } else if ((w & 0x0c000000) === 0) {
       const turn = rs * 2;
       const [b, out] =

@@ -83,6 +83,11 @@ test('da lo mismo que un ensamblador de verdad', () => {
   expect(asm(ALL, { far_function: 0x15f860, mailbox: 0x661f00 })).toBe(REFERENCE);
 });
 
+test('carga números con decimales en los registros `s`, como keystone', () => {
+  const source = 'vldr s0, [r0]\nvldr s1, [r6, #0xf4]\nvldr s0, [r6, #0xec]\nvldr s31, [sp, #-4]\nvldr s1, [r1, #1020]\nvldrne s3, [r2, #8]';
+  expect(asm(source)).toBe('ed900a00 edd60a3d ed960a3b ed5dfa01 edd10aff 1dd21a02');
+});
+
 test('dice dónde queda cada etiqueta, y una constante puede ser una etiqueta', () => {
   const { bytes, labels } = assemble('one:\n bx lr\n two:\n ldr r0, =one\n bx lr', ORIGIN);
   expect(labels).toEqual({ one: ORIGIN, two: ORIGIN + 4 });
@@ -112,6 +117,9 @@ describe('lo que no cabe o no se entiende falla al ensamblar, nunca dentro del j
     ['un desplazamiento demasiado grande', 'ldr r0, [r1, #4096]'],
     ['un desplazamiento demasiado grande de media palabra', 'ldrh r0, [r1, #256]'],
     ['media palabra con el registro desplazado', 'ldrh r0, [r1, r2, lsl #1]'],
+    ['un registro `s` que no existe', 'vldr s32, [r0]'],
+    ['un desplazamiento demasiado grande de un número con decimales', 'vldr s0, [r0, #1024]'],
+    ['un desplazamiento a medias de un número con decimales', 'vldr s0, [r0, #2]'],
     ['demasiados datos', 'cmp r0, r1, r2, r3'],
     ['datos de menos', 'add r0, r1'],
     ['una lista vacía', 'push {}'],

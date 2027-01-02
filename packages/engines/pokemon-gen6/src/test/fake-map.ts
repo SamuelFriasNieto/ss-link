@@ -59,6 +59,7 @@ const FUNCTIONS = {
   turn: [0x003d_33d4, 0xe92d4070, 0xe1a04000, 0xe1a05001, 0xe2841028],
   animate: [0x003d_6ff0, 0xe92d4070, 0xe3520008, 0xe1a04000],
   tread: [0x003d_1c9c, 0xe92d40f0, 0xe1a04000, 0xe3e00000, 0xed2d8b02, 0xe24dd084],
+  slope: [0x003d_30d8, 0xe92d40f0, 0xe1a06001, 0xe1a04000, 0xe1a05002, 0xed2d8b04],
   shade: [0x003d_8604, 0xe52d4004, 0xe59018ac, 0xe2802b02],
   shadow: [0x003d_8aa8, 0xe92d4010, 0xe1a04000, 0xe59f3080, 0xe59418ac],
   heal: [0x0039_e0ec, 0xe92d4070, 0xe1a06000, 0xe5d05018, 0xe3a04000, 0xe3550000, 0x9a00000d, 0xe3540006, 0x37960104, 0x3a000004],
@@ -98,6 +99,8 @@ export interface FakeCharacter {
   /** La casilla en la que el juego cree que está, y aquella cuyo suelo ha mirado: de él sale si lleva sombra. */
   tile: number[];
   ground: number[] | undefined;
+  /** Hacia dónde apunta el suelo que pisa: su sombra se dibuja así de inclinada. */
+  up: number[];
   facing: number;
   action: number;
   /** El juego la metería en la partida al guardar. */
@@ -127,6 +130,8 @@ export class FakeMap extends FakeGame {
   canWriteCode = true;
   /** Cuántas veces ha rehecho una sombra. */
   shaded = 0;
+  /** Hacia dónde apunta el suelo en cada sitio: llano, mientras no se diga. */
+  slope: (x: number, z: number) => number[] = () => [0, 1, 0];
 
   /** Cuántas veces se ha cargado y soltado ropa, y lo que tarda en cargar, en fotogramas. */
   loaded = 0;
@@ -145,7 +150,7 @@ export class FakeMap extends FakeGame {
   /** Los modelos que ha cargado para los amigos: se los queda mientras dure el mapa. */
   private readonly models = new Set<number>();
 
-  protected readonly calls = new Map<number, (r: Uint32Array) => number | void>([
+  protected readonly calls = new Map<number, (r: Uint32Array, s: Float32Array) => number | void>([
     [this.version.loopStep, () => 0],
     [FUNCTIONS.reserve[0], ([, at, , size]) => (this.put(at, new Uint8Array(size)), 0)],
     [FUNCTIONS.spawn[0], ([manager, header, zone, outfit]) => (manager === MANAGER ? this.spawn(header, zone, outfit) : 0)],
@@ -159,6 +164,7 @@ export class FakeMap extends FakeGame {
     ],
     [FUNCTIONS.place[0], ([at, from]) => (this.placed++, this.put(at + 0xe8, this.bytes(from, 0x2c)))],
     [FUNCTIONS.tread[0], ([at]) => void this.grounds.set(at, this.tileOf(at))],
+    [FUNCTIONS.slope[0], ([at, height, up], [x, z]) => (this.f32(height, this.rf(at + 0xf0)), this.slope(x, z).forEach((v, i) => this.f32(up + i * 4, v)), 1)],
     [FUNCTIONS.heal[0], ([team]) => void this.healed.push(team)],
     [FUNCTIONS.shade[0], () => void this.shaded++],
     [FUNCTIONS.shadow[0], () => 0],
@@ -495,6 +501,7 @@ export class FakeMap extends FakeGame {
         position: [0, 4, 8].map((o) => this.rf(at + 0xec + o)),
         tile: this.tileOf(at),
         ground: this.grounds.get(at),
+        up: [0, 4, 8].map((o) => this.rf(at + 0x108 + o)),
         facing: this.r16(at + this.spot.facing),
         action: this.r16(at + this.spot.action),
         saved: !(this.r32(at + 8) & 0x10_0000),
@@ -539,6 +546,7 @@ export class FakeMap extends FakeGame {
     this.f32(slot + 0xc8, this.r16(header + 0x2a));
     this.grounds.set(slot, this.tileOf(slot));
     [this.r16(header + 0x28) * 18 + 9, this.rf(header + 0x2c), this.r16(header + 0x2a) * 18 + 9].forEach((v, i) => this.f32(slot + 0xec + i * 4, v));
+    this.slope(this.rf(slot + 0xec), this.rf(slot + 0xf4)).forEach((v, i) => this.f32(slot + 0x108 + i * 4, v));
     return slot;
   }
 
