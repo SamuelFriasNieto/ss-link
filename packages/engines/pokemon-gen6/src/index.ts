@@ -119,9 +119,10 @@ export const gen6Engine: EnginePlugin = {
       ctx.capabilities.provide(GAME_TEXT, 'unavailable' in rom ? rom : 'version' in game ? gameText(rom, data.archives, language) : game, 'engine'),
       ctx.capabilities.provide(LEARNSETS, moves, 'engine'),
       ctx.capabilities.provide(WILD_ENCOUNTERS, 'unavailable' in rom ? rom : 'version' in game ? wildEncounters(game, rom) : game, 'engine'),
-      ctx.capabilities.provide(MAP_ITEMS, 'unavailable' in rom ? rom : 'version' in xy ? mapItems(xy, rom) : xy, 'engine'),
+      ctx.capabilities.provide(MAP_ITEMS, 'unavailable' in rom ? rom : 'version' in game ? mapItems(game, rom) : game, 'engine'),
       ctx.capabilities.provide(SPRITES, 'unavailable' in rom ? rom : spriteReader(rom, data), 'engine'),
       ctx.capabilities.provide(SAVE_CHECK, { accepts: (save) => hasBlocks(save, [data.saveFile.place, data.saveFile.characters], data.saveFile) }, 'engine'),
+      // En Rubí Omega y Zafiro Alfa no hace falta: el fallo es de las calles de Luminalia, y allí nadie va sobre raíles.
       ctx.capabilities.provide(SAVE_REPAIR, 'version' in xy ? { about: t.lumioseStuck, stuck: watch.stuck, repair: repairSave } : xy, 'engine'),
       ctx.capabilities.provide(PARTY_CARE, 'unavailable' in rom ? rom : 'version' in game ? partyCare(game, () => map, rom, fighting) : game, 'engine'),
       ctx.capabilities.provide(REPEL, repel, 'engine'),

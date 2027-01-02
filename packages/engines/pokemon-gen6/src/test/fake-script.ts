@@ -6,13 +6,18 @@ type Step =
   | { op: 'pushLocal'; offset: number }
   | { op: 'call'; to: string; args?: readonly number[] }
   | { op: 'native'; hash: number; args?: readonly number[] }
-  | { op: 'ifGame'; game: number; then: readonly Step[]; otherwise: readonly Step[] };
+  | { op: 'ifGame'; asks: number; game: number; then: readonly Step[]; otherwise: readonly Step[] };
 
 export const call = (to: string, ...args: number[]): Step => ({ op: 'call', to, args });
 export const native = (hash: number, ...args: number[]): Step => ({ op: 'native', hash, args });
 export const setFlag = (flag: number) => native(NATIVE.setFlag, flag);
 export const clearFlag = (flag: number) => native(NATIVE.clearFlag, flag);
-export const ifGame = (game: number, then: readonly Step[], otherwise: readonly Step[]): Step => ({ op: 'ifGame', game, then, otherwise });
+const asking =
+  (asks: number) =>
+  (game: number, then: readonly Step[], otherwise: readonly Step[]): Step => ({ op: 'ifGame', asks, game, then, otherwise });
+export const ifGame = asking(NATIVE.gameVersion);
+/** Lo mismo en los guiones de Rubí Omega y Zafiro Alfa, que lo piden con otro número. */
+export const ifGameOras = asking(NATIVE.gameVersionOras);
 
 /** Dan un objeto como en el juego: una sin apuntarlo, y otra con la marca que recibe en tercer lugar. */
 const GIVE: Record<string, readonly Step[]> = {
@@ -56,8 +61,8 @@ export function scriptFile({
       if (step.op === 'push') code.push(...push(step.value));
       else if (step.op === 'pushLocal') code.push(step.offset * PACKED + 0xbe);
       else if (step.op === 'ifGame') {
-        if (!natives.includes(NATIVE.gameVersion)) natives.push(NATIVE.gameVersion);
-        code.push(0x87, natives.indexOf(NATIVE.gameVersion), 0, 0xfffc00b1, 0xfffc00a4, step.game * PACKED + 0xc9);
+        if (!natives.includes(step.asks)) natives.push(step.asks);
+        code.push(0x87, natives.indexOf(step.asks), 0, 0xfffc00b1, 0xfffc00a4, step.game * PACKED + 0xc9);
         const test = code.push(0x35, 0) - 2;
         emit(step.then);
         const jump = code.push(0x33, 0) - 2;

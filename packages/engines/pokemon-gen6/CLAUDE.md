@@ -6,7 +6,7 @@ Motor Pokémon (6.ª generación): X e Y, y Rubí Omega y Zafiro Alfa (capa `eng
 - **Rubí Omega y Zafiro Alfa son otro programa** (`programs.ts`, `programOf`): el de X e Y vuelto a compilar. `oras.ts` lleva solo lo que cambia; lo que aquí se dice de X e Y vale para ellos si no se dice otra cosa. Cada `GameVersion` trae los datos de su programa: usa `game.version`, nunca `game.ts` a mano.
   - El `id` de una versión es `<juego>-<idioma>` (`omega-ruby-eu`): de él saca el panel de amigos a qué juega cada uno.
   - La historia es `oras` (`story/oras.ts`): los 8 líderes y los entrenadores corrientes. El rival, Blasco, los equipos Aqua y Magma y la Liga los gana cada uno.
-  - Todavía no dan `MAP_ITEMS` ni `SAVE_REPAIR` (`t.notHere`), y la Liga no se juega en pareja.
+  - La Liga no se juega en pareja. `SAVE_REPAIR` no les hace falta: el fallo es de las calles de Luminalia, y en Hoenn no hay ningún mapa por raíles.
   - La ficha de un entrenador es más ancha (`wide`): 24 bytes, el combate que propone en `+0x06` y cómo juega en `+0x10`.
   - Comprobado con los dos europeos, revisión 2. Todo lo de `oras.ts` y las direcciones son iguales en los dos, y los entrenadores, los textos y los guiones de la ROM, también. Solo cambian los salvajes de 28 mapas, que se leen de cada ROM. Una partida de uno carga en el otro.
 - `identifyGen6`: huella → código completo («no verificada») → prefijo `EKJ`/`EK2`, y solo en 3DS. Con solo el prefijo no se lee nada: `scanParty` recorre la memoria entera, y en la 3DS no se puede.
@@ -50,6 +50,11 @@ Motor Pokémon (6.ª generación): X e Y, y Rubí Omega y Zafiro Alfa (capa `eng
   - Del suelo: personajes con guion `7000+n`, y la marca que los esconde es la que lo apunta. Ocultos: 151 fichas. Qué dan unos y otros va en los datos de dos guiones comunes (`a/0/3/1`, archivos 17 y 26). Algunos ocultos vuelven a salir (el byte de detrás del mapa); el juego les quita la marca, así que aquí también.
   - Regalos (`items/gifts.ts`): las llamadas del guion del mapa a una función que da un objeto. La marca, según el ADR.
   - Comprobado cogiéndolos en los dos: uno del suelo (Ruta 6), uno oculto (Ruta 4) y dos regalos (la escuela de Novarte).
+  - **En Rubí Omega y Zafiro Alfa** (`mapItems`, en `oras.ts`) cambian cuatro cosas:
+    - Cada oculto lleva su objeto en la ficha, y son 171. Detrás hay otra lista de 33, en los sitios Espejismo y en Isla Creciente, que no se da: lo que hay se sortea y vuelve cada día.
+    - Las megapiedras que brillan (modelo `0x203D`, guion `10250`) las da un guion común (`a/0/2/9`, archivo 57), con una rama para cada una: el objeto, la marca que esconde el brillo y la de haberla cogido. Solo cuenta la segunda: la primera la llevan puesta también las que aún no han salido.
+    - Los guiones preguntan en qué juego están con otro número (`NATIVE.gameVersionOras`).
+    - Las marcas de cada día empiezan en la 3040, no en la 2960.
 - `PARTY_CARE` (`party-care.ts`, ADR 0063): la función del juego, `0x39E0EC(equipo)`, por el mismo buzón que los amigos del mapa (`GameCaller`). Solo con el mapa libre.
 - `REPEL` (`repel.ts`, ADR 0065): la tabla que usa el juego es la del archivo del mapa ya descomprimido, al que se llega por la zona cargada (`program.zone`). Con las seis primeras tasas a cero no hay encuentro, y las hordas salen de un encuentro. A los que están al acecho (movimiento 9) se les quita lo lejos que ven (`sight`), que sale del `+0x10` de su ficha en la ROM. Los pasos del Repelente, en `program.repel`.
 - `EXP_SHARE` y `LEVEL_CAP` (`exp/`, ADR 0044 y 0056): dos saltos en `DllBattle` a un bloque nuestro, que va en el relleno de esa misma pieza, entre su código y sus constantes. Qué se cambia, en `code.ts`. Una fila de la tabla de lo que gana cada uno son 20 bytes: la experiencia, seis puntos de esfuerzo de 16 bits y tres marcas (con extra por intercambio o Huevo Suerte, sin luchar y mensaje común). La experiencia de los de `DllBattle` va nivel a nivel, así que recortar antes de entregarla basta.

@@ -30,6 +30,7 @@ export interface Archives extends Omit<XyArchives, keyof Paths | 'moves' | 'trai
   icons: { archive: string; egg: number };
 }
 export type SaveFile = Loose<typeof xy.saveFile>;
+export type MapItemsData = Loose<typeof xy.mapItems>;
 export interface Icons {
   normal: number[];
   forms: Partial<Record<number, number[]>>;
@@ -41,12 +42,13 @@ export interface ProgramData {
   program: Program;
   archives: Archives;
   saveFile: SaveFile;
+  mapItems: MapItemsData;
   icons: Icons;
 }
 
 const PROGRAMS: Record<ProgramData['programId'], ProgramData> = {
-  xy: { programId: 'xy', program: xy.program, archives: xy.archives, saveFile: xy.saveFile, icons: xyIcons },
-  oras: { programId: 'oras', program: oras.program, archives: oras.archives, saveFile: oras.saveFile, icons: orasIcons },
+  xy: { programId: 'xy', program: xy.program, archives: xy.archives, saveFile: xy.saveFile, mapItems: xy.mapItems, icons: xyIcons },
+  oras: { programId: 'oras', program: oras.program, archives: oras.archives, saveFile: oras.saveFile, mapItems: oras.mapItems, icons: orasIcons },
 };
 const OF_GAME: Record<string, ProgramData['programId']> = { x: 'xy', y: 'xy', 'omega-ruby': 'oras', 'alpha-sapphire': 'oras' };
 

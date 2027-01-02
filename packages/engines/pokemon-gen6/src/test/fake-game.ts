@@ -8,8 +8,8 @@ export const XY = loadVersions().find((v) => v.id === 'x-eu')!;
 export const ORAS = loadVersions().find((v) => v.id === 'omega-ruby-eu')!;
 /** Dónde va en cada programa lo que no va en el mismo sitio. Está aquí otra vez a propósito: un número mal puesto en el motor falla. */
 const LAYOUT = {
-  xy: { place: 0x7e4, flags: 0x1343c, language: 0x129dd },
-  oras: { place: 0x7cc, flags: 0x13434, language: 0x129d5 },
+  xy: { place: 0x7e4, flags: 0x1343c, language: 0x129dd, hidden: 151 },
+  oras: { place: 0x7cc, flags: 0x13434, language: 0x129d5, hidden: 171 },
 };
 
 const LIST = 0x012b_6000;
@@ -52,7 +52,7 @@ export class FakeGame {
     this.put(GAME_DATA + this.layout.flags, new Uint8Array(0x1a0));
     // Los ocultos, que están en el programa: ninguno en los mapas de las pruebas.
     if (version.hiddenItems !== null)
-      this.put(version.hiddenItems, Array.from({ length: 151 }, (_, i) => [i, 0, i + 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 128, 0]).flat());
+      this.put(version.hiddenItems, Array.from({ length: this.layout.hidden }, (_, i) => [i, 0, i + 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 128, 0]).flat());
     this.modules('DllField');
     this.place({ map: 259, x: 459, y: 467 });
   }
