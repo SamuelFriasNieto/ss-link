@@ -25,6 +25,8 @@ Queremos volver a combatir contra entrenadores y líderes ya vencidos (#395). El
 
 **En X e Y, un evento nuestro va detrás del guion.** Los guiones son de otro tipo (Pawn, con las celdas comprimidas), pero cada uno corre dentro de un evento, y al acabar un evento el juego pasa al que lo abrió. Mientras el vencido habla, el motor se pone como quien abrió el del guion: es un evento con código nuestro, en memoria propia (ADR 0074), que espera la respuesta igual que en DS y, si es que sí, crea el combate con la función que usan los guiones. No hay hueco en el que el jugador se mueva, y no se escribe en el guion. El combate vuelve solo al mapa o, al perder, al Centro Pokémon. Lo demás vale igual: la marca o la medalla se miran al empezar a hablar, no se repite nada de lo que el guion hace al vencer, y los líderes son datos. No hay la frase ni la música de antes de combatir.
 
+**En Rubí Omega y Zafiro Alfa, igual que en X e Y** (#616), con los ocho líderes, que solo tienen un equipo. Aquí también van antes las revanchas del PokéNav, pero no se ve de antemano si hay una: nuestro evento ya está puesto detrás cuando el guion la lanza. Un combate a mitad de la conversación lo da por contestado, y no se pregunta.
+
 **El combate es uno corriente** para el resto de la app: se ofrece a la pareja e iguala niveles sin nada nuevo, y no hay formato de red.
 
 **Los diálogos de las funcionalidades se contestan también con el mando.** `Dialog` pasa a la interfaz de la familia y, mientras hay uno, los botones son para él (`dialog-pad.ts`, en la app). No contesta hasta que pasan 400 ms sin pulsar nada nuevo: lo que se pulsa al salir iba para el juego, y machacando un botón no se acepta nada.
@@ -40,8 +42,8 @@ Queremos volver a combatir contra entrenadores y líderes ya vencidos (#395). El
 
 ## Consecuencias
 
-- El entrenador lleva su equipo de siempre. Los equipos de revancha del teléfono y del Buscapelea siguen yendo por donde el juego los pone. El rival y el Alto Mando quedan fuera.
+- El entrenador lleva su equipo de siempre. Los equipos de revancha del teléfono y del Buscapelea siguen yendo por donde el juego los pone. El rival y el Alto Mando quedan fuera, y en Rubí Omega y Zafiro Alfa también Blasco, aunque su guion del Área de Combate sea de los corrientes.
 - La experiencia y el dinero se pueden repetir sin límite: por eso está apagado de fábrica.
 - Un bloque más en la memoria libre, de 256 bytes, debajo del de hablar con los amigos; en Blanco y Negro, de 320, debajo del de los combates en pareja. En Esmeralda, de 160, en lo alto de la memoria, detrás del buzón de los amigos.
 - En X e Y, una página más de memoria propia, en `0x0F200000`.
-- Lo comprueba `tools/rematch`, con todos los líderes de HeartGold, Platino y Diamante, los de Blanco y Negro, y los de Esmeralda (España e inglés).
+- Lo comprueba `tools/rematch`, con todos los líderes de HeartGold, Platino y Diamante, los de Blanco y Negro, los de Esmeralda (España e inglés) y los de Rubí Omega.

@@ -34,6 +34,7 @@ export {
   bossesOf,
   bossesXY,
   bringXY,
+  callRematchXY,
   lendXY,
   brokenStreet,
   challengeXY,

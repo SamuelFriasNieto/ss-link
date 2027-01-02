@@ -102,7 +102,8 @@ export const gen6Engine: EnginePlugin = {
               noWild: () => 'blocksAll' in repel && repel.blocksAll(),
             })
           : game;
-    const rematch = 'unavailable' in rom ? rom : 'version' in xy ? new GameRematch(xy, { end, field, rule: battleRule(rom, data.archives) }) : xy;
+    const rematch =
+      'unavailable' in rom ? rom : 'version' in game ? new GameRematch(game, { end, field, rule: battleRule(rom, data.archives), fighting }) : game;
     const provided = [
       ctx.capabilities.provide(DUO_BATTLE, duel, 'engine'),
       ctx.capabilities.provide(PLAYER_BATTLE, 'player' in duel ? duel.player : duel, 'engine'),
