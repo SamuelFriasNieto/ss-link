@@ -26,6 +26,8 @@ import { gbaSystem } from '@ss-link/system-gba';
 import { battleReader } from './battle';
 import { Cartridge } from './cartridge';
 import { games } from './game';
+import { Duel } from './duo-battle/duel';
+import { GameExp } from './exp/exp';
 import { ENGINE_ID, identifyGen3, sameProgram } from './identify';
 import { GameInstantText } from './instant-text';
 import { mapItems } from './items/map-items';
@@ -49,8 +51,8 @@ export { type GameVersion, loadVersions } from './versions';
 
 const versions = loadVersions();
 
-/** Lo que aún no hace este motor (#491 y #492). */
-const NOT_YET = [DUO_BATTLE, EXP_SHARE, LEVEL_CAP, PLAYER_BATTLE];
+/** Lo que aún no hace este motor (#492). */
+const NOT_YET = [PLAYER_BATTLE];
 
 /** Motor Pokémon (3.ª generación): Esmeralda. */
 export const gen3Engine: EnginePlugin = {
@@ -70,15 +72,18 @@ export const gen3Engine: EnginePlugin = {
     const game = !version ? unavailable(t.cannotRead) : memory && region !== undefined ? { memory, region, version, texts: t } : unavailable(t.noMemory);
     // Los amigos y la cura piden las cosas al juego por el mismo buzón.
     const code = 'version' in game ? new GameCode(game.memory, game.region, game.version) : null;
+    const exp = 'version' in game ? new GameExp(game) : game;
+    const duel = !('version' in game) ? game : new Duel(game, { code: code!, asked: (exp as GameExp).asked });
+    const shared = duel instanceof Duel ? () => duel.sharing() : () => null;
     const overworld = 'version' in game ? createOverworld(game, code!) : game;
     const file = ctx.ports.get(ROM);
     const rom = !version ? unavailable(t.cannotRead) : file ? new Cartridge(file, version) : unavailable(t.noRom);
     const provided = [
       ctx.capabilities.provide(SAVE_CHECK, saveCheck, 'engine'),
-      ctx.capabilities.provide(PARTY, 'version' in game ? partyReader(game) : game, 'engine'),
+      ctx.capabilities.provide(PARTY, 'version' in game ? partyReader(game, shared) : game, 'engine'),
       ctx.capabilities.provide(POSITION, 'version' in game ? positionReader(game) : game, 'engine'),
       ctx.capabilities.provide(POKEDEX, 'version' in game ? pokedex(game) : game, 'engine'),
-      ctx.capabilities.provide(BATTLE, 'version' in game ? battleReader(game, rom instanceof Cartridge ? rom : null) : game, 'engine'),
+      ctx.capabilities.provide(BATTLE, 'version' in game ? battleReader(game, rom instanceof Cartridge ? rom : null, shared) : game, 'engine'),
       ctx.capabilities.provide(OVERWORLD, overworld, 'engine'),
       ctx.capabilities.provide(ON_SCREEN, overworld, 'engine'),
       ctx.capabilities.provide(FRIEND_INTERACTION, 'talk' in overworld ? overworld.talk : overworld, 'engine'),
@@ -90,11 +95,19 @@ export const gen3Engine: EnginePlugin = {
       ctx.capabilities.provide(WILD_ENCOUNTERS, !('version' in game) ? game : rom instanceof Cartridge ? wildEncounters(game, rom) : rom, 'engine'),
       ctx.capabilities.provide(STORY, 'version' in game ? createStory(game, ctx.ports) : game, 'engine'),
       ctx.capabilities.provide(REMATCH, 'version' in game ? new GameRematch(game) : game, 'engine'),
+      ctx.capabilities.provide(EXP_SHARE, exp, 'engine'),
+      ctx.capabilities.provide(LEVEL_CAP, exp, 'engine'),
+      ctx.capabilities.provide(DUO_BATTLE, duel, 'engine'),
       ctx.capabilities.provide(INSTANT_TEXT, 'version' in game ? new GameInstantText(game) : game, 'engine'),
       ctx.capabilities.provide(WIDE_VIEW, unavailable(t.noWideView), 'engine'),
       ctx.capabilities.provide(MAP_ITEMS, !('version' in game) ? game : rom instanceof Cartridge ? mapItems(game, rom) : rom, 'engine'),
       ...NOT_YET.map((key) => ctx.capabilities.provide<unknown>(key, unavailable(t.notYet), 'engine')),
     ];
-    return { dispose: () => provided.forEach((p) => p.dispose()) };
+    return {
+      dispose: () => {
+        if (duel instanceof Duel) duel.dispose();
+        provided.forEach((p) => p.dispose());
+      },
+    };
   },
 };

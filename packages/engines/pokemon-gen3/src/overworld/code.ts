@@ -411,7 +411,8 @@ export const COPY_PALETTE = 11;
 const LOOK = { size: 0x24, reflectionTag: 0x04, palette: 0x0c, noReflection: 0x11ff, noReflectionLoad: 0x80, paletteMask: 0x0f };
 
 export interface GameCall {
-  func: GameFunction;
+  /** Por su nombre, o la dirección de una nuestra. */
+  func: GameFunction | number;
   /** Siete como mucho. */
   args: readonly number[];
   /** Solo se llama si en esa dirección sigue habiendo ese valor. */
@@ -444,7 +445,7 @@ export class GameCode {
     if (this.state !== 'installed' || this.running()) return false;
     const box = new Array<number>(CALL_WORDS).fill(0);
     box[BOX.state] = 1;
-    box[BOX.func] = this.version.functions[func] | 1;
+    box[BOX.func] = (typeof func === 'number' ? func : this.version.functions[func]) | 1;
     args.forEach((v, i) => (box[BOX.args + i] = v));
     if (onlyIf) [box[BOX.ifAddress], box[BOX.ifValue]] = [onlyIf.address, onlyIf.value];
     this.memory.write(this.region, BOX_AT, words(...box));

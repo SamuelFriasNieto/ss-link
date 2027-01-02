@@ -852,7 +852,7 @@ export class Duel implements DuoBattle {
     if (this.held()) this.letGo();
   }
 
-  /** Un entrenador ha retado al jugador, y el combate espera. A solas quedan los que no son de dos contra dos y los que el juego deja perder. */
+  /** Un entrenador ha retado al jugador, y el combate espera. A solas quedan los que no son de dos contra dos, los aéreos y los que el juego deja perder. */
   private hold(): void {
     const event = this.box('event');
     const setup = event + this.at.setup;
@@ -862,6 +862,7 @@ export class Duel implements DuoBattle {
       this.u8(setup + SETUP.foe) === TRAINER &&
       this.u8(setup + SETUP.rule) <= DOUBLE &&
       this.u8(event + EVENT.canLose) === 0 &&
+      this.u8(setup + SETUP.sky) === 0 &&
       !(this.u32(setup + SETUP.marks) & CAN_LOSE);
     const { programId } = this.game.version;
     const seat = seatOf(

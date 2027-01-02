@@ -45,6 +45,10 @@ Citra) la tiene, es GPL-3.0 y arranca con nuestro `LibretroCore`. Como lo public
   veces era, a triple resolución, más de la mitad del fotograma. El núcleo ofrece un formato de píxel propio, y si el
   frontend no lo acepta sigue con el de libretro: valen juntos un núcleo nuevo con una app vieja, y al revés. Con esto y sin
   las repetidas, un fotograma que se ve baja de 2,2 a 1,3 ms, y a triple resolución de 7,4 a 2,1 (Ryzen 5 5600X, Pokémon Y).
+- **Los archivos llegan al juego cuando llegarían en una consola**, no cuando acaba el PC. Azahar los lee en hilos del PC y
+  el orden en que acaban cambia en cada arranque. Rubí Omega no los aguanta todos: sus hilos de carga comparten 2 MB y, si
+  a uno no le queda sitio, se queda en negro para siempre (8 de 72 arranques; con esto, 0 de 72). Se sigue leyendo en
+  segundo plano: la emulación solo espera si el PC tarda más que la consola.
 - **Abre las copias descifradas que conservan la marca de cifradas.** Azahar se fía de la marca; nosotros, de si se lee el
   identificador del título que va en la parte que se cifra, igual que `system-3ds`. Si uno acepta una ROM y el otro no, la
   app la da por buena y luego no carga.
@@ -62,6 +66,10 @@ Citra) la tiene, es GPL-3.0 y arranca con nuestro `LibretroCore`. Como lo public
   dejan de valer cuando la zona cambia.
 - **La hora con la zona horaria de la biblioteca de C, como en la DS**: Azahar solo mira la hora del PC al arrancar. Después
   cuenta el tiempo de la consola.
+- **La opción de Azahar para que todo tarde siempre lo mismo** (`deterministic_async_operations`): lee los archivos parando la
+  emulación, y también la para con las conexiones de red.
+- **Poner al final de la cola al hilo interrumpido**, por si era un reparto injusto del procesador: Rubí Omega se queda en
+  negro mucho más (50 de 72).
 - **Ofrecer los cambios a Azahar**: su política no admite aportaciones hechas en gran parte con IA.
 
 ## Consecuencias

@@ -64,6 +64,18 @@ export function swapEmeraldTrainer(rom: Uint8Array, id: number, by: number): voi
   rom.copyWithin(table + id * TRAINERS.row, table + by * TRAINERS.row, table + (by + 1) * TRAINERS.row);
 }
 
+/** Hace que los guiones que retan con un entrenador reten con otro: no solo su equipo, también quién es. Cambia `rom`. */
+export function replaceEmeraldTrainer(rom: Uint8Array, id: number, by: number): void {
+  const [trainerBattle, unused] = [0x5c, 0];
+  let changed = 0;
+  for (let at = 0; at + 6 <= rom.length; at++) {
+    if (rom[at] !== trainerBattle || rom[at + 2] !== (id & 0xff) || rom[at + 3] !== id >> 8 || rom[at + 4] !== unused || rom[at + 5] !== unused) continue;
+    rom.set([by & 0xff, by >> 8], at + 2);
+    changed++;
+  }
+  if (!changed) throw new Error(`Ningún guion reta con el entrenador ${id}`);
+}
+
 /** Para comprobar a los amigos en el mapa sin preguntar al motor que los pone. */
 export const emeraldFriends = {
   /** Los números de los amigos, y el del protagonista. */
@@ -128,3 +140,6 @@ export const emeraldWild = {
 export { compareEmeraldSaves } from './testing/save-diff';
 export { bossesEmerald, type Moment as EmeraldMoment, progressEmerald, savedMapEmerald } from './testing/story-test';
 export { battleChangesEmerald, findFoeEmerald, type RematchFoe as EmeraldFoe, rematchEmerald, waitRematchEmerald } from './testing/rematch-test';
+
+/** En la ROM, el puntero a los datos de las especies, lo que ocupa cada una y, en ella, la experiencia que da. */
+export const emeraldTables = { species: 0x1bc, speciesRow: 28, yield: 9 } as const;

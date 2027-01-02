@@ -56,7 +56,8 @@ export type Order =
   | { op: 'boot'; team: Team; size: number; share?: number; cap?: number; veteran?: number }
   /** `wild`: y puede unirse ya a unos salvajes. */
   | { op: 'expect'; partner: boolean; wild?: boolean }
-  | { op: 'challenge'; trainers: number[]; ally?: number }
+  /** `sky`: un combate aéreo, con un solo Pokémon que vuela, en ese hueco. */
+  | { op: 'challenge'; trainers: number[]; ally?: number; sky?: { flyer: number } }
   /** Pasea por la hierba hasta que sale un salvaje. */
   | { op: 'grass' }
   /** Si puede unirse ya a unos salvajes, y anular los que esperan. */
@@ -69,9 +70,9 @@ export type Order =
   | { op: 'scene'; map: number; meet: Meet; moment?: Moment }
   /** Las dos mitades de `scene`. */
   | { op: 'travel'; map: number; moment?: Moment }
-  | { op: 'meet'; how: Meet }
-  /** Dice si una marca de la partida está puesta. */
-  | { op: 'marked'; flag: number }
+  | { op: 'tread'; how: Meet }
+  /** Pone una marca de la partida, o dice si está. */
+  | { op: 'mark' | 'marked'; flag: number }
   /** Otro número de entrenador: con la misma partida en los dos lados, no son el mismo jugador. */
   | { op: 'stranger' }
   /** El panel de amigos de la app, con la sala (tools/duo-battle/app.ts): desde aquí, los combates los lleva él. */
@@ -124,7 +125,8 @@ export interface Seen {
 export interface State {
   /** Dónde está en el mapa. */
   at: { x: number; y: number };
-  team: { species: number; level: number; hp: number; maxHp: number; exp: number; moves: number[] }[];
+  /** `id`: su PID. */
+  team: { id: number; species: number; level: number; hp: number; maxHp: number; exp: number; moves: number[] }[];
   money: number;
   map: number;
   /** Las especies que tiene en la Pokédex. */
@@ -145,6 +147,8 @@ const PUPILS = {
   evolves: { species: 661, level: 16, exp: 3119, moves: [157, 33, 45] },
 };
 const isPupil = (team: Team): team is keyof typeof PUPILS => team in PUPILS;
+/** Uno que puede entrar en un combate aéreo. */
+const FLETCHINDER = 662;
 /** Lucario con su piedra. */
 const [LUCARIO, LUCARIONITE] = [448, 673];
 
@@ -270,7 +274,8 @@ async function main() {
         duel.expect(o.partner, o.wild);
         return ready();
       case 'challenge':
-        return challengeXY(emu, end, o.trainers, run, o.ally);
+        if (o.sky) editTeamXY(emu, (mon, i) => i === o.sky!.flyer && mon.become(FLETCHINDER, 0));
+        return challengeXY(emu, end, o.trainers, run, o.ally, !!o.sky);
       case 'grass':
         for (let i = 0; i < 120 && duel.phase() === 'idle'; i++) await press(i % 2 ? 'LEFT' : 'RIGHT', 35, 38);
         return duel.phase() !== 'idle';
@@ -284,7 +289,7 @@ async function main() {
         return repelStepsXY(emu, o.steps);
       case 'travel':
         return travel(o.map, o.moment ?? {});
-      case 'meet':
+      case 'tread':
         return meet(o.how);
       case 'scene':
         await travel(o.map, o.moment ?? {});
@@ -342,6 +347,8 @@ async function main() {
         return duel.join(o.challenge);
       case 'beside':
         return duel.fightBeside!(o.challenge);
+      case 'mark':
+        return progressXY(emu).put({ set: [o.flag] });
       case 'marked':
         return progressXY(emu).flag(o.flag);
       case 'stranger':
@@ -368,7 +375,15 @@ async function main() {
         // En el título, como tras los créditos, no hay partida que leer.
         if (at().mapId === -1) return { team: [], money: 0, map: -1, at: { x: 0, y: 0 }, caught: [] } satisfies State;
         return {
-          team: party().map(({ species, level, hp, maxHp, moves }, i) => ({ species, level, hp, maxHp, exp: exps()[i], moves: moves.map(({ id }) => id) })),
+          team: party().map(({ pid, species, level, hp, maxHp, moves }, i) => ({
+            id: pid,
+            species,
+            level,
+            hp,
+            maxHp,
+            exp: exps()[i],
+            moves: moves.map(({ id }) => id),
+          })),
           money: moneyXY(emu),
           map: at().mapId,
           at: { x: at().x, y: at().y },

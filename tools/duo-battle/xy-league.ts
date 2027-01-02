@@ -23,28 +23,36 @@ export interface Member {
   before?: Moment;
 }
 export interface League {
-  first: Member;
+  member: Member;
   champion: Member;
   /** La marca de haber ganado la Liga. */
   cleared: number;
-  /** Como está una partida que ya la ha ganado. */
+  /** Como está una partida que ya la ha ganado, además de esa marca. */
   veteran: Moment;
+  /** El Salón de la Fama. Los créditos traen otro combate. */
   hall: number;
+  more: true;
+  /**
+   * Los créditos pasan sin salir de la sala del último y acaban en un «FIN» que espera la A. La partida guardada se abre después en una
+   * escena, en otro mapa.
+   */
+  stays?: true;
 }
 
 const XY: League = {
   // Malva y Dianta.
-  first: { map: 251, meet: { tile: 1 }, seat: 'league-malva', beaten: 375 },
+  member: { map: 251, meet: { tile: 1 }, seat: 'league-malva', beaten: 375 },
   champion: { map: 256, meet: { tile: 1 }, seat: 'league-diantha', beaten: null },
   cleared: 2640,
   veteran: { set: [2640] },
   hall: 257,
+  more: true,
 };
 /** La escena de Máximo la primera vez: espera con la variable a 0, y con otro valor no hay nada. */
 const STEVEN = { scene: 16545, waits: 0, off: 1 };
 const ORAS: League = {
   // Sixto y Máximo.
-  first: { map: 354, meet: { talk: 2 }, seat: 'league-sidney', beaten: 1740 + 553, again: 1740 + 909 },
+  member: { map: 354, meet: { talk: 2 }, seat: 'league-sidney', beaten: 1740 + 553, again: 1740 + 909 },
   champion: {
     map: 358,
     meet: { when: [STEVEN.scene, STEVEN.waits] },
@@ -65,5 +73,7 @@ const ORAS: League = {
     ],
   },
   hall: 365,
+  more: true,
+  stays: true,
 };
 export const leagueOf = (oras: boolean): League => (oras ? ORAS : XY);

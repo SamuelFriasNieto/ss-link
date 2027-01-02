@@ -17,6 +17,7 @@
     "n3ds": "tsx n3ds/cli.ts",
     "aids-xy": "tsx n3ds/aids.ts",
     "duo-xy": "tsx duo-battle/xy.ts",
+    "duo-gba": "tsx duo-battle/gba.ts",
     "exp-xy": "tsx n3ds/exp.ts",
     "wild": "tsx wild/cli.ts",
     "sound": "tsx sound/cli.ts",

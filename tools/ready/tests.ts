@@ -19,6 +19,13 @@ const TOOLS: Record<string, (rom: string, sav: string, out: string) => [cli: str
   'equipo-gba': (rom, _sav, out) => ['emerald/cli.ts', rom, out, 'equipo'],
   // El mismo camino, y después la historia y la revancha. Aparte, para que corra a la vez: juntas no caben en el tiempo de una prueba.
   'historia-gba': (rom, _sav, out) => ['emerald/cli.ts', rom, out, 'historia'],
+  // Los combates en pareja, con el mismo juego en los dos lados y desde una partida nueva. En partes, para que corran a la vez.
+  'pareja-gba': (rom, _sav, out) => ['duo-battle/gba.ts', rom, rom, out, '--casos=ganar,perder,uno-prestado,se-va-b,tope'],
+  'pareja-mas-gba': (rom, _sav, out) => ['duo-battle/gba.ts', rom, rom, out, '--casos=relevo,doble,solo,se-va-a,aprende-lleno,evoluciona'],
+  'acompanante-gba': (rom, _sav, out) => ['duo-battle/gba.ts', rom, rom, out, '--casos=acompanante,acompanante-perder,acompanante-solo,acompanante-se-va-b'],
+  'dificultad-gba': (rom, _sav, out) => ['duo-battle/gba.ts', rom, rom, out, '--casos=jefe-hard,lider-harder,niveles,solo-hard,solo-niveles'],
+  'liga-gba': (rom, _sav, out) => ['duo-battle/gba.ts', rom, rom, out, '--casos=liga,liga-veterano,liga-perder,liga-corte'],
+  'sala-liga-gba': (rom, _sav, out) => ['duo-battle/gba.ts', rom, rom, out, '--casos=sala-liga,sala-liga-desde-aqui'],
   'estados-gba': (rom, _sav, out) => ['gba-save/states.ts', rom, out, 'estados'],
   'hora-gba': (rom, _sav, out) => ['gba-save/states.ts', rom, out, 'hora'],
   // La música del título, acelerada: tiene que parecerse a la de siempre.
@@ -34,7 +41,7 @@ const TOOLS: Record<string, (rom: string, sav: string, out: string) => [cli: str
   'pareja-xy': (rom, sav, out) => ['duo-battle/xy.ts', rom, sav, out, '--casos=ganar,perder,uno-prestado,se-va-b'],
   'pareja-mas-xy': (rom, sav, out) => ['duo-battle/xy.ts', rom, sav, out, '--casos=relevo,uno,mega,aprende-lleno,evoluciona'],
   'pareja-unidos-xy': (rom, sav, out) => ['duo-battle/xy.ts', rom, sav, out, '--casos=unidos,uno-unidos'],
-  'pareja-historia-xy': (rom, sav, out) => ['duo-battle/xy.ts', rom, sav, out, '--casos=solo,se-va-a,acompanante,escena'],
+  'pareja-historia-xy': (rom, sav, out) => ['duo-battle/xy.ts', rom, sav, out, '--casos=solo,aereo,se-va-a,acompanante,escena'],
   'salvaje-xy': (rom, sav, out) => ['duo-battle/xy.ts', rom, sav, out, '--casos=salvaje,salvaje-huir-b,salvaje-perder,salvaje-corte,salvaje-anular'],
   'salvaje-mas-xy': (rom, sav, out) => [
     'duo-battle/xy.ts',

@@ -122,7 +122,7 @@ export interface TeamMonEdit {
   become(species: number, item: number): void;
 }
 
-/** Hasta `size` en el equipo en marcha, copias del último. False si no hay equipo. */
+/** Hasta `size` en el equipo en marcha: como el último, pero cada uno con su clave y su PID, para que se note si el juego o el motor cambian a uno por otro. False si no hay equipo. */
 export function fillTeamXY(memory: Memory, size: number): boolean {
   const game = gameOf(memory);
   const { program } = game.version;
@@ -135,8 +135,12 @@ export function fillTeamXY(memory: Memory, size: number): boolean {
   // El juego tiene siempre los seis objetos, aunque no los use.
   for (let i = slots.length; i < size; i++) {
     const mon = follow(game, team + i * 4)!;
-    memory.write(game.region, follow(game, mon + data)!, raw.subarray(0, dataSize));
-    memory.write(game.region, follow(game, mon + battle)!, raw.subarray(dataSize));
+    const other = editPartyPk6(raw, (view) => {
+      for (const at of [0, 0x18]) view.setUint32(at, (view.getUint32(at, true) + i * 0x0101_0101) >>> 0, true);
+    });
+    if (!other) return false;
+    memory.write(game.region, follow(game, mon + data)!, other.subarray(0, dataSize));
+    memory.write(game.region, follow(game, mon + battle)!, other.subarray(dataSize));
   }
   return memory.write(game.region, team + program.partyCount, Uint8Array.of(size));
 }
@@ -223,10 +227,13 @@ export function trainerIdXY(memory: Memory, id: number): boolean {
 /** El código de los combates está puesto en el juego y retendría el siguiente. */
 export const duoReadyXY = (memory: Memory): boolean => bytes(gameOf(memory), boxAt('armed'), 1)?.[0] === 1;
 
+/** En los datos del evento, sus opciones: un combate aéreo. */
+const SKY = 1;
+
 /**
  * Un combate contra entrenadores, como los que abre el guion de un mapa, sin tener que ir hasta ellos. Con el mapa libre y los
  * combates en pareja ya puestos en el juego: los datos van en su memoria. `end` es donde acaba el programa; `ally`, el
- * entrenador que pelea al lado del jugador.
+ * entrenador que pelea al lado del jugador; `sky`, un combate aéreo, en el que el juego solo deja entrar a los que vuelan.
  */
 export async function challengeXY(
   memory: Memory,
@@ -234,6 +241,7 @@ export async function challengeXY(
   trainers: readonly number[],
   run: (frames: number) => Promise<void>,
   ally = 0,
+  sky = false,
 ): Promise<boolean> {
   const game = gameOf(memory);
   const { loopSite: site, loopStep: to, gamePointer } = game.version;
@@ -243,6 +251,7 @@ export async function challengeXY(
   const data = new Uint8Array(0x14);
   data[0] = ally ? 1 : 0;
   [ally, ...trainers].forEach((id, i) => new DataView(data.buffer).setUint16(2 + i * 2, id, true));
+  if (sky) data[8] = SKY;
   memory.write(game.region, PLACES.event, data);
   const caller = new GameCaller(memory, game.region, { site, to, block: end });
   for (let i = 0; i < 60 && !caller.start({ func: code.trainerEvent, args: [manager, PLACES.event] }); i++) await run(1);

@@ -69,6 +69,7 @@ describe('un entrenador reta', () => {
     ['triples y rotatorios', { rule: 2 }],
     ['de los que se pueden perder', { canLose: 1 }],
     ['con esa marca', { marks: 0x100 }],
+    ['aéreos, en los que no entran todos los del equipo', { sky: 1 }],
     ['que no son de entrenador', { foe: 0 }],
   ])('a solas: %s', (_, options) => {
     a.challenge(3, 4, options);
