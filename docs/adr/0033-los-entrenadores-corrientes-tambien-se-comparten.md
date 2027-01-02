@@ -13,7 +13,7 @@ Probando con un amigo, el usuario vio que la pareja solo compartía los jefes (A
 
 **`Story` gana `trainers()` y un segundo argumento en `catchUp`:** los entrenadores corrientes vencidos, por su número, con las mismas reglas que los jefes. Nunca se quita una marca, y solo se escribe con el mapa libre. No se cuentan uno a uno: no salen en lo que devuelve `catchUp`, ni el panel dice nada.
 
-**Cuáles son corrientes es dato del juego** (`games/<programa>/trainers.ts`, sacado de pret: 394 números en HG/SS, 401 en Platino y 403 en Diamante):
+**Cuáles son corrientes es dato del juego** (`games/<programa>/trainers.ts`, sacado de pret: 394 números en HG/SS, 401 en Platino, 403 en Diamante y 467 en Esmeralda):
 
 - Los personajes de los mapas que retan al verte (`std_trainer`).
 - Los que tienen guion propio pero el juego marca igual: las cuatro disfrazadas del gimnasio de Ciudad Fucsia, una Bella del Centro Pokémon de Ciudad Olivo y una recluta de la Torre Radio.
@@ -22,6 +22,7 @@ Probando con un amigo, el usuario vio que la pareja solo compartía los jefes (A
 
 - **Los dos reclutas de la guarida Rocket que saben la contraseña (222 y 404).** Con los dos vencidos, al entrar el juego da por hecho que ya la tienes y se salta la escena de Lance.
 - **Los equipos de revancha por teléfono**, que tienen su propio número: su marca dice cuál te toca la próxima vez.
+- **En Esmeralda, los de la caseta de la playa (65, 493 y 647):** el premio se apunta al vencer al último, y con las marcas puestas se perdería. Tampoco los Winstrate ni Gabi y Ty, a los que el juego quita la marca o cuenta de otra manera.
 - **Los combates de historia que el juego no marca** (el Anciano Li de la Torre Bellsprout, los científicos del gimnasio de Blaine…): se rigen por otras marcas, y darlos sería dar su escena.
 - Un número que no esté en la lista no toca nada, venga de donde venga.
 

@@ -135,7 +135,7 @@ pnpm ready --only IPGS:tope,CPUS:sala     # solo esas pruebas con el juego, sin 
 - **Qué se prueba con cada archivo** está en `tools/ready/choose.ts`. El código que ninguna regla conoce pasa las pruebas generales. Si añades una parte nueva al motor, o un caso que la cubra, pon ahí su regla. Una prueba solo entra si pasa en `main`.
 - **Las partidas son fijas**: `.pruebas/fijas/<código del juego>.sav`, en el clon principal, que no va al repositorio (`IPGS`, `CPUS`, `ADAS`, `IRBS` y, de 3DS, `EK2A` y `EKJA`, que son su archivo `main`). No uses la que estás jugando: cambia cada día, y con ella el resultado. Vale cualquiera pasada la introducción con la que pasen las pruebas.
 - **Las ROMs** se buscan por el código de su cabecera en `.pruebas/roms`, en Descargas y en la carpeta que diga `SS_LINK_ROMS`.
-- **La GBA** no usa partida fija: `gba` empieza una nueva y falla si no llega a Villa Raíz, `partida-gba` guarda en ella, cierra y la vuelve a abrir, `estados-gba` guarda y carga estados (también uno dañado) y `hora-gba` cambia la hora desde la app y mira la que lee el juego. Las tres últimas están en `tools/gba-save`. `equipo-gba` juega hasta la Ruta 102 («Comprobar Pokémon Esmeralda»).
+- **La GBA** no usa partida fija: `gba` empieza una nueva y falla si no llega a Villa Raíz, `partida-gba` guarda en ella, cierra y la vuelve a abrir, `estados-gba` guarda y carga estados (también uno dañado) y `hora-gba` cambia la hora desde la app y mira la que lee el juego. Las tres últimas están en `tools/gba-save`. `equipo-gba` e `historia-gba` juegan hasta la Ruta 102 («Comprobar Pokémon Esmeralda»): la segunda comprueba la historia y la revancha, y la primera, lo demás.
 - Si a un juego le falta la ROM o la partida, lo dice como «SIN PROBAR» y sigue con lo demás.
 - Si fallan los tipos, los tests o el build, no prueba los juegos: el código va a cambiar.
 
@@ -173,7 +173,9 @@ A la vez, los objetos (`items.ts`): en la Ruta 104 coge uno del suelo, uno ocult
 
 Y a la vez, las ayudas (`care.ts`): un equipo herido, envenenado, dormido y sin PP queda curado, y sigue así al guardar y reabrir; y el repelente, andando con él y sin él por la hierba, una cueva y el agua, con el primero del equipo a varios niveles y con un estado guardado con él puesto. Deja `curar-1-antes.png` y `curar-2-despues.png`.
 
-Con la carpeta ya hecha se puede correr solo una de las tres cosas, y los salvajes y las ayudas también por casos:
+También a la vez, la historia (`story.ts`) y, al final, la revancha (`rematch.ts`), que se pueden pedir con `story`, `story-scenes` y `rematch`, más abajo.
+
+Con la carpeta ya hecha se puede correr solo una de las tres primeras cosas, y los salvajes y las ayudas también por casos:
 
 ```bash
 cd tools && pnpm exec tsx emerald/wild.ts "ruta/a/la.rom.gba" salida [feebas-1 errante …]
@@ -184,7 +186,7 @@ cd tools && pnpm exec tsx emerald/care.ts "ruta/a/la.rom.gba" salida [curar | re
 Para el juego entero:
 
 ```bash
-pnpm --filter @ss-link/tools emerald -- "ruta/a/la.rom.gba" salida
+pnpm --filter @ss-link/tools emerald -- "ruta/a/la.rom.gba" salida [equipo|historia]   # sin decir la parte, todo
 ```
 
 Deja en la carpeta tres partidas de prueba para esa versión: `inicial.sav`, recién elegido el inicial; `hierba.sav`, en la hierba de la Ruta 102; y `entrenador.sav`, a la vista de un entrenador que aún no te ha visto. `items.ts` deja otra, `objetos.sav`, en la Ruta 104, con uno de cada clase cogido. Las capturas `ficha-*.png` son para comparar a ojo la naturaleza, la habilidad, los stats y los movimientos con lo que imprime. Para llegar a otro sitio, `player.ts` sabe andar hasta una casilla, cruzar puertas y rutas, hablar, combatir y guardar.
@@ -250,6 +252,13 @@ pnpm --filter @ss-link/tools story -- "ruta/a/la.rom.3ds" copia-de-main [jefe…
 pnpm --filter @ss-link/tools story-scenes -- "ruta/a/la.rom.3ds" copia-de-main gym-clemont gym-olympia [--capturas carpeta]
 ```
 
+En Esmeralda, lo mismo, con cualquier copia de una partida con Pokédex. `story` da los jefes, enseña lo que cambia en la partida guardada si son tres o menos, guarda dos veces y la reabre: unos veinte segundos. `story-scenes` va en varios procesos a la vez y tarda alrededor de un minuto con todos.
+
+```bash
+pnpm --filter @ss-link/tools story -- "ruta/a/la.rom.gba" copia.sav [jefe…] [--capturas carpeta]
+pnpm --filter @ss-link/tools story-scenes -- "ruta/a/la.rom.gba" copia.sav [jefe…] [--capturas carpeta]
+```
+
 ## Comprobar la memoria libre
 
 El código de ss-link va en la memoria que el juego declara libre (ADR 0028). Antes de meter nada en otro juego de la 4.ª generación, `tools/free-memory` comprueba con el juego real que nadie más la usa: la llena de marcas y mira si siguen tras andar, abrir los menús, guardar, un combate y un cambio de mapa. También pide al juego una función que solo mira y comprueba lo que contesta. En Platino, Diamante y Perla el cambio de mapa es el de perder el combate, así que usa una partida con poco equipo.
@@ -311,6 +320,8 @@ pnpm --filter @ss-link/tools exec tsx duo-battle/reto.ts <carpeta temporal> indi
 pnpm --filter @ss-link/tools rematch -- "ruta/a/la.rom.nds" copia.sav [--casos ganar,no] [--capturas carpeta]
 pnpm --filter @ss-link/tools rematch -- "ruta/a/la.rom.nds" copia.sav --lideres todos   # o sus números de entrenador: 20,21,30 (en Blanco y Negro, 21,22,23; en X e Y, 6,76,22)
 ```
+
+En Esmeralda los casos son `ganar`, `perder`, `no`, `sin-app`, `estado`, `hermanas`, `hermanas-perder`, `hermanas-no`, `lider-perder`, `lider-no` (contra la primera líder) y `pokenav` (que la revancha del propio juego va antes). Guarda en el juego tras cada combate, compara esa partida con la misma guardada sin combatir y la vuelve a abrir. Todos los casos y los ocho líderes van en varios procesos a la vez, y tardan menos de un minuto.
 
 En X e Y (`tools/rematch/xy.ts`) la copia es del archivo `main` y tiene que estar en la Ruta 2, como las fijas. Trae al entrenador delante del jugador, y hay dos casos más: `primera`, que hasta vencerlo no pregunta, y `guardar`, que guarda antes y después, compara las dos partidas y abre la segunda en otro proceso.
 

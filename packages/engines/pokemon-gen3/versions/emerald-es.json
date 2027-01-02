@@ -27,6 +27,7 @@
   "effectArguments": "0x02038C08",
   "roamerMap": "0x0203BC86",
   "wildDisabled": "0x02038C00",
+  "scriptContext": "0x03000E40",
   "usedAt": {
     "party": "0x013FF8",
     "partyCount": "0x017D40",
@@ -49,7 +50,8 @@
     "palettes": "0x030434",
     "effectArguments": "0x08B540",
     "roamerMap": "0x161830",
-    "wildDisabled": "0x0B48D4"
+    "wildDisabled": "0x0B48D4",
+    "scriptContext": "0x098EC0"
   },
   "namedAt": {
     "trainers": "0x03587C",

@@ -81,7 +81,7 @@ The chat is below. It works whatever game each of you is playing.
 | Diamond or Pearl | Diamond, Pearl or Platinum | Diamond or Pearl |
 | Black or White | Black or White | Black or White |
 | X or Y | X or Y | X or Y |
-| Emerald | Emerald | Nobody yet |
+| Emerald | Emerald | Emerald (you can't battle together or against each other yet) |
 
 Your games can be in different languages. HeartGold, SoulSilver, Platinum, Diamond and Pearl players also see each other's team and location, even if they can't meet on the map. With any other mix, you share the room and the chat.
 
@@ -96,8 +96,6 @@ When a friend is on your map, they walk around in your game like any other chara
 While you're in a menu, a conversation or a battle, friends may disappear for a moment. That's on purpose: it keeps them out of your save.
 
 ## Play the story together
-
-This isn't available in Emerald yet.
 
 Click a friend in the room and then **Story together**. The app tells you both what is shared before you start (if you turn that notice off when asking, you can bring it back in **Settings → Game**). If they accept, you are partners in those two saves, and the app remembers it for next time.
 
@@ -180,13 +178,13 @@ If you don't want the column, **Options → Hide the column** gives its space to
 
 ## Make the game easier, harder or faster
 
-None of this is on when you start. You can change it at any time in **Settings → Game**, unless we say otherwise. In Emerald, only **Instant text**, **Repel** and **Heal** are available for now.
+None of this is on when you start. You can change it at any time in **Settings → Game**, unless we say otherwise. In Emerald, only **Instant text**, **Repel**, **Heal** and **Rematches with beaten Trainers** are available for now.
 
 - **Difficulty**: bosses bring more Pokémon. With **Hard**, up to two more; with **Harder**, as many as they can. Some bosses always keep their team: see [each game](#whats-different-in-each-game).
 - **Match levels**: your opponents' levels go up to match your team's. They never go down.
 - **Exp. Points for the rest of the team**: Pokémon that don't battle earn between 50 and 100% of what the others do. The ones that battle don't lose anything.
 - **Level cap**: your Pokémon stop gaining Exp. Points when they reach the level of the next Gym Leader. You can move it up or down with **Offset**.
-- **Rematches with beaten Trainers**: talk to a Trainer or a Gym Leader you've already beaten and you can battle them again, with their usual team. Rivals and the Elite Four don't offer it.
+- **Rematches with beaten Trainers**: talk to a Trainer or a Gym Leader you've already beaten and you can battle them again, with their usual team. Rivals and the Elite Four don't offer it. In Emerald, if a Trainer is waiting for a rematch on your PokéNav, you get that one first, with the team the game gives them.
 - **Instant text**: messages appear all at once.
 - **Repel**, in the column: **Weak** keeps away wild Pokémon with a lower level than the first one in your team, and **All** keeps away every one of them as you walk. It turns off when you close the game.
 - **Heal**, next to your team in the room: it leaves your team as if you'd been to a Pokémon Center. It works on the map, not in battles.
@@ -320,13 +318,16 @@ It's the first Game Boy Advance game, and it has just arrived. What works:
 - Instant text, on the map and in battles.
 - Healing your team from the room, and Repel. In the Battle Pyramid and the Battle Pike, **Weak** does nothing: the game's own Repels don't work there either.
 - Items on the map: on the ground, hidden, the ones people give you, and the berries on the trees.
+- Playing the story together: Gym Leaders, your rival, Wally, Team Aqua, Team Magma and the Trainers along the way. Everyone wins their own Pokémon League, and you battle on your own for now. The optional battle against your rival in Rustboro City, the family that battles you in a row on Route 111 and the Trainers in the Seashore House aren't shared either.
+- Rematches with beaten Trainers and Gym Leaders. Wattson leaves his Gym for a while during the story: until he's back, he can't be battled again.
 - Your opponent, during a battle. In the Battle Frontier it shows the team but not the Trainer's name.
 - Rooms: the chat, and with your friends who play Emerald, their team, and you see each other on the map, with emotes and the arrow to follow someone, and you can talk to them with A. On a bike, friends always ride the Mach Bike.
 
 What's still missing:
 
-- Playing the story together, and battling with your partner or against each other.
-- Rematches, difficulty, and the experience and level options.
+- Battling with your partner or against each other.
+- Trading.
+- Difficulty, and the experience and level options.
 
 What's different:
 

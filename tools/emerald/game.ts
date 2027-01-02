@@ -1,6 +1,6 @@
 // Pokémon Esmeralda abierto sin ventana, con el motor de la app leyéndolo. Cada proceso solo puede abrirlo una vez (ADR 0005).
 import { openEmulator } from '@ss-link/adapter-libretro-desktop';
-import { identifyRom, isUnavailable, type Key, MEMORY, PortRegistry, ROM, startSession, type Unavailable, type VideoFrame } from '@ss-link/core';
+import { EMULATOR, identifyRom, isUnavailable, type Key, MEMORY, PortRegistry, ROM, startSession, type Unavailable, type VideoFrame } from '@ss-link/core';
 import { gbaSystem } from '@ss-link/system-gba';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -37,6 +37,7 @@ export async function openGame(romPath: string, outDir: string) {
   emu.load(null, romPath);
   const ports = new PortRegistry();
   ports.set(MEMORY, emu);
+  ports.set(EMULATOR, emu);
   ports.set(ROM, rom);
   const { ctx } = startSession(id, plugins, ports);
   return {
@@ -47,4 +48,13 @@ export async function openGame(romPath: string, outDir: string) {
     image: () => frame,
     shot: (name: string) => frame && png(join(outDir, `${name}.png`), frame),
   };
+}
+
+/**
+ * Espera a lo que el motor lee de la ROM: aquí el juego avanza sin soltar el hilo, y con el PC cargado tarda más de lo normal.
+ * Si no llega, sigue, y lo dice la comprobación que viene detrás.
+ */
+export async function fromRom(arrived: () => boolean): Promise<void> {
+  const end = Date.now() + 10_000;
+  while (!arrived() && Date.now() < end) await new Promise((done) => setTimeout(done, 20));
 }

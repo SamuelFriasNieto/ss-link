@@ -196,15 +196,20 @@ describe('las pruebas que tocan', () => {
   });
 
   test('el motor de Esmeralda, jugando desde cero en las dos versiones', () => {
-    const both = ['BPES:equipo-gba', 'BPEE:equipo-gba'];
+    const reads = ['BPES:equipo-gba', 'BPEE:equipo-gba'];
+    const story = ['BPES:historia-gba', 'BPEE:historia-gba'];
+    const both = [...reads, ...story];
     for (const file of [
       'packages/engines/pokemon-gen3/src/readers.ts',
       'packages/engines/pokemon-gen3/versions/emerald-es.json',
       'packages/families/pokemon/src/gen3/pk3.ts',
       'tools/emerald/player.ts',
-      'tools/overworld/gba.ts',
     ])
       expect(tests(file), file).toEqual(both);
+    expect(tests('tools/overworld/gba.ts')).toEqual(reads);
+    // La historia y la revancha comparten herramienta con los demás juegos, y las reglas de la historia, código.
+    for (const file of ['tools/story/cli.ts', 'tools/story/scenes.ts', 'tools/rematch/cli.ts', 'packages/families/pokemon/src/story/story.ts'])
+      expect(tests(file), file).toEqual(expect.arrayContaining(story));
     for (const id of both) expect([systemOf(id), fromScratch(id)]).toEqual(['gba', true]);
   });
 

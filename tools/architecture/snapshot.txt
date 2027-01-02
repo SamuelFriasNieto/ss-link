@@ -171,9 +171,12 @@ puerto core.ui-bridge: @ss-link/core
 @ss-link/engine-pokemon-gen3 da pokemon.party-care
 @ss-link/engine-pokemon-gen3 da pokemon.pokedex
 @ss-link/engine-pokemon-gen3 da pokemon.position
+@ss-link/engine-pokemon-gen3 da pokemon.rematch
 @ss-link/engine-pokemon-gen3 da pokemon.repel
 @ss-link/engine-pokemon-gen3 da pokemon.sprites
+@ss-link/engine-pokemon-gen3 da pokemon.story
 @ss-link/engine-pokemon-gen3 da pokemon.wild-encounters
+@ss-link/engine-pokemon-gen3 usa si está core.emulator
 @ss-link/engine-pokemon-gen3 usa si está core.memory
 @ss-link/engine-pokemon-gen3 usa si está core.rom
 @ss-link/engine-pokemon-gen4 da core.save-check

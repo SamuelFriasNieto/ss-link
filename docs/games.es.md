@@ -47,7 +47,7 @@ Con tu pareja, de la historia se comparten los ocho líderes y los entrenadores 
 
 **Todavía no está en la app instalada**: de momento, solo en la versión de desarrollo.
 
-Es el primer juego de Game Boy Advance: puedes jugar, guardar y ver los Pokémon salvajes y los objetos que te rodean, y a tus amigos por el mapa con su equipo, pero [casi todo lo que añade ss-link aún no está](playing.es.md#pokémon-esmeralda). Hemos probado el juego en español y el de Estados Unidos, en inglés.
+Es el primer juego de Game Boy Advance: puedes jugar, guardar y ver los Pokémon salvajes y los objetos que te rodean, y a tus amigos por el mapa con su equipo, y hacer la historia juntos, pero [parte de lo que añade ss-link aún no está](playing.es.md#pokémon-esmeralda). Hemos probado el juego en español y el de Estados Unidos, en inglés.
 
 ### Otros juegos
 

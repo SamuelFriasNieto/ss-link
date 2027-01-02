@@ -34,9 +34,11 @@ import { partyReader, pokedex, positionReader } from './readers';
 import { GameCode } from './overworld/code';
 import { createOverworld } from './overworld/overworld';
 import { partyCare } from './party-care';
+import { GameRematch } from './rematch/rematch';
 import { gameRepel } from './repel';
 import { saveCheck } from './save-check';
 import { spriteReader } from './sprites';
+import { createStory } from './story/story';
 import { gameText } from './text';
 import { texts } from './texts';
 import { loadVersions } from './versions';
@@ -47,8 +49,8 @@ export { type GameVersion, loadVersions } from './versions';
 
 const versions = loadVersions();
 
-/** Lo que aún no hace este motor (#490 a #492). */
-const NOT_YET = [DUO_BATTLE, EXP_SHARE, LEVEL_CAP, PLAYER_BATTLE, REMATCH, STORY];
+/** Lo que aún no hace este motor (#491 y #492). */
+const NOT_YET = [DUO_BATTLE, EXP_SHARE, LEVEL_CAP, PLAYER_BATTLE];
 
 /** Motor Pokémon (3.ª generación): Esmeralda. */
 export const gen3Engine: EnginePlugin = {
@@ -86,6 +88,8 @@ export const gen3Engine: EnginePlugin = {
       ctx.capabilities.provide(SPRITES, rom instanceof Cartridge ? spriteReader(rom) : rom, 'engine'),
       ctx.capabilities.provide(LEARNSETS, rom instanceof Cartridge ? learnsetReader(rom) : rom, 'engine'),
       ctx.capabilities.provide(WILD_ENCOUNTERS, !('version' in game) ? game : rom instanceof Cartridge ? wildEncounters(game, rom) : rom, 'engine'),
+      ctx.capabilities.provide(STORY, 'version' in game ? createStory(game, ctx.ports) : game, 'engine'),
+      ctx.capabilities.provide(REMATCH, 'version' in game ? new GameRematch(game) : game, 'engine'),
       ctx.capabilities.provide(INSTANT_TEXT, 'version' in game ? new GameInstantText(game) : game, 'engine'),
       ctx.capabilities.provide(WIDE_VIEW, unavailable(t.noWideView), 'engine'),
       ctx.capabilities.provide(MAP_ITEMS, !('version' in game) ? game : rom instanceof Cartridge ? mapItems(game, rom) : rom, 'engine'),

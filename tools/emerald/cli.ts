@@ -2,9 +2,11 @@
 // equipo y la Pokédex (que esté Torchic) y la posición, contra la memoria del juego y sin saltos en ningún fotograma. También,
 // que los datos con los que se confirma una ROM modificada (`usedAt`) son los de esta. Por el camino deja
 // tres partidas de prueba: `inicial.sav` (recién elegido el inicial), `hierba.sav` y `entrenador.sav` (sin que la haya visto).
-// Con la última comprueba después los combates (`battle.ts`); con `hierba.sav`, el texto instantáneo (`text.ts`), los salvajes (`wild.ts`), los objetos (`items.ts`) y las ayudas (`care.ts`), y con la primera, los amigos en el mapa
+// Con la última comprueba después los combates (`battle.ts`); con `hierba.sav`, el texto instantáneo (`text.ts`), los salvajes (`wild.ts`), los objetos (`items.ts`), las ayudas (`care.ts`) la historia (`story.ts`) y la revancha (`rematch.ts`), y con la primera, los amigos en el mapa
 // (`../overworld/gba.ts`).
-// Uso (desde la raíz): pnpm --filter @ss-link/tools emerald -- <rom> <carpeta-salida>
+// En dos partes, que juegan cada una el camino, para que `pnpm ready` las corra a la vez: `historia` son la historia y la revancha, y
+// `equipo`, lo demás. Sin decirla, todo.
+// Uso (desde la raíz): pnpm --filter @ss-link/tools emerald -- <rom> <carpeta-salida> [equipo|historia]
 // Las capturas `ficha-*.png` son para comparar a ojo lo que se imprime con lo que enseña el juego.
 import { isUnavailable } from '@ss-link/core';
 import { type GameNames, natureInfo, PARTY, type PartyMon, GAME_TEXT, LEARNSETS, POKEDEX, POSITION, speciesName, SPRITES } from '@ss-link/family-pokemon';
@@ -17,7 +19,9 @@ import { checkCare } from './care';
 import { check, openGame, ready } from './game';
 import { checkItems } from './items';
 import { Player } from './player';
+import { checkRematch } from './rematch';
 import { checkIcons, checkRom } from './rom';
+import { checkStory } from './story';
 import { checkText } from './text';
 import { checkWild } from './wild';
 
@@ -47,9 +51,9 @@ const FIGHTS = 5;
 const SHORTEST_STAY = 60;
 
 const from = process.env.INIT_CWD ?? process.cwd();
-const [romArg, outArg] = process.argv.slice(2).filter((a) => a !== '--');
-if (!outArg) {
-  console.error('Uso: pnpm --filter @ss-link/tools emerald -- <rom> <carpeta-salida>');
+const [romArg, outArg, part] = process.argv.slice(2).filter((a) => a !== '--');
+if (!outArg || (part && part !== 'equipo' && part !== 'historia')) {
+  console.error('Uso: pnpm --filter @ss-link/tools emerald -- <rom> <carpeta-salida> [equipo|historia]');
   process.exit(1);
 }
 const [romPath, outDir] = [resolve(from, romArg), resolve(from, outArg)];
@@ -120,6 +124,11 @@ async function main() {
     shot('parado');
     throw new Error(`${(err as Error).message}. Mira parado.png`, { cause: err });
   }
+  if (part !== 'equipo') {
+    await checkStory(romPath, outDir);
+    await checkRematch(romPath, outDir);
+  }
+  if (part === 'historia') return;
   await checkBattles(romPath, outDir);
   await checkText(romPath, outDir);
   const [, , , onMap] = await Promise.all([

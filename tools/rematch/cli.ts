@@ -4,6 +4,7 @@
 // Casos: ganar (dos veces seguidas), perder, no, sin-app, estado, hermanos, pareja. Con --lideres, además o en vez de ellos,
 // un combate con cada uno de esos líderes, por su número de entrenador.
 // En X e Y (`xy.ts`), con una copia del archivo main de la partida fija, los mismos casos y otros dos: primera y guardar.
+// Con Esmeralda, los casos son los de `../emerald/rematch.ts`.
 import { JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
 import {
   CapabilityRegistry,
@@ -20,12 +21,14 @@ import {
 } from '@ss-link/core';
 import { BATTLE, DUO_BATTLE, PARTY, REMATCH, type RematchAsk } from '@ss-link/family-pokemon';
 import { n3dsSystem } from '@ss-link/system-3ds';
+import { gbaSystem } from '@ss-link/system-gba';
 import { ndsSystem } from '@ss-link/system-nds';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { plugins } from '../../apps/desktop/src/plugins';
 import { battleButton } from '../battle/field';
+import { EMERALD_CASES, rematchOfEmerald } from '../emerald/rematch';
 import { rematchXY, testing } from '../engines';
 import { exitCode, required } from '../game';
 import { png } from '../headless/png';
@@ -46,8 +49,10 @@ const wantedLeaders = option('--lideres');
 const wantedCases = option('--casos')?.split(',');
 const shotsDir = option('--capturas');
 const [romPath, savPath] = args.filter((a) => a !== WHERE_ONLY).map((a) => resolve(from, a));
-const inXY = !!romPath && systemFor(romPath, plugins) === n3dsSystem;
-const all = inXY ? CASES_XY : CASES;
+const system = romPath ? systemFor(romPath, plugins) : null;
+const inXY = system === n3dsSystem;
+const emerald = system === gbaSystem;
+const all: readonly string[] = inXY ? CASES_XY : emerald ? EMERALD_CASES : CASES;
 const cases = wantedCases ?? (wantedLeaders ? [] : all);
 if (!savPath || cases.some((c) => !all.includes(c))) {
   console.error(`Uso: pnpm --filter @ss-link/tools rematch -- <rom> <copia.sav> [--casos ${all.join(',')}] [--lideres todos|<n>,…] [--capturas <carpeta>]`);
@@ -64,6 +69,11 @@ const check = (ok: boolean, what: string) => {
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 async function main() {
+  if (emerald) {
+    const good = await rematchOfEmerald(romPath, savPath, cases, wantedLeaders ?? null, shotsDir ? resolve(from, shotsDir) : null);
+    console.log(good ? 'todo bien' : 'hay comprobaciones mal');
+    return good ? 0 : 1;
+  }
   if (inXY) {
     if (args.includes(WHERE_ONLY)) return whereXY(romPath, savPath).then(() => 0);
     const leaders = rematchXY.leaders.map((l) => l.trainer);

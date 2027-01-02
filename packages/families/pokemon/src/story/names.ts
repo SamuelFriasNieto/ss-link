@@ -30,17 +30,20 @@ export type BossData<T extends BossTexts> = Omit<Boss, 'key' | 'name' | 'badge' 
   };
 
 /** Los tramos de las MT entre los objetos, del último al primero: dónde empieza cada uno y con qué número. Los dos primeros llegaron en la 6.ª y la 5.ª generación. */
-const TMS = [
+const TMS: Tms = [
   { item: 690, number: 96 },
   { item: 618, number: 93 },
   { item: 328, number: 1 },
-] as const;
-function tmNumber(item: number): string {
-  const from = TMS.find((t) => item >= t.item)!;
+];
+type Tms = readonly { item: number; number: number }[];
+/** En la 3.ª los objetos son otros: las MT van seguidas desde este. */
+export const TMS_GEN3: Tms = [{ item: 289, number: 1 }];
+function tmNumber(item: number, tms: Tms): string {
+  const from = tms.find((t) => item >= t.item)!;
   return String(item - from.item + from.number).padStart(2, '0');
 }
 
-export function nameBosses<T extends BossTexts>(table: readonly BossData<T>[], texts: T): Boss[] {
+export function nameBosses<T extends BossTexts>(table: readonly BossData<T>[], texts: T, tms = TMS): Boss[] {
   const named = <C extends ChangesData<T>>({ items, ...rest }: C) => ({
     ...rest,
     ...(items && { items: items.map((i) => ({ ...i, name: texts.items[i.name] })) }),
@@ -51,7 +54,7 @@ export function nameBosses<T extends BossTexts>(table: readonly BossData<T>[], t
     awayFrom: boss.awayFrom,
     name: texts.bosses[boss.key],
     ...(badge && { badge: { ...badge, name: texts.badges[badge.name] } }),
-    ...(tm && { tm: { ...tm, name: texts.tm(tmNumber(tm.item)) } }),
+    ...(tm && { tm: { ...tm, name: texts.tm(tmNumber(tm.item, tms)) } }),
     ...(bonus && { bonus: bonus.map((b) => ({ ...b, name: texts.items[b.name] })) }),
     ...(steps && { steps: steps.map((s) => ({ ...named(s), unless: s.unless })) }),
     ...(editions && { editions: Object.fromEntries(Object.entries(editions).map(([k, c]) => [k, named(c)])) }),

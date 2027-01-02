@@ -81,7 +81,7 @@ Debajo está el chat. Funciona juegue cada uno a lo que juegue.
 | Diamante o Perla | Diamante, Perla o Platino | Diamante o Perla |
 | Negro o Blanco | Negro o Blanco | Negro o Blanco |
 | X o Y | X o Y | X o Y |
-| Esmeralda | Esmeralda | Nadie todavía |
+| Esmeralda | Esmeralda | Esmeralda (todavía no podéis combatir en pareja ni entre vosotros) |
 
 Vuestros juegos pueden estar en idiomas distintos. Quienes juegan a HeartGold, SoulSilver, Platino, Diamante y Perla ven también el equipo de los demás y dónde están, aunque no puedan encontrarse en el mapa. Con cualquier otra mezcla compartís la sala y el chat.
 
@@ -96,8 +96,6 @@ Cuando un amigo está en tu mapa, anda por tu juego como un personaje más. En l
 Mientras estás en un menú, una conversación o un combate, puede que tus amigos desaparezcan un momento. Es a propósito: así nunca acaban en tu partida guardada.
 
 ## Haced la historia juntos
-
-En Esmeralda todavía no se puede.
 
 Pulsa a un amigo en la sala y luego **Historia en pareja**. La app os explica a los dos lo que se comparte antes de empezar (si quitas ese aviso al pedirlo, se recupera en **Ajustes → Partida**). Si acepta, sois pareja en esas dos partidas, y la app lo recuerda para la próxima vez.
 
@@ -180,13 +178,13 @@ Si no quieres la columna, **Opciones → Ocultar la columna** le da su hueco al 
 
 ## Más fácil, más difícil o más rápido
 
-Nada de esto viene encendido. Se cambia cuando quieras en **Ajustes → Partida**, salvo lo que diga otro sitio. En Esmeralda, de momento solo están el **Texto instantáneo**, el **Repelente** y **Curar**.
+Nada de esto viene encendido. Se cambia cuando quieras en **Ajustes → Partida**, salvo lo que diga otro sitio. En Esmeralda, de momento solo están el **Texto instantáneo**, el **Repelente**, **Curar** y la **Revancha con entrenadores vencidos**.
 
 - **Dificultad**: los jefes llevan más Pokémon. Con **Hard**, hasta dos más; con **Harder**, todos los que puedan. Algunos jefes conservan siempre su equipo: mira [cada juego](#lo-propio-de-cada-juego).
 - **Igualar niveles**: los niveles de tus rivales suben hasta los de tu equipo. Nunca bajan.
 - **Experiencia para el resto del equipo**: los Pokémon que no combaten ganan entre el 50 y el 100 % de lo que ganan los demás. Los que combaten no pierden nada.
 - **Tope de nivel**: tus Pokémon dejan de ganar experiencia al llegar al nivel del siguiente líder de gimnasio. Se puede subir o bajar con **Desfase**.
-- **Revancha con entrenadores vencidos**: habla con un entrenador o un líder al que ya hayas vencido y podrás volver a combatir, con su equipo de siempre. Los rivales y el Alto Mando no la ofrecen.
+- **Revancha con entrenadores vencidos**: habla con un entrenador o un líder al que ya hayas vencido y podrás volver a combatir, con su equipo de siempre. Los rivales y el Alto Mando no la ofrecen. En Esmeralda, si un entrenador te espera con una revancha del PokéNav, primero va esa, con el equipo que le pone el juego.
 - **Texto instantáneo**: los mensajes salen enteros de golpe.
 - **Repelente**, en la columna: **Débiles** evita a los salvajes de nivel inferior al primero de tu equipo, y **Todos**, a cualquiera mientras andas. Se apaga al cerrar el juego.
 - **Curar**, junto a tu equipo en la sala: deja a tu equipo como si salieras de un Centro Pokémon. Funciona en el mapa, no en los combates.
@@ -318,13 +316,16 @@ Es el primer juego de Game Boy Advance y acaba de llegar. Lo que funciona:
 - El texto instantáneo, en el mapa y en los combates.
 - Curar el equipo desde la sala, y el repelente. En la Pirámide y el Pike Batalla, **Débiles** no hace nada: ahí tampoco valen los Repelentes del juego.
 - Los objetos del mapa: los del suelo, los ocultos, los que te dan y las bayas de los árboles.
+- Hacer la historia juntos: los líderes, tu rival, Blasco, los equipos Aqua y Magma y los entrenadores del camino. Cada uno gana su Liga Pokémon y, de momento, combate solo. Tampoco se comparten el combate opcional con tu rival en Ciudad Férrica, la familia que reta seguida en la Ruta 111 ni los entrenadores de la caseta de la playa.
+- La revancha con entrenadores y líderes vencidos. Erico deja su gimnasio una temporada durante la historia: hasta que vuelve, no se puede repetir.
 - Tu rival, durante un combate. En el Frente de Batalla sale su equipo, pero no el nombre del entrenador.
 - Las salas: el chat y, con los amigos que juegan a Esmeralda, su equipo, y os veis por el mapa, con los emotes y la flecha para seguir a alguien, y podéis hablaros con la A. En bici, los amigos llevan siempre la de carreras.
 
 Lo que aún falta:
 
-- Hacer la historia juntos, y combatir en pareja o uno contra otro.
-- La revancha, la dificultad, y lo de la experiencia y el tope de nivel.
+- Combatir en pareja o uno contra otro.
+- Los intercambios.
+- La dificultad, y lo de la experiencia y el tope de nivel.
 
 Lo que cambia:
 

@@ -55,8 +55,47 @@ export const program = {
     flags: { at: 0x1270, size: 0x12c },
     trees: { at: 0x169c, count: 128, row: 8, stage: 1, ripe: 5, yield: 4 },
   },
+  /** La historia (ADR 0030). Las medallas y los entrenadores vencidos son marcas; las cantidades de la bolsa van con una clave. */
+  story: {
+    /** En el segundo bloque: el nombre, si es chica, el identificador y la clave, de la que cada cantidad usa la mitad baja. */
+    profile: { size: 0xb0, name: 0x00, nameSize: 8, gender: 0x08, trainerId: 0x0a, key: 0xac },
+    /** La bolsa, en el primero: cada hueco es un objeto y cuántos hay. */
+    bag: {
+      items: { at: 0x560, slots: 30 },
+      key: { at: 0x5d8, slots: 30 },
+      balls: { at: 0x650, slots: 16 },
+      machines: { at: 0x690, slots: 64 },
+      berries: { at: 0x790, slots: 46 },
+    },
+    /** Los del PC, sin clave. */
+    pcItems: { at: 0x498, slots: 50 },
+    vars: { at: 0x139c, first: 0x4000, count: 0x100 },
+    /** La marca del entrenador 0 y la de la primera medalla. */
+    trainerFlag: 0x500,
+    badgeFlag: 0x867,
+    /** Las cantidades que caben en un hueco. */
+    most: { berries: 999, other: 99 },
+  },
   /** El Frente de Batalla, en el segundo bloque: el nivel del reto (0, el 50; 1, el libre), el piso, y la racha en cada nivel. */
   frontier: { mode: 0xca9, floor: 0xcb2, pike: 0xe04, pyramid: 0xe1a },
+} as const;
+
+/**
+ * La partida guardada: dos copias de catorce sectores, que giran de sitio en cada guardado. Detrás de los datos, cada sector lleva
+ * qué trozo es, la suma de lo que ocupa ese trozo, una marca y cuántas veces se había guardado. El trozo 0 es el segundo
+ * bloque de la memoria; del 1 al 4, el primero; y los demás, las cajas.
+ */
+export const savedGame = {
+  copies: [0, 14],
+  sectors: 14,
+  sector: 0x1000,
+  data: 0xf80,
+  footer: { id: 0xff4, sum: 0xff6, mark: 0xff8, count: 0xffc },
+  mark: 0x0801_2025,
+  sizes: [0xf2c, 0xf80, 0xf80, 0xf80, 0xf08, 0xf80, 0xf80, 0xf80, 0xf80, 0xf80, 0xf80, 0xf80, 0xf80, 0x7d0],
+  /** En el trozo 0: una clave al azar en Esmeralda, 0 en Rubí y Zafiro y 1 en Rojo Fuego y Verde Hoja. */
+  key: 0xac,
+  otherGames: [0, 1] as readonly number[],
 } as const;
 
 /** Las tablas de la ROM, iguales de forma en todas las versiones. */
@@ -128,18 +167,4 @@ export const cartridge = {
   },
   /** Cada paleta de los iconos es un puntero y una etiqueta. */
   paletteRow: 8,
-} as const;
-
-/** El archivo de la partida: dos guardados de `sectors` sectores. */
-export const saveFile = {
-  sector: 0x1000,
-  sectors: 14,
-  /** Al final de cada sector. */
-  footer: { id: 0xff4, sum: 0xff6, mark: 0xff8, count: 0xffc },
-  mark: 0x08012025,
-  /** Lo que se suma de cada trozo: el jugador, la partida (cuatro) y las cajas (nueve). */
-  sizes: [0xf2c, 0xf80, 0xf80, 0xf80, 0xf08, 0xf80, 0xf80, 0xf80, 0xf80, 0xf80, 0xf80, 0xf80, 0xf80, 0x7d0] as readonly (number | undefined)[],
-  /** En el trozo 0: una clave al azar en Esmeralda, 0 en Rubí y Zafiro y 1 en Rojo Fuego y Verde Hoja. */
-  key: 0xac,
-  otherGames: [0, 1] as readonly number[],
 } as const;

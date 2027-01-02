@@ -29,8 +29,10 @@ const GBA_SOUND = EMERALD.flatMap((code) => on(code, 'sonido-gba'));
 /** Lo mismo en la 3DS, donde frena el sonido el núcleo. */
 const XY_SOUND = [Y, X].flatMap((code) => on(code, 'sonido-xy'));
 
-/** Lo que lee el motor de Esmeralda, jugando desde cero. */
-const EMERALD_ENGINE = EMERALD.flatMap((code) => on(code, 'equipo-gba'));
+/** Lo que lee el motor de Esmeralda, jugando desde cero; y la historia y la revancha. */
+const EMERALD_READS = EMERALD.flatMap((code) => on(code, 'equipo-gba'));
+const EMERALD_STORY = EMERALD.flatMap((code) => on(code, 'historia-gba'));
+const EMERALD_ENGINE = [...EMERALD_READS, ...EMERALD_STORY];
 
 /** La ropa de los amigos en X e Y. */
 const OUTFITS = [...on(Y, 'ropa-xy', 'ropa-mas-xy'), ...on(X, 'ropa-xy', 'ropa-mas-xy')];
@@ -53,7 +55,7 @@ export const WIDE: readonly string[] = [
   ...on(PT, 'ganar'),
   ...on(BW, 'ganar', 'sala', 'saves'),
   ...on(Y, 'n3ds'),
-  ...on('BPES', 'equipo-gba'),
+  ...on('BPES', 'equipo-gba', 'historia-gba'),
 ];
 
 const LOOK = {
@@ -90,7 +92,7 @@ const RULES: Rule[] = [
   { files: /^tools\/((adr|app|architecture|chains|coop|harness|layers|ready|release|scaffold|scan)\b|[^/]+\.json$|vitest)/ },
 
   { files: /^(tools\/battle\/xy|packages\/engines\/pokemon-gen6\/src\/battle)\./, tests: [...on(Y, 'battle-xy'), ...on(X, 'battle-xy')] },
-  { files: /^tools\/overworld\/gba\./, tests: EMERALD_ENGINE },
+  { files: /^tools\/overworld\/gba\./, tests: EMERALD_READS },
   { files: /^tools\/overworld\/outfits\./, tests: OUTFITS },
   { files: /^(tools\/overworld\/xy\.|packages\/systems\/3ds\/src\/(camera|heap)\.)/, tests: [...on(Y, 'overworld-xy'), ...on(X, 'overworld-xy'), ...OUTFITS] },
   {
@@ -158,14 +160,17 @@ const RULES: Rule[] = [
   { files: /^tools\/battle\//, tests: on(HG, 'battle') },
   { files: /^tools\/names\//, tests: on(HG, 'names') },
   { files: /^tools\/overworld\//, tests: [...on(HG, 'overworld'), ...on(Y, 'overworld-xy')] },
-  { files: /^tools\/rematch\//, tests: [...on(HG, 'revancha', 'revancha-mas'), ...on(BW, 'revancha'), ...on(Y, 'revancha-xy'), ...on(X, 'revancha-xy')] },
+  {
+    files: /^tools\/rematch\//,
+    tests: [...on(HG, 'revancha', 'revancha-mas'), ...on(BW, 'revancha'), ...on(Y, 'revancha-xy'), ...on(X, 'revancha-xy'), ...EMERALD_STORY],
+  },
   { files: /^tools\/trade\//, tests: TRADES },
-  { files: /^tools\/sprites\//, tests: [...on(HG, 'sprites'), ...on(Y, 'n3ds'), ...EMERALD_ENGINE] },
+  { files: /^tools\/sprites\//, tests: [...on(HG, 'sprites'), ...on(Y, 'n3ds'), ...EMERALD_READS] },
   { files: /^tools\/n3ds\//, tests: on(Y, 'n3ds') },
   { files: /^tools\/states\//, tests: on(HG, 'states') },
-  { files: /^tools\/story\/scenes/, look: LOOK.scenes },
+  { files: /^tools\/story\/scenes/, tests: EMERALD_STORY, look: LOOK.scenes },
   { files: /^tools\/story\/saves\./, tests: on(HG, 'saves') },
-  { files: /^tools\/story\/cli\./, tests: [...on(HG, 'story'), ...on(Y, 'story-xy'), ...on(X, 'story-xy')] },
+  { files: /^tools\/story\/cli\./, tests: [...on(HG, 'story'), ...on(Y, 'story-xy'), ...on(X, 'story-xy'), ...EMERALD_STORY] },
   { files: /^tools\/story\//, tests: on(HG, 'story', 'saves') },
   { files: /^tools\/wild\//, tests: on(HG, 'wild') },
   { files: /^packages\/systems\/gba\/src\/sound-pacing\./, tests: GBA_SOUND, look: LOOK.sound },
@@ -247,7 +252,14 @@ const RULES: Rule[] = [
   { files: /^packages\/families\/pokemon\/src\/(party-care|repel)\./, tests: [...WIDE, ...on(Y, 'aids-xy'), ...on(X, 'aids-xy')], look: LOOK.app },
   {
     files: /^packages\/families\/pokemon\/src\/story\//,
-    tests: [...on(HG, 'story', 'saves', 'sala'), ...on(PT, 'story', 'saves'), ...on(BW, 'story', 'saves', 'sala'), ...on(Y, 'story-xy'), ...on(X, 'story-xy')],
+    tests: [
+      ...on(HG, 'story', 'saves', 'sala'),
+      ...on(PT, 'story', 'saves'),
+      ...on(BW, 'story', 'saves', 'sala'),
+      ...on(Y, 'story-xy'),
+      ...on(X, 'story-xy'),
+      ...EMERALD_ENGINE,
+    ],
     look: LOOK.scenes,
   },
   { files: /^packages\/families\/pokemon\/src\/exp\./, tests: [...on(HG, 'reparto', 'ganar'), ...on(BW, 'reparto'), ...on(Y, 'reparto-xy', 'tope-xy')] },
