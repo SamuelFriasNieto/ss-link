@@ -29,6 +29,7 @@ import {
   REPEL,
   SPRITES,
   STORY,
+  TRADE,
   WILD_ENCOUNTERS,
 } from '@ss-link/family-pokemon';
 import { rawPk6 } from '@ss-link/family-pokemon/testing';
@@ -409,6 +410,7 @@ test('lo que aún es solo de X e Y se dice', () => {
   ports.set(MEMORY, new FakeGame(ORAS).memory);
   ports.set(ROM, fakeRom().reader);
   gen6Engine.activate({ locale: 'es', rom: OR, match, capabilities, ports, events: new EventBus<CoreEvents>(), memory: () => null }, match);
+  expect(capabilities.get(TRADE)).toEqual({ unavailable: true, reason: texts.es.notHere });
   // El fallo que repara es de las calles de Luminalia: en Hoenn nadie va sobre raíles.
   expect(isUnavailable(capabilities.get(SAVE_REPAIR))).toBe(true);
   for (const key of [MAP_ITEMS, DUO_BATTLE, PLAYER_BATTLE, REPEL, EXP_SHARE, LEVEL_CAP, REMATCH, STORY])

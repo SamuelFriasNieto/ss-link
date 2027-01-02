@@ -252,15 +252,18 @@ describe('las pruebas que tocan', () => {
     expect(tests('tools/rematch/cli.ts')).toEqual(expect.arrayContaining(['IPGS:revancha', 'IRBS:revancha', 'EK2A:revancha-xy', 'EKJA:revancha-xy']));
   });
 
-  test('los intercambios, en todos los juegos de su generación, y lo común, en las dos', () => {
+  test('los intercambios, en todos los juegos de su generación, y lo común, en todas', () => {
     const got4 = ['IPGS:intercambio', 'IPGS:intercambio-mas', 'CPUS:intercambio', 'ADAS:intercambio'];
     const got5 = ['IRBS:intercambio', 'IRBS:intercambio-mas', 'IRBS:intercambio-mutuo'];
+    const got6 = ['EK2A', 'EKJA'].flatMap((code) => [`${code}:intercambio-xy`, `${code}:intercambio-mas-xy`]);
     expect(tests(gen4 + 'trade/code.ts')).toEqual(got4);
+    for (const file of ['packages/engines/pokemon-gen6/src/trade/code.ts', 'tools/trade/xy.ts']) expect(tests(file), file).toEqual(got6);
     expect(tests('packages/engines/pokemon-gen5/src/trade/code.ts')).toEqual(got5);
     expect(tests('packages/engines/pokemon-gen5/src/testing/trade-test.ts')).toEqual(got5);
     const family = 'packages/families/pokemon/src/';
     for (const file of ['tools/trade/cli.ts', family + 'game-trade.ts', family + 'trade.ts', family + 'pk45.ts'])
       expect(tests(file), file).toEqual(expect.arrayContaining([...got4, ...got5]));
+    for (const file of ['game-trade.ts', 'trade.ts', 'gen6/pk6.ts']) expect(tests(family + file), file).toEqual(expect.arrayContaining(got6));
     expect(tests(family + 'gen4/pk4.ts')).toEqual(expect.arrayContaining(got4));
     expect(tests(family + 'gen5/pk5.ts')).toEqual(expect.arrayContaining(got5));
     expect(tests('packages/features/friend-panel/src/logic/trade/trades.ts')).toContain('IPGS:intercambio');

@@ -1,4 +1,5 @@
 // Los dos programas del motor: X e Y, y Rubí Omega y Zafiro Alfa. El código es uno, y lo que cambia de uno a otro son estos datos.
+import type { PartyMon } from '@ss-link/family-pokemon';
 import * as xy from './game';
 import xyIcons from './icons.json';
 import orasIcons from './icons-oras.json';
@@ -58,3 +59,7 @@ export function programOf(gameId: string): ProgramData {
   if (!id) throw new Error(`Datos del juego: no se sabe de qué programa es ${gameId}`);
   return PROGRAMS[id];
 }
+
+/** Si el juego conoce su objeto, su habilidad y sus movimientos: los topes de la red son los del programa que más tiene. */
+export const knownTo = ({ texts }: Archives, mon: PartyMon): boolean =>
+  mon.item < texts.item.count && mon.ability < texts.ability.count && mon.moves.every(({ id }) => id < texts.move.count);

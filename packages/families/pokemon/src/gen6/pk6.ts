@@ -106,3 +106,27 @@ export function editPartyPk6(raw: Uint8Array, change: (data: DataView) => void):
   crypt(buf, BOX_SIZE, PK6_PARTY_SIZE, key);
   return buf;
 }
+
+/** Lo que solo se mira en uno que llega de otro jugador. Los textos, con su final, ocupan 13 letras; el idioma 6 no existe. */
+const SOUND_AT = { sanity: 0x04, nickname: 0x40, trainer: 0xb0, ball: 0xdc, language: 0xe3 };
+const TEXT_UNITS = 13;
+const MAX_BALL = 25;
+const LANGUAGES = [1, 2, 3, 4, 5, 7, 8];
+
+/** Si un Pokémon que llega de otro jugador se puede quedar en la partida, como `isSoundPk4`. Los movimientos que existen cambian con el juego: los mira el motor. */
+export function isSoundPk6(raw: Uint8Array): boolean {
+  const open = openPk6(raw);
+  if (!open) return false;
+  const { data, mon } = open;
+  const text = (at: number) => Array.from({ length: TEXT_UNITS }, (_, i) => data.getUint16(at + i * 2, true)).indexOf(0) > 0;
+  const ball = data.getUint8(SOUND_AT.ball);
+  return (
+    data.getUint16(SOUND_AT.sanity, true) === 0 &&
+    text(SOUND_AT.nickname) &&
+    text(SOUND_AT.trainer) &&
+    LANGUAGES.includes(data.getUint8(SOUND_AT.language)) &&
+    ball >= 1 &&
+    ball <= MAX_BALL &&
+    mon.moves.length > 0
+  );
+}

@@ -1,6 +1,6 @@
 # @ss-link/engine-pokemon-gen6
 
-Motor Pokémon (6.ª generación): X e Y, y Rubí Omega y Zafiro Alfa (capa `engine`: depende de `core`, `family-pokemon` y `system-3ds`). Cambian el juego en marcha `overworld/` y `party-care.ts`, que además ejecutan código en él (ADR 0074), `duo-battle/`, `rematch/`, `exp/`, `repel.ts` e `instant-text.ts`; `story/` escribe en la partida, y lo demás **solo lee**.
+Motor Pokémon (6.ª generación): X e Y, y Rubí Omega y Zafiro Alfa (capa `engine`: depende de `core`, `family-pokemon` y `system-3ds`). Cambian el juego en marcha `overworld/` y `party-care.ts`, que además ejecutan código en él (ADR 0074), `duo-battle/`, `rematch/`, `trade/`, `exp/`, `repel.ts` e `instant-text.ts`; `story/` escribe en la partida, y lo demás **solo lee**.
 
 - **X e Y son un programa y dos juegos**: cómo son sus objetos por dentro está en `game.ts` (`program`), y las direcciones de cada ROM, en `versions/*.json`. En las dos ROMs europeas 1.0 son iguales. Nunca «si es X».
 - **Rubí Omega y Zafiro Alfa son otro programa** (`programs.ts`, `programOf`): el de X e Y vuelto a compilar. `oras.ts` lleva solo lo que cambia; lo que aquí se dice de X e Y vale para ellos si no se dice otra cosa. Cada `GameVersion` trae los datos de su programa: usa `game.version`, nunca `game.ts` a mano.
@@ -77,6 +77,13 @@ Motor Pokémon (6.ª generación): X e Y, y Rubí Omega y Zafiro Alfa (capa `eng
     - Las preguntas de la cuenta de una captura (`ROLL`) son saltos de `DllBattle` a funciones del programa. Se cambia la palabra del salto, que se va con la pieza al acabar.
     - El resultado: 5, capturado, con el número del salvaje detrás; 3, alguien ha huido. En el juego del retado sale 5 lance quien lance.
   - Sin comprobar: otras ROMs que las europeas 1.0.
+- `TRADE` y `STATE_LOCK` (`trade/`, ADR 0082), solo en X e Y, con `GameTrade` de la familia. `code.ts`: las funciones, por su huella (casi todas salen de las llamadas del intercambio por conexión del juego, `0x3C0D70`), y un evento del mapa, en memoria propia (`0x0F300000`), que lo hace todo: espera la orden, pone el recibido en el equipo, guarda, abre la escena (`DllTradeDemo`), mira si evoluciona y vuelve a guardar.
+  - Un Pokémon del equipo y uno de la caja son objetos distintos: la copia (`cloneMon`) tiene que ser la del equipo. La otra no lleva los datos de combate, y el juego se cuelga al devolverlo.
+  - La evolución se abre desde la función que el juego llama al cerrarse la escena (`after_scene`), aún sin mapa, con un evento delante que espera a que se cierre.
+  - `saveStep` contesta 1 mientras guarda, 0 si ha ido bien y otra cosa si no.
+  - En las calles de Luminalia no se ofrece: guarda, y es el fallo de `SAVE_REPAIR`.
+  - La memoria no se pide hasta que se va a cambiar (`place`), y tarda unos fotogramas: mientras, `prepare` da false y el panel insiste.
+  - Si tocas algo de aquí, pasa `pnpm --filter @ss-link/tools trade-xy`. Comprobado en X europeo 1.0 con todos sus casos. Y lleva las mismas direcciones, pero no se ha probado.
 - `REMATCH` (`rematch/`, ADR 0071): el guion no se desvía. Mientras el vencido dice su frase, se pone un evento nuestro (`program.ts`, en memoria propia, en `0x0F200000`) como quien ha abierto el del guion (`program.event.parent`): al acabar uno, el gestor de eventos pasa al que lo abrió, así que el jugador no se mueve entre los dos, tampoco acelerado. Espera la respuesta dos segundos, que se renuevan en cada aviso (el juego atiende los eventos uno de cada dos fotogramas), y si es que sí llama a `trainerEvent`, la misma función que usan los guiones.
   - Con quién se habla lo dice el guion en marcha (`program.scripts`): 3000 más el número del entrenador, o 5000 si es el segundo de una pareja, los dos en el archivo común 55. Los líderes, en `leaders.ts`, por su guion y su medalla: su marca no la pone el juego. Corelia no está: no vuelve a su gimnasio.
   - No hay guion que siga, así que `goesHome` lleva al mapa o al Centro Pokémon. Lo que el guion hace al vencer no se pasa: ni medalla, ni MT, ni marca.

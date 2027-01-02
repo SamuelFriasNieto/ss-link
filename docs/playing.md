@@ -67,7 +67,7 @@ In the column to the right of the game you'll see each person, with where they a
 
 - **Follow**: an arrow over the game takes you to them.
 - **Challenge**: you [battle against each other](#battle-against-a-friend).
-- **Trade**: you [trade a Pokémon](#trade-pokémon) (HeartGold, SoulSilver, Platinum, Diamond, Pearl, Black and White).
+- **Trade**: you [trade a Pokémon](#trade-pokémon) (HeartGold, SoulSilver, Platinum, Diamond, Pearl, Black, White, X and Y).
 
 The chat is below. It works whatever game each of you is playing.
 
@@ -149,16 +149,17 @@ You can't battle in the Underground of Diamond, Pearl and Platinum.
 
 ## Trade Pokémon
 
-HeartGold, SoulSilver, Platinum, Diamond and Pearl can trade with each other, and so can Black and White, in any language. Click a friend in the room and then **Trade**, or talk to them on the map with A. Each of you chooses a Pokémon from your party, and you see the other's before saying yes. When you've both clicked **Accept trade**, you watch the game's own trade scene, and Pokémon that evolve when traded do, even Karrablast and Shelmet when you trade one for the other.
+HeartGold, SoulSilver, Platinum, Diamond and Pearl can trade with each other, Black and White with each other, and so can X and Y, in any language. Click a friend in the room and then **Trade**, or talk to them on the map with A. Each of you chooses a Pokémon from your party, and you see the other's before saying yes. When you've both clicked **Accept trade**, you watch the game's own trade scene, and Pokémon that evolve when traded do, even Karrablast and Shelmet when you trade one for the other.
 
 - **The game saves by itself**, before and after the scene, so a trade can't be undone. The first save takes a few seconds with the map still: don't close the app.
 - You can't trade your last Pokémon able to battle, one holding Mail or the Spiky-eared Pichu.
 - Each game only takes what it knows. For example, Diamond and Pearl don't have the Griseous Orb or the new forms of Rotom, Giratina and Shaymin, and only HeartGold and SoulSilver have Apricorns.
 - You can't trade in the Underground.
 - In Black and White, you can't trade if you started a new game and the cartridge still has another save: the game won't save over it.
+- In X and Y, you can't trade in the streets of Lumiose City, where saving can break your save: go inside a building first.
 - Save states are locked while the trade lasts.
 
-It isn't available in the other games yet.
+It isn't available in Omega Ruby, Alpha Sapphire or Emerald yet.
 
 ## What the app tells you while you play
 

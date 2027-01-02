@@ -243,6 +243,7 @@ puerto core.ui-bridge: @ss-link/core
 @ss-link/engine-pokemon-gen5 usa si está pokemon.battle
 @ss-link/engine-pokemon-gen6 da core.save-check
 @ss-link/engine-pokemon-gen6 da core.save-repair
+@ss-link/engine-pokemon-gen6 da core.state-lock
 @ss-link/engine-pokemon-gen6 da pokemon.battle
 @ss-link/engine-pokemon-gen6 da pokemon.duo-battle
 @ss-link/engine-pokemon-gen6 da pokemon.exp-share
@@ -263,6 +264,7 @@ puerto core.ui-bridge: @ss-link/core
 @ss-link/engine-pokemon-gen6 da pokemon.repel
 @ss-link/engine-pokemon-gen6 da pokemon.sprites
 @ss-link/engine-pokemon-gen6 da pokemon.story
+@ss-link/engine-pokemon-gen6 da pokemon.trade
 @ss-link/engine-pokemon-gen6 da pokemon.wild-encounters
 @ss-link/engine-pokemon-gen6 usa si está core.emulator
 @ss-link/engine-pokemon-gen6 usa si está core.memory

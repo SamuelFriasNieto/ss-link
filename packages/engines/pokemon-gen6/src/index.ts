@@ -1,4 +1,16 @@
-import { EMULATOR, type EnginePlugin, isUnavailable, MEMORY, ROM, SAVE_CHECK, SAVE_REPAIR, unavailable, type Unavailable, WIDE_VIEW } from '@ss-link/core';
+import {
+  EMULATOR,
+  type EnginePlugin,
+  isUnavailable,
+  MEMORY,
+  ROM,
+  SAVE_CHECK,
+  SAVE_REPAIR,
+  STATE_LOCK,
+  unavailable,
+  type Unavailable,
+  WIDE_VIEW,
+} from '@ss-link/core';
 import {
   BATTLE,
   DUO_BATTLE,
@@ -20,6 +32,7 @@ import {
   REPEL,
   SPRITES,
   STORY,
+  TRADE,
   WILD_ENCOUNTERS,
 } from '@ss-link/family-pokemon';
 import { battleReader } from './battle';
@@ -45,6 +58,8 @@ import { spriteReader } from './sprites';
 import { createStory } from './story/story';
 import { gameText } from './text';
 import { texts } from './texts';
+import { tradeRules } from './trade/rules';
+import { gameTrade } from './trade/trade';
 import { loadVersions } from './versions';
 import { wildEncounters } from './wild/wild-encounters';
 
@@ -104,6 +119,17 @@ export const gen6Engine: EnginePlugin = {
           : game;
     const rematch =
       'unavailable' in rom ? rom : 'version' in game ? new GameRematch(game, { end, field, rule: battleRule(rom, data.archives), fighting }) : game;
+    const trade =
+      'unavailable' in rom
+        ? rom
+        : 'version' in xy
+          ? gameTrade(xy, {
+              end,
+              field,
+              rules: () => tradeRules(rom, data.archives),
+              occupied: () => 'phase' in duel && duel.phase() !== 'idle',
+            })
+          : xy;
     const provided = [
       ctx.capabilities.provide(DUO_BATTLE, duel, 'engine'),
       ctx.capabilities.provide(PLAYER_BATTLE, 'player' in duel ? duel.player : duel, 'engine'),
@@ -128,6 +154,8 @@ export const gen6Engine: EnginePlugin = {
       ctx.capabilities.provide(REPEL, repel, 'engine'),
       ctx.capabilities.provide(INSTANT_TEXT, 'unavailable' in rom ? rom : 'version' in game ? instantText(game, end) : game, 'engine'),
       ctx.capabilities.provide(REMATCH, rematch, 'engine'),
+      ctx.capabilities.provide(TRADE, trade, 'engine'),
+      ...('locked' in trade ? [ctx.capabilities.provide(STATE_LOCK, trade, 'engine')] : []),
       ctx.capabilities.provide(STORY, 'version' in game ? createStory(game, () => ctx.ports.get(EMULATOR)?.saveRam() ?? null) : game, 'engine'),
       // Su pantalla ya es de 5:3: en 16:9 solo se vería un 7 % más a lo ancho (ADR 0064).
       ctx.capabilities.provide(WIDE_VIEW, unavailable(t.alreadyWide), 'engine'),

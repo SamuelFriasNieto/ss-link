@@ -34,6 +34,7 @@
     "story-scenes": "tsx story/scenes.ts",
     "rematch": "tsx rematch/cli.ts",
     "trade": "tsx trade/cli.ts",
+    "trade-xy": "tsx trade/xy.ts",
     "duo-battle": "tsx duo-battle/cli.ts"
   },
   "devDependencies": {

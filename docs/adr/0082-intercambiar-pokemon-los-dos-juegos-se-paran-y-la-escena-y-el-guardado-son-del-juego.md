@@ -20,6 +20,8 @@ La familia Pokémon define la capacidad **`TRADE`** (`trade.ts`): estado, equipo
 
 **En Blanco y Negro** es igual, con un evento del mapa en lugar de una tarea. La escena es la de los intercambios con un personaje, que no necesita la conexión, con los dos Pokémon cambiados. Ese evento del juego nunca llega a mirar si el recibido evoluciona: lo pide el nuestro, con las funciones del juego y diciéndole por quién se cambia, porque Karrablast y Shelmet solo evolucionan el uno por el otro.
 
+**En X e Y** también es un evento del mapa, en memoria pedida a la consola (ADR 0074). El juego no tiene uno que se pueda reutilizar entero, así que el nuestro da los pasos del intercambio por conexión con sus funciones: lo que el juego apunta en el recibido (su dueño de ahora, la amistad, el recuerdo), la escena, la evolución y los dos guardados. En las calles de Ciudad Luminalia no se puede: guardar allí estropea la partida (ADR 0077).
+
 Lo que hace la app es común a los motores (`GameTrade`, de la familia): qué se puede dar, escribir el bloque y seguirlo. Cada motor pone su código y lo que su juego no conoce.
 
 **Los cinco juegos de la 4.ª generación se cambian entre sí**, como en las consolas: `TradeStatus.rules` es el mismo en todos, y no el de los combates, que sí separa los programas. Cada motor rechaza al recibirlo lo que su juego no conoce (`refuses`), con el motivo: objetos que no existen en él y, en Diamante y Perla, las formas de Rotom, Giratina y Shaymin que llegaron con Platino; Blanco y Negro lo leen de su ROM. Lo ve quien lo recibiría, que no puede aceptar.
@@ -42,8 +44,8 @@ No se cambian, y se dice por qué: el último Pokémon capaz de luchar, los que 
 - **Queda un hueco.** Si, con los dos juegos ya parados, se corta la conexión, o uno cierra la app o sale de la sala, justo entre que el otro empieza y él se entera, uno lo hace y el otro no. Entre dos partes con una conexión que puede fallar no se puede cerrar del todo; dura lo que tarda un mensaje.
 - El primer guardado tarda unos 16 segundos a 1×, con el mapa quieto. Quien cierre la app en ese rato conserva su partida de antes, con el Pokémon que daba, y el otro se queda con el cambio hecho. La app avisa de que no se cierre.
 - Mientras dura no hay ningún diálogo de la app: la evolución necesita las teclas del juego.
-- Solo se cambia con quien tenga las mismas `rules` y el mismo `format`, en cualquier idioma: hoy, los cinco juegos de la 4.ª generación, y Blanco con Negro. Los demás no ofrecen `TRADE` todavía (#597), y el panel dice por qué.
+- Solo se cambia con quien tenga las mismas `rules` y el mismo `format`, en cualquier idioma: hoy, los cinco juegos de la 4.ª generación, Blanco con Negro, y X con Y. Rubí Omega, Zafiro Alfa y Esmeralda no ofrecen `TRADE` todavía (#597), y el panel dice por qué.
 - Blanco y Negro no guardan si el cartucho tiene la partida de otro: entonces no se puede.
 - En el Subsuelo de Sinnoh no se puede: allí el juego ya usa la conexión para lo suyo.
 - Una app anterior no abre el canal: con ella, el botón sale apagado.
-- Probado con `tools/trade` en SoulSilver, Platino (española e inglesa), Diamante, Perla, Blanco (español e inglés) y Negro, y con dos apps en una sala. **Falta HeartGold**, sin ROM a mano: usa el mismo código y los mismos datos.
+- Probado con `tools/trade` en SoulSilver, Platino (española e inglesa), Diamante, Perla, Blanco (español e inglés), Negro y X, y con dos apps en una sala. **Faltan HeartGold e Y**, sin ROM a mano: usan el mismo código y los mismos datos que su pareja.

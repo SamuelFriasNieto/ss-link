@@ -24,7 +24,7 @@ export interface TradeBlock {
   /** Su primera palabra. */
   mark: number;
   at: { box: number; profile: number; received: number };
-  box: { step: number; slot: number; order: number; left: number; egg: number; last: number };
+  box: { step: number; slot: number; order: number; left: number; last: number; /** Si el código tiene que saber que es un huevo. */ egg?: number };
   boxWords: number;
   /** Los pasos en los que ya ha soltado el juego: con el cambio hecho, o sin tocar nada. */
   steps: { done: number; left: number };
@@ -56,8 +56,11 @@ export interface GameTradeDeps {
   region: string;
   /** Lo que ocupa un Pokémon del equipo, cómo se lee y si se puede quedar en una partida. */
   mon: { size: number; decode(raw: Uint8Array): PartyMon | null; isSound(raw: Uint8Array): boolean };
-  /** Dónde están en la partida la cuenta del equipo, su primer Pokémon y la ficha del jugador. */
-  save(): { count: number; mons: number; profile: number } | null;
+  /**
+   * Dónde está la ficha del jugador y el equipo: la cuenta y el primer Pokémon, si van seguidos, o si no los bytes de cada uno
+   * (null, uno que no se puede leer).
+   */
+  save(): ({ profile: number } & ({ count: number; mons: number } | { team: readonly (Uint8Array | null)[] })) | null;
   profile: TradeProfile;
   /** Por qué no se puede ahora, sin contar un intercambio en marcha. */
   busy(): string | null;
@@ -74,6 +77,9 @@ export interface GameTradeDeps {
   /** Otras palabras del buzón al empezar, según lo que llega. */
   extra?(mon: PartyMon): readonly (readonly [word: number, value: number])[];
 }
+
+/** Las palabras del buzón que llevan todos los motores. */
+type Word = Exclude<keyof TradeBlock['box'], 'egg'>;
 
 const words = (...values: number[]) => new Uint8Array(Uint32Array.from(values).buffer);
 const same = (a: Uint8Array, b: Uint8Array) => a.length === b.length && a.every((v, i) => v === b[i]);
@@ -116,11 +122,11 @@ export class GameTrade implements Trade, StateLock {
   party(): TradeMon[] | null {
     const { mon: format, texts: t } = this.deps;
     const save = this.deps.save();
-    const count = save && this.u32(save.count);
+    const count = save && ('team' in save ? save.team.length : this.u32(save.count));
     if (!save || !count || count > MAX_PARTY) return null;
     const wires: { pid: number; wire: WirePokemon }[] = [];
     for (let i = 0; i < count; i++) {
-      const raw = this.read(save.mons + i * format.size, format.size);
+      const raw = 'team' in save ? save.team[i] : this.read(save.mons + i * format.size, format.size);
       if (!raw) return null;
       const pid = viewOf(raw).getUint32(0, true);
       const before = this.last[i];
@@ -165,7 +171,7 @@ export class GameTrade implements Trade, StateLock {
     const box = new Array<number>(block.boxWords).fill(0);
     box[block.box.slot] = slot;
     box[block.box.left] = TRADE_PATIENCE;
-    box[block.box.egg] = mon.egg ? 1 : 0;
+    if (block.box.egg !== undefined) box[block.box.egg] = mon.egg ? 1 : 0;
     this.deps.extra?.(mon).forEach(([word, value]) => (box[word] = value));
     const wrote = [[block.at.box, words(...box)] as const, [block.at.profile, this.cardOf(partner, card)] as const, [block.at.received, raw] as const].every(
       ([offset, bytes]) => memory.write(region, this.base + offset, bytes),
@@ -208,7 +214,7 @@ export class GameTrade implements Trade, StateLock {
     if (this.phase === 'holding' && this.deps.starting()) return 'holding';
     const { block } = this.deps;
     const view = this.deps.memory.read(this.deps.region, { address: this.base + block.at.box, length: block.boxWords * 4 });
-    const word = (name: keyof TradeBlock['box']) => view!.u32(this.base + block.at.box + block.box[name] * 4)!;
+    const word = (name: Word) => view!.u32(this.base + block.at.box + block.box[name] * 4)!;
     // La memoria ya no es la nuestra: han reiniciado la consola.
     if (!view || this.u32(this.base) !== block.mark) return (this.phase = this.phase === 'trading' ? 'failed' : 'idle');
     const step = word('step');
@@ -229,7 +235,7 @@ export class GameTrade implements Trade, StateLock {
   }
 
   private order = (value: number) => this.setWord('order', value);
-  private setWord(name: keyof TradeBlock['box'], value: number): void {
+  private setWord(name: Word, value: number): void {
     const { block, memory, region } = this.deps;
     memory.write(region, this.base + block.at.box + block.box[name] * 4, words(value));
   }

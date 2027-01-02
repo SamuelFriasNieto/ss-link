@@ -21,6 +21,13 @@ export const fr: Texts = {
   battleBusy: 'Impossible de combattre pour le moment',
   unknownBattle: "Ce type de combat n'est pas encore lisible",
   noneAble: 'Plus aucun Pokémon en état de combattre',
+  tradeBusy: "Impossible d'échanger pour le moment",
+  noTrade: "Cette version du jeu ne permet pas d'échanger",
+  tradeLast: "C'est le dernier qui peut combattre",
+  tradeBroken: 'Ses données ne sont pas valides',
+  tradeItem: "Il tient un objet qui n'existe pas dans ce jeu",
+  tradeForm: 'Ce jeu ne connaît pas cette forme',
+  tradeStreets: "Sauvegarder ici peut abîmer la partie : quittez d'abord les rues d'Illumis",
   leaders: {
     viola: 'Violette',
     grant: 'Lino',

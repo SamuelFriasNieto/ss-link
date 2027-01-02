@@ -27,3 +27,11 @@ export function decodeName6(units: Uint16Array): string {
 
 /** Los textos de un archivo; null si no lo es o no cuadra. */
 export const decodeMessages6 = (bytes: Uint8Array): string[] | null => readMessages(bytes, TERMINATOR)?.map(decodeText6) ?? null;
+
+/** El mismo nombre, en un sitio de `size` letras: lo que sobra, a ceros, y siempre con su final. */
+export function encodeName6(name: string, size: number): Uint16Array {
+  const units = new Uint16Array(size);
+  const symbol = (unit: number) => Object.entries(SYMBOLS).find(([, shown]) => shown === String.fromCharCode(unit))?.[0];
+  for (let i = 0; i < Math.min(name.length, size - 1); i++) units[i] = Number(symbol(name.charCodeAt(i)) ?? name.charCodeAt(i));
+  return units;
+}

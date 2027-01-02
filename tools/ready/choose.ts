@@ -66,7 +66,8 @@ const OUTFITS = [...on(Y, 'ropa-xy', 'ropa-mas-xy'), ...on(X, 'ropa-xy', 'ropa-m
 /** Los intercambios: todo en HG/SS, en dos partes para que corran a la vez, y lo principal en los juegos de Sinnoh, que tienen otras funciones. */
 const TRADES4 = [...on(HG, 'intercambio', 'intercambio-mas'), ...on(PT, 'intercambio'), ...on(DP, 'intercambio')];
 const TRADES5 = on(BW, 'intercambio', 'intercambio-mas', 'intercambio-mutuo');
-const TRADES = [...TRADES4, ...TRADES5];
+const TRADES6 = [...on(Y, 'intercambio-xy', 'intercambio-mas-xy'), ...on(X, 'intercambio-xy', 'intercambio-mas-xy')];
+const TRADES = [...TRADES4, ...TRADES5, ...TRADES6];
 
 /** Lo principal de cada juego, para lo que lo toca todo. */
 const GENERAL = {
@@ -162,6 +163,7 @@ const RULES: Rule[] = [
     files: /^tools\/rematch\//,
     tests: [...on(HG, 'revancha', 'revancha-mas'), ...on(BW, 'revancha'), ...on(Y, 'revancha-xy'), ...on(X, 'revancha-xy'), ...EMERALD_STORY],
   },
+  { files: /^(tools\/trade\/xy\.|packages\/engines\/pokemon-gen6\/src\/trade\/)/, tests: TRADES6 },
   { files: /^tools\/trade\//, tests: TRADES },
   { files: /^tools\/sprites\//, tests: [...on(HG, 'sprites'), ...on(Y, 'n3ds'), ...EMERALD_READS] },
   { files: /^tools\/n3ds\//, tests: on(Y, 'n3ds') },
@@ -253,6 +255,7 @@ const RULES: Rule[] = [
   { files: /^packages\/families\/pokemon\/src\/gen4\//, tests: [...GEN4, ...TRADES4] },
   { files: /^packages\/families\/pokemon\/src\/gen5\/(msg|text5)\./, tests: [...GENERAL[BW], ...on(Y, 'n3ds')] },
   { files: /^packages\/families\/pokemon\/src\/gen5\//, tests: [...GENERAL[BW], ...TRADES5] },
+  { files: /^packages\/families\/pokemon\/src\/gen6\/(pk6|msg)\./, tests: [...on(Y, 'n3ds'), ...on(X, 'n3ds'), ...TRADES6] },
   { files: /^packages\/families\/pokemon\/src\/(party-care|repel)\./, tests: [...WIDE, ...on(Y, 'aids-xy'), ...on(X, 'aids-xy')], look: LOOK.app },
   {
     files: /^packages\/families\/pokemon\/src\/story\//,
