@@ -90,6 +90,6 @@ Los reclutas corrientes (guion `3000 + n`) ya se comparten con los demás entren
 
 ## Fuentes
 
-- `tools/research/oras-scripts.ts`: escribe en texto los guiones de una ROM, un resumen de lo que cada uno cambia en la partida y una lista de quién usa cada variable y cada marca. Lo que saca lleva textos del juego: no se sube.
+- `tools/story/oras-scripts.ts`: escribe en texto los guiones de una ROM, un resumen de lo que cada uno cambia en la partida y una lista de quién usa cada variable y cada marca. Lo que saca lleva textos del juego: no se sube.
 - **Los nombres de lo que piden los guiones** están en el programa y en `DllField.cro`. El número de cada uno sale de su nombre: empezando en 0, por cada letra, `h = (h × 131) xor letra`, en 32 bits. Así salen 598 de los 615.
 - [La historia de X e Y](https://github.com/SamuelFriasNieto/ss-link/blob/research/issue-452/docs/research/xy-historia.md), con las mismas reglas.
