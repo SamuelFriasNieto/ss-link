@@ -393,7 +393,7 @@ export class FakeDuo extends FakeMap {
   }
 
   /** Un entrenador, o dos, retan al jugador. `script`: lo abre un guion, que sigue después. */
-  challenge(first: number, second = 0, { rule = second ? 1 : 0, canLose = 0, marks = 0, foe = 1, script = 0 } = {}): void {
+  challenge(first: number, second = 0, { rule = second ? 1 : 0, canLose = 0, marks = 0, foe = 1, script = 0, sky = 0 } = {}): void {
     this.createEvent(first, second);
     this.put(
       this.setupAt + SETUP.scene,
@@ -401,6 +401,7 @@ export class FakeDuo extends FakeMap {
     );
     this.put(this.setupAt, [foe, rule]);
     this.w32(this.setupAt + SETUP.marks, marks);
+    this.put(this.setupAt + SETUP.sky, [sky]);
     this.put(EVENT_AT + EVENT.canLose, [canLose]);
     this.scripted = script;
   }

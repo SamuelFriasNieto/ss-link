@@ -10,7 +10,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { romFile } from '../../apps/desktop/src/engine/rom-file';
 import type { State, Step, Team } from './xy-game';
-import { check, failed, Game } from './xy-player';
+import { check, failed, Game, sameTeam } from './xy-player';
 import { VERSUS_CASES, versus } from './xy-versus';
 import { LEAGUE_ROOM_CASES, throughTheRoom, WILD_ROOM_CASES, wildThroughTheRoom } from './xy-room';
 
@@ -67,6 +67,8 @@ interface Case {
   /** Los rivales, a un PS, a los tantos fotogramas del combate. */
   weaken?: boolean;
   answer?: 'alone';
+  /** Un combate aéreo: el hueco del único que vuela. No se ofrece en pareja. */
+  sky?: { flyer: number };
   /** Quién se va a mitad. */
   leaves?: 0 | 1;
   /** La parte de la experiencia para quien no lucha, en cada juego. */
@@ -120,6 +122,7 @@ const CASES: Record<string, Case> = {
   // Con acompañante: a solas, el juego solo enfrenta así a dos entrenadores distintos. Sin él, `challenge` monta uno individual en el
   // que el segundo no sale (#474).
   solo: { trainers: [36, 50], ally: 264, team: ['lone', 'strong'], answer: 'alone', foes: ['664 3, 661 3', '16 7, 11 5'], result: null },
+  aereo: { trainers: [36], sky: { flyer: 3 }, answer: 'alone', result: null },
   'se-va-a': { trainers: [36, 50], team: ['lone', 'strong'], leaves: 0, result: 'void' },
   'se-va-b': { trainers: [36, 50], team: ['lone', 'strong'], leaves: 1, result: 'void' },
   acompanante: { trainers: [36, 50], ally: 264, result: 'won' },
@@ -244,7 +247,7 @@ async function play(title: string, oras: boolean): Promise<void> {
   try {
     await each((g) => g.ready);
     await each((g, i) =>
-      g.ask({ op: 'boot', team: c.team?.[i] ?? 'strong', size: c.catches?.full ? 6 : 2, share: c.share?.[i], cap: c.cap?.[i], veteran: c.veteran }),
+      g.ask({ op: 'boot', team: c.team?.[i] ?? 'strong', size: c.catches?.full || c.sky ? 6 : 2, share: c.share?.[i], cap: c.cap?.[i], veteran: c.veteran }),
     );
     // La partida de Rubí Omega puede ser de antes de tener las Poké Balls.
     const ball = c.catches?.ball ?? (oras && c.catches ? 4 : null);
@@ -272,9 +275,9 @@ async function play(title: string, oras: boolean): Promise<void> {
       }
       check(await b.ask<boolean>({ op: 'wildReady' }), `${title}: B puede unirse ya`);
       check(await a.ask<boolean>({ op: 'grass' }), `${title}: sale un salvaje`);
-    } else check(await a.ask<boolean>({ op: 'challenge', trainers: c.trainers, ally: c.ally }), `${title}: hay combate`);
+    } else check(await a.ask<boolean>({ op: 'challenge', trainers: c.trainers, ally: c.ally, sky: c.sky }), `${title}: hay combate`);
 
-    let [quiet, fought, answered, weakened, left] = [0, -1, false, false, false];
+    let [quiet, fought, answered, weakened, left] = [0, -1, !!c.sky, false, false];
     let [f, moved] = [0, 0];
     /** Con `peace`: cómo se ha visto a cada rival mientras nadie los ataca. */
     const unhurt = new Set<string>();
@@ -345,6 +348,7 @@ async function play(title: string, oras: boolean): Promise<void> {
       }
       const { challenge } = steps[0];
       const other = steps[1].challenge;
+      if (c.sky && challenge) check(false, `${title}: no se ofrece en pareja`);
       if (c.league && challenge && other && !answered) {
         answered = true;
         console.log(`  f${f} retos ${JSON.stringify([challenge, other])}`);
@@ -426,6 +430,7 @@ async function play(title: string, oras: boolean): Promise<void> {
       );
     for (const [i, g] of games.entries()) {
       const [was, now, end] = [before[i], after[i], g.outcomes[0]];
+      check(sameTeam(was, now), `${title}: ${g.name} sigue con los mismos, en el mismo orden (${now.team.map((m) => m.id.toString(16))})`);
       const gained = now.team.map((m, n) => m.exp - (was.team[n]?.exp ?? m.exp));
       console.log(
         `  ${g.name} dinero ${was.money} → ${now.money}, mapa ${was.map} → ${now.map}, PS ${now.team.map((m) => m.hp)}, niveles ${now.team.map((m) => m.level)}, movimientos ${now.team.map((m) => m.moves.join('.'))}, experiencia +${gained}`,
