@@ -217,7 +217,7 @@ pnpm --filter @ss-link/tools exp-xy -- "ruta/a/la.rom.3ds" copia-de-main salida 
 
 `duo-xy`, `story`, `story-scenes` y `rematch` valen también con sus ROMs, y `duo-xy`, con una de cada: reconocen el juego y usan sus entrenadores, sus jefes y los sitios de su menú. `pnpm ready` no lo prueba. Cambia dónde tiene que estar la partida:
 
-- `duo-xy`: en la hierba de la Ruta 101, con el mapa libre. Están los casos contra entrenadores, los de salvajes, los de dificultad y los retos (`sala-reto…`); los de la Liga y `escena` son de mapas de X e Y. Sin `--casos` pasa solo los suyos.
+- `duo-xy`: en la hierba de la Ruta 101, con el mapa libre. Están los casos contra entrenadores, los de salvajes, los de dificultad y los retos (`sala-reto…`); `escena` es de un mapa de X e Y. Los de la Liga, ante Sixto y ante Máximo, empiezan donde `story-scenes`. Sin `--casos` pasa solo los suyos.
 - `story-scenes` y `rematch`: justo delante de una puerta, como la del Centro Pokémon de Pueblo Escaso, mirando hacia ella.
 
 ## Comprobar los combates en pareja de X e Y
@@ -230,7 +230,7 @@ pnpm --filter @ss-link/tools duo-xy -- "rom X.3ds" copia-de-main ["rom Y.3ds" ot
 
 En los `aprende` y en `evoluciona`, el primero de cada jugador sube de nivel al ganar: los dos tienen que ganar lo mismo, y quien no tiene hueco responde a la app qué movimiento olvida.
 
-Los casos `liga` (ADR 0057) llevan a los dos ante Malva, cada uno en su sala, y tardan cerca de un minuto. Los `sala-liga` (`xy-room.ts`) son lo mismo con el panel de amigos de la app y una sala local. `sala-liga-campeona` vence a Dianta y sigue hasta los créditos, la vuelta al mapa y la partida guardada, abierta otra vez: varios minutos.
+Los casos `liga` (ADR 0057) llevan a los dos ante Malva, o ante Sixto, cada uno en su sala, y tardan uno o dos minutos. Los `sala-liga` (`xy-room.ts`) son lo mismo con el panel de amigos de la app y una sala local. `sala-liga-campeona` vence a Dianta, o a Máximo, y sigue hasta los créditos, la vuelta al mapa y la partida guardada, abierta otra vez: varios minutos.
 
 Los `salvaje` (ADR 0050) andan por la hierba hasta el primer encuentro. En los `-capturar`, quien no captura no gasta Balls ni gana Pokédex, y las dos partidas se guardan y se abren otra vez; en `-capturar-lleno`, lo de B va a la caja. Las partidas necesitan alguna Poké Ball, la primera de la mochila.
 
