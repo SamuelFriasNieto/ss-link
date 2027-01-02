@@ -41,7 +41,7 @@ They do [almost everything the others do](playing.md#pokémon-x-and-y). They als
 
 They work like [X and Y](#pokémon-x-and-y), and need the same. We've only tested the **European** cartridges, **revision 2**: Omega Ruby playing in English and in Spanish, and Alpha Sapphire in Spanish.
 
-With your partner, you share the eight Gym Leaders and the Trainers on the maps: each of you beats the rival, Wally, Team Aqua and Team Magma on your own. In the League, you can battle side by side, the first time and the second.
+With your partner, you share the eight Gym Leaders, your rival, Wally, Team Aqua, Team Magma and the Trainers on the maps. Each of you still fights the Team's boss in Seafloor Cavern and the battle beside Steven on Southern Island. In the League, you can battle side by side, the first time and the second.
 
 ### Pokémon Emerald
 

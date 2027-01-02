@@ -8,7 +8,7 @@ import { GAME_DATA } from './test/fake-game';
 import { FakeMap } from './test/fake-map';
 import { mapFile } from './test/fake-rom';
 import { FakeStory } from './test/fake-story';
-import { editTeamXY, fillTeamXY, onlyHordesXY, progressXY, trashLists } from './testing';
+import { bossesOf, changesIn, editTeamXY, fillTeamXY, onlyHordesXY, progressXY, trashLists } from './testing';
 import { texts } from './texts';
 import { loadVersions } from './versions';
 import { TABLES, tableGroups } from './wild/table';
@@ -89,7 +89,14 @@ test('pone la partida en marcha en un momento de la historia', () => {
   const game = new FakeMap();
   new FakeStory().flag(700).flag(701).play(game, GAME_DATA);
   const progress = progressXY(game.memory);
-  progress.put({ badges: [1], set: [698], clear: [700], vars: [[16542, 6]] });
+  progress.put({ badges: [1], set: [698], clear: [700], vars: [[16542, 6]], items: [751, 422, 751] });
   const now = FakeStory.now(game, GAME_DATA);
   expect([now.badges, ...[698, 700, 701].map(now.hasFlag), progress.variable(16542)]).toEqual([2, 1, 0, 1, 6]);
+  expect([now.pocket(0xa40), now.pocket(0xbc0)]).toEqual([[[751, 1]], [[422, 1]]]);
+});
+
+test('lo que cambia un jefe lleva lo del juego de la partida, y no lo del otro', () => {
+  const pyre = bossesOf.oras.filter((b) => b.key === 'team-mt-pyre');
+  const items = (gameId: string) => changesIn(gameId, pyre).flatMap((c) => (c.items ?? []).map((i) => i.item));
+  expect([items('omega-ruby'), items('alpha-sapphire')]).toEqual([[535], [534]]);
 });

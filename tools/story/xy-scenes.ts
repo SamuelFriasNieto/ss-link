@@ -7,7 +7,7 @@ import { programTails } from '@ss-link/system-3ds';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { bossesOf, bossesXY, bringXY, lendXY, progressXY, programInXY, rematchXY, scenesXY } from '../engines';
+import { bossesOf, bossesXY, bringXY, changesIn, lendXY, progressXY, programInXY, rematchXY, scenesXY } from '../engines';
 import { closeGame, play } from '../n3ds/play';
 import { traveller } from '../n3ds/travel';
 
@@ -74,6 +74,32 @@ const XY_VISITS: Partial<Record<(typeof bossesXY)[number]['key'], Visit[]>> = {
 
 // prettier-ignore
 const ORAS_VISITS: typeof XY_VISITS = {
+  // En Pueblo Escaso el rival viene andando desde el sur, y con la casilla traída aquí no llega: el final no se ve.
+  'rival-route-103': [
+    { what: 'la Ruta 103', map: 25, scene: QUIET, gone: [5] }, { what: 'Pueblo Escaso', map: 7, tile: 7, scene: NEXT },
+  ],
+  'rival-route-110': [
+    { what: 'el combate', map: 33, tile: 2, scene: FIGHT, vars: [[16526, 2]], gone: [7, 8, 9, 10, 11, 12, 13] }, { what: 'los reclutas que se van', map: 33, tile: 1, scene: FIGHT },
+  ],
+  'wally-mauville': [
+    { what: 'el combate', map: 445, tile: 5, scene: FIGHT, vars: [[16527, 2]], gone: [13, 14] }, { what: 'la entrada', map: 445, tile: 2, scene: FIGHT }, { what: 'la casa de Blasco', map: 250, scene: QUIET },
+  ],
+  'team-meteor-falls': [
+    { what: 'el combate', map: 71, tile: 1, scene: FIGHT, gone: [4, 5, 6, 7, 8, 9, 10] }, { what: 'Pueblo Pardal', map: 10, scene: NEXT, ends: [16537, 3] },
+  ],
+  'team-mt-chimney': [
+    { what: 'el comandante y el jefe', map: 83, tile: 4, scene: FIGHT, vars: [[16534, 2]], gone: [0, 1, 2, 3, 10, 11, 12, 13] }, { what: 'los reclutas', map: 83, tile: 1, scene: FIGHT, gone: [4, 5, 6, 7, 8, 9, 15] },
+    { what: 'la Senda Ígnea', map: 85, tile: 1, scene: NEXT, ends: [16630, 2] },
+  ],
+  'team-weather-institute': [
+    { what: 'el piso de arriba', map: 393, scene: FIGHT, gone: [0, 2, 3] }, { what: 'el combate', map: 393, tile: 2, scene: FIGHT, vars: [[16522, 1]] }, { what: 'el rival en la Ruta 119', map: 46, tile: 1, scene: NEXT, gone: [8, 9, 10] },
+  ],
+  'rival-route-119': [{ what: 'el combate', map: 46, tile: 1, scene: FIGHT }],
+  'rival-lilycove': [{ what: 'el combate', map: 18, tile: 2, scene: FIGHT, gone: [24, 25] }, { what: 'el combate, por el norte', map: 18, tile: 3, scene: FIGHT }],
+  'team-mt-pyre': [
+    { what: 'el combate', map: 91, tile: 1, scene: FIGHT, gone: [0, 1, 3, 7] }, { what: 'Ciudad Portual', map: 14, tile: 24, scene: NEXT, ends: [16525, 4] }, { what: 'el puerto de Ciudad Calagua', map: 275, scene: QUIET, gone: [0, 4, 8] },
+  ],
+  'team-hideout': [{ what: 'los Wailmer de Ciudad Calagua', map: 18, scene: QUIET, gone: [4, 5, 6, 7, 8, 20, 21, 22] }],
   'gym-roxanne': [
     { what: 'la ciudad, sin pasar por el gimnasio', map: 16, scene: QUIET }, { what: 'la ciudad, al salir del gimnasio', map: 16, through: 441, scene: NEXT, ends: [16511, 3] },
   ],
@@ -90,7 +116,28 @@ const ORAS_VISITS: typeof XY_VISITS = {
     { what: 'la ciudad, sin pasar por el gimnasio', map: 19, scene: QUIET }, { what: 'la ciudad, al salir del gimnasio', map: 19, through: 443, scene: NEXT, ends: [16550, 2] },
   ],
   'gym-wallace': [{ what: 'la ciudad', map: 20, scene: QUIET }],
+  'wally-victory-road': [{ what: 'el combate', map: 127, tile: 1, scene: FIGHT }],
 };
+/** Una casa de Pueblo Escaso, donde está guardada la partida de Rubí Omega. */
+const HOUSE = 228;
+/** La guarida, que es otra en cada juego. */
+const HIDEOUT = {
+  'omega-ruby': { map: 172, variable: 16569, gone: [4, 5, 6, 7, 8] },
+  'alpha-sapphire': { map: 95, variable: 16570, gone: [0, 1, 2, 3, 4] },
+} as const;
+function visitsOf(program: keyof typeof bossesOf, gameId: string): typeof XY_VISITS {
+  if (program === 'xy') return XY_VISITS;
+  const { map, variable, gone } = HIDEOUT[gameId as keyof typeof HIDEOUT];
+  const hideout: Visit[] = [4, 1, 2].map((tile, step) => ({
+    what: `la guarida, paso ${step + 1}`,
+    map,
+    tile,
+    scene: FIGHT,
+    vars: [[variable, step]],
+    gone: [...gone],
+  }));
+  return { ...ORAS_VISITS, 'team-hideout': [...hideout, ...ORAS_VISITS['team-hideout']!] };
+}
 
 const KORRINA = { map: 175, script: 2, badge: 2 };
 /** Los líderes de X e Y, con su guion y su sala. Corelia no está en los de la revancha. */
@@ -112,9 +159,9 @@ export async function scenesInXY(rom: string, sav: string, only: readonly string
   };
   try {
     const opened = await play(rom, readFileSync(sav), dir);
-    const { cap, emu, onFrame, press, run, shot } = opened;
+    const { cap, emu, gameId, onFrame, press, run, shot } = opened;
     const program = programInXY(emu);
-    const VISITS = { xy: XY_VISITS, oras: ORAS_VISITS }[program];
+    const VISITS = visitsOf(program, gameId);
     const unknown = only.filter((key) => !Object.hasOwn(VISITS, key));
     if (unknown.length) throw new Error(`Sin escena que probar: ${unknown.join(', ')}. Hay: ${Object.keys(VISITS).join(', ')}`);
     const [story, repel, overworld] = [cap.get(STORY), cap.get(REPEL), cap.get(OVERWORLD)];
@@ -164,8 +211,13 @@ export async function scenesInXY(rom: string, sav: string, only: readonly string
         ...(boss.ready ?? []).flatMap((c): [number, number][] => ('var' in c ? [[c.var, c.min]] : [])),
         ...vars.map(([id, value]): [number, number] => [id, value]),
       ],
-      set: [...(boss.ready ?? []).flatMap((c) => ('flag' in c ? [c.flag] : [])), ...(boss.clear ?? []), ...(boss.exit?.clear ?? [])],
-      clear: boss.set,
+      set: [
+        ...(boss.ready ?? []).flatMap((c) => ('flag' in c ? [c.flag] : [])),
+        ...changesIn(gameId, [boss]).flatMap((c) => c.clear ?? []),
+        ...(boss.exit?.clear ?? []),
+      ],
+      clear: changesIn(gameId, [boss]).flatMap((c) => c.set ?? []),
+      items: (boss.ready ?? []).flatMap((c) => ('item' in c ? [c.item] : [])),
     });
     /**
      * Los dos en el gimnasio y gana uno (ADR 0053): al otro le llega allí mismo, y el líder ya no lucha con él. `given` a false: sin
@@ -242,22 +294,32 @@ export async function scenesInXY(rom: string, sav: string, only: readonly string
           emu.loadState(start);
           await run(2);
           progress.put(before(boss, visit.vars));
+          // Si donde está guardada no se da, se da dentro de una casa de al lado, y se sale de ella.
+          const house = given && boss.awayFrom.includes(at().mapId);
+          if (house && !(await goTo(HOUSE))) check(false, `${name}: no entra en la casa`);
           if (given) {
+            if (house) await run(60);
             gifts = 0;
             asked = [boss.key];
             await run(5);
             if (gifts !== 1) check(false, `${name}: no se da`);
           }
+          const leave = async () => {
+            for (let i = 0; i < 4 && at().mapId !== visit.map; i++) {
+              await held([back()], () => at().mapId === visit.map, 90);
+              await run(at().mapId === visit.map ? 0 : 60);
+            }
+          };
           const inside = !visit.through || (await goTo(visit.through));
           if (inside && visit.through) {
             await run(120);
             // Petra saluda al que entra por primera vez.
             for (let i = 0; i < 20 && (await inScene()); i++) for (let n = 0; n < 8; n++) await press('A', 14, 2);
-            for (let i = 0; i < 4 && at().mapId !== visit.map; i++) {
-              await held([back()], () => at().mapId === visit.map, 90);
-              await run(at().mapId === visit.map ? 0 : 60);
-            }
+            await leave();
             if (at().mapId !== visit.map) shot(`${boss.key}-${n + 1}-dentro`);
+          } else if (house) {
+            game.doorsTo(visit.map);
+            await leave();
           } else if (inside) await goTo(visit.map);
           if (at().mapId !== visit.map) {
             check(false, `${name}: no llega (${JSON.stringify(at())})`);

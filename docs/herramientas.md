@@ -228,7 +228,7 @@ pnpm --filter @ss-link/tools exp-xy -- "ruta/a/la.rom.3ds" copia-de-main salida 
 `duo-xy`, `story`, `story-scenes` y `rematch` valen también con sus ROMs, y `duo-xy`, con una de cada: reconocen el juego y usan sus entrenadores, sus jefes y los sitios de su menú. `pnpm ready` no lo prueba. Cambia dónde tiene que estar la partida:
 
 - `duo-xy`: en la hierba de la Ruta 101, con el mapa libre. Están los casos contra entrenadores, los de salvajes, los de dificultad y los retos (`sala-reto…`); `escena` es de un mapa de X e Y. Los de la Liga, ante Sixto y ante Máximo, empiezan donde `story-scenes`. Sin `--casos` pasa solo los suyos.
-- `story-scenes` y `rematch`: justo delante de una puerta, como la del Centro Pokémon de Pueblo Escaso, mirando hacia ella.
+- `story-scenes` y `rematch`: justo delante de una puerta, como la del Centro Pokémon de Pueblo Escaso, mirando hacia ella. A los jefes que no se dan en Pueblo Escaso, `story-scenes` los da dentro de una de sus casas.
 
 ## Comprobar los combates en pareja de X e Y
 
