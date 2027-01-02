@@ -74,10 +74,10 @@
     },
     {
       "what": "El combate en pareja está escrito una vez por generación",
-      "detail": "Cada motor tiene el suyo. Un arreglo en uno hay que pensarlo para los otros dos.",
-      "packages": ["@ss-link/engine-pokemon-gen4", "@ss-link/engine-pokemon-gen5", "@ss-link/engine-pokemon-gen6"],
-      "date": "2026-12-30",
-      "sources": ["packages/engines/pokemon-gen4/src/duo-battle/duel.ts", "packages/engines/pokemon-gen5/src/duo-battle/duel.ts", "packages/engines/pokemon-gen6/src/duo-battle/duel.ts"]
+      "detail": "Cada motor tiene el suyo. Un arreglo en uno hay que pensarlo para los otros tres.",
+      "packages": ["@ss-link/engine-pokemon-gen3", "@ss-link/engine-pokemon-gen4", "@ss-link/engine-pokemon-gen5", "@ss-link/engine-pokemon-gen6"],
+      "date": "2027-01-02",
+      "sources": ["packages/engines/pokemon-gen3/src/duo-battle/duel.ts", "packages/engines/pokemon-gen4/src/duo-battle/duel.ts", "packages/engines/pokemon-gen5/src/duo-battle/duel.ts", "packages/engines/pokemon-gen6/src/duo-battle/duel.ts"]
     },
     {
       "what": "Los turnos de lectura se reparten a mano",

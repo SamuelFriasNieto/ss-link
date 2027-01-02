@@ -135,7 +135,7 @@ pnpm ready --only IPGS:tope,CPUS:sala     # solo esas pruebas con el juego, sin 
 - **Qué se prueba con cada archivo** está en `tools/ready/choose.ts`. El código que ninguna regla conoce pasa las pruebas generales. Si añades una parte nueva al motor, o un caso que la cubra, pon ahí su regla. Una prueba solo entra si pasa en `main`.
 - **Las partidas son fijas**: `.pruebas/fijas/<código del juego>.sav`, en el clon principal, que no va al repositorio (`IPGS`, `CPUS`, `ADAS`, `IRBS` y, de 3DS, `EK2A` y `EKJA`, que son su archivo `main`). No uses la que estás jugando: cambia cada día, y con ella el resultado. Vale cualquiera pasada la introducción con la que pasen las pruebas.
 - **Las ROMs** se buscan por el código de su cabecera en `.pruebas/roms`, en Descargas y en la carpeta que diga `SS_LINK_ROMS`.
-- **La GBA** no usa partida fija: `gba` empieza una nueva y falla si no llega a Villa Raíz, `partida-gba` guarda en ella, cierra y la vuelve a abrir, `estados-gba` guarda y carga estados (también uno dañado) y `hora-gba` cambia la hora desde la app y mira la que lee el juego. Las tres últimas están en `tools/gba-save`. `equipo-gba` e `historia-gba` juegan hasta la Ruta 102 («Comprobar Pokémon Esmeralda»): la segunda comprueba la historia y la revancha, y la primera, lo demás.
+- **La GBA** no usa partida fija: `gba` empieza una nueva y falla si no llega a Villa Raíz, `partida-gba` guarda en ella, cierra y la vuelve a abrir, `estados-gba` guarda y carga estados (también uno dañado) y `hora-gba` cambia la hora desde la app y mira la que lee el juego. Las tres últimas están en `tools/gba-save`. `equipo-gba` e `historia-gba` juegan hasta la Ruta 102 («Comprobar Pokémon Esmeralda»): la segunda comprueba la historia y la revancha, y la primera, lo demás. `pareja-gba`, `pareja-mas-gba`, `acompanante-gba`, `dificultad-gba`, `liga-gba` y `sala-liga-gba` son los combates en pareja («Comprobar los combates en pareja de Esmeralda»).
 - Si a un juego le falta la ROM o la partida, lo dice como «SIN PROBAR» y sigue con lo demás.
 - Si fallan los tipos, los tests o el build, no prueba los juegos: el código va a cambiar.
 
@@ -186,10 +186,20 @@ cd tools && pnpm exec tsx emerald/care.ts "ruta/a/la.rom.gba" salida [curar | re
 Para el juego entero:
 
 ```bash
-pnpm --filter @ss-link/tools emerald -- "ruta/a/la.rom.gba" salida [equipo|historia]   # sin decir la parte, todo
+pnpm --filter @ss-link/tools emerald -- "ruta/a/la.rom.gba" salida [equipo|historia|camino]   # sin decir la parte, todo; `camino` solo deja las partidas
 ```
 
 Deja en la carpeta tres partidas de prueba para esa versión: `inicial.sav`, recién elegido el inicial; `hierba.sav`, en la hierba de la Ruta 102; y `entrenador.sav`, a la vista de un entrenador que aún no te ha visto. `items.ts` deja otra, `objetos.sav`, en la Ruta 104, con uno de cada clase cogido. Las capturas `ficha-*.png` son para comparar a ojo la naturaleza, la habilidad, los stats y los movimientos con lo que imprime. Para llegar a otro sitio, `player.ts` sabe andar hasta una casilla, cruzar puertas y rutas, hablar, combatir y guardar.
+
+## Comprobar los combates en pareja de Esmeralda
+
+`tools/duo-battle/gba.ts` abre dos juegos, cada uno en su proceso, con el motor de la app, y lleva los paquetes de uno a otro (ADR 0038). El primero es quien reta. Parte de la `entrenador.sav` que deja `emerald` en su carpeta; si no está, la hace antes, jugando desde cero. Pone los equipos en la memoria, provoca el combate en la Ruta 102 (con otro entrenador en una copia de la ROM, o llevando la partida a su sitio de la historia), y comprueba los rivales, el resultado, lo que cobra y gana cada uno, que `PARTY` dé siempre el equipo de cada uno, y que en la partida guardada solo cambie lo del combate. Cada caso tarda medio minuto, y se pueden correr varios a la vez en procesos distintos.
+
+```bash
+pnpm --filter @ss-link/tools duo-gba -- "rom de A.gba" "rom de B.gba" carpeta-de-A [carpeta-de-B] [--casos=ganar,perder,relevo,sin-nadie,uno,uno-prestado,doble,solo,se-va-a,se-va-b,aprende-lleno,aprende-hueco,tope,evoluciona,acompanante,acompanante-perder,acompanante-solo,acompanante-se-va-b,jefe-hard,lider-harder,niveles,solo-hard,solo-niveles,liga,liga-veterano,liga-perder,liga-solo,liga-corte,sala-liga,sala-liga-veterano,sala-liga-desde-aqui,sala-liga-fuera,sala-liga-fuera-perder,sala-liga-campeona] [--cada=600]
+```
+
+Con dos ROMs distintas, cada una lleva su carpeta. `--cada` hace una captura de los dos cada tantos fotogramas, y `LOG=1` cuenta lo que va pasando. Los `acompanante` son el combate junto a Máximo; los `liga` (ADR 0057) llevan a los dos ante Sixto, y los `sala-liga` son lo mismo con el panel de amigos de la app y una sala local. `sala-liga-campeona` vence a Plubio y sigue hasta los créditos, la vuelta al mapa y la partida guardada, abierta otra vez: varios minutos.
 
 ## Comprobar Pokémon X e Y
 
@@ -215,10 +225,10 @@ pnpm --filter @ss-link/tools exp-xy -- "ruta/a/la.rom.3ds" copia-de-main salida 
 
 ## Lo mismo en Rubí Omega y Zafiro Alfa
 
-`duo-xy`, `story` y `story-scenes` valen también con sus ROMs, y `duo-xy`, con una de cada: reconocen el juego y usan sus entrenadores, sus jefes y los sitios de su menú. `pnpm ready` no lo prueba. Cambia dónde tiene que estar la partida:
+`duo-xy`, `story`, `story-scenes` y `rematch` valen también con sus ROMs, y `duo-xy`, con una de cada: reconocen el juego y usan sus entrenadores, sus jefes y los sitios de su menú. `pnpm ready` no lo prueba. Cambia dónde tiene que estar la partida:
 
 - `duo-xy`: en la hierba de la Ruta 101, con el mapa libre. Están los casos contra entrenadores, los de salvajes, los de dificultad y los retos (`sala-reto…`); los de la Liga y `escena` son de mapas de X e Y. Sin `--casos` pasa solo los suyos.
-- `story-scenes`: justo delante de una puerta, como la del Centro Pokémon de Pueblo Escaso, mirando hacia ella.
+- `story-scenes` y `rematch`: justo delante de una puerta, como la del Centro Pokémon de Pueblo Escaso, mirando hacia ella.
 
 ## Comprobar los combates en pareja de X e Y
 
@@ -324,6 +334,8 @@ pnpm --filter @ss-link/tools rematch -- "ruta/a/la.rom.nds" copia.sav --lideres 
 En Esmeralda los casos son `ganar`, `perder`, `no`, `sin-app`, `estado`, `hermanas`, `hermanas-perder`, `hermanas-no`, `lider-perder`, `lider-no` (contra la primera líder) y `pokenav` (que la revancha del propio juego va antes). Guarda en el juego tras cada combate, compara esa partida con la misma guardada sin combatir y la vuelve a abrir. Todos los casos y los ocho líderes van en varios procesos a la vez, y tardan menos de un minuto.
 
 En X e Y (`tools/rematch/xy.ts`) la copia es del archivo `main` y tiene que estar en la Ruta 2, como las fijas. Trae al entrenador delante del jugador, y hay dos casos más: `primera`, que hasta vencerlo no pregunta, y `guardar`, que guarda antes y después, compara las dos partidas y abre la segunda en otro proceso.
+
+En Rubí Omega y Zafiro Alfa hay otro más, `pokenav`: con una revancha del PokéNav pendiente, va la del juego, sin preguntar. Los líderes son 561, 563, 567, 569, 570, 571, 552 y 572. Si dice «No ha llegado al mapa», es el arranque en negro (#613): repítelo.
 
 ## Comprobar los intercambios
 

@@ -16,6 +16,8 @@ Se quiere que los Pokémon que no combaten ganen una parte de la experiencia (is
 
 **En X e Y el juego ya reparte**: con su Repartir Exp. encendido, los que no luchan ganan la mitad, y quien lucha cobra siempre entero. Con nuestra opción puesta manda ella, esté como esté el objeto, y nunca se suman; apagada, el objeto hace lo suyo. Es un solo punto, donde el juego decide esa mitad, y vale igual al capturar. El código va en `DllBattle`, idéntica en los dos juegos: en lo que sobra de la última página de su propio código, unos 3 KB a cero que llegan y se van con ella. En el final del programa solo quedan 92 bytes, y la memoria pedida a la consola (`OwnMemory`) haría depender esto de una llamada al juego. Lo mantiene `CodeHooks`, de `system-3ds`, sin esperas: la pieza aparece entera (ADR 0074).
 
+**En Esmeralda son cuatro puntos de la función que la reparte,** que saltan a un bloque en el hueco del final de la ROM, el mismo para el tope de nivel. Con nuestra opción puesta, a quien lucha no se le quita nada por los que llevan Repartir Experiencia, y quien no lucha cobra lo que diga la opción; apagada, el objeto hace lo suyo. El juego ejecuta la ROM desde donde está: no hay que esperar a que la cargue en cada combate.
+
 **Apagar no quita el código: pone a cero los datos que lee.** Con ellos a cero hace lo mismo que el original.
 
 **El código recién cargado se cambia con `Memory.write`.** El juego lo acaba de escribir, y con eso el emulador ha tirado lo que tuviera traducido. Solo si ya estaba en marcha hace falta `writeCode` (ADR 0037).

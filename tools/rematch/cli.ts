@@ -3,7 +3,8 @@
 // Uso (desde la raíz): pnpm --filter @ss-link/tools rematch -- <rom> <copia.sav> [--casos ganar,perder,…] [--lideres todos|261,318] [--capturas <carpeta>]
 // Casos: ganar (dos veces seguidas), perder, no, sin-app, estado, hermanos, pareja. Con --lideres, además o en vez de ellos,
 // un combate con cada uno de esos líderes, por su número de entrenador.
-// En X e Y (`xy.ts`), con una copia del archivo main de la partida fija, los mismos casos y otros dos: primera y guardar.
+// En X e Y (`xy.ts`), con una copia del archivo main de la partida fija, los mismos casos y otros dos: primera y guardar. En Rubí Omega
+// y Zafiro Alfa, con una guardada delante de una puerta, otro más: pokenav.
 // Con Esmeralda, los casos son los de `../emerald/rematch.ts`.
 import { JOYPAD, LibretroEmulator } from '@ss-link/adapter-libretro-desktop';
 import {
@@ -29,7 +30,7 @@ import { join, resolve } from 'node:path';
 import { plugins } from '../../apps/desktop/src/plugins';
 import { battleButton } from '../battle/field';
 import { EMERALD_CASES, rematchOfEmerald } from '../emerald/rematch';
-import { rematchXY, testing } from '../engines';
+import { testing } from '../engines';
 import { exitCode, required } from '../game';
 import { png } from '../headless/png';
 import { toTheMap } from '../story/save-game';
@@ -76,10 +77,8 @@ async function main() {
   }
   if (inXY) {
     if (args.includes(WHERE_ONLY)) return whereXY(romPath, savPath).then(() => 0);
-    const leaders = rematchXY.leaders.map((l) => l.trainer);
-    const wanted = wantedLeaders === 'todos' ? leaders : (wantedLeaders?.split(',').map(Number) ?? []);
-    if (wanted.some((n) => !leaders.includes(n))) throw new Error(`Los líderes de este juego son ${leaders.join(', ')}`);
-    return (await rematchInXY(romPath, savPath, cases, wanted, shotsDir ? resolve(from, shotsDir) : null)) ? 0 : 1;
+    const some = wantedCases ?? (wantedLeaders ? [] : null);
+    return (await rematchInXY(romPath, savPath, some, wantedLeaders ?? null, shotsDir ? resolve(from, shotsDir) : null)) ? 0 : 1;
   }
   const rom = new Uint8Array(readFileSync(romPath));
   const id = await identifyRom(romBytes(rom), romPath, plugins);

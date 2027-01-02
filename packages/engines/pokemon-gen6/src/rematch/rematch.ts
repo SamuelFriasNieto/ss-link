@@ -5,10 +5,9 @@ import { type Unavailable, unavailable } from '@ss-link/core';
 import { decodePartyPk6, type Rematch, type RematchAsk } from '@ss-link/family-pokemon';
 import { ArmFinder, controlMemory, OwnMemory } from '@ss-link/system-3ds';
 import { EVENTS } from '../duo-battle/functions';
-import { program } from '../game';
 import type { Field } from '../overworld/field';
 import { bytes, flagReader, follow, type Game, pokemon, readProgram, started, teamSlots } from '../readers';
-import { type Leader, LEADERS, sceneOf } from './leaders';
+import { type Leader, type Repeatable, REPEATABLE } from './leaders';
 import { ANSWER, BATTLE, BOX, buildRematch, OWN, PATIENCE, PLACES } from './program';
 
 /** Los guiones de los entrenadores corrientes: a estos números se les suma el del entrenador. El otro es del segundo de una pareja. */
@@ -23,6 +22,8 @@ export interface RematchDeps {
   field(): Field | null;
   /** Qué combate es el de ese entrenador: 0, individual; 1, doble. Undefined mientras se lee; null, si no se sabe. */
   rule(trainer: number): number | null | undefined;
+  /** Hay un combate. */
+  fighting(): boolean;
 }
 
 /** Una conversación. `beaten`: si ya estaba vencido al empezarla; tras la primera victoria no se pregunta. */
@@ -43,12 +44,17 @@ export class GameRematch implements Rematch {
   /** Alguien espera la respuesta. */
   private waiting = false;
   private own: OwnMemory | null = null;
+  private readonly program: Game['version']['program'];
+  private readonly repeatable: Repeatable;
   private code: ReturnType<typeof buildRematch> | null | undefined;
 
   constructor(
     private readonly game: Game,
     private readonly deps: RematchDeps,
-  ) {}
+  ) {
+    this.program = game.version.program;
+    this.repeatable = REPEATABLE[game.version.programId];
+  }
 
   update(on: boolean): RematchAsk | null | Unavailable {
     const was = this.waiting;
@@ -60,7 +66,10 @@ export class GameRematch implements Rematch {
     }
     if (this.code === null || this.deps.end() === null || started(this.game) === 'other') return unavailable(this.game.texts.cannotRead);
     const field = this.deps.field();
-    if (!field) return null; // en un combate, la conversación sigue a medias
+    if (!field) {
+      if (this.deps.fighting()) this.giveUp();
+      return null;
+    }
     if (field.event === PLACES.event) return this.ask(field, was);
     const opener = field.event ? this.openerOf(field.event) : null;
     if (!opener) this.talk = null;
@@ -94,10 +103,18 @@ export class GameRematch implements Rematch {
     return { trainer: word(BOX.trainer), leader: word(BOX.leader) === 1 };
   }
 
+  /**
+   * Un combate a mitad de la conversación es el que tenía pendiente el juego, el del PokéNav en Rubí Omega: detrás de él no se pregunta.
+   * Se mira en la memoria, y no en `talk`, por si viene de un estado guardado. En el nuestro ya está contestado.
+   */
+  private giveUp(): void {
+    if (this.word(PLACES.box + BOX.answer) === ANSWER.none) this.box(BOX.answer, ANSWER.over);
+  }
+
   /** El evento del guion en marcha, que es el primero que se abrió, y si detrás está ya el nuestro. Null si no hay un guion. */
   private openerOf(event: number): { event: number; ours: boolean } | null {
     for (let i = 0; i < DEPTH; i++) {
-      const parent = this.word(event + program.event.parent);
+      const parent = this.word(event + this.program.event.parent);
       if (parent === null) return null;
       if (parent === 0 || parent === PLACES.event) return { event, ours: parent !== 0 };
       event = parent;
@@ -108,27 +125,28 @@ export class GameRematch implements Rematch {
   /** Con quién se habla, o null si no es un entrenador que se pueda repetir. */
   private talkingTo(map: number, event: number): Talk | null {
     const { kind, id } = this.script() ?? { kind: 0, id: 0 };
-    const leader = kind === program.scripts.ofMap ? LEADERS.find((l) => l.map === map && l.script === id) : undefined;
-    if (!leader && (kind !== program.scripts.common || id < FIRST || id >= AFTER)) return null;
+    const leader = kind === this.program.scripts.ofMap ? this.repeatable.leaders.find((l) => l.map === map && l.script === id) : undefined;
+    if (!leader && (kind !== this.program.scripts.common || id < FIRST || id >= AFTER)) return null;
     const trainer = leader?.trainer ?? id - (id < SECOND ? FIRST : SECOND);
+    if (this.repeatable.story.includes(trainer)) return null;
     return { event, trainer, leader, beaten: leader ? this.hasBadge(leader) : this.isBeaten(trainer), placed: false };
   }
 
   /** El guion en marcha: de cuáles es y su número. */
   private script(): { kind: number; id: number } | null {
-    const { at, running, data, kind, number } = program.scripts;
+    const { at, running, data, kind, number } = this.program.scripts;
     let where = follow(this.game, this.game.version.gamePointer);
     for (const next of [at, running, data]) where = where && follow(this.game, where + next);
     const about = where && bytes(this.game, where + kind, number + 4 - kind);
     return about ? { kind: about[0], id: new DataView(about.buffer, about.byteOffset).getUint32(number - kind, true) } : null;
   }
 
-  private isBeaten = (trainer: number): boolean => flagReader(this.game)?.(program.story.trainerFlag + trainer) ?? false;
+  private isBeaten = (trainer: number): boolean => flagReader(this.game)?.(this.program.story.trainerFlag + trainer) ?? false;
 
   private hasBadge({ badge }: Leader): boolean {
     const at = started(this.game);
-    const data = typeof at === 'number' ? follow(this.game, at + program.gameData) : null;
-    const badges = data && bytes(this.game, data + program.story.blocks.misc.memory + program.story.badges, 1)?.[0];
+    const data = typeof at === 'number' ? follow(this.game, at + this.program.gameData) : null;
+    const badges = data && bytes(this.game, data + this.program.story.blocks.misc.memory + this.program.story.badges, 1)?.[0];
     return (((badges || 0) >> badge) & 1) === 1;
   }
 
@@ -136,7 +154,7 @@ export class GameRematch implements Rematch {
   private isAble(): boolean {
     if (bytes(this.game, PLACES.battle + BATTLE.rule, 1)?.[0] !== DOUBLE) return true;
     const at = started(this.game);
-    const party = typeof at === 'number' ? follow(this.game, at + program.party) : null;
+    const party = typeof at === 'number' ? follow(this.game, at + this.program.party) : null;
     const mons = ((party && teamSlots(this.game, party)) || []).map((slot) => pokemon(this.game, slot)).map((raw) => raw && decodePartyPk6(raw));
     return mons.filter((mon) => mon && !mon.egg && mon.hp > 0).length >= 2;
   }
@@ -149,15 +167,15 @@ export class GameRematch implements Rematch {
     const view = new DataView(battle.buffer);
     view.setUint8(BATTLE.rule, rule);
     view.setUint16(BATTLE.trainer, trainer, true);
-    for (const at of [BATTLE.scene, BATTLE.music]) view.setUint8(at, sceneOf(leader));
-    const ours = new Uint8Array(program.event.size);
+    for (const at of [BATTLE.scene, BATTLE.music]) view.setUint8(at, leader ? this.repeatable.scene + leader.badge : 0);
+    const ours = new Uint8Array(this.program.event.size);
     ours.set(words(PLACES.functions));
     const box = words(ANSWER.none, PATIENCE, trainer, leader ? 1 : 0, map);
     return (
       this.write(PLACES.box, box) &&
       this.write(PLACES.battle, battle) &&
       this.write(PLACES.event, ours) &&
-      this.write(event + program.event.parent, words(PLACES.event))
+      this.write(event + this.program.event.parent, words(PLACES.event))
     );
   }
 
@@ -176,7 +194,7 @@ export class GameRematch implements Rematch {
   private find(): void {
     const { memory, region, version } = this.game;
     const end = this.deps.end();
-    if (typeof end !== 'number' || !this.word(program.start)) return; // la consola aún no lo ha cargado
+    if (typeof end !== 'number' || !this.word(this.program.start)) return; // la consola aún no lo ha cargado
     const view = readProgram(this.game, end);
     if (!view) return;
     const finder = new ArmFinder(view);

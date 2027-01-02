@@ -2,6 +2,8 @@
 // tocan. `step` hace un fotograma ejecutando de verdad nuestro código; lo que hace el juego se imita en `calls`.
 import { type Cpu, runThumb } from '@ss-link/system-nds/testing';
 import { COPIES, FINGERPRINTS, fingerprint, FIRST_ID } from '../overworld/code';
+import { PRINTS as DUO } from '../duo-battle/program';
+import { PRINTS as EXP } from '../exp/code';
 import { HEAL } from '../party-care';
 import { type GameFunction, MAP_FUNCTIONS, type MapFunction, type GameVersion } from '../versions';
 import { BLOCK1, FakeGame } from './fake-game';
@@ -15,9 +17,16 @@ export const MAP = { north: 0x0001, south: 0x0002, inside: 0x0003, deep: 0x0004,
 export const SIZE = { width: 20, height: 30 };
 export const SHIFT = 4;
 
+/** Las tablas de órdenes y de guiones del combate, y la función y el sitio de ella que dice dónde está cada una. */
+const TABLES: Partial<Record<GameFunction, readonly [at: number, to: number]>> = {
+  partnerRun: [0x44, 0x0870_0000],
+  opponentRun: [0x44, 0x0870_1000],
+  runScript: [0x24, 0x0870_2000],
+};
 /** Código inventado con esa huella: los dos últimos números se buscan para que salga. */
-function forge(size: number, hash: number): Uint8Array {
+function forge(size: number, hash: number, table?: readonly [at: number, to: number]): Uint8Array {
   const half = new Uint16Array(size >> 1).fill(0x46c0);
+  if (table) half.fill(1, table[0] >> 1, (table[0] >> 1) + 2); // un puntero a la ROM no cuenta en la huella
   const inverse = 0x359c_449b; // de 0x01000193, módulo 2^32
   for (let seed = 0; seed < 64; seed++) {
     half[0] = 0x2000 + seed;
@@ -29,6 +38,7 @@ function forge(size: number, hash: number): Uint8Array {
       if (mixed >>> 16 !== want >>> 16) continue;
       [half[half.length - 2], half[half.length - 1]] = [w, (mixed ^ want) & 0xffff];
       const out = new Uint8Array(half.buffer.slice(0));
+      if (table) new DataView(out.buffer).setUint32(...table, true);
       if (fingerprint(out) === hash) return out;
     }
   }
@@ -39,6 +49,9 @@ const functionBytes = () =>
   (forged ??= new Map<GameFunction, Uint8Array>([
     ...MAP_FUNCTIONS.map((name) => [name, forge(...FINGERPRINTS[name])] as const),
     ['healParty', forge(HEAL.size, HEAL.hash)],
+    ['getExp', forge(...EXP.getExp)],
+    ['getMonData', forge(...EXP.getMonData)],
+    ...(Object.entries(DUO) as [GameFunction, readonly [number, number]][]).map(([name, print]) => [name, forge(...print, TABLES[name])] as const),
   ]));
 
 export interface Person {

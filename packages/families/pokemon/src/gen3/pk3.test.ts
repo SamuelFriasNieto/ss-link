@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { partyMon } from '../testing';
-import { decodePartyPk3, encodePartyPk3, monCare3, PK3_PARTY_SIZE } from './pk3';
+import { decodePartyPk3, editPk3, encodePartyPk3, monCare3, PK3, PK3_PARTY_SIZE } from './pk3';
 
 const swampert = partyMon({
   pid: 0x12345678,
@@ -179,4 +179,15 @@ test('lo que cura un Centro Pokémon, con los Más PP de cada movimiento en dos 
 
 test('no se escribe una especie que no hay en la 3.ª generación', () => {
   expect(() => encodePartyPk3({ ...mon3, species: 387 })).toThrow();
+});
+
+test('editPk3 cambia solo lo que se le dice, y lo deja como lo espera el juego', () => {
+  const raw = swampertByHand();
+  const before = decodePartyPk3(raw)!;
+  const edited = editPk3(raw, (mon) => mon.setUint32(PK3.exp, 125_000, true))!;
+  expect(decodePartyPk3(edited)).toEqual(before);
+  let exp = 0;
+  editPk3(edited, (mon) => (exp = mon.getUint32(PK3.exp, true)));
+  expect(exp).toBe(125_000);
+  expect(editPk3(new Uint8Array(100), () => {})).toBeNull();
 });

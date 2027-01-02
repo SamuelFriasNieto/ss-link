@@ -409,9 +409,8 @@ test('lo que aún es solo de X e Y se dice', () => {
   ports.set(MEMORY, new FakeGame(ORAS).memory);
   ports.set(ROM, fakeRom().reader);
   gen6Engine.activate({ locale: 'es', rom: OR, match, capabilities, ports, events: new EventBus<CoreEvents>(), memory: () => null }, match);
-  expect(capabilities.get(REMATCH)).toEqual({ unavailable: true, reason: texts.es.notHere });
   // El fallo que repara es de las calles de Luminalia: en Hoenn nadie va sobre raíles.
   expect(isUnavailable(capabilities.get(SAVE_REPAIR))).toBe(true);
-  for (const key of [MAP_ITEMS, DUO_BATTLE, PLAYER_BATTLE, REPEL, EXP_SHARE, LEVEL_CAP, STORY])
+  for (const key of [MAP_ITEMS, DUO_BATTLE, PLAYER_BATTLE, REPEL, EXP_SHARE, LEVEL_CAP, REMATCH, STORY])
     expect(capabilities.get<unknown>(key), key.id).not.toHaveProperty('unavailable');
 });

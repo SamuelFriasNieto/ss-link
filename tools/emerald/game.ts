@@ -42,6 +42,7 @@ export async function openGame(romPath: string, outDir: string) {
   const { ctx } = startSession(id, plugins, ports);
   return {
     emu,
+    ctx,
     rom,
     match: id.match,
     capability: <T>(key: Key<T>) => ready(ctx.capabilities.get(key)),

@@ -113,7 +113,13 @@ export function runThumb(cpu: Cpu, start: number, maxSteps = 500, free: readonly
         if (w & 0x800) r[hi] = cpu.load32(((pc + 4) & ~3) + imm8 * 4);
         else if (w >> 6 === 0b0100001010) compare(r[d], r[s]);
         else if (w >> 6 === 0b0100001000) [n, z] = [(r[d] & r[s]) >>> 31 === 1, (r[d] & r[s]) === 0];
-        else if (w >> 6 === 0b0100001100) set(d, r[d] | r[s]);
+        else if (w >> 6 === 0b0100000010 || w >> 6 === 0b0100000011) {
+          // lsls, lsrs rd, rs: lo que dice el registro, que puede pasar de 31
+          const by = r[s] & 0xff;
+          const left = w >> 6 === 0b0100000010;
+          if (by) c = by <= 32 && ((left ? r[d] >>> (32 - by) : r[d] >>> (by - 1)) & 1) === 1;
+          set(d, by > 31 ? 0 : left ? r[d] << by : r[d] >>> by);
+        } else if (w >> 6 === 0b0100001100) set(d, r[d] | r[s]);
         else if (w >> 6 === 0b0100001101) set(d, Math.imul(r[d], r[s]));
         else if ((w & 0xff87) === 0x4780) next = call(r[(w >> 3) & 15], pc + 2);
         else if (w === 0x4770) next = (r[LR] & ~1) >>> 0; // bx lr

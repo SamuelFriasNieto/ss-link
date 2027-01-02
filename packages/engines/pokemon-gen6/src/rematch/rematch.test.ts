@@ -3,12 +3,11 @@ import { rawPk6 } from '@ss-link/family-pokemon/testing';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { EVENTS } from '../duo-battle/functions';
 import { EVENT } from '../duo-battle/program';
-import { GAME_DATA } from '../test/fake-game';
+import { GAME_DATA, ORAS, XY } from '../test/fake-game';
 import { BLOCK, FakeMap } from '../test/fake-map';
 import { readField } from '../overworld/field';
 import { started } from '../readers';
 import { texts } from '../texts';
-import { loadVersions } from '../versions';
 import { GameRematch } from './rematch';
 
 const [ROUTE, VIOLA_GYM] = [259, 56];
@@ -21,10 +20,11 @@ const MANAGER = 0x08c6_1a78;
 class FakeRematch extends FakeMap {
   /** Con qué datos se ha creado cada combate. */
   readonly fought: { rule: number; trainer: number; other: number; flags: number; scene: number[]; parent: number }[] = [];
-  constructor() {
-    super();
-    EVENTS.xy.make.forEach(({ value }, i) => this.w32(TRAINER_EVENT + i * 4, value));
-    this.put(GAME_DATA + 0x3418, new Uint8Array(0x140));
+  private readonly misc = GAME_DATA + this.version.program.story.blocks.misc.memory;
+  constructor(version = XY) {
+    super(version);
+    EVENTS[version.programId].make.forEach(({ value }, i) => this.w32(TRAINER_EVENT + i * 4, value));
+    this.put(this.misc, new Uint8Array(0x130));
     this.put(BATTLE, new Uint8Array(0x300));
     this.calls.set(TRAINER_EVENT, ([manager, data]) => {
       expect(manager).toBe(MANAGER);
@@ -44,9 +44,17 @@ class FakeRematch extends FakeMap {
     });
   }
   protected override isTheirs = (event: number): boolean => event === BATTLE || (event >= 0x0849_0000 && event < 0x0849_0200);
+  /** El guion en marcha abre un combate suyo, como el de una revancha del PokéNav. */
+  scriptFights() {
+    const script = this.currentEvent;
+    this.put(BATTLE, new Uint8Array(0x300));
+    this.startEvent(BATTLE);
+    this.w32(BATTLE + 4, script);
+    this.modules('DllBattle');
+  }
   battleEnds = () => this.startEvent(this.r32(BATTLE + 4));
   beat = (trainer: number) => this.flag(1740 + trainer);
-  badge = (bit: number) => this.put(GAME_DATA + 0x3418 + 0x0c, [1 << bit]);
+  badge = (bit: number) => this.put(this.misc + 0x0c, [1 << bit]);
 }
 
 let game: FakeRematch;
@@ -54,11 +62,12 @@ let rematch: GameRematch;
 let rules: Record<number, number | null | undefined>;
 
 const make = () => {
-  const deps = { memory: game.memory, region: 'main', version: loadVersions()[0], texts: texts.es };
+  const deps = { memory: game.memory, region: 'main', version: game.version, texts: texts.es };
   return new GameRematch(deps, {
     end: () => BLOCK,
     field: () => (typeof started(deps) === 'number' ? readField(deps) : null),
     rule: (trainer) => rules[trainer],
+    fighting: () => game.currentEvent === BATTLE,
   });
 };
 /** Fotogramas del juego y de la app. `every`: acelerado, la app solo ve uno de cada tantos. */
@@ -315,6 +324,89 @@ describe('en otro programa', () => {
     expect(isUnavailable(run(5) ?? {})).toBe(true);
     game.scriptEnds();
     run(1);
+    expect(free()).toBe(true);
+  });
+});
+
+describe('en Rubí Omega y Zafiro Alfa', () => {
+  const [ROUTE_102, WALLY] = [24, 944];
+  // Mapa, guion, entrenador y medalla.
+  const LEADERS = [
+    ['Petra', 441, 2, 561, 0],
+    ['Marcial', 428, 1, 563, 1],
+    ['Erico', 440, 1, 567, 2],
+    ['Candela', 429, 2, 569, 3],
+    ['Norman', 439, 2, 570, 4],
+    ['Alana', 442, 2, 571, 5],
+    ['Vito y Leti', 443, 16, 552, 6],
+    ['Plubio', 444, 1, 572, 7],
+  ] as const;
+
+  beforeEach(() => {
+    game = new FakeRematch(ORAS);
+    game.enter({ map: ROUTE_102, x: 100, y: 149 });
+    game.party([mon(), mon()]);
+    rules = { [ALONE]: 0, [WALLY]: 0 };
+    rematch = make();
+  });
+
+  test('a un vencido se le pregunta, y el combate es el del juego', () => {
+    game.beat(ALONE);
+    expect(talk(3000 + ALONE)).toEqual({ trainer: ALONE, leader: false });
+    rematch.answer(true);
+    run(3);
+    expect(game.fought).toMatchObject([{ rule: 0, trainer: ALONE, scene: [0, 0] }]);
+    game.battleEnds();
+    run(3);
+    expect(free()).toBe(true);
+  });
+
+  test.each(LEADERS)('a %s, por su medalla, con su escena y su música', (_, map, script, trainer, badge) => {
+    rules = { [trainer]: trainer === 552 ? 1 : 0 };
+    game.enter({ map, x: 20, y: 43 });
+    game.beat(trainer);
+    expect(talk(script, false)).toBeNull();
+    game.badge(badge);
+    expect(talk(script, false)).toEqual({ trainer, leader: true });
+    rematch.answer(true);
+    run(3);
+    expect(game.fought).toMatchObject([{ rule: rules[trainer], trainer, scene: [32 + badge, 32 + badge] }]);
+  });
+
+  test('si en la conversación ya ha habido una revancha del PokéNav, no se pregunta; la siguiente vez, sí', () => {
+    game.beat(ALONE);
+    game.script(3000 + ALONE, true);
+    run(10);
+    game.scriptFights();
+    run(50);
+    game.modules('DllField');
+    game.battleEnds();
+    run(10);
+    game.scriptEnds();
+    expect(run(3)).toBeNull();
+    expect(free()).toBe(true);
+    expect(game.fought).toEqual([]);
+    expect(talk(3000 + ALONE)).toEqual({ trainer: ALONE, leader: false });
+  });
+
+  test('tampoco con un estado guardado a mitad de ese combate, en otra sesión', () => {
+    game.beat(ALONE);
+    game.script(3000 + ALONE, true);
+    run(10);
+    game.scriptFights();
+    rematch = make();
+    run(5);
+    game.modules('DllField');
+    game.battleEnds();
+    run(10);
+    game.scriptEnds();
+    expect(run(3)).toBeNull();
+    expect(free()).toBe(true);
+  });
+
+  test('a Blasco, en el Área de Combate, no: es de la historia, aunque su guion sea de los corrientes', () => {
+    game.beat(WALLY);
+    expect(talk(3000 + WALLY)).toBeNull();
     expect(free()).toBe(true);
   });
 });

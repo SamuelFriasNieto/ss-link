@@ -1,5 +1,5 @@
 import { identifyRom, isUnavailable, type Key, type Plugins, WIDE_VIEW } from '@ss-link/core';
-import { DUO_BATTLE, encodePartyPk3, LEVEL_CAP, PARTY, POKEDEX, POSITION } from '@ss-link/family-pokemon';
+import { encodePartyPk3, PARTY, PLAYER_BATTLE, POKEDEX, POSITION } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { gbaSystem } from '@ss-link/system-gba';
 import { describe, expect, test } from 'vitest';
@@ -60,6 +60,13 @@ describe('reconocer el juego', () => {
 });
 
 describe('el equipo', () => {
+  test('junto a Máximo, sin los tres que lleva él', () => {
+    const mons = [1, 2, 3, 4, 5, 6].map((pid) => partyMon({ pid, species: 263, nickname: 'UNO', level: 5, hp: 10, maxHp: 10 }));
+    const game = new FakeGame().playing(0, 1, 3, 3);
+    game.party(mons);
+    game.battle({ flags: 0x40_0049, foes: [mons[0]] });
+    expect(capability(game, PARTY).read()).toMatchObject({ mons: [{ pid: 1 }, { pid: 2 }, { pid: 3 }] });
+  });
   const mudkip = partyMon({ pid: 0x1234_5678, species: 258, nickname: 'MUDKIP', level: 5, hp: 18, maxHp: 20, ability: 67 });
   const ralts = partyMon({ pid: 0x0bad_cafe, species: 280, nickname: 'RALTS', level: 4, hp: 16, maxHp: 16, ability: 28 });
 
@@ -189,7 +196,7 @@ describe('la Pokédex', () => {
 test('sin memoria, y lo que aún no hace, con su motivo', () => {
   expect(sessionOf(null).ctx.capabilities.get(PARTY)).toMatchObject({ unavailable: true, reason: expect.stringContaining('memoria') });
   const { capabilities } = sessionOf(new FakeGame()).ctx;
-  for (const key of [DUO_BATTLE, LEVEL_CAP] as Key<unknown>[])
+  for (const key of [PLAYER_BATTLE] as Key<unknown>[])
     expect(capabilities.get(key), key.id).toMatchObject({ unavailable: true, reason: expect.stringContaining('Esmeralda') });
 });
 
