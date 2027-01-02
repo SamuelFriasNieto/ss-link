@@ -48,6 +48,10 @@ especies: solo se ajustan sus niveles. Los rivales los sube el juego del retado,
 premio no viaja: cada juego calcula el suyo, y al del retado se le baja lo que lo multiplica (`SETUP.prizeTimes`) para que
 quede el de antes de subir.
 
+En Esmeralda (`duo-battle/difficulty.ts` de `pokemon-gen3`) ganan Pokémon los ocho líderes, de sus equipos de revancha del PokéNav;
+el rival y Blasco, de los suyos posteriores, y Silvina, Magno y Tatiano. El Alto Mando, Plubio, Máximo, Matías y Aquiles solo
+tienen un equipo: se ajustan sus niveles. El premio de la pareja es el de antes de subir.
+
 ### A solas (#119)
 
 Los mismos ajustes valen para los combates de entrenador que acaban a solas, con o sin pareja. `DUO_BATTLE` tiene el
@@ -57,7 +61,7 @@ sea null), el motor retiene los combates de entrenador también sin pareja, y `f
 aplica antes de soltarlo. Así, todo camino que acaba a solas (la pareja dice que no, no contesta, está ocupada o no hay
 pareja) recibe la dificultad sin tocarlo.
 
-En HG/SS, Platino, Diamante, Blanco y Negro, X e Y, `asAlone` amplía en la copia reversible del combate (hasta 6 con un entrenador, 3 por equipo con dos) y sube
+En HG/SS, Platino, Diamante, Blanco y Negro, X e Y y Esmeralda, `asAlone` amplía en la copia reversible del combate (hasta 6 con un entrenador, 3 por equipo con dos) y sube
 los niveles al más alto del equipo, sin huevos, más el desfase. No reparte ni conecta. Ante un fallo, el combate vuelve a
 como estaba y se pelea como en el juego. Los combates con acompañante, los salvajes y la Torre Batalla quedan como en el
 juego. El premio lo calcula el juego con el nivel del último Pokémon del entrenador, así que a solas se gana más: se

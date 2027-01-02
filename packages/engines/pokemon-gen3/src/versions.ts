@@ -53,8 +53,12 @@ export type Address = (typeof ADDRESSES)[number];
 export const TABLES = [
   /** Los entrenadores. */
   'trainers',
+  /** La experiencia de cada nivel, por curvas. */
+  'experience',
   /** Lo que aprende cada especie por nivel. */
   'learnsets',
+  /** En qué evoluciona cada especie. */
+  'evolutions',
   /** Lo que cuenta el juego de cada movimiento, desde el 1. */
   'moveInfo',
   /** Las cabeceras de los mapas, por grupos. */
@@ -103,6 +107,55 @@ export const MAP_FUNCTIONS = [
 ] as const;
 export type MapFunction = (typeof MAP_FUNCTIONS)[number];
 
+/** Las del combate en pareja (`duo-battle/program.ts`, donde está la huella de cada una). */
+export const DUO_FUNCTIONS = [
+  'initBattle',
+  'initBattleNow',
+  'startMulti',
+  'startBattle',
+  'createBattleTask',
+  'battleTask',
+  'finishBattle',
+  'battleWon',
+  'freeBattle',
+  'trainerMoney',
+  'checkTeams',
+  'chooseActions',
+  'specialBattle',
+  'specialTask',
+  'standbyText',
+  'putBuffer',
+  'initControllers',
+  'partyOrder',
+  'noneToSwitch',
+  'asPlayer',
+  'asOpponent',
+  'asPartner',
+  'partnerDone',
+  'partnerRun',
+  'opponentDone',
+  'opponentRun',
+  'drawOpponent',
+  'beginIntro',
+  'playerNumber',
+  'environment',
+  'mapScene',
+  'lockControls',
+  'freezeObjects',
+  'stopAvatar',
+  'endWild',
+  'setScreen',
+  'runScript',
+  'scriptBattler',
+  'battleString',
+  'markSeen',
+  'createMon',
+  'monStats',
+  /** Lo que dice cada entrenador al perder. */
+  'loseTextA',
+  'loseTextB',
+] as const;
+
 /** Todas las que se cambian o a las que se llama. Quien las usa mira antes que sean ellas. */
 export const FUNCTIONS = [
   ...MAP_FUNCTIONS,
@@ -112,6 +165,10 @@ export const FUNCTIONS = [
   'copyWindow',
   /** La que cura el equipo en un Centro Pokémon. */
   'healParty',
+  /** La que reparte la experiencia en un combate, y la que da un dato de un Pokémon del equipo. */
+  'getExp',
+  'getMonData',
+  ...DUO_FUNCTIONS,
 ] as const;
 export type GameFunction = (typeof FUNCTIONS)[number];
 

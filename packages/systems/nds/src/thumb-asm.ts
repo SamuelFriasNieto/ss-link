@@ -119,6 +119,7 @@ export function assemble(source: string, origin: number, symbols: Record<string,
       }
       case 'lsls':
       case 'lsrs':
+        if (c === undefined) return (op === 'lsrs' ? 0x40c0 : 0x4080) | (reg(b, line) << 3) | reg(a, line);
         return (op === 'lsrs' ? 0x0800 : 0) | (imm(c, 5, 1, line) << 6) | (reg(b, line) << 3) | reg(a, line);
       case 'muls':
         return 0x4340 | (reg(b, line) << 3) | reg(a, line);

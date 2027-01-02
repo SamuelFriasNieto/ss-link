@@ -81,7 +81,7 @@ The chat is below. It works whatever game each of you is playing.
 | Diamond or Pearl | Diamond, Pearl or Platinum | Diamond or Pearl |
 | Black or White | Black or White | Black or White |
 | X or Y | X or Y | X or Y |
-| Emerald | Emerald | Emerald (you can't battle together or against each other yet) |
+| Emerald | Emerald | Emerald (you can't battle against each other yet) |
 
 Your games can be in different languages. HeartGold, SoulSilver, Platinum, Diamond and Pearl players also see each other's team and location, even if they can't meet on the map. With any other mix, you share the room and the chat.
 
@@ -180,7 +180,7 @@ With Discord open on the same computer, your profile shows that you're playing S
 
 ## Make the game easier, harder or faster
 
-None of this is on when you start. You can change it at any time in **Settings → Game**, unless we say otherwise. In Emerald, only **Instant text**, **Repel**, **Heal** and **Rematches with beaten Trainers** are available for now.
+None of this is on when you start. You can change it at any time in **Settings → Game**, unless we say otherwise.
 
 - **Difficulty**: bosses bring more Pokémon. With **Hard**, up to two more; with **Harder**, as many as they can. Some bosses always keep their team: see [each game](#whats-different-in-each-game).
 - **Match levels**: your opponents' levels go up to match your team's. They never go down.
@@ -320,16 +320,18 @@ It's the first Game Boy Advance game, and it has just arrived. What works:
 - Instant text, on the map and in battles.
 - Healing your team from the room, and Repel. In the Battle Pyramid and the Battle Pike, **Weak** does nothing: the game's own Repels don't work there either.
 - Items on the map: on the ground, hidden, the ones people give you, and the berries on the trees.
-- Playing the story together: Gym Leaders, your rival, Wally, Team Aqua, Team Magma and the Trainers along the way. Everyone wins their own Pokémon League, and you battle on your own for now. The optional battle against your rival in Rustboro City, the family that battles you in a row on Route 111 and the Trainers in the Seashore House aren't shared either.
+- Playing the story together: Gym Leaders, your rival, Wally, Team Aqua, Team Magma and the Trainers along the way. Everyone wins their own Pokémon League, but you can fight it side by side. The optional battle against your rival in Rustboro City, the family that battles you in a row on Route 111 and the Trainers in the Seashore House aren't shared either.
+- Battling Trainers with your partner, with the game in Spanish or English on either side. You each bring your first three Pokémon able to battle. If one of you leaves halfway, you both go back to just before the battle.
+- In the battle next to Steven at the Mossdeep Space Center, your partner takes his place. You each fight with three, so choose yours as usual.
+- Difficulty, matching levels, Exp. Points for the rest of the team and the level cap. The Gym Leaders, your rival, Wally, Shelly, Maxie and Tabitha get extra Pokémon. The rest keep their team.
 - Rematches with beaten Trainers and Gym Leaders. Wattson leaves his Gym for a while during the story: until he's back, he can't be battled again.
 - Your opponent, during a battle. In the Battle Frontier it shows the team but not the Trainer's name.
 - Rooms: the chat, and with your friends who play Emerald, their team, and you see each other on the map, with emotes and the arrow to follow someone, and you can talk to them with A. On a bike, friends always ride the Mach Bike.
 
 What's still missing:
 
-- Battling with your partner or against each other.
+- Battling against each other, and wild Pokémon together.
 - Trading.
-- Difficulty, and the experience and level options.
 
 What's different:
 

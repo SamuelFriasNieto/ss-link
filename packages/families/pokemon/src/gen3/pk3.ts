@@ -100,6 +100,21 @@ function openPk3(raw: Uint8Array): { buf: Uint8Array; dv: DataView; species: num
   return { buf, dv, species };
 }
 
+/** Dónde va en un Pokémon abierto con `editPk3` lo que cambia al ganar experiencia. */
+export const PK3 = { ...OFF, exp: 0x24 } as const;
+
+/** El mismo Pokémon con lo que le cambie `edit`, que lo recibe descifrado y en orden. Null si no es un Pokémon. */
+export function editPk3(raw: Uint8Array, edit: (plain: DataView) => void): Uint8Array | null {
+  const open = openPk3(raw);
+  if (!open) return null;
+  const { buf, dv } = open;
+  edit(dv);
+  dv.setUint16(OFF.checksum, checksum3(buf), true);
+  shuffle3(buf, dv.getUint32(OFF.pid, true), false);
+  crypt3(buf);
+  return buf;
+}
+
 /** Descodifica un Pokémon del equipo de la 3.ª generación, o null si no lo es o si el juego lo tiene a medio descifrar. */
 export function decodePartyPk3(raw: Uint8Array): PartyMon3 | null {
   const open = openPk3(raw);

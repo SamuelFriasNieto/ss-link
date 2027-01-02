@@ -39,6 +39,16 @@ La pareja comparte la historia (ADR 0030), pero cada uno pelea solo. El usuario 
 - **Un entrenador solo ocupa los dos puestos de su lado,** como en Blanco y Negro, con cuatro cambios en `DllBattle`.
 - **Si cualquiera de los dos se va a mitad, los dos vuelven a antes del combate,** como en Blanco y Negro.
 
+**En Esmeralda** (`engines/pokemon-gen3/src/duo-battle/`, #491) **no es el combate por cable, y cada uno lleva tres Pokémon.** El de la Torre Batalla para dos consolas coge los nombres, los dibujos y la forma de luchar de las tablas del Frente, y por cable el juego no da experiencia ni premio, no deja usar la bolsa y no cuenta las mejoras de las medallas: habría que cambiarlo en muchos sitios. Se usa el que el juego tiene para luchar junto a Máximo en Algaria:
+
+- **El juego del retado lo lleva entero.** Este juego separa quien calcula el combate de quien lo enseña: a cada combatiente le manda órdenes y espera a que las acabe. Las órdenes viajan, y el juego del compañero, con la cuenta del combate parada, las repite en su pantalla. Lo único que manda es lo que elige su jugador. Es lo mismo que hace el juego por cable, con lo que una ROM española y una inglesa luchan juntas: los textos los pone cada una en su idioma, menos lo que dicen los entrenadores al perder, que llega en el del retado.
+- **Tres Pokémon cada uno**, los tres primeros que puedan luchar: en este modo el juego parte los seis huecos del equipo en dos mitades. Más pediría otro combate.
+- **Un entrenador solo ocupa los dos puestos de su lado** y saca a los dos del mismo equipo, entero. Si solo lleva uno, se le presta otro parecido.
+- **Sin sitio libre en el programa, el código va en el hueco del final de la ROM.** Los cambios que duran lo que un combate se apuntan antes con lo que había (`Loans`), también en ese hueco: los estados guardados no llevan la ROM, y una sesión que se cortó a mitad dejaría el juego cambiado.
+- **La experiencia se apunta y se reparte al acabar**, en los dos, como en X e Y.
+- **Si cualquiera de los dos se va a mitad, los dos vuelven a antes del combate,** como en Blanco y Negro.
+- **Junto a Máximo, el compañero ocupa su sitio.** El juego ya ha apartado el equipo y ha dejado a los tres elegidos.
+
 ## Alternativas consideradas
 
 - **Un combate con acompañante en cada juego,** pasando solo lo que elige cada uno: son dos combates calculados por separado, y una diferencia cualquiera daría resultados distintos.
@@ -52,6 +62,7 @@ La pareja comparte la historia (ADR 0030), pero cada uno pelea solo. El usuario 
 
 - Comprobado con el juego real (`tools/duo-battle`): ganar, perder y a solas, con SoulSilver España, con SoulSilver Europa (inglés) y mezclados, a 1× y con el retraso equivalente a 4×, con Platino España y Europa (inglés), con Diamante España, con Perla Europa (inglés) y con las dos mezcladas, cada una de retada. **Falta HeartGold y cualquier otro idioma**: `--huellas` dice en un momento si una ROM vale.
 - En X e Y, comprobado con `tools/duo-battle/xy.ts`, con cada juego de retado: ganar, perder, relevo, un entrenador solo, con un Pokémon prestado, a solas, irse cualquiera, un acompañante, una megaevolución por jugador y un combate de la historia con su escena. Sin comprobar: las ROMs que no son las europeas 1.0.
+- En Esmeralda, comprobado con `tools/duo-battle/gba.ts` en España y EE. UU. (inglés), cada una con la suya y las dos mezcladas: ganar, perder, relevo, un entrenador solo, con un Pokémon prestado, un combate doble, a solas, irse cualquiera, Máximo, y que en la partida guardada solo cambie lo del combate. No hay salvajes en pareja (ADR 0050) ni combates de un jugador contra otro (ADR 0059).
 - En la 4.ª y la 5.ª generación, en este modo el juego no da experiencia ni premio: los reparte nuestro código al acabar el combate, y el premio el motor al volver al mapa.
 - **No se puede guardar un estado durante un combate en pareja** (lo impide el anfitrión de la app): al cargarlo no habría nadie al otro lado, y cerrar ese combate cuelga el juego. Cargar uno de antes cuenta como irse.
 - Si algo falla antes de empezar, el combate del retado vuelve a como estaba (se guarda una copia) y se suelta lo de la conexión. Lo prueban `duel.test.ts` con un juego de mentira y `tools/duo-battle` con el de verdad.
