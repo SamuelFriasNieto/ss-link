@@ -1,17 +1,20 @@
+// Los juegos del motor y los datos del programa de X e Y. Los de Rubí Omega y Zafiro Alfa, que es otro, en `oras.ts`.
 import type { EngineGame } from '@ss-link/core';
 
 const covers = 'https://images.wikidexcdn.net/mwuploads/wikidex/';
-/** Los juegos del motor. Los dos son el mismo programa (ADR 0008). */
+/** Cada pareja es un solo programa (ADR 0008): cuál es el de cada juego lo dice `programs.ts`. */
 export const games: readonly EngineGame[] = [
   { id: 'x', name: 'Pokémon X', prefixes: ['EKJ'], coverUrl: covers + '8/81/latest/20130621162341/Pokémon_X_Carátula.png' },
   { id: 'y', name: 'Pokémon Y', prefixes: ['EK2'], coverUrl: covers + '6/6f/latest/20130621162348/Pokémon_Y_Carátula.png' },
+  { id: 'omega-ruby', name: 'Pokémon Rubí Omega', prefixes: ['ECR'], coverUrl: covers + '5/5d/latest/20150827182103/Carátula_Pokémon_Rubí_Omega.png' },
+  { id: 'alpha-sapphire', name: 'Pokémon Zafiro Alfa', prefixes: ['ECL'], coverUrl: covers + 'a/a6/latest/20150827181525/Carátula_Pokémon_Zafiro_Alfa.png' },
 ];
 
 /** Cómo son por dentro los objetos del programa de X e Y. Dónde empiezan, en `versions/*.json`. */
 export const program = {
   /** Donde empieza, en todos los juegos de 3DS. */
   start: 0x0010_0000,
-  world: 'kalos',
+  world: 'kalos' as string,
   /** En lo que señala `gamePointer`, el puntero al juego en marcha. */
   running: 0x1c,
   /** En el juego en marcha: el puntero a los datos de la partida (es de clase `gameDataClass`) y al equipo. */
@@ -30,6 +33,8 @@ export const program = {
   battle: {
     module: 'DllBattle',
     context: 0x472c,
+    /** En el evento de un combate (`EVENT`, en `duo-battle/`): su preparación, el escenario, y el equipo salvaje del que se hace, que es suyo; este, a 0 con un entrenador y con el salvaje de un guion. */
+    event: { setup: 0x2c, scene: 0x230, wilds: 0x258 },
     owner: 0x70,
     header: 0x18,
     setup: 8,
@@ -182,7 +187,7 @@ export const program = {
    * (`at`) y en los datos de la partida (`memory`). Lo demás se cuenta desde el principio de su bloque.
    */
   story: {
-    id: 'xy',
+    id: 'xy' as string,
     blocks: {
       bag: { id: 1, at: 0x400, size: 0xb88, memory: 0x2d8 },
       misc: { id: 11, at: 0x4200, size: 0x140, memory: 0x3418 },
@@ -195,7 +200,9 @@ export const program = {
     outfit: { at: 0x30, size: 16 },
     /** En `misc`: un bit por medalla. */
     badges: 0x0c,
-    /** En `events`: primero las variables, de 16 bits, y detrás las marcas (las de `mapItems.flags`). */
+    /** En `misc`: el dinero, de 32 bits. */
+    money: 0x08,
+    /** En `events`: primero las variables, de 16 bits, y detrás las marcas (cuántas se usan, en `mapItems.flags`). */
     vars: { first: 16384 },
     flags: 0x2f0,
     /** La marca de vencido de cada entrenador es esta más su número. */
@@ -211,6 +218,8 @@ export const program = {
   },
   /** En los datos de la partida, los pasos que le quedan al Repelente. */
   repel: 0x15fae,
+  /** Aquí lo que apaga los encuentros al andar va en la tabla de cada mapa (`wild/table.ts`). */
+  grace: null,
   /** En los datos de la partida, el idioma en que se juega: el que se eligió al empezarla. */
   language: 0x129dd,
   /** Pokédex en vivo. Tras lo capturado van cuatro mapas de vistos (sexo y variocolor). */
@@ -259,19 +268,20 @@ export const saveFile = {
 export const archives = {
   personal: 'a/2/1/8',
   learnsets: 'a/2/1/4',
-  moves: 'a/2/1/2',
+  /** `packed`: todos en un solo archivo, y no uno en cada uno. */
+  moves: { archive: 'a/2/1/2', packed: false },
   descriptions: 15,
   evolutions: 'a/2/1/5',
-  /** Los entrenadores: su ficha y su equipo. */
-  trainers: { data: 'a/0/3/8', teams: 'a/0/4/0', count: 785 },
+  /** Los entrenadores: su ficha y su equipo. `wide`: la ficha lleva el tipo y la clase en dos bytes. */
+  trainers: { data: 'a/0/3/8', teams: 'a/0/4/0', count: 785, wide: false },
   /** Los textos, un paquete por idioma: el que toca lo dice el número de idioma de la partida. El japonés, en sílabas y no en kanji. */
   messages: { 1: 'a/0/7/2', 2: 'a/0/7/4', 3: 'a/0/7/5', 4: 'a/0/7/6', 5: 'a/0/7/7', 7: 'a/0/7/8', 8: 'a/0/7/9' } as Partial<Record<number, string>>,
   /** Cada lista: su archivo en el paquete y cuántos textos tiene. */
   texts: { move: { file: 13, count: 618 }, ability: { file: 34, count: 189 }, item: { file: 96, count: 718 }, place: { file: 72, count: 170 } },
   /** Los datos de cada mapa; `table`, el archivo que junta los de todos, de `size` bytes cada uno, con el número de su sitio en `place`, el de su trozo de mundo en `matrix` y, en `sky`, si está al aire libre. */
   maps: { archive: 'a/0/1/2', table: 360, count: 360, size: 56, place: 0x1c, placeMask: 0x1ff, matrix: 0x02, sky: 0x20, skyFlag: 0x2000 },
-  /** Los iconos. Cuál es el de cada Pokémon lo dice el código del juego (`0x0053EA98`): está copiado en `icons.json`. */
-  icons: 'a/0/9/3',
+  /** Los iconos, y el del huevo. Cuál es el de cada Pokémon lo dice el código del juego (`0x0053EA98`): está copiado en `icons.json`. */
+  icons: { archive: 'a/0/9/3', egg: 944 },
 } as const;
 
 /** Las listas de los que están al acecho (arbustos, sombras y techos): cada una, siete huecos con especie, nivel y tanto por ciento. */
@@ -314,5 +324,5 @@ export const mapItems = {
   /** El brillo de una megapiedra: no la da nadie, se coge del suelo. */
   megaStoneModel: 0x2042,
   /** Las marcas de la partida, de un bit, en los datos de la partida. Las primeras son de un momento, y las de `daily` se borran cada día. */
-  flags: { at: 0x1343c, count: 0xd00, temporary: 100, daily: { from: 2960, to: 3120 }, hidden: 1100 },
+  flags: { count: 0xd00, temporary: 100, daily: { from: 2960, to: 3120 }, hidden: 1100 },
 } as const;

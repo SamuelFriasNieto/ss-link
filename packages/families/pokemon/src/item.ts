@@ -23,7 +23,7 @@ const NAMES: Record<Locale, Names> = { es, en: es, 'pt-BR': es, fr };
 
 const MAX: Record<Generation, number> = { 3: gen3.length - 1, 4: gen4.length - 1, 5: Math.max(...Object.keys(gen5).map(Number)), 6: gen6.length - 1 };
 
-/** El último objeto de Esmeralda, HeartGold y SoulSilver, Blanco y Negro o X e Y. */
+/** El último objeto de Esmeralda, HeartGold y SoulSilver, Blanco y Negro o Rubí Omega y Zafiro Alfa. */
 export const itemMax = (generation: Generation): number => MAX[generation];
 
 /** Nombre de un objeto en ese idioma, por su número en los juegos de esa generación, o null si no lo es. */

@@ -1,7 +1,8 @@
 // Las funciones del juego que hacen falta para un combate en pareja (ADR 0038), por su huella (ADR 0008). Dónde están en las ROMs
 // europeas 1.0, en `docs/research/xy-combates.md` (rama `research/issue-454`): iguales en X y en Y.
 import type { MemoryPiece, MemoryView } from '@ss-link/core';
-import { ArmFinder, controlMemory, fingerprint } from '@ss-link/system-3ds';
+import { ArmFinder, controlMemory, type Fingerprint, fingerprint } from '@ss-link/system-3ds';
+import type { ProgramData } from '../programs';
 
 /** De las que se cambian durante el combate, las dos primeras instrucciones van libres: un estado guardado puede traer las nuestras. */
 export const NET = {
@@ -33,8 +34,6 @@ export const NET_FUNCTIONS = Object.keys(NET) as NetFunction[];
 export const PATCH_SIZE = 8;
 
 export const GAME = {
-  /** `(gestor del juego, datos)`: crea el evento de un combate contra entrenadores y lo pone en marcha. */
-  trainerEvent: fingerprint('e92d4070 e1a04000 e5900018 e1a05001 eb...... e1a06000'),
   /** Lo que hace ese evento en cada fotograma: `(evento, datos del juego)`. */
   eventStep: fingerprint('e92d41f0 e1a04000 e1a05001 e5900018 e3a08008 e3a06001'),
   /** `(montón)`: el que hay que usar. */
@@ -55,6 +54,8 @@ export const GAME = {
   againstTwo: fingerprint('e92d4ff0 e24dd00c e1a04000 e1a08001 e1a09002'),
   /** `(preparación, gestor, equipo, sitio, regla, música, montón)`: contra salvajes. Se queda una copia del equipo. */
   againstWild: fingerprint('e92d5ff0 e1a04000 e1a06001 e1b0a002 e1a0b003'),
+  /** `(preparación, gestor, sitio, regla, red, 1, puesto, montón)`: contra otra consola, en el puesto 0 o en el 1. */
+  fillVersus: fingerprint('e92d5fff e1a06000 e28d0038 e1a0a001 e1a0b003'),
   /** `(1)`: el momento del día, de 0 a 4, por el reloj de la consola. */
   hour: fingerprint('e92d4010 e24dd008 e1a04000 e1a0000d eb...... e1a0000d eb...... e1a0000d eb...... e3540004'),
   /** `(Pokémon)`: lo deja vacío. */
@@ -74,10 +75,26 @@ export const GAME = {
   /** `(equipo, Pokémon)`: lo copia detrás del último. */
   addMon: fingerprint('e92d4070 e1a05000 e1a04001 e1a00001 eb...... e3500000 1a...... e5d50018'),
 };
-/** La que crea el objeto del evento. Lee dónde está la tabla de su clase, y en ella, lo que hace en cada fotograma. */
-export const EVENT_CLASS = { print: fingerprint('e92d4070 e1a05000 eb...... e1a01000 e3a00f9b eb......'), table: 0x3c, step: 0x10 };
+/**
+ * El evento de un combate contra entrenadores. `make`, `(gestor del juego, datos)`: lo crea y lo pone en marcha. `create`: la que crea su
+ * objeto, que en `table` lee dónde está la tabla de su clase.
+ */
+export const EVENTS: Record<ProgramData['programId'], { make: Fingerprint; create: Fingerprint; table: number }> = {
+  xy: {
+    make: fingerprint('e92d4070 e1a04000 e5900018 e1a05001 eb...... e1a06000'),
+    create: fingerprint('e92d4070 e1a05000 eb...... e1a01000 e3a00f9b eb......'),
+    table: 0x3c,
+  },
+  oras: {
+    make: fingerprint('e92d41f0 e1a05000 e1a07001 e5906018 e1a00006 eb...... e1a01000 e3a00e29 eb......'),
+    create: fingerprint('e92d4010 eb...... e3a01000 e59fc048 e3a020ff e5801018'),
+    table: 0x0c,
+  },
+};
+/** En la tabla de su clase, lo que hace en cada fotograma. */
+export const EVENT_STEP = 0x10;
 
-export interface DuoCode extends Record<keyof typeof GAME, number> {
+export interface DuoCode extends Record<keyof typeof GAME | 'trainerEvent', number> {
   net: Record<NetFunction, number>;
   /** La clase del evento de un combate de entrenador, y en su tabla, la función de cada fotograma. */
   eventClass: number;
@@ -86,15 +103,17 @@ export interface DuoCode extends Record<keyof typeof GAME, number> {
 }
 
 /** Null si falta alguna. */
-export function findDuoCode(program: MemoryView): DuoCode | null {
+export function findDuoCode(program: MemoryView, programId: ProgramData['programId']): DuoCode | null {
   const finder = new ArmFinder(program);
   const find = <K extends string>(prints: Record<K, Parameters<ArmFinder['only']>[0]>) => {
     const found = Object.entries(prints).map(([name, print]) => [name, finder.only(print as never)] as const);
     return found.every(([, at]) => at !== null) ? (Object.fromEntries(found) as Record<K, number>) : null;
   };
-  const [net, game, create, reserveMemory] = [find(NET), find(GAME), finder.only(EVENT_CLASS.print), controlMemory(finder)];
-  const eventClass = create && finder.constantAt(create + EVENT_CLASS.table);
-  return net && game && eventClass && reserveMemory !== null ? { ...game, net, eventClass, stepSlot: eventClass + EVENT_CLASS.step, reserveMemory } : null;
+  const [net, game, event, reserveMemory] = [find(NET), find(GAME), EVENTS[programId], controlMemory(finder)];
+  const [trainerEvent, create] = [finder.only(event.make), finder.only(event.create)];
+  const eventClass = create && finder.constantAt(create + event.table);
+  if (!net || !game || !trainerEvent || !eventClass || reserveMemory === null) return null;
+  return { ...game, trainerEvent, net, eventClass, stepSlot: eventClass + EVENT_STEP, reserveMemory };
 }
 
 /**
@@ -154,4 +173,27 @@ export function oneFoePieces(battle: MemoryView, decides: boolean): MemoryPiece[
     return address === null ? null : { address: address + at, bytes: Uint8Array.from(ours.flatMap((w) => [...word(w)])) };
   });
   return found.every((piece) => piece !== null) ? found : null;
+}
+
+/**
+ * En `DllBattle`, lo que hay que cambiar para que un combate entre jugadores calcule la experiencia: que siga aunque enfrente no haya
+ * salvajes ni un entrenador; y en el puesto 1, a quiénes reparte. El juego lo hace por los que caen del segundo bando (del 12 en
+ * adelante), que en ese puesto son los suyos.
+ */
+export const VERSUS_EXP = {
+  foe: { print: fingerprint('e3520000 13520001 05d120b3 03520000 1a......'), at: 4 * WORD },
+  side: { print: fingerprint('e5d07019 e357000c 3a...... e5949008'), at: 2 * WORD },
+};
+const NOP = 0xe320_f000;
+/** De `blo` a `bhs`: la condición va en los cuatro bits de arriba. */
+const OTHER_SIDE = 0x1000_0000;
+
+/** Esos cambios, para un `DllBattle` cargado, o null si no es el que se conoce. */
+export function versusExpPieces(battle: MemoryView, side: 0 | 1): MemoryPiece[] | null {
+  const finder = new ArmFinder(battle);
+  const [foe, mine] = [finder.only(VERSUS_EXP.foe.print), finder.only(VERSUS_EXP.side.print)];
+  if (foe === null || mine === null) return null;
+  const pieces = [{ address: foe + VERSUS_EXP.foe.at, bytes: word(NOP) }];
+  const less = mine + VERSUS_EXP.side.at;
+  return side === 0 ? pieces : [...pieces, { address: less, bytes: word(battle.u32(less)! - OTHER_SIDE) }];
 }

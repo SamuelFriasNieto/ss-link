@@ -1,6 +1,6 @@
 import koffi from 'koffi';
 import { expect, test } from 'vitest';
-import { readNative, writeNative } from './libretro';
+import { copyNative, readNative, writeNative } from './libretro';
 
 // Las ROM de HeartGold/SoulSilver ocupan 128 MiB; koffi no admite arrays de más de 64 Mi elementos.
 test('copia a memoria nativa más de 64 MiB (una ROM de 128 MiB)', () => {
@@ -25,6 +25,18 @@ test('escribe desde un desplazamiento sin tocar lo demás', () => {
     writeNative(mem, new Uint8Array(8).fill(9));
     writeNative(mem, Uint8Array.of(1, 2), 4);
     expect([...readNative(mem, 8)]).toEqual([9, 9, 9, 9, 1, 2, 9, 9]);
+  } finally {
+    koffi.free(mem);
+  }
+});
+
+test('copia a un búfer que ya existe, solo lo que cabe en él', () => {
+  const mem = koffi.alloc('uint8_t', 8);
+  try {
+    writeNative(mem, Uint8Array.of(1, 2, 3, 4, 5, 6, 7, 8));
+    const all = new Uint8Array(6).fill(9);
+    copyNative(mem, all.subarray(1, 5));
+    expect([...all]).toEqual([9, 1, 2, 3, 4, 9]);
   } finally {
     koffi.free(mem);
   }

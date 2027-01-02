@@ -3,7 +3,7 @@
 import { type Memory, unavailable, type Unavailable } from '@ss-link/core';
 import { MAX_SPECIES_GEN6, Party6, type Pokedex, type PartyReader, type PositionReader } from '@ss-link/family-pokemon';
 import { loadedModules, moduleSegment } from '@ss-link/system-3ds';
-import { archives, mapItems, program, streets } from './game';
+import { mapItems, streets } from './game';
 import type { Texts } from './texts';
 import type { GameVersion } from './versions';
 
@@ -21,6 +21,7 @@ export const follow = (game: Game, address: number) => u32(game, address) || nul
 
 /** El juego en marcha; `title`, si aún no lo hay, u `other`, si es otro programa. */
 export function started(game: Game): number | 'title' | 'other' {
+  const { program } = game.version;
   const holder = follow(game, game.version.gamePointer);
   const at = holder && follow(game, holder + program.running);
   if (!at) return 'title';
@@ -36,6 +37,7 @@ export function running(game: Game): number | Unavailable {
 
 /** El idioma de la partida, por su número, o null si aún no la hay o la ROM no trae textos en él. */
 export function readLanguage(game: Game): number | null {
+  const { program, archives } = game.version;
   const at = running(game);
   const data = typeof at === 'number' && follow(game, at + program.gameData);
   const language = data && bytes(game, data + program.language, 1)?.[0];
@@ -44,6 +46,7 @@ export function readLanguage(game: Game): number | null {
 
 /** El mapa de la zona cargada, que también se sabe en un combate, o null. */
 export function loadedMap(game: Game): number | null {
+  const { program } = game.version;
   const at = started(game);
   const zone = typeof at === 'number' && follow(game, at + program.zone.at);
   const map = zone && bytes(game, zone + program.zone.map, 2);
@@ -52,15 +55,18 @@ export function loadedMap(game: Game): number | null {
 
 /** Si una marca de la partida está puesta, o null si no se pueden leer. */
 export function flagReader(game: Game): ((flag: number) => boolean) | null {
-  const { at, count } = mapItems.flags;
+  const { count } = mapItems.flags;
+  const { program } = game.version;
+  const { blocks, flags: first } = program.story;
   const context = running(game);
   const data = typeof context === 'number' && follow(game, context + program.gameData);
-  const flags = data && bytes(game, data + at, count >> 3);
+  const flags = data && bytes(game, data + blocks.events.memory + first, count >> 3);
   return flags ? (flag) => flag < count && (flags[flag >> 3] & (1 << (flag & 7))) !== 0 : null;
 }
 
-// Zukan6XY de PKHeX. El juego distingue los traídos de generaciones anteriores.
+// Zukan6XY y Zukan6AO de PKHeX. X e Y distinguen los traídos de generaciones anteriores.
 export function pokedex(game: Game): Pokedex {
+  const { program } = game.version;
   const read = (what: 'caught' | 'seen') => {
     const context = running(game);
     if (typeof context !== 'number') return context;
@@ -71,7 +77,7 @@ export function pokedex(game: Game): Pokedex {
     const result = new Set<number>();
     for (let bit = 0; bit < MAX_SPECIES_GEN6; bit++) {
       const has = (base: number) => (raw[base + (bit >> 3)] & (1 << (bit & 7))) !== 0;
-      const owned = has(caught) || (bit < lastForeign && has(foreign));
+      const owned = has(caught) || (foreign !== null && bit < lastForeign && has(foreign));
       const seen = has(caught + stride) || has(caught + 2 * stride) || has(caught + 3 * stride) || has(caught + 4 * stride);
       if (owned && !seen) return unavailable(game.texts.cannotRead);
       if (what === 'caught' ? owned : seen) result.add(bit + 1);
@@ -83,7 +89,7 @@ export function pokedex(game: Game): Pokedex {
 
 /** Los 260 bytes de un Pokémon del equipo, o null. */
 export function pokemon(game: Game, slot: number): Uint8Array | null {
-  const { data, battle, dataSize, battleSize } = program.pokemon;
+  const { data, battle, dataSize, battleSize } = game.version.program.pokemon;
   const at = follow(game, slot);
   if (!at || u32(game, at) !== game.version.pokemonClass) return null;
   const [dataAt, battleAt] = [follow(game, at + data), follow(game, at + battle)];
@@ -97,13 +103,15 @@ export function pokemon(game: Game, slot: number): Uint8Array | null {
 
 /** Dónde está el puntero a cada Pokémon del equipo de `team`, o null si no cuadra. */
 export function teamSlots(game: Game, team: number): number[] | null {
+  const { program } = game.version;
   // Un solo byte: en el de al lado, el juego deja un 1 al cambiar el orden del equipo.
   const count = bytes(game, team + program.partyCount, 1)?.[0];
   return count === undefined || count > program.partySize ? null : Array.from({ length: count }, (_, i) => team + i * 4);
 }
 
 /** El código del programa, que acaba en `end`. Son cuatro megas: solo para buscar en él. */
-export const readProgram = ({ memory, region }: Game, end: number) => memory.read(region, { address: program.start, length: end - program.start });
+export const readProgram = ({ memory, region, version: { program } }: Game, end: number) =>
+  memory.read(region, { address: program.start, length: end - program.start });
 
 /** El equipo en vivo. En combate, el juego lucha con una copia suya y solo la vuelca aquí al acabar. */
 export function partyReader(game: Game): PartyReader {
@@ -112,7 +120,7 @@ export function partyReader(game: Game): PartyReader {
     read() {
       const at = running(game);
       if (typeof at !== 'number') return at;
-      const team = follow(game, at + program.party);
+      const team = follow(game, at + game.version.program.party);
       const slots = team && teamSlots(game, team);
       if (!slots) return unavailable(game.texts.cannotRead);
       const mons = party.read(slots.map((slot) => pokemon(game, slot)));
@@ -131,7 +139,7 @@ type Position = Exclude<ReturnType<PositionReader['read']>, Unavailable>;
 
 /** La copia de cómo está el jugador que lleva la pieza del mapa, quien lo mueve y su personaje, o null si aún no lo tiene puesto. */
 export function playerCopy(game: Game, field: number): { view: DataView; controller: number; character: number } | null {
-  const { player } = program;
+  const { player } = game.version.program;
   const data = moduleSegment(game.memory, game.region, field, 'data');
   const copy = data && bytes(game, data.address + player.at, player.size);
   if (!copy) return null;
@@ -144,7 +152,7 @@ export function playerCopy(game: Game, field: number): { view: DataView; control
 
 /** Dónde está el jugador según la pieza del mapa, null si aún no lo tiene puesto, o `lost`: en una calle de Luminalia, sin sitio (#445). */
 function placeIn(game: Game, field: number): Position | 'lost' | null {
-  const { player, tile, world } = program;
+  const { player, tile, world } = game.version.program;
   const view = playerCopy(game, field)?.view;
   if (!view) return null;
   const [x, height, z] = [0, 4, 8].map((o) => view.getFloat32(player.position + o, true));
@@ -154,13 +162,14 @@ function placeIn(game: Game, field: number): Position | 'lost' | null {
   const inMap = (v: number) => v >= 0 && v <= MAX_TILE; // NaN tampoco pasa
   if (!inMap(column) || !inMap(row)) return null;
   const mapId = view.getUint16(player.map, true);
-  return !column && !row && streets[mapId] ? 'lost' : { world, mapId, x: column, y: row };
+  return !column && !row && game.version.programId === 'xy' && streets[mapId] ? 'lost' : { world, mapId, x: column, y: row };
 }
 
 /** Dónde está el jugador ahora mismo: `title`, fuera de la partida; `lost`, atascado en una calle de Luminalia; null, no se sabe. */
 export type Where = Position | 'title' | 'lost' | null;
 
 export function whereIs(game: Game): Where {
+  const { program } = game.version;
   const loaded = modules(game);
   if (program.titleModules.some((m) => loaded.has(m))) return 'title';
   const field = loaded.get(program.fieldModule);

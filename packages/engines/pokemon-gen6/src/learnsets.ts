@@ -1,8 +1,8 @@
 import type { RomReader } from '@ss-link/core';
 import { decodeMessages6, type LearnedMove, type Learnsets, MAX_SPECIES_GEN6, type MoveType } from '@ss-link/family-pokemon';
-import { archives } from './game';
 import type { Language } from './language';
-import { romStore } from './rom-files';
+import type { Archives } from './programs';
+import { moveData, romStore } from './rom-files';
 
 const TYPES: readonly MoveType[] = [
   'normal',
@@ -27,7 +27,7 @@ const TYPES: readonly MoveType[] = [
 const CATEGORIES = ['status', 'physical', 'special'] as const;
 const view = (bytes: Uint8Array) => new DataView(bytes.buffer, bytes.byteOffset, bytes.length);
 
-export function learnsets(rom: RomReader, language: Language): Learnsets {
+export function learnsets(rom: RomReader, archives: Archives, language: Language): Learnsets {
   const store = romStore(rom);
   const descriptions = (path: string) =>
     store.once(path, async () => {
@@ -47,7 +47,7 @@ export function learnsets(rom: RomReader, language: Language): Learnsets {
 
   const move = (id: number) =>
     store.once(`movimiento ${id}`, async () => {
-      const data = await store.file(archives.moves, id);
+      const data = await moveData(store, archives, id);
       if (!data || !data[5] || !TYPES[data[0]] || !CATEGORIES[data[2]]) return null;
       const [type, , category, power, accuracy, pp] = data;
       return {

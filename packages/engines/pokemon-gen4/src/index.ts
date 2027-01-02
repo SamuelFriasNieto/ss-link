@@ -1,5 +1,18 @@
-import { type ExpProgram, dataForMatch, hasDuo, hasExp, hasField, hasFree, hasMap, hasRepel, hasStory, hasWildDuo } from './game';
-import { type Disposable, type EngineMatch, type EnginePlugin, EMULATOR, isUnavailable, type Key, MEMORY, ROM, unavailable, WIDE_VIEW } from '@ss-link/core';
+import { type ExpProgram, dataForMatch, hasDuo, hasExp, hasField, hasFree, hasMap, hasRepel, hasStory, hasTrade, hasWildDuo } from './game';
+import {
+  type Disposable,
+  type EngineMatch,
+  type EnginePlugin,
+  EMULATOR,
+  isUnavailable,
+  type Key,
+  MEMORY,
+  ROM,
+  SAVE_CHECK,
+  STATE_LOCK,
+  unavailable,
+  WIDE_VIEW,
+} from '@ss-link/core';
 import {
   BATTLE,
   DUO_BATTLE,
@@ -22,6 +35,7 @@ import {
   scanParty,
   SPRITES,
   STORY,
+  TRADE,
   WILD_ENCOUNTERS,
 } from '@ss-link/family-pokemon';
 import { GameCaller, openArm9, openOverlay } from '@ss-link/system-nds';
@@ -52,6 +66,7 @@ import { rematchData } from './rematch/data';
 import { GameRematch } from './rematch/rematch';
 import { blockAt, searchBlock } from './save-block';
 import { spriteReader } from './sprites/sprites';
+import { lastHalf } from './story/cartridge';
 import { createStory, readBadges } from './story/story';
 import { storyTables } from './story/tables';
 import { gameText } from './text/names';
@@ -60,6 +75,7 @@ import { consoleHour } from './wild/console-hour';
 import { wildOf } from './wild/wild-encounters';
 import { type GameVersion, loadVersions } from './versions';
 import { texts } from './texts';
+import { gameTrade } from './trade/trade';
 
 export { identifyGen4 } from './identify';
 export { loadVersions, type GameVersion } from './versions';
@@ -113,6 +129,12 @@ export const gen4Engine: EnginePlugin = {
       ctx.capabilities.provide(POSITION, position, 'engine'),
       ctx.capabilities.provide(POKEDEX, pokedex, 'engine'),
     ];
+    // Reconocer su partida (ADR 0081): el formato es del programa, con o sin datos de la versión.
+    const { halves, cartridgeSize, footer } = game;
+    if (halves && cartridgeSize !== undefined && footer) {
+      const cartridge = { halves, cartridgeSize, footer };
+      provided.push(ctx.capabilities.provide(SAVE_CHECK, { accepts: (save) => lastHalf(save, cartridge) !== null }, 'engine'));
+    }
     // El combate en curso (ADR 0024): por el puntero de la versión o buscándolo. Solo lee.
     const { battleLayout, battleContext, battlerData, archives, textFiles, maps } = game;
     if (battleLayout && battleContext && battlerData) {
@@ -269,11 +291,11 @@ export const gen4Engine: EnginePlugin = {
       if (!inBattle) {
         for (const key of [DUO_BATTLE, PLAYER_BATTLE, PARTY_CARE] as Key<unknown>[])
           provided.push(ctx.capabilities.provide(key, unavailable(t.notYet), 'engine'));
-        return;
+        return null;
       }
       if (!tablesOfDuo || !hasDuo(game)) {
         for (const key of [DUO_BATTLE, PARTY_CARE] as Key<unknown>[]) provided.push(ctx.capabilities.provide(key, unavailable(t.notYet), 'engine'));
-        return;
+        return null;
       }
       const { memory, region, watch, caller, save, cap, share } = inBattle;
       const { archives } = game;
@@ -338,8 +360,26 @@ export const gen4Engine: EnginePlugin = {
           'engine',
         ),
       );
+      return duel;
     };
-    provideBattles();
+    const duel = provideBattles();
+    // Los intercambios (ADR 0082): los hace el juego, y mientras tanto no se puede volver a un estado.
+    const trade =
+      inBattle && romFile && fieldCode && hasTrade(game)
+        ? gameTrade({
+            program: game,
+            texts: t,
+            memory: inBattle.memory,
+            region: inBattle.region,
+            field: () => inBattle.watch.read(),
+            caller: inBattle.caller,
+            save: inBattle.save,
+            saveCode: () => (game.trade.overlay === game.fieldOverlay ? fieldCode() : openOverlay(romFile, game.trade.overlay)),
+            occupied: () => !!duel && duel.phase() !== 'idle',
+          })
+        : null;
+    provided.push(ctx.capabilities.provide(TRADE, trade ?? unavailable(t.notYet), 'engine'));
+    if (trade) provided.push(ctx.capabilities.provide(STATE_LOCK, trade, 'engine'));
     return { dispose };
   },
 };

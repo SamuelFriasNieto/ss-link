@@ -11,7 +11,7 @@ import { FakeStory } from './test/fake-story';
 import { editTeamXY, fillTeamXY, onlyHordesXY, progressXY, trashLists } from './testing';
 import { texts } from './texts';
 import { loadVersions } from './versions';
-import { tableGroups } from './wild/table';
+import { TABLES, tableGroups } from './wild/table';
 
 /** Como están en el juego: seis huecos por lista, con hasta qué número de cien sale cada uno. */
 const LISTS = [
@@ -81,7 +81,7 @@ test('completa el equipo con copias del último, y las hordas van a su sitio de 
   const slots = (species: number) => [[species, 5] as const];
   game.zone(259, lz11(mapFile({ horde: { kind: 5, slots: slots(22) } }))!);
   expect(onlyHordesXY(game.memory, 263, 30)).toBe(true);
-  const { mons, rate } = tableGroups({ wild: game.bytes(game.wildTable, 0x188) } as MapFile)!.find((g) => g.method === 'horde')!;
+  const { mons, rate } = tableGroups(TABLES.xy, { wild: game.bytes(game.wildTable, 0x188) } as MapFile)!.find((g) => g.method === 'horde')!;
   expect([rate, mons]).toEqual([100, [expect.objectContaining({ species: 263, min: 30, max: 30 })]]);
 });
 

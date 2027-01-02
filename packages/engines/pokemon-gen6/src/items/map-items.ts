@@ -75,7 +75,7 @@ export function mapItems(game: Game, rom: RomReader): MapItems {
     // Un fallo de lectura no dice que no los haya: se vuelve a abrir.
     opening.catch(() => (opened = null));
     const [all, packed] = await Promise.all([opening, map < MAPS.count ? store.file(MAPS.archive, map) : null]);
-    const list = bytes(game, game.version.hiddenItems, data.hidden.count * data.hidden.size);
+    const list = game.version.hiddenItems && bytes(game, game.version.hiddenItems, data.hidden.count * data.hidden.size);
     if (!list) throw new Error('La lista de los ocultos no está en la memoria'); // se vuelve a intentar
     const file = packed && openMapFile(packed);
     const [characters, signs, spots] = [file && mapCharacters(file), file && mapSigns(file), hiddenSpots(list)];

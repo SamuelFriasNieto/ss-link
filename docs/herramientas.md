@@ -213,12 +213,19 @@ pnpm --filter @ss-link/tools aids-xy -- "ruta/a/la.rom.3ds" copia-de-main salida
 pnpm --filter @ss-link/tools exp-xy -- "ruta/a/la.rom.3ds" copia-de-main salida [--casos=reparto|tope]
 ```
 
+## Lo mismo en Rubí Omega y Zafiro Alfa
+
+`duo-xy`, `story` y `story-scenes` valen también con sus ROMs, y `duo-xy`, con una de cada: reconocen el juego y usan sus entrenadores, sus jefes y los sitios de su menú. `pnpm ready` no lo prueba. Cambia dónde tiene que estar la partida:
+
+- `duo-xy`: en la hierba de la Ruta 101, con el mapa libre. Están los casos contra entrenadores, los de salvajes, los de dificultad y los retos (`sala-reto…`); los de la Liga y `escena` son de mapas de X e Y. Sin `--casos` pasa solo los suyos.
+- `story-scenes`: justo delante de una puerta, como la del Centro Pokémon de Pueblo Escaso, mirando hacia ella.
+
 ## Comprobar los combates en pareja de X e Y
 
 `tools/duo-battle/xy.ts` abre dos juegos, cada uno en su proceso, con el motor de la app, y lleva los paquetes de uno a otro (ADR 0038). El primero es quien reta. Prepara los equipos en la memoria, crea el combate con la función del juego y comprueba el resultado, lo que cobra y gana cada uno, dónde acaba y que se puede guardar, con la lista de lo que cambia en la partida. Las partidas tienen que estar en la hierba de la Ruta 2, con el mapa libre. Con una sola ROM, los dos lados llevan el mismo juego. Cada caso tarda medio minuto, y se pueden correr varios a la vez en procesos distintos.
 
 ```bash
-pnpm --filter @ss-link/tools duo-xy -- "rom X.3ds" copia-de-main ["rom Y.3ds" otra-copia] salida [--casos=ganar,aprende-lleno,aprende-hueco,evoluciona,tope-pareja,perder,relevo,uno,uno-prestado,solo,se-va-a,se-va-b,acompanante,mega,escena,jefe-hard,lider-harder,niveles,solo-hard,solo-niveles,liga,liga-veterano,liga-perder,liga-solo,liga-corte,sala-liga,sala-liga-veterano,sala-liga-espera,sala-liga-desde-aqui,sala-liga-fuera,sala-liga-fuera-perder,sala-liga-campeona,salvaje,salvaje-huir,salvaje-huir-b,salvaje-perder,salvaje-capturar,salvaje-capturar-b,salvaje-capturar-ultra,salvaje-capturar-lleno,salvaje-anular,salvaje-corte,sala-salvaje,sala-salvaje-lejos,sala-salvaje-repelente]
+pnpm --filter @ss-link/tools duo-xy -- "rom X.3ds" copia-de-main ["rom Y.3ds" otra-copia] salida [--casos=ganar,aprende-lleno,aprende-hueco,evoluciona,tope-pareja,perder,relevo,uno,unidos,uno-unidos,uno-prestado,solo,se-va-a,se-va-b,acompanante,mega,escena,jefe-hard,lider-harder,niveles,solo-hard,solo-niveles,liga,liga-veterano,liga-perder,liga-solo,liga-corte,sala-liga,sala-liga-veterano,sala-liga-espera,sala-liga-desde-aqui,sala-liga-fuera,sala-liga-fuera-perder,sala-liga-campeona,salvaje,salvaje-huir,salvaje-huir-b,salvaje-perder,salvaje-capturar,salvaje-capturar-b,salvaje-capturar-ultra,salvaje-capturar-lleno,salvaje-anular,salvaje-corte,sala-salvaje,sala-salvaje-lejos,sala-salvaje-repelente,individual,individual-exp,doble,doble-exp,huir,huir-a,corte1,corte1-exp,sala-reto,sala-reto-exp,sala-reto-hablando]
 ```
 
 En los `aprende` y en `evoluciona`, el primero de cada jugador sube de nivel al ganar: los dos tienen que ganar lo mismo, y quien no tiene hueco responde a la app qué movimiento olvida.
@@ -226,6 +233,8 @@ En los `aprende` y en `evoluciona`, el primero de cada jugador sube de nivel al 
 Los casos `liga` (ADR 0057) llevan a los dos ante Malva, cada uno en su sala, y tardan cerca de un minuto. Los `sala-liga` (`xy-room.ts`) son lo mismo con el panel de amigos de la app y una sala local. `sala-liga-campeona` vence a Dianta y sigue hasta los créditos, la vuelta al mapa y la partida guardada, abierta otra vez: varios minutos.
 
 Los `salvaje` (ADR 0050) andan por la hierba hasta el primer encuentro. En los `-capturar`, quien no captura no gasta Balls ni gana Pokédex, y las dos partidas se guardan y se abren otra vez; en `-capturar-lleno`, lo de B va a la caja. Las partidas necesitan alguna Poké Ball, la primera de la mochila.
+
+Los de un jugador contra otro (ADR 0058, `xy-versus.ts`) apuestan 1000 y comprueban que el dinero cambia de manos una vez, que cada uno sigue donde estaba y que el equipo queda como antes, salvo la experiencia. En `huir` y `huir-a` se rinde uno en el propio combate; en los `corte1` se va B, y con `-exp` es quien iba ganando. Los `sala-reto` lo hacen con el panel de amigos y una sala local; en `-hablando`, A abre el menú pulsando la A ante B.
 
 ## Comprobar la partida guardada
 
@@ -316,6 +325,16 @@ En Esmeralda los casos son `ganar`, `perder`, `no`, `sin-app`, `estado`, `herman
 
 En X e Y (`tools/rematch/xy.ts`) la copia es del archivo `main` y tiene que estar en la Ruta 2, como las fijas. Trae al entrenador delante del jugador, y hay dos casos más: `primera`, que hasta vencerlo no pregunta, y `guardar`, que guarda antes y después, compara las dos partidas y abre la segunda en otro proceso.
 
+## Comprobar los intercambios
+
+`tools/trade` para el mapa, cambia un Pokémon por uno que llega «de otro jugador», ve la escena y abre otra vez la partida guardada, con el motor de la app (ADR 0082). Casos: `evoluciona`, `piedra`, `objeto`, `huevo`, `seguidos`, `cierre` (la app se cierra a media escena), `cancelar` y, en Blanco y Negro, `mutuo` (Shelmet por Karrablast). Van de tres en tres y tardan alrededor de un minuto. Si la partida solo tiene un Pokémon, le pone otro en memoria: el último que puede luchar no se cambia.
+
+```bash
+pnpm --filter @ss-link/tools trade -- "ruta/a/la.rom.nds" copia.sav [--casos evoluciona,cierre] [--capturas carpeta]
+```
+
+El acuerdo entre los dos jugadores no pasa por aquí: lo prueban los tests del panel de amigos y `app open --two`.
+
 ## Comprobar los iconos de los Pokémon
 
 Los iconos de los equipos salen de la ROM de cada jugador (ADR 0035). `tools/sprites` los saca todos en hojas PNG, para mirarlos, y compara unos cuantos (dieciocho en la 4.ª generación, veinticuatro en Blanco y Negro), píxel a píxel, con el menú de equipo del juego, con formas y huevos. Cuáles y cómo se abre el menú lo dice cada motor (`iconTest`, en su `testing`). Las hojas llevan dibujos del juego: no las subas al repositorio.
@@ -340,7 +359,7 @@ El sonido se queda a 1× aunque el juego vaya acelerado (ADR 0021). Para comprob
 pnpm --filter @ss-link/tools sound -- "ruta/a/la.rom.nds" copia.sav salida plan.json 0.5,2,4
 ```
 
-Vale para la DS y la GBA. Con `-` en lugar de la partida, el juego empieza sin ella; también admite un estado del emulador (`.state`), para grabar un combate. Con `--minimo=0.75` falla si alguna velocidad se parece menos que eso: así lo usa `pnpm ready` con la música del título de Esmeralda (`tools/sound/plan-titulo-esmeralda.json`). En la GBA no se llega a 1,00 ni a 1× (ADR 0021).
+Vale para la DS, la GBA y la 3DS. Con `-` en lugar de la partida, el juego empieza sin ella; también admite un estado del emulador (`.state`), para grabar un combate. Con `--minimo=0.75` falla si alguna velocidad se parece menos que eso: así lo usa `pnpm ready` con la música del título de Esmeralda (`tools/sound/plan-titulo-esmeralda.json`) y de X e Y (`plan-titulo-xy.json`). En la GBA no se llega a 1,00 ni a 1× (ADR 0021).
 
 ## Comprobar los estados de guardado
 

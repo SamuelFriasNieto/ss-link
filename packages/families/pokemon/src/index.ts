@@ -36,6 +36,8 @@ export * from './script-orders';
 export * from './species';
 export * from './sprites';
 export * from './story';
+export * from './game-trade';
+export * from './trade';
 export * from './trainer-teams';
 export * from './types';
 export * from './wire';

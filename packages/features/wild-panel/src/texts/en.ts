@@ -10,6 +10,7 @@ export const en: Texts = {
     'good-rod': 'Good Rod',
     'super-rod': 'Super Rod',
     'dark-grass': 'Dark grass',
+    'tall-grass': 'Very tall grass',
     'shaking-grass': 'Rustling grass',
     'dust-cloud': 'Dust cloud',
     'bridge-shadow': 'Shadow on the bridge',
@@ -24,6 +25,7 @@ export const en: Texts = {
     ceiling: 'Dropping from the ceiling',
     'sky-shadow': 'Shadows on the ground',
     'trash-can': 'Trash cans',
+    'dex-nav': 'Only with the DexNav',
     'any-rod': 'Any rod',
   },
   periods: {
@@ -43,6 +45,7 @@ export const en: Texts = {
     roaming: 'Roaming',
     event: 'Event',
     'battle-facility': 'Battle challenge',
+    'sweet-scent': 'With Sweet Scent',
   },
   weekdays: ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays'],
   other: 'Other',

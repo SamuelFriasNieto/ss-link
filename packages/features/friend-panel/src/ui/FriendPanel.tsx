@@ -5,6 +5,7 @@ import { type ReactNode, useEffect, useState } from 'react';
 import type { DuoBattlePanel, DuoPanel, FriendPanelMessage, FriendPanelMsg, FriendPanelRequest, FriendView } from '../messages';
 import { texts } from '../texts';
 import type { Texts } from '../texts/es';
+import { TradeDialog } from './TradeDialog';
 
 type Send = (m: FriendPanelRequest) => void;
 
@@ -92,10 +93,16 @@ function FriendMore({
             {t.challenge.button}
           </button>
         )}
+        {f.trade && (
+          <button type="button" disabled={!!f.trade.reason} onClick={() => send({ t: 'trade-ask', id: f.id })}>
+            {t.trade.button}
+          </button>
+        )}
         {actions}
         <DuoButton t={t} f={f} onAsk={onAsk} onEnd={onEnd} />
       </div>
       {why && <p className="muted">{why}</p>}
+      {f.trade?.reason && f.trade.reason !== why && <p className="muted">{t.trade.unavailable(f.trade.reason)}</p>}
       {partner?.noBattles && <p className="muted">{t.battle.unavailable(partner.noBattles)}</p>}
       {partner?.always && (
         <p className="muted">
@@ -455,9 +462,9 @@ export function FriendPanel({ locale, channel, people, compact, actions }: Frien
   const names = useGameNames(channel, locale);
   const [ending, setEnding] = useState(false);
   const [askingId, setAsking] = useState<string | null>(null);
-  // Un reto que se ve: con la explicación encima, Esc lo rechazaría sin haberlo leído.
-  const challenged = !!msg?.dialog && msg.dialog.step !== 'starting' && msg.dialog.step !== 'fighting';
-  // Si ya no se le puede pedir, lo ha pedido él antes o hay un reto, se olvida: que no vuelva a salir sola más tarde.
+  // Un reto o un intercambio que se ve: con la explicación encima, Esc lo rechazaría sin haberlo leído.
+  const challenged = (!!msg?.dialog && msg.dialog.step !== 'starting' && msg.dialog.step !== 'fighting') || (!!msg?.trade && msg.trade.step !== 'trading');
+  // Si ya no se le puede pedir, lo ha pedido él antes o hay un reto o un intercambio, se olvida: que no vuelva a salir sola más tarde.
   const asking = msg?.duo?.asked || challenged ? undefined : msg?.friends.find((f) => f.id === askingId && f.duo?.state === 'none');
   useEffect(() => {
     if (askingId && !asking) setAsking(null);
@@ -499,7 +506,14 @@ export function FriendPanel({ locale, channel, people, compact, actions }: Frien
             mons={f && Array.isArray(f.party) ? f.party : undefined}
             channel={channel}
             compact={compact}
-            below={f && <Waiting t={t} f={f} awaits={mine && partner?.here ? msg?.duo?.awaits : undefined} send={send} />}
+            below={
+              f && (
+                <>
+                  {msg?.trade?.step === 'trading' && msg.trade.peer === f.id && <p className="person-waiting">{t.trade.trading(f.name)}</p>}
+                  <Waiting t={t} f={f} awaits={mine && partner?.here ? msg?.duo?.awaits : undefined} send={send} />
+                </>
+              )
+            }
             open={opens && open === p.id}
             onToggle={opens ? () => setOpen(open === p.id ? null : p.id) : undefined}
           >
@@ -519,6 +533,7 @@ export function FriendPanel({ locale, channel, people, compact, actions }: Frien
           </Person>
         );
       })}
+      {msg?.trade && <TradeDialog locale={locale} trade={msg.trade} friends={msg.friends} send={send} channel={channel} />}
       {msg?.dialog && <ChallengeDialog t={t} msg={msg} send={send} />}
       <DuoDialogs locale={locale} duo={msg?.duo} asking={asking} ending={ending} send={send} setAsking={setAsking} setEnding={setEnding} names={names} />
     </>
@@ -617,8 +632,12 @@ function ChallengeDialog({ t: all, msg, send }: { t: Texts; msg: FriendPanelMsg;
     return (
       <Dialog title={friend.name} onEscape={close}>
         {d.reason && <p role="status">{d.reason}</p>}
+        {d.noTrades && d.noTrades !== d.reason && <p role="status">{all.trade.unavailable(d.noTrades)}</p>}
         <div className="actions">
           <button onClick={close}>{all.cancel}</button>
+          <button disabled={!!d.noTrades} onClick={() => send({ t: 'trade-ask', id: friend.id })}>
+            {all.trade.button}
+          </button>
           <button className="primary" disabled={!!d.reason} onClick={() => send({ t: 'challenge-open', id: friend.id })}>
             {t.battle}
           </button>

@@ -22,6 +22,7 @@ function show(props: Partial<ToolbarProps> = {}, settings: Partial<Settings> = {
     focusGame,
     states: { slots: [null, null, null, null], canUndo: false },
     onState: vi.fn(),
+    onSaveFile: vi.fn(),
     onSettings: vi.fn(),
     ...props,
   };

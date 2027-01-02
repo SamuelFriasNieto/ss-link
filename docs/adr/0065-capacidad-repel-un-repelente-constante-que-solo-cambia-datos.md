@@ -17,6 +17,8 @@ Se cambian dos datos, nunca código. Cómo se cuidan es igual en todos los juego
 
 En X e Y, los que están al acecho (arbustos, sombras y techos) no salen de la tabla: son personajes del mapa que saltan al ver al jugador. **`all`** les pone a cero lo lejos que ven, y lo suyo se devuelve de su ficha en la ROM.
 
+En Rubí Omega y Zafiro Alfa la cabecera de la tabla no lleva tasas: la probabilidad de cada terreno es la misma en todos los mapas. El juego cuenta los pasos desde que se entra en la hierba, y con una marca puesta los primeros no traen a nadie. **`all`** mantiene esa marca y la cuenta a cero (`grace`), como si se acabara de entrar: es un estado normal del juego, así que al apagarlo no hay nada que devolver. No intentes igualarlo al de X e Y: el juego no mira ahí esos bytes.
+
 En Esmeralda la tabla de salvajes está en la ROM, y no hay ninguna cargada. **`all`** pone a 1 un byte de la RAM que el juego mira antes de buscar un encuentro al andar (`sWildEncountersDisabled` de pret). El juego no lo pone nunca, así que apagado se deja siempre a 0, y no entra en la partida.
 
 Además:

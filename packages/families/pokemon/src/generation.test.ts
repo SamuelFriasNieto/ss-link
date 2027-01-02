@@ -4,6 +4,8 @@ import { generationOf } from './generation';
 test.each([
   ['3ds', 'EKJA', 6],
   ['3ds', 'EK2A', 6],
+  ['3ds', 'ECRA', 6],
+  ['3ds', 'ECLA', 6],
   ['nds', 'EK2A', 4],
   ['nds', 'IRBS', 5],
   ['nds', 'IPGS', 4],

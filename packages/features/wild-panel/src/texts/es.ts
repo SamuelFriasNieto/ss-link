@@ -11,6 +11,7 @@ export const es = {
     'good-rod': 'Caña Buena',
     'super-rod': 'Supercaña',
     'dark-grass': 'Hierba oscura',
+    'tall-grass': 'Hierba muy alta',
     'shaking-grass': 'Hierba que se mueve',
     'dust-cloud': 'Nube de polvo',
     'bridge-shadow': 'Sombra en el puente',
@@ -25,6 +26,7 @@ export const es = {
     ceiling: 'Caen del techo',
     'sky-shadow': 'Sombras en el suelo',
     'trash-can': 'Cubos de basura',
+    'dex-nav': 'Solo con el DexNav',
     'any-rod': 'Cualquier caña',
   } satisfies Record<WildMethod, string>,
   periods: {
@@ -44,6 +46,7 @@ export const es = {
     roaming: 'Errante',
     event: 'Evento',
     'battle-facility': 'Reto de combate',
+    'sweet-scent': 'Con Dulce Aroma',
   } satisfies Record<WildVariant, string>,
   /** Lo que solo sale un día de la semana; el primero, el domingo. */
   weekdays: ['Los domingos', 'Los lunes', 'Los martes', 'Los miércoles', 'Los jueves', 'Los viernes', 'Los sábados'],

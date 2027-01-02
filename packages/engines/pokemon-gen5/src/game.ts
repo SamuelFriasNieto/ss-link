@@ -60,6 +60,8 @@ export const program = {
       nameChars: bw.story.profile.nameChars,
       trainerId: hex(bw.story.profile.trainerId, 'story.profile.trainerId'),
       edition: hex(bw.story.profile.edition, 'story.profile.edition'),
+      /** 1, chica. */
+      gender: hex(bw.story.profile.gender, 'story.profile.gender'),
     },
     /** De la tarjeta de entrenador: la fecha de cada medalla, cuándo fue la última y cuánto brilla cada una. */
     card: {
@@ -99,6 +101,8 @@ export const program = {
   battleOverlay: bw.battleOverlay,
   /** El que lleva los eventos del mapa, y entre ellos el que empieza un combate. */
   eventOverlay: bw.eventOverlay,
+  /** Otro del mapa: el de los intercambios con un personaje. */
+  tradeOverlay: bw.tradeOverlay,
   /** El mapa en marcha. En lo que señala `gamePointer`: el evento (0, el jugador está libre) y el mapa. */
   map: {
     event: hex(bw.map.event, 'map.event'),

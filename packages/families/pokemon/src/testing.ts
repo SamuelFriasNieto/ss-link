@@ -1,7 +1,10 @@
 // Ayudas para los tests de quien usa la familia. No es parte de la API de la app: importa `@ss-link/family-pokemon/testing`.
+import { encodePartyPk5 } from './gen5/pk5';
 import { encodeText5 } from './gen5/text5';
 import type { PartyMon, StatSet } from './mon';
-import { crypt } from './pk45';
+import { encodePartyPk4 } from './gen4/pk4';
+import { encodeText4 } from './gen4/text4';
+import { BLOCKS_END, BLOCKS_START, closeMon, crypt, OFF, shuffle } from './pk45';
 
 const flat = (n: number): StatSet => ({ hp: n, atk: n, def: n, spa: n, spd: n, spe: n });
 
@@ -24,6 +27,33 @@ export function partyMon(m: Pick<PartyMon, 'pid' | 'species' | 'nickname' | 'lev
     ...m,
   };
 }
+
+/** Lo que `encodePartyPk4` y `encodePartyPk5` dejan a cero, y cualquier otro cambio, con los datos ya descifrados. */
+export interface RawChange {
+  language?: number;
+  trainerName?: string;
+  ball?: number;
+  edit?: (data: DataView) => void;
+}
+
+/** Un PK4 del equipo como los que deja el juego: con su idioma, su entrenador y su Ball. */
+export const rawPk4 = (mon: PartyMon, change: RawChange = {}) => rawMon(encodePartyPk4(mon), change, encodeText4);
+/** Y un PK5. */
+export const rawPk5 = (mon: PartyMon, change: RawChange = {}) => rawMon(encodePartyPk5(mon), change, encodeText5);
+
+function rawMon(raw: Uint8Array, { language = 7, trainerName = 'Lira', ball = 4, edit }: RawChange, encode: (text: string) => Uint16Array): Uint8Array {
+  const data = new DataView(raw.buffer);
+  const pid = data.getUint32(OFF.pid, true);
+  crypt(raw, BLOCKS_START, BLOCKS_END, data.getUint16(OFF.checksum, true));
+  crypt(raw, BLOCKS_END, raw.length, pid);
+  shuffle(raw, pid, true);
+  data.setUint8(OFF.language, language);
+  encode(trainerName).forEach((c, i) => i < TRAINER_UNITS && data.setUint16(TRAINER_AT + i * 2, c, true));
+  data.setUint8(BALL_AT, ball);
+  edit?.(data);
+  return closeMon(raw);
+}
+const [TRAINER_AT, TRAINER_UNITS, BALL_AT] = [0x68, 8, 0x83];
 
 /** Un archivo de textos de la 5.ª generación, cifrado como lo hace el juego. */
 export const encodeMessages5 = (texts: readonly string[]) => messagesFile(texts.map(encodeText5));

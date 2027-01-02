@@ -23,6 +23,8 @@ const TOOLS: Record<string, (rom: string, sav: string, out: string) => [cli: str
   'hora-gba': (rom, _sav, out) => ['gba-save/states.ts', rom, out, 'hora'],
   // La música del título, acelerada: tiene que parecerse a la de siempre.
   'sonido-gba': (rom, _sav, out) => ['sound/cli.ts', rom, '-', out, join(__dirname, '..', 'sound', 'plan-titulo-esmeralda.json'), '2,4', '--minimo=0.75'],
+  // Lo mismo con la 3DS, donde lo hace el núcleo.
+  'sonido-xy': (rom, sav, out) => ['sound/cli.ts', rom, sav, out, join(__dirname, '..', 'sound', 'plan-titulo-xy.json'), '3,5', '--minimo=0.75'],
   battle: (rom, sav) => ['battle/cli.ts', rom, sav],
   n3ds: (rom, sav, out) => ['n3ds/cli.ts', rom, sav, out],
   // En dos partes, para que corran a la vez.
@@ -31,6 +33,7 @@ const TOOLS: Record<string, (rom: string, sav: string, out: string) => [cli: str
   // Los combates en pareja, con el mismo juego en los dos lados. En partes, para que corran a la vez.
   'pareja-xy': (rom, sav, out) => ['duo-battle/xy.ts', rom, sav, out, '--casos=ganar,perder,uno-prestado,se-va-b'],
   'pareja-mas-xy': (rom, sav, out) => ['duo-battle/xy.ts', rom, sav, out, '--casos=relevo,uno,mega,aprende-lleno,evoluciona'],
+  'pareja-unidos-xy': (rom, sav, out) => ['duo-battle/xy.ts', rom, sav, out, '--casos=unidos,uno-unidos'],
   'pareja-historia-xy': (rom, sav, out) => ['duo-battle/xy.ts', rom, sav, out, '--casos=solo,se-va-a,acompanante,escena'],
   'salvaje-xy': (rom, sav, out) => ['duo-battle/xy.ts', rom, sav, out, '--casos=salvaje,salvaje-huir-b,salvaje-perder,salvaje-corte,salvaje-anular'],
   'salvaje-mas-xy': (rom, sav, out) => [
@@ -44,6 +47,10 @@ const TOOLS: Record<string, (rom: string, sav: string, out: string) => [cli: str
   'dificultad-xy': (rom, sav, out) => ['duo-battle/xy.ts', rom, sav, out, '--casos=jefe-hard,lider-harder,niveles,solo-hard,solo-niveles'],
   'liga-xy': (rom, sav, out) => ['duo-battle/xy.ts', rom, sav, out, '--casos=liga,liga-veterano,liga-corte'],
   'sala-liga-xy': (rom, sav, out) => ['duo-battle/xy.ts', rom, sav, out, '--casos=sala-liga,sala-liga-desde-aqui'],
+  // Un jugador contra otro (ADR 0058).
+  'reto-xy': (rom, sav, out) => ['duo-battle/xy.ts', rom, sav, out, '--casos=individual,doble-exp,corte1-exp'],
+  'reto-mas-xy': (rom, sav, out) => ['duo-battle/xy.ts', rom, sav, out, '--casos=individual-exp,doble,corte1,huir'],
+  'sala-reto-xy': (rom, sav, out) => ['duo-battle/xy.ts', rom, sav, out, '--casos=sala-reto-exp,sala-reto-hablando'],
   names: (rom) => ['names/cli.ts', rom],
   overworld: (rom, sav) => ['overworld/cli.ts', rom, sav, '--dialogo', '--interaccion'],
   'overworld-xy': (rom, sav, out) => ['overworld/cli.ts', rom, sav, out],
@@ -55,6 +62,11 @@ const TOOLS: Record<string, (rom: string, sav: string, out: string) => [cli: str
   'revancha-mas': (rom, sav) => ['rematch/cli.ts', rom, sav, '--casos', 'perder,estado,pareja,hermanos'],
   'revancha-xy': (rom, sav, out) => ['rematch/cli.ts', rom, sav, '--casos', 'primera,ganar,no,sin-app,guardar', '--capturas', out],
   'revancha-mas-xy': (rom, sav, out) => ['rematch/cli.ts', rom, sav, '--casos', 'perder,estado,pareja,hermanos', '--capturas', out],
+  // En dos partes, para que corran a la vez.
+  intercambio: (rom, sav, out) => ['trade/cli.ts', rom, sav, '--casos', 'evoluciona,cierre,cancelar', '--capturas', out],
+  'intercambio-mas': (rom, sav, out) => ['trade/cli.ts', rom, sav, '--casos', 'objeto,piedra,huevo,seguidos', '--capturas', out],
+  // Solo en Blanco y Negro.
+  'intercambio-mutuo': (rom, sav, out) => ['trade/cli.ts', rom, sav, '--casos', 'mutuo', '--capturas', out],
   saves: (rom, sav) => ['story/saves.ts', rom, sav],
   'story-xy': (rom, sav, out) => ['story/cli.ts', rom, sav, '--capturas', out],
   sprites: (rom, sav, out) => ['sprites/cli.ts', rom, sav, out],

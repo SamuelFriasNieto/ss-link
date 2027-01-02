@@ -43,6 +43,7 @@ test.skipIf(!existsSync(join(CORES, 'azahar_libretro.dll')))(
       expect(emu.writeSaveRam(new Uint8Array(4))).toBe(false);
       emu.setClockHour(3);
       expect(emu.clockHour()).toBe(3);
+      expect([3, 0.5, 1, 0].map((slowdown) => emu.setSoundSlowdown!(slowdown))).toEqual([true, true, true, false]);
     } finally {
       emu.unload();
       rmSync(dir, { recursive: true, force: true, maxRetries: 5 });

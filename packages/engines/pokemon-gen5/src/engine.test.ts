@@ -6,6 +6,7 @@ import {
   MemoryView,
   PortRegistry,
   ROM,
+  STATE_LOCK,
   WIDE_VIEW,
   type CoreEvents,
   type Key,
@@ -29,6 +30,7 @@ import {
   POSITION,
   REPEL,
   STORY,
+  TRADE,
   type PartyMon,
   WILD_ENCOUNTERS,
 } from '@ss-link/family-pokemon';
@@ -271,6 +273,20 @@ describe('lo que no se sabe no se enseña', () => {
       expect(player.status()).toMatchObject({ rules: 'bw', format: 'pk5', busy: expect.any(String) });
     }
     expect(open(ram()).capabilities.get(PLAYER_BATTLE)).toMatchObject({ unavailable: true });
+  });
+
+  test('los intercambios, entre los dos juegos, y mientras duran no se cargan estados', () => {
+    const ports = new PortRegistry();
+    ports.set(MEMORY, new FakeMemory().memory);
+    ports.set(ROM, fakeRom({}).reader);
+    for (const id of [rom(WHITE, 'IRAS'), rom('0', 'IRBS')]) {
+      const { capabilities } = open(ram(), id, ports);
+      const [trade, lock] = [capabilities.get(TRADE), capabilities.get(STATE_LOCK)];
+      if (isUnavailable(trade) || isUnavailable(lock)) throw new Error('No se ofrecen');
+      expect(trade.status()).toMatchObject({ rules: 'gen5', format: 'pk5', busy: expect.any(String) });
+      expect(lock.locked).toBe(false);
+    }
+    expect(open(ram()).capabilities.get(TRADE)).toMatchObject({ unavailable: true });
   });
 });
 

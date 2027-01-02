@@ -76,5 +76,6 @@
   "footer": {"size": 20, "count": 0, "partCount": 4, "length": 8, "crc": 18},
   "blockHeader": 20,
   "version": {"pt": 12},
-  "cartridgeSize": 53036
+  "cartridgeSize": 53036,
+  "trade": {"size": 104, "args": 4, "agreed": 44, "slot": 48, "profile": 60, "mine": 64, "received": 68, "scene": 4, "after": 2, "finish": 3, "gender": 24, "overlay": 5, "lastItem": 467}
 }

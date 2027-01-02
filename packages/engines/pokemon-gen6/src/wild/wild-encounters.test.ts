@@ -6,7 +6,7 @@ import { FakeGame } from '../test/fake-game';
 import { lz11File } from '@ss-link/system-3ds/testing';
 import { archive, fakeRom, fieldModule, mapFile, maps, ROM_FILES } from '../test/fake-rom';
 import { openMapFile } from '../map-file';
-import { tableGroups } from './table';
+import { TABLES, tableGroups } from './table';
 
 /** Los datos de una especie: lo que lleva. */
 const species = (common = 0, rare = 0) => {
@@ -139,7 +139,7 @@ test('si la ROM falla al leer el mapa actual, se vuelve a intentar', async () =>
 
 const parseMap = (packed: Uint8Array) => {
   const file = openMapFile(packed);
-  return file && tableGroups(file);
+  return file && tableGroups(TABLES.xy, file);
 };
 
 test('una tabla cortada o con niveles que no pueden ser no se lee', () => {

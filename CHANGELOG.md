@@ -1,5 +1,44 @@
 # Changelog
 
+## [0.19.0](https://github.com/SamuelFriasNieto/ss-link/compare/v0.18.1...v0.19.0) (2027-01-01)
+
+
+### Features
+
+* **pokemon-gen5:** trade Pokémon between Black and White ([#601](https://github.com/SamuelFriasNieto/ss-link/issues/601)) ([28526c4](https://github.com/SamuelFriasNieto/ss-link/commit/28526c46a8dcd6a66a7a57fda15c4ffbe732ff48))
+
+
+### Performance
+
+* **desktop:** use the 3DS core that skips repeated pictures ([#607](https://github.com/SamuelFriasNieto/ss-link/issues/607)) ([f089f81](https://github.com/SamuelFriasNieto/ss-link/commit/f089f81110175b136b87764749d74e51374fc914))
+
+## [0.18.1](https://github.com/SamuelFriasNieto/ss-link/compare/v0.18.0...v0.18.1) (2027-01-01)
+
+
+### Bug fixes
+
+* **pokemon-gen6:** stop rival Pokémon attacking each other in battles together ([#603](https://github.com/SamuelFriasNieto/ss-link/issues/603)) ([ec3e0ef](https://github.com/SamuelFriasNieto/ss-link/commit/ec3e0ef6421e23a2648f828f27dd2f1d498ff078))
+
+## [0.18.0](https://github.com/SamuelFriasNieto/ss-link/compare/v0.17.0...v0.18.0) (2026-12-31)
+
+
+### Features
+
+* **core:** let the Azahar core slow down the sound ([#568](https://github.com/SamuelFriasNieto/ss-link/issues/568)) ([b068d9c](https://github.com/SamuelFriasNieto/ss-link/commit/b068d9cec0415b4bfe96f45feb8e1ed0f59efd03))
+* **desktop:** add French, and name the keys as on the player's keyboard ([#587](https://github.com/SamuelFriasNieto/ss-link/issues/587)) ([9c8e89f](https://github.com/SamuelFriasNieto/ss-link/commit/9c8e89f912780b30aaecb512de1e225d52c5af0c))
+* **desktop:** export and import your save file from the save states menu ([#596](https://github.com/SamuelFriasNieto/ss-link/issues/596)) ([5735f81](https://github.com/SamuelFriasNieto/ss-link/commit/5735f811a0c3c9f9de211712719251c9669d0106))
+* **desktop:** keep 3DS music and effects at their own pace ([#594](https://github.com/SamuelFriasNieto/ss-link/issues/594)) ([c5b0d86](https://github.com/SamuelFriasNieto/ss-link/commit/c5b0d86ca231ad61de7c2349b2bbe1f0bb55a926))
+* **friend-panel:** trade Pokémon with a friend in HeartGold and SoulSilver ([#599](https://github.com/SamuelFriasNieto/ss-link/issues/599)) ([50210f0](https://github.com/SamuelFriasNieto/ss-link/commit/50210f08dea8a844cc0eab12a4a0b32c732ced16))
+* **pokemon-gen4:** trade between Platinum, Diamond, Pearl, HeartGold and SoulSilver ([#600](https://github.com/SamuelFriasNieto/ss-link/issues/600)) ([bef08ff](https://github.com/SamuelFriasNieto/ss-link/commit/bef08ff6d00dcfd91da90e3abad57357ed975de0))
+* **pokemon-gen6:** battle each other in Pokémon X and Y ([#595](https://github.com/SamuelFriasNieto/ss-link/issues/595)) ([deb1429](https://github.com/SamuelFriasNieto/ss-link/commit/deb1429c152e464fbe1119164637252dd3636752))
+* **pokemon-gen6:** battle wild Pokémon together in Pokémon X and Y ([#590](https://github.com/SamuelFriasNieto/ss-link/issues/590)) ([888fd4d](https://github.com/SamuelFriasNieto/ss-link/commit/888fd4d95e50386e2b2a04bee61900daaba413d8))
+* **pokemon-gen6:** see your friends on the map in the clothes they are wearing ([#584](https://github.com/SamuelFriasNieto/ss-link/issues/584)) ([e9a4aad](https://github.com/SamuelFriasNieto/ss-link/commit/e9a4aadd7691567856f64c26283497cce08afe57))
+
+
+### Bug fixes
+
+* **pokemon-gen6:** keep reading your team after you reorder it ([#591](https://github.com/SamuelFriasNieto/ss-link/issues/591)) ([44c5923](https://github.com/SamuelFriasNieto/ss-link/commit/44c5923e50d0dcfa7ac9de5e4775c6ad2ad120f4))
+
 ## [0.17.0](https://github.com/SamuelFriasNieto/ss-link/compare/v0.16.0...v0.17.0) (2026-12-30)
 
 

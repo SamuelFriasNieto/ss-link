@@ -1,4 +1,4 @@
-// Los jefes de Pokémon X e Y con escena, dentro del juego (ADR 0053): dado el jefe, su escena ya no salta, él se ha ido y la
+// Los jefes de Pokémon X e Y, y de Rubí Omega y Zafiro Alfa, con escena, dentro del juego (ADR 0053): dado el jefe, su escena ya no salta, él se ha ido y la
 // que viene después sí salta. Pone a la copia en el momento que toca y la lleva al sitio cambiando adónde da una puerta. Las
 // casillas que hay que pisar se traen alrededor del jugador, con su condición: lo que se mira es si el juego la da por cumplida.
 import { isUnavailable } from '@ss-link/core';
@@ -6,7 +6,7 @@ import { OVERWORLD, REPEL, STORY } from '@ss-link/family-pokemon';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { bossesXY, progressXY, scenesXY } from '../engines';
+import { bossesOf, bossesXY, progressXY, programInXY, scenesXY } from '../engines';
 import { closeGame, play } from '../n3ds/play';
 import { traveller } from '../n3ds/travel';
 
@@ -23,7 +23,7 @@ interface Visit {
   gone?: number[];
   /** Antes se entra en este mapa y se sale por su puerta: es donde espera la escena. */
   through?: number;
-  /** La escena, dado el jefe, acaba con la variable en ese valor. */
+  /** La escena, dado el jefe, acaba con la variable en ese valor, o más allá si enlaza con otra. */
   ends?: [variable: number, value: number];
 }
 
@@ -32,7 +32,7 @@ const NEXT: Visit['scene'] = [false, true];
 const QUIET: Visit['scene'] = [false, false];
 
 // prettier-ignore
-const VISITS: Partial<Record<(typeof bossesXY)[number]['key'], Visit[]>> = {
+const XY_VISITS: Partial<Record<(typeof bossesXY)[number]['key'], Visit[]>> = {
   'gym-viola': [{ what: 'Alexia, al salir', map: 55, tile: 6, scene: NEXT }],
   'tierno-route-5': [{ what: 'el combate', map: 262, tile: 2, scene: FIGHT }],
   'gym-grant': [{ what: 'el paso a Pueblo Crómlech', map: 268, tile: 1, scene: NEXT }, { what: 'Pueblo Crómlech', map: 21, tile: 1, scene: NEXT }],
@@ -71,10 +71,28 @@ const VISITS: Partial<Record<(typeof bossesXY)[number]['key'], Visit[]>> = {
   'rival-victory-road': [{ what: 'el combate', map: 325, tile: 1, scene: FIGHT }],
 };
 
+// prettier-ignore
+const ORAS_VISITS: typeof XY_VISITS = {
+  'gym-roxanne': [
+    { what: 'la ciudad, sin pasar por el gimnasio', map: 16, scene: QUIET }, { what: 'la ciudad, al salir del gimnasio', map: 16, through: 441, scene: NEXT, ends: [16511, 3] },
+  ],
+  'gym-brawly': [{ what: 'la Cueva Granito', map: 78, scene: QUIET }],
+  'gym-wattson': [{ what: 'Ciudad Malvalona', map: 445, tile: 8, scene: NEXT }],
+  'gym-flannery': [
+    { what: 'el pueblo, sin pasar por el gimnasio', map: 9, scene: QUIET }, { what: 'el pueblo, al salir del gimnasio', map: 9, through: 429, scene: NEXT, ends: [16519, 2] },
+  ],
+  'gym-norman': [
+    { what: 'la ciudad, sin pasar por el gimnasio', map: 13, scene: QUIET }, { what: 'la ciudad, al salir del gimnasio', map: 13, through: 431, scene: NEXT, ends: [16505, 5] },
+  ],
+  'gym-winona': [{ what: 'la Ruta 121', map: 50, tile: 1, scene: NEXT }],
+  'gym-tate-liza': [
+    { what: 'la ciudad, sin pasar por el gimnasio', map: 19, scene: QUIET }, { what: 'la ciudad, al salir del gimnasio', map: 19, through: 443, scene: NEXT, ends: [16550, 2] },
+  ],
+  'gym-wallace': [{ what: 'la ciudad', map: 20, scene: QUIET }],
+};
+
 /** True si todo está bien. `only`: esos jefes; sin ninguno, todos. */
 export async function scenesInXY(rom: string, sav: string, only: readonly string[], shots: string | null): Promise<boolean> {
-  const unknown = only.filter((key) => !Object.hasOwn(VISITS, key));
-  if (unknown.length) throw new Error(`Sin escena que probar: ${unknown.join(', ')}. Hay: ${Object.keys(VISITS).join(', ')}`);
   const dir = shots ?? mkdtempSync(join(tmpdir(), 'sslink-escenas-'));
   mkdirSync(dir, { recursive: true });
   let right = true;
@@ -85,6 +103,10 @@ export async function scenesInXY(rom: string, sav: string, only: readonly string
   try {
     const opened = await play(rom, readFileSync(sav), dir);
     const { cap, emu, onFrame, press, run, shot } = opened;
+    const program = programInXY(emu);
+    const VISITS = { xy: XY_VISITS, oras: ORAS_VISITS }[program];
+    const unknown = only.filter((key) => !Object.hasOwn(VISITS, key));
+    if (unknown.length) throw new Error(`Sin escena que probar: ${unknown.join(', ')}. Hay: ${Object.keys(VISITS).join(', ')}`);
     const [story, repel, overworld] = [cap.get(STORY), cap.get(REPEL), cap.get(OVERWORLD)];
     if (isUnavailable(story)) throw new Error(story.reason);
     if (isUnavailable(repel)) throw new Error(repel.reason);
@@ -122,7 +144,7 @@ export async function scenesInXY(rom: string, sav: string, only: readonly string
       return true;
     };
 
-    for (const boss of bossesXY.filter((b) => VISITS[b.key] && (!only.length || only.includes(b.key)))) {
+    for (const boss of (bossesOf[program] as typeof bossesXY).filter((b) => VISITS[b.key] && (!only.length || only.includes(b.key)))) {
       for (const [n, visit] of VISITS[boss.key]!.entries()) {
         const people: number[][] = [];
         for (const given of [false, true]) {
@@ -134,7 +156,7 @@ export async function scenesInXY(rom: string, sav: string, only: readonly string
             // Como estaría la partida justo antes de vencerlo.
             badges: (boss.ready ?? []).flatMap((c) => ('badge' in c ? [c.badge] : [])),
             vars: (boss.ready ?? []).flatMap((c): [number, number][] => ('var' in c ? [[c.var, c.min]] : [])).concat(visit.vars ?? []),
-            set: [...(boss.clear ?? []), ...(boss.exit?.clear ?? [])],
+            set: [...(boss.ready ?? []).flatMap((c) => ('flag' in c ? [c.flag] : [])), ...(boss.clear ?? []), ...(boss.exit?.clear ?? [])],
             clear: boss.set,
           });
           if (given) {
@@ -146,6 +168,8 @@ export async function scenesInXY(rom: string, sav: string, only: readonly string
           const inside = !visit.through || (await goTo(visit.through));
           if (inside && visit.through) {
             await run(120);
+            // Petra saluda al que entra por primera vez.
+            for (let i = 0; i < 20 && (await inScene()); i++) for (let n = 0; n < 8; n++) await press('A', 14, 2);
             for (let i = 0; i < 4 && at().mapId !== visit.map; i++) {
               await held([back()], () => at().mapId === visit.map, 90);
               await run(at().mapId === visit.map ? 0 : 60);
@@ -182,8 +206,13 @@ export async function scenesInXY(rom: string, sav: string, only: readonly string
           check(scene === expected, `${name}: ${expected ? 'salta la escena' : 'no salta nada'}`);
           if (given && visit.ends) {
             const [variable, value] = visit.ends;
-            for (let i = 0; i < 300 && (progress.variable(variable) < value || game.busy()); i++) await press('A', 14, 2);
-            check(progress.variable(variable) === value && !(await inScene()), `${name}: la escena acaba bien`);
+            let over = false;
+            for (let i = 0; i < 1500 && !over; i++) {
+              await press('A', 14, 2);
+              over = progress.variable(variable) >= value && !game.busy() && !(await inScene());
+            }
+            shot(`${boss.key}-${n + 1}-acaba`);
+            check(over, `${name}: la escena acaba bien (en ${progress.variable(variable)}, ${JSON.stringify(at())})`);
           }
         }
         const [before, after] = people;

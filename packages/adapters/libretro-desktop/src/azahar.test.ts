@@ -5,6 +5,7 @@ import koffi from 'koffi';
 import { afterAll, beforeAll, expect, test, vi } from 'vitest';
 import { CoreOptions } from './core-options';
 import { LibretroCore } from './libretro';
+import { PIXEL_FORMAT } from './libretro-types';
 
 /**
  * El núcleo de 3DS (ADR 0073): lo que ss-link le ha añadido. Un proceso, una carga, así que cada ejecución prueba una cosa:
@@ -85,11 +86,28 @@ test.skipIf(!ready || NO_VULKAN)(
   () => {
     expect(setClock(HALF_PAST_TEN)).toBe(false); // sin juego no hay reloj, pero no se cae
     expect(core!.loadGame(PROGRAM)).toMatchObject({ width: 400, height: 480 });
+    const video = vi.spyOn(core as unknown as { video(data: unknown): void }, 'video');
     for (let i = 0; i < 300; i++) core!.runFrame();
 
+    // Al arrancar, el programa tarda en enseñar algo: hasta entonces la imagen es la misma, y no se vuelve a traer.
+    const fresh = video.mock.calls.map(([data]) => !!data);
+    expect(fresh).toHaveLength(300);
+    expect(fresh[0]).toBe(true);
+    expect(fresh.slice(1, 5)).toEqual([false, false, false, false]);
+    expect(fresh.slice(200)).toContain(true);
+    // Aunque nada diga que ha cambiado, una de cada diez viene: si algo pintara sin avisar, no se quedaría parada.
+    const waits = fresh
+      .join()
+      .split('true')
+      .map((between) => between.split('false').length - 1);
+    expect(Math.max(...waits)).toBe(9);
+
     expect(image).toMatchObject({ width: 400, height: 480 });
-    const colors = new Set(new Uint32Array(image!.rgba.buffer, image!.rgba.byteOffset, 400 * 480));
-    expect(colors.size).toBeGreaterThan(8); // ni negra ni de un solo color
+    const pixels = new Uint32Array(image!.rgba.buffer, image!.rgba.byteOffset, 400 * 480);
+    expect(new Set(pixels).size).toBeGreaterThan(8); // ni negra ni de un solo color
+    expect(pixels.every((c) => c >>> 24 === 0xff)).toBe(true); // la ventana la pinta como llega: sin nada transparente
+    // Cada imagen llega en el mismo búfer, ya con los colores en el orden de la ventana: no hay que recorrerla.
+    expect((core as unknown as { pixelFormat: number }).pixelFormat).toBe(PIXEL_FORMAT.RGBA8888);
 
     const { read, write, regions } = memory();
     const code = regions().find(([base]) => base === 0x0010_0000)!;
@@ -114,11 +132,11 @@ test.skipIf(!ready || NO_VULKAN)(
     expect(consoleClock(read)).toBe(HALF_PAST_TEN + 7_200_000);
 
     // Una imagen que no se va a ver no se trae de la tarjeta gráfica: llega un fotograma repetido, sin datos.
-    const video = vi.spyOn(core as unknown as { video(data: unknown): void }, 'video');
+    video.mockClear();
     for (let i = 0; i < 5; i++) core!.runFrame(false);
     expect(video.mock.calls.map(([data]) => !!data)).toEqual([false, false, false, false, false]);
     image = null;
-    core!.runFrame();
+    core!.runFrame(); // lo que cambió mientras no se veía no se pierde
     expect(image).toMatchObject({ width: 400, height: 480 });
     expect(new Set(new Uint32Array(image!.rgba.buffer, image!.rgba.byteOffset, 400 * 480)).size).toBeGreaterThan(8);
   },

@@ -125,7 +125,7 @@ const MOVES: Record<Generation, Partial<Record<number, readonly (number | null)[
     ],
     618: [528, 249, 555],
   },
-  // De X e Y, sacada de su programa.
+  // De X e Y, sacada de su programa. En Rubí Omega y Zafiro Alfa la MT94 es otra y hay dos MO más: no vale para ellos (#617).
   6: {
     328: [
       468, 337, 473, 347, 46, 92, 258, 339, 474, 237, 241, 269, 58, 59, 63, 113, 182, 240, 355, 219, 218, 76, 479, 85, 87, 89, 216, 91, 94, 247, 280, 104, 115,

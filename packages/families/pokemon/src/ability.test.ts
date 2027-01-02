@@ -11,10 +11,10 @@ describe('abilityName', () => {
 
   test('en francés', () => {
     expect([65, 51, 124, 164].map((id) => abilityName(id, 'fr'))).toEqual(['Engrais', 'Regard Vif', 'Pickpocket', 'Téra-Voltage']);
-    expect(abilityName(189, 'fr')).toBeNull();
+    expect(abilityName(192, 'fr')).toBeNull();
   });
 
-  test.each([0, -1, 189, 1.5])('lo que no es una habilidad (%s): null', (id) => {
+  test.each([0, -1, 192, 1.5])('lo que no es una habilidad (%s): null', (id) => {
     expect(abilityName(id)).toBeNull();
   });
 });

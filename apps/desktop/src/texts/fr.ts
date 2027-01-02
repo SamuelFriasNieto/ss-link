@@ -15,6 +15,8 @@ export const fr: Texts = {
     white: 'Pokémon Blanc',
     x: 'Pokémon X',
     y: 'Pokémon Y',
+    'omega-ruby': 'Pokémon Rubis Oméga',
+    'alpha-sapphire': 'Pokémon Saphir Alpha',
     emerald: 'Pokémon Émeraude',
   },
   versions: {
@@ -29,6 +31,8 @@ export const fr: Texts = {
     'white-es': 'Pokémon Blanc (Espagne)',
     'x-eu': 'Pokémon X (Europe)',
     'y-eu': 'Pokémon Y (Europe)',
+    'omega-ruby-eu': 'Pokémon Rubis Oméga (Europe, rév. 2)',
+    'alpha-sapphire-eu': 'Pokémon Saphir Alpha (Europe, rév. 2)',
     'emerald-es': 'Pokémon Émeraude (Espagne)',
     'emerald-en': 'Pokémon Émeraude (États-Unis, anglais)',
   },
@@ -166,6 +170,25 @@ export const fr: Texts = {
     undo: 'Annuler le chargement',
     undoHint: 'Revenir là où vous étiez avant le dernier chargement',
     keys: 'F1–F4 : charger · Maj gauche+F1–F4 : enregistrer',
+  },
+  saveFile: {
+    heading: 'Sauvegarde du jeu',
+    hint: 'Ce que vous sauvegardez dans le jeu (.sav), pas les états enregistrés',
+    export: 'Exporter la sauvegarde',
+    import: 'Importer une sauvegarde',
+    file: 'Sauvegarde',
+    anyFile: 'Tous les fichiers',
+    tooBig: "Ce fichier n'est pas une sauvegarde : il est trop gros",
+    exported: 'Sauvegarde exportée',
+    imported: "Sauvegarde importée : le jeu s'ouvre à nouveau",
+    title: 'Remplacer votre sauvegarde ?',
+    detail: (name) => `${name} remplacera votre sauvegarde de ce jeu, qui s'ouvrira à nouveau.`,
+    backup: "Une copie datée de la vôtre est d'abord conservée, et vous pouvez y revenir en l'important depuis ce même menu. Elle se trouve dans",
+    unknown: 'Nous ne connaissons pas ce jeu : nous avons seulement vérifié que le fichier a la bonne taille.',
+    inRoom: 'Vous êtes dans un salon : vous y resterez, mais vous jouerez avec la progression de la nouvelle sauvegarde.',
+    states: "Vos états enregistrés contiennent encore l'ancienne sauvegarde : si vous en chargez un et sauvegardez ensuite dans le jeu, vous y revenez.",
+    confirm: 'Importer et ouvrir',
+    working: 'Importation…',
   },
   options: {
     title: 'Options',
@@ -458,11 +481,23 @@ export const fr: Texts = {
     stateBackupFailed: (why) =>
       `le backup d'avant le chargement de l'état n'a pas pu être fait (${why}) ; votre sauvegarde n'a pas été touchée. ` +
       "Libérez de l'espace ou fermez le programme qui garde le .sav.estado.bak ouvert ; nouvelle tentative dans quelques secondes",
+    /** Con `STATE_LOCK`: ni estados, ni importar, ni cambiar de juego. */
+    locked: "Attendez la fin de l'échange",
     duoBattle: 'Vous ne pouvez pas changer de jeu pendant un combat à deux.',
     repair: {
       notStuck: "Le jeu n'est plus bloqué : inutile de modifier votre sauvegarde",
       unknown: "Cette sauvegarde ne peut pas être réparée : elle n'a pas été touchée",
       failed: (why) => `Impossible de récupérer votre sauvegarde (${why}). Libérez de l'espace ou fermez le programme qui la garde ouverte, et réessayez`,
+    },
+    saveFile: {
+      nothing: "Vous n'avez pas encore sauvegardé dans le jeu : il n'y a pas de sauvegarde à exporter",
+      notExported: (why) => `Impossible d'exporter la sauvegarde (${why})`,
+      notThisGame: "Cette sauvegarde n'est pas de ce jeu, ou le fichier est endommagé. Rien n'a été modifié",
+      inDuo: "Impossible d'importer une sauvegarde pendant un combat à deux",
+      saveFirst: "Nous ne connaissons pas ce jeu et il n'a pas encore de sauvegarde à comparer : sauvegardez une fois dans le jeu, puis réessayez",
+      chooseAgain: 'Choisissez à nouveau le fichier de sauvegarde',
+      notImported: (why) =>
+        `Impossible d'importer la sauvegarde (${why}). La vôtre n'a pas changé. Libérez de l'espace ou fermez le programme qui l'utilise, puis réessayez`,
     },
     states: {
       saveInDuo: "Impossible d'enregistrer un état en plein combat à deux",

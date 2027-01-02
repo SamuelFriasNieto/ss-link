@@ -1,6 +1,7 @@
 import { NETWORK, ROM, UI_BRIDGE, type FeaturePlugin } from '@ss-link/core';
 import { describe, expect, test } from 'vitest';
 import { FrameMailbox } from '../../src/engine/frame-mailbox';
+import type { FromEngine } from '../../src/engine/protocol';
 import { PATH, setup } from './fakes';
 
 describe('FrameMailbox', () => {
@@ -12,6 +13,19 @@ describe('FrameMailbox', () => {
     mb.put(f2);
     expect(mb.take()).toBe(f2);
     expect(mb.take()).toBeNull();
+  });
+
+  test('una repetida no quita la que aún no ha salido, y la siguiente nueva sí la quita a ella', () => {
+    const mb = new FrameMailbox();
+    const [f1, f2] = [1, 2].map((width) => ({ rgba: new Uint8ClampedArray(4), width, height: 1 }));
+    mb.put(f1!);
+    mb.repeat();
+    expect(mb.take()).toBe(f1);
+    mb.repeat();
+    expect(mb.take()).toBe('repeated');
+    mb.repeat();
+    mb.put(f2!);
+    expect(mb.take()).toBe(f2);
   });
 });
 
@@ -130,6 +144,32 @@ describe('EngineHost', () => {
     expect(frames).toHaveLength(2);
     const last = frames.at(-1);
     expect(last && last.t === 'frame' && new Uint8Array(last.rgba)[0]).toBe(4);
+  });
+
+  test('envía la imagen tal cual se la da el emulador: el canal ya hace su copia, y otra a triple resolución cuesta casi 1 ms', async () => {
+    const { host, emulator, posted, advance } = setup();
+    await host.handle({ t: 'load', romPath: PATH });
+    advance(1000 / 60);
+    const sent = posted.find((m) => m.t === 'frame');
+    expect(sent?.t === 'frame' && sent.rgba).toBe(emulator.image);
+  });
+
+  /** Lo que recibe la ventana: el número de cada imagen, o `repetida`. */
+  const shown = (posted: FromEngine[]) =>
+    posted.flatMap<number | string | undefined>((m) => {
+      if (m.t === 'frame') return [new Uint8Array(m.rgba)[0]];
+      return m.t === 'frame-repeated' ? ['repetida'] : [];
+    });
+
+  test('si el emulador repite la imagen, a la ventana le llega el aviso sin la imagen: guarda su turno y no cuesta nada', async () => {
+    const { host, emulator, posted, advance } = setup();
+    emulator.repeats = (frame) => frame % 2 === 0; // un juego a 30 por segundo
+    await host.handle({ t: 'load', romPath: PATH });
+    for (let i = 0; i < 6; i++) {
+      advance(1000 / 60);
+      await host.handle({ t: 'frame-ack' });
+    }
+    expect(shown(posted)).toEqual([1, 'repetida', 3, 'repetida', 5, 'repetida']);
   });
 
   test('guarda la partida cada 5 segundos si ha cambiado, y no si no ha cambiado', async () => {

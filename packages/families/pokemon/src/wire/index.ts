@@ -74,9 +74,9 @@ const STATS = ['hp', 'atk', 'def', 'spa', 'spd', 'spe'] as const satisfies reado
 const pickStats = (s: StatSet): StatSet => ({ hp: s.hp, atk: s.atk, def: s.def, spa: s.spa, spd: s.spd, spe: s.spe });
 
 /** En el PK4 y el PK5 ocupa un byte, y no se limita a las que conoce la app: un hack puede tener más. */
-const ABILITY_MAX: Record<Generation, number> = { 3: 76, 4: 255, 5: 255, 6: 188 };
+const ABILITY_MAX: Record<Generation, number> = { 3: 76, 4: 255, 5: 255, 6: 191 };
 /** El último movimiento, en las generaciones que lo limitan. */
-const MOVE_MAX: Partial<Record<Generation, number>> = { 3: 354, 6: 617 };
+const MOVE_MAX: Partial<Record<Generation, number>> = { 3: 354, 6: 621 };
 /** La habilidad, solo si es una de verdad: el 0 es no tener. */
 const abilityOf = (m: { ability?: unknown }, generation: Generation = 4) => (isInt(m.ability, 1, ABILITY_MAX[generation]) ? { ability: m.ability } : {});
 
@@ -269,6 +269,9 @@ export function fromWire(w: WirePokemon): Uint8Array {
   return raw;
 }
 
+/** El Pokémon que lleva dentro, para enseñarlo, o null si no lo es. */
+export const monOfWire = (w: WirePokemon): PartyMon | null => FORMATS[w.format].decode(fromWire(w));
+
 /** La presencia en el mapa solo se muestra si los dos jugadores están en el mismo mundo. */
 export function sameWorld(a: WirePosition, b: WirePosition): boolean {
   return a.world === b.world;
@@ -288,10 +291,15 @@ export function parseWireRun(x: unknown): WireRun | null {
   if (!isObj(x)) return null;
   const { story, name, trainerId } = x;
   if (typeof story !== 'string' || !STORY_ID.test(story) || !isInt(trainerId, 0, 0xffffffff)) return null;
-  if (typeof name !== 'string' || name.length > TRAINER_NAME_MAX * 2) return null;
+  if (typeof name !== 'string') return null;
+  return isTrainerName(name) ? { story, name, trainerId } : null;
+}
+
+/** Un nombre de entrenador que se puede enseñar. */
+export function isTrainerName(name: string): boolean {
+  if (name.length > TRAINER_NAME_MAX * 2) return false;
   const chars = Array.from(name).length;
-  if (chars < 1 || chars > TRAINER_NAME_MAX || withoutHidden(name) !== name) return null;
-  return { story, name, trainerId };
+  return chars >= 1 && chars <= TRAINER_NAME_MAX && withoutHidden(name) === name;
 }
 
 export const sameRun = (a: StoryRun, b: StoryRun) => a.story === b.story && a.name === b.name && a.trainerId === b.trainerId;

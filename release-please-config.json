@@ -53,7 +53,8 @@
         "tools/sprites",
         "tools/states",
         "tools/stats",
-        "tools/story"
+        "tools/story",
+        "tools/trade"
       ]
     }
   }

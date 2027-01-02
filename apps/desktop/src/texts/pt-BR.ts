@@ -15,6 +15,8 @@ export const ptBR: Texts = {
     white: 'Pokémon White',
     x: 'Pokémon X',
     y: 'Pokémon Y',
+    'omega-ruby': 'Pokémon Omega Ruby',
+    'alpha-sapphire': 'Pokémon Alpha Sapphire',
     emerald: 'Pokémon Emerald',
   },
   versions: {
@@ -29,6 +31,8 @@ export const ptBR: Texts = {
     'white-es': 'Pokémon White (Espanha)',
     'x-eu': 'Pokémon X (Europa)',
     'y-eu': 'Pokémon Y (Europa)',
+    'omega-ruby-eu': 'Pokémon Omega Ruby (Europa, rev. 2)',
+    'alpha-sapphire-eu': 'Pokémon Alpha Sapphire (Europa, rev. 2)',
     'emerald-es': 'Pokémon Emerald (Espanha)',
     'emerald-en': 'Pokémon Emerald (EUA, inglês)',
   },
@@ -162,6 +166,25 @@ export const ptBR: Texts = {
     undo: 'Desfazer carregamento',
     undoHint: 'Volta para o momento antes do último carregamento',
     keys: 'F1–F4 carregar · Shift Esq.+F1–F4 salvar',
+  },
+  saveFile: {
+    heading: 'Save do jogo',
+    hint: 'O que você salva dentro do jogo (.sav), não os estados',
+    export: 'Exportar save',
+    import: 'Importar save',
+    file: 'Save',
+    anyFile: 'Todos os arquivos',
+    tooBig: 'Esse arquivo não é um save: é grande demais',
+    exported: 'Save exportado',
+    imported: 'Save importado: o jogo está abrindo de novo',
+    title: 'Trocar o seu save por outro?',
+    detail: (name) => `${name} vai substituir o seu save deste jogo, que será aberto de novo.`,
+    backup: 'Antes, uma cópia do seu é guardada com a data, e você pode voltar a ela importando-a neste mesmo menu. Ela fica em',
+    unknown: 'Não conhecemos este jogo: só verificamos que o arquivo tem o tamanho certo.',
+    inRoom: 'Você está em uma sala: vai continuar nela, mas jogará com o progresso do novo save.',
+    states: 'Seus estados salvos ainda contêm o save antigo: se você carregar um e depois salvar no jogo, volta para ele.',
+    confirm: 'Importar e abrir',
+    working: 'Importando…',
   },
   options: {
     title: 'Opções',
@@ -454,11 +477,23 @@ export const ptBR: Texts = {
     stateBackupFailed: (why) =>
       `não foi possível fazer o backup de antes do estado (${why}); seu save não foi tocado. ` +
       'Libere espaço ou feche o programa que está com o .sav.estado.bak aberto; ele vai tentar de novo em alguns segundos',
+    /** Con `STATE_LOCK`: ni estados, ni importar, ni cambiar de juego. */
+    locked: 'Espere a troca terminar',
     duoBattle: 'Você não pode trocar de jogo durante uma batalha com sua dupla.',
     repair: {
       notStuck: 'O jogo não está mais travado: não é preciso alterar seu save',
       unknown: 'Este save não pode ser reparado: ele não foi tocado',
       failed: (why) => `Não foi possível recuperar seu save (${why}). Libere espaço ou feche o programa que está com ele aberto e tente novamente`,
+    },
+    saveFile: {
+      nothing: 'Você ainda não salvou dentro do jogo: não há save para exportar',
+      notExported: (why) => `Não foi possível exportar o save (${why})`,
+      notThisGame: 'Esse save não é deste jogo, ou o arquivo está danificado. Nada foi alterado',
+      inDuo: 'Não é possível importar um save durante uma batalha com sua dupla',
+      saveFirst: 'Não conhecemos este jogo e ele ainda não tem um save para comparar: salve uma vez dentro do jogo e importe de novo',
+      chooseAgain: 'Escolha o arquivo do save de novo',
+      notImported: (why) =>
+        `Não foi possível importar o save (${why}). O seu está como estava. Libere espaço ou feche o programa que está com ele aberto e tente de novo`,
     },
     states: {
       saveInDuo: 'Você não pode salvar um estado no meio de uma batalha com sua dupla',

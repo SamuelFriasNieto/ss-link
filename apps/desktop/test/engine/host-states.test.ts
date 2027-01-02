@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { describe, expect, test } from 'vitest';
 import { packState, unpackState } from '../../src/engine/state-file';
 import type { FromEngine } from '../../src/engine/protocol';
-import type { FeaturePlugin } from '@ss-link/core';
+import { type FeaturePlugin, STATE_LOCK } from '@ss-link/core';
 import { DUO_BATTLE, type DuoBattle, type DuoPhase } from '@ss-link/family-pokemon';
 import { PATH, romWithCode, setup } from './fakes';
 
@@ -107,6 +107,36 @@ describe('EngineHost: estados de guardado', () => {
     expect(done(s.posted).at(-1)).toMatchObject({ ok: true, text: expect.stringContaining('no se puede deshacer') as string });
     await s.host.handle({ t: 'state', action: 'undo' });
     expect(done(s.posted).at(-1)).toEqual({ t: 'state-done', ok: false, text: 'No hay ninguna carga que deshacer' });
+  });
+
+  test('con el candado puesto no se guarda, ni se carga, ni se deshace, ni se cambia de juego (ADR 0082)', async () => {
+    const lock = { locked: false };
+    const trading: FeaturePlugin = {
+      kind: 'feature',
+      id: 'cambio',
+      name: 'Cambio',
+      requires: [],
+      activate: (ctx) => ctx.capabilities.provide(STATE_LOCK, lock, 'engine'),
+    };
+    const s = await started(setup({ features: [trading] }));
+    await s.host.handle({ t: 'state', action: 'save', slot: 1 });
+    await framesFor(s, 5);
+    await s.host.handle({ t: 'state', action: 'load', slot: 1 });
+    await framesFor(s, 5);
+    const { frames } = s.emulator;
+    lock.locked = true;
+    const locked = { t: 'state-done', ok: false, text: 'Espera a que acabe el intercambio' };
+    for (const action of ['load', 'save'] as const) {
+      await s.host.handle({ t: 'state', action, slot: action === 'save' ? 2 : 1 });
+      expect(done(s.posted).at(-1)).toEqual(locked);
+    }
+    await s.host.handle({ t: 'state', action: 'undo' });
+    expect(done(s.posted).at(-1)).toEqual(locked);
+    expect([s.emulator.frames, s.storage.data.has(slotKey(2))]).toEqual([frames, false]);
+    await expect(s.host.stop(true)).rejects.toThrow('Espera a que acabe el intercambio');
+    lock.locked = false;
+    await s.host.handle({ t: 'state', action: 'undo' });
+    expect(done(s.posted).at(-1)).toMatchObject({ ok: true });
   });
 
   test('la versión del núcleo va en el archivo', async () => {

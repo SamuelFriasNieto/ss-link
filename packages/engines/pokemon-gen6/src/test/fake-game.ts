@@ -3,7 +3,14 @@ import { rawPk6 } from '@ss-link/family-pokemon/testing';
 import { loadVersions } from '../versions';
 
 const MAIN = { name: 'main', base: 0x0010_0000, size: 0x3ff0_0000 };
-const version = loadVersions()[0]; // los dos juegos llevan las mismas direcciones
+/** X, y con él Y: los dos juegos llevan las mismas direcciones. Y Rubí Omega. */
+export const XY = loadVersions().find((v) => v.id === 'x-eu')!;
+export const ORAS = loadVersions().find((v) => v.id === 'omega-ruby-eu')!;
+/** Dónde va en cada programa lo que no va en el mismo sitio. Está aquí otra vez a propósito: un número mal puesto en el motor falla. */
+const LAYOUT = {
+  xy: { place: 0x7e4, flags: 0x1343c, language: 0x129dd },
+  oras: { place: 0x7cc, flags: 0x13434, language: 0x129d5 },
+};
 
 const LIST = 0x012b_6000;
 const HOLDER = 0x08c6_1a78;
@@ -14,7 +21,6 @@ const MONS = 0x08ce_1ca8;
 const FIELD_DATA = 0x0818_20f0;
 export const CONTROLLER = 0x084b_fc14;
 const PLAYER = 0x08d0_591c;
-export const SNAPSHOT = FIELD_DATA + 0x7e4;
 
 export interface Place {
   map: number;
@@ -22,14 +28,19 @@ export interface Place {
   y: number;
 }
 
-/** La memoria de X e Y como se vio en el juego: zonas sueltas, y null si se pide algo que no está en uso. */
+/** La memoria de X e Y, o la de Rubí Omega, como se vio en el juego: zonas sueltas, y null si se pide algo que no está en uso. */
 export class FakeGame {
   protected readonly pages = new Map<number, Uint8Array>();
   /** Cuántas veces se ha pedido la región entera: en la 3DS no la hay (ADR 0074). */
   whole = 0;
+  /** La copia de cómo está el jugador. */
+  protected readonly snapshot: number;
+  private readonly layout: (typeof LAYOUT)['xy'];
 
   /** Como en el mapa, con un equipo. */
-  constructor() {
+  constructor(readonly version = XY) {
+    this.layout = LAYOUT[version.programId];
+    this.snapshot = FIELD_DATA + this.layout.place;
     this.w32(version.modulesPointer, LIST);
     this.w32(version.gamePointer, HOLDER);
     this.w32(HOLDER + 0x1c, CONTEXT);
@@ -38,9 +49,10 @@ export class FakeGame {
     this.w32(CONTEXT + 0x14, PARTY);
     this.party([rawPk6()]);
     this.language(7);
-    this.put(GAME_DATA + 0x1343c, new Uint8Array(0x1a0));
+    this.put(GAME_DATA + this.layout.flags, new Uint8Array(0x1a0));
     // Los ocultos, que están en el programa: ninguno en los mapas de las pruebas.
-    this.put(version.hiddenItems, Array.from({ length: 151 }, (_, i) => [i, 0, i + 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 128, 0]).flat());
+    if (version.hiddenItems !== null)
+      this.put(version.hiddenItems, Array.from({ length: 151 }, (_, i) => [i, 0, i + 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 128, 0]).flat());
     this.modules('DllField');
     this.place({ map: 259, x: 459, y: 467 });
   }
@@ -61,7 +73,7 @@ export class FakeGame {
     mons.forEach((mon, i) => {
       const at = MONS + i * 0x1e4;
       this.w32(PARTY + i * 4, at);
-      this.w32(at, version.pokemonClass);
+      this.w32(at, this.version.pokemonClass);
       this.w32(at + 4, at + 0x40);
       this.w32(at + 8, at + 0x198);
       this.put(at + 0x40, mon.subarray(0, 232));
@@ -73,11 +85,11 @@ export class FakeGame {
   count = (n: number) => this.w32(PARTY + 0x18, n);
 
   /** El idioma de la partida; 7 es español. */
-  language = (n: number) => this.put(GAME_DATA + 0x129dd, [n]);
+  language = (n: number) => this.put(GAME_DATA + this.layout.language, [n]);
 
   /** Una marca de la partida, puesta. */
   flag(n: number) {
-    const at = GAME_DATA + 0x1343c + (n >> 3);
+    const at = GAME_DATA + this.layout.flags + (n >> 3);
     this.put(at, [(this.pages.get(at >>> 12)?.[at & 0xfff] ?? 0) | (1 << (n & 7))]);
   }
 
@@ -101,29 +113,29 @@ export class FakeGame {
 
   /** El jugador, en el centro de su casilla. */
   place({ map, x, y }: Place) {
-    this.w32(SNAPSHOT + 0x14, CONTROLLER);
+    this.w32(this.snapshot + 0x14, CONTROLLER);
     this.w32(CONTROLLER + 0x0c, PLAYER);
-    this.w32(PLAYER, version.characterClass);
-    this.w32(SNAPSHOT + 0x18, map);
-    [x * 18 + 9, 147, y * 18 + 9].forEach((v, i) => this.f32(SNAPSHOT + 0x38 + i * 4, v));
+    this.w32(PLAYER, this.version.characterClass);
+    this.w32(this.snapshot + 0x18, map);
+    [x * 18 + 9, 147, y * 18 + 9].forEach((v, i) => this.f32(this.snapshot + 0x38 + i * 4, v));
   }
 
   /** Al volver de un combate, el mapa está cargado y la posición aún no. */
-  blankPlace = () => this.put(SNAPSHOT + 0x18, new Uint8Array(0x30));
+  blankPlace = () => this.put(this.snapshot + 0x18, new Uint8Array(0x30));
 
   /** El cuelgue de Luminalia (#445): el mapa está puesto y el jugador se queda en su esquina. */
   lostPlace(map: number) {
     this.place({ map, x: 0, y: 0 });
-    [0, 0.5, 0].forEach((v, i) => this.f32(SNAPSHOT + 0x38 + i * 4, v));
+    [0, 0.5, 0].forEach((v, i) => this.f32(this.snapshot + 0x38 + i * 4, v));
   }
 
   /** Al cruzar una puerta, el personaje deja de existir un momento. */
-  noPlayer = () => this.w32(SNAPSHOT + 0x14, 0);
+  noPlayer = () => this.w32(this.snapshot + 0x14, 0);
 
   /** Un reinicio de la consola. */
   reset() {
-    this.w32(version.gamePointer, 0);
-    this.w32(version.modulesPointer, 0);
+    this.w32(this.version.gamePointer, 0);
+    this.w32(this.version.modulesPointer, 0);
   }
 
   otherProgram = () => this.w32(GAME_DATA, 0x1234_5678);

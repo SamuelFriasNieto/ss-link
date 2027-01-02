@@ -9,15 +9,22 @@ import { mapCharacters, wildPart } from './map-file';
 import { MapCommands } from './overworld/commands';
 import { type MapCharacter, readField, WAYS } from './overworld/field';
 import { isOurs } from './overworld/overworld';
-import { bytes, follow, modules, pokemon, readProgram, started, teamSlots } from './readers';
+import { bytes, follow, type Game, modules, pokemon, readProgram, started, teamSlots } from './readers';
 import { LEADERS } from './rematch/leaders';
 import { BOSSES } from './story/bosses';
+import { ORAS_BOSSES } from './story/oras';
 import { texts } from './texts';
 import { loadVersions } from './versions';
-import { TABLE } from './wild/table';
+import { TABLES } from './wild/table';
 
-/** X e Y llevan las mismas direcciones. */
-const gameOf = (memory: Memory) => ({ memory, region: 'main', version: loadVersions()[0], texts: texts.es });
+/** Con las direcciones del programa que está en marcha. X e Y llevan las mismas. */
+function gameOf(memory: Memory): Game {
+  const games = loadVersions().map((version) => ({ memory, region: 'main', version, texts: texts.es }));
+  return games.find((game) => started(game) !== 'other') ?? games[0];
+}
+
+/** Qué programa es el juego en marcha: el de X e Y o el de Rubí Omega y Zafiro Alfa. */
+export const programInXY = (memory: Memory): 'xy' | 'oras' => gameOf(memory).version.programId;
 
 /** Los amigos que hay ahora mismo en el mapa del juego, o null si no hay mapa. */
 export const friendsInXY = (memory: Memory): MapCharacter[] | null => readField(gameOf(memory))?.characters.filter(isOurs) ?? null;
@@ -34,6 +41,7 @@ export function outfitRoomXY(memory: Memory): { general: number; graphics: numbe
 /** Cambia a cada Pokémon del equipo en marcha. False si alguno no se puede. */
 export function editTeamXY(memory: Memory, change: (mon: TeamMonEdit, slot: number) => void): boolean {
   const game = gameOf(memory);
+  const { program } = game.version;
   const at = started(game);
   const team = typeof at === 'number' && follow(game, at + program.party);
   const slots = (team && teamSlots(game, team)) || [];
@@ -117,6 +125,7 @@ export interface TeamMonEdit {
 /** Hasta `size` en el equipo en marcha, copias del último. False si no hay equipo. */
 export function fillTeamXY(memory: Memory, size: number): boolean {
   const game = gameOf(memory);
+  const { program } = game.version;
   const at = started(game);
   const team = typeof at === 'number' && follow(game, at + program.party);
   const slots = (team && teamSlots(game, team)) || [];
@@ -135,23 +144,26 @@ export function fillTeamXY(memory: Memory, size: number): boolean {
 /** En la zona cargada, que todos los encuentros sean hordas de cinco de esa especie y nivel. False si no tiene salvajes. */
 export function onlyHordesXY(memory: Memory, species: number, level: number): boolean {
   const game = gameOf(memory);
+  const { program } = game.version;
   const at = started(game);
   const zone = typeof at === 'number' && follow(game, at + program.zone.at);
   const file = zone && follow(game, zone + program.zone.file);
   const head = file && bytes(game, file, wildPart.header);
   const part = head ? wildPart.of(head) : null;
-  if (!file || part?.length !== TABLE.size) return false;
-  const [first, count] = [79, 15];
+  const table = TABLES[game.version.programId];
+  if (!file || part?.length !== table.size) return false;
+  const [first, count] = [table.groups.find((g) => g.method === 'horde')!.from, 15];
   const hordes = Uint8Array.from({ length: count * 4 }, (_, i) => [species & 0xff, species >> 8, level, level][i % 4]);
   return (
-    memory.write(game.region, file + part.from + TABLE.hordeRate, Uint8Array.of(100)) &&
-    memory.write(game.region, file + part.from + TABLE.slots + first * 4, hordes)
+    memory.write(game.region, file + part.from + table.hordeRate, Uint8Array.of(100)) &&
+    memory.write(game.region, file + part.from + table.slots + first * 4, hordes)
   );
 }
 
 /** En el combate en marcha, el Repartir Exp. del juego. False si no lo hay. */
 export function expShareItemXY(memory: Memory, on: boolean): boolean {
   const game = gameOf(memory);
+  const { program } = game.version;
   const { module: name, context: at, setup } = program.battle;
   const module = modules(game).get(name);
   const data = module && moduleSegment(memory, game.region, module, 'data');
@@ -160,27 +172,36 @@ export function expShareItemXY(memory: Memory, on: boolean): boolean {
   return !!config && memory.write(game.region, config + 0x8c, Uint8Array.of(Number(on)));
 }
 
-/** El dinero de la partida en marcha. */
-export function moneyXY(memory: Memory): number {
+/** El dinero de la partida en marcha. Con `value`, pasa a ser ese. */
+export function moneyXY(memory: Memory, value?: number): number {
   const game = gameOf(memory);
+  const { program } = game.version;
   const at = started(game);
   const data = typeof at === 'number' && follow(game, at + program.gameData);
-  const raw = data && bytes(game, data + program.story.blocks.misc.memory + 8, 4);
+  const where = data && data + program.story.blocks.misc.memory + program.story.money;
+  if (where && value !== undefined) memory.write(game.region, where, new Uint8Array(Uint32Array.of(value).buffer));
+  const raw = where && bytes(game, where, 4);
   return raw ? new DataView(raw.slice().buffer).getUint32(0, true) : 0;
 }
 
 /** El primer objeto de la mochila pasa a ser otro. */
 export function firstItemXY(memory: Memory, item: number): boolean {
   const game = gameOf(memory);
+  const { program } = game.version;
   const at = started(game);
   const data = typeof at === 'number' && follow(game, at + program.gameData);
   const { blocks, pockets } = program.story;
-  return !!data && memory.write(game.region, data + blocks.bag.memory + pockets.items.at, Uint8Array.of(item & 0xff, item >> 8));
+  if (!data) return false;
+  const slot = data + blocks.bag.memory + pockets.items.at;
+  // Con la mochila vacía, sin una cantidad el objeto no sale.
+  const some = bytes(game, slot + 2, 2)?.some((x) => x) || memory.write(game.region, slot + 2, Uint8Array.of(10, 0));
+  return some && memory.write(game.region, slot, Uint8Array.of(item & 0xff, item >> 8));
 }
 
 /** Los pasos que le quedan a un Repelente. */
 export function repelStepsXY(memory: Memory, steps: number): boolean {
   const game = gameOf(memory);
+  const { program } = game.version;
   const at = started(game);
   const data = typeof at === 'number' && follow(game, at + program.gameData);
   return !!data && memory.write(game.region, data + program.repel, Uint8Array.of(steps));
@@ -189,6 +210,7 @@ export function repelStepsXY(memory: Memory, steps: number): boolean {
 /** Cambia el número de entrenador de la partida en marcha, y el de los suyos: dos copias de la misma pasan a ser de dos jugadores. */
 export function trainerIdXY(memory: Memory, id: number): boolean {
   const game = gameOf(memory);
+  const { program } = game.version;
   const at = started(game);
   const data = typeof at === 'number' && follow(game, at + program.gameData);
   return (
@@ -215,7 +237,7 @@ export async function challengeXY(
 ): Promise<boolean> {
   const game = gameOf(memory);
   const { loopSite: site, loopStep: to, gamePointer } = game.version;
-  const code = findDuoCode(readProgram(game, end)!);
+  const code = findDuoCode(readProgram(game, end)!, game.version.programId);
   const manager = follow(game, gamePointer);
   if (!code || !manager) return false;
   const data = new Uint8Array(0x14);
@@ -244,6 +266,7 @@ export function lendXY(memory: Memory, from: number, to: number): boolean {
 /** Pone delante del jugador, mirándole, a quien abre ese guion en el mapa en marcha, que no puede ir por raíles. `end` es donde acaba el programa. False si no está. */
 export async function bringXY(memory: Memory, end: number, script: number, run: (frames: number) => Promise<void>): Promise<boolean> {
   const game = gameOf(memory);
+  const { program } = game.version;
   const { loopSite: site, loopStep: to } = game.version;
   const at = started(game);
   const zone = typeof at === 'number' && follow(game, at + program.zone.at);
@@ -251,7 +274,7 @@ export async function bringXY(memory: Memory, end: number, script: number, run: 
   const [events, scripts] = [8, 12].map((part) => (file ? follow(game, file + part) : null));
   const raw = file && events && scripts && bytes(game, file + events, scripts - events);
   const person = raw && mapCharacters({ events: raw, scripts: raw, wild: raw })?.find((c) => c.script === script);
-  const commands = MapCommands.find(memory, game.region, { site, to, block: end });
+  const commands = MapCommands.find(game, { site, to, block: end });
   if (!person || !commands) return false;
   for (let i = 0; i < 60 && !commands.ready(); i++) await run(1);
   for (let i = 0; i < 60; i++) {
@@ -278,6 +301,7 @@ const MEGA_UNLOCKED = 0x14a;
 /** La partida en marcha ya puede megaevolucionar, como desde la Torre Maestra. */
 export function allowMegaXY(memory: Memory): boolean {
   const game = gameOf(memory);
+  const { program } = game.version;
   const run = started(game);
   const data = typeof run === 'number' && follow(game, run + program.gameData);
   const at = data && data + program.story.blocks.trainer.memory + MEGA_UNLOCKED;
@@ -288,6 +312,7 @@ export function allowMegaXY(memory: Memory): boolean {
 /** Los rivales del combate en marcha, a un PS. False si no lo hay. */
 export function weakenFoesXY(memory: Memory): boolean {
   const game = gameOf(memory);
+  const { program } = game.version;
   const { module: name, context: at, slots, perSide, mon } = program.battle;
   const module = modules(game).get(name);
   const data = module && moduleSegment(memory, game.region, module, 'data');
@@ -305,6 +330,8 @@ export function weakenFoesXY(memory: Memory): boolean {
 export { compareSaves, type Given, type SaveChange } from './story/save-diff';
 /** Los jefes de la historia, para saber qué deja y qué espera cada uno. */
 export { BOSSES as bossesXY };
+/** Los jefes de cada programa. */
+export const bossesOf = { xy: BOSSES, oras: ORAS_BOSSES } as const;
 
 /** Lo que se le puede poner a la partida en marcha, para llevarla a un momento de la historia. */
 export interface Moment {
@@ -316,6 +343,7 @@ export interface Moment {
 /** La partida en marcha, sin pasar por el motor: para ponerla en un momento de la historia y ver qué cambia el juego. */
 export function progressXY(memory: Memory) {
   const game = gameOf(memory);
+  const { program } = game.version;
   const { blocks, badges, flags, vars } = program.story;
   const at = started(game);
   const data = typeof at === 'number' && follow(game, at + program.gameData);
@@ -353,6 +381,7 @@ const LIVE = { from: 0x9500, size: 0x18000 } as const;
 /** El mapa en marcha, para probar sus escenas: el juego lleva una copia suya de las puertas y las casillas, y aquí se cambian. */
 export function scenesXY(memory: Memory) {
   const game = gameOf(memory);
+  const { program } = game.version;
   const live = (kind: 'doors' | 'tiles') => {
     const at = started(game);
     const zone = typeof at === 'number' ? follow(game, at + program.zone.at) : null;
@@ -425,7 +454,7 @@ export function savedOnStreet(saved: Uint8Array): Uint8Array {
 const HOLE = { size: 16, count: 6, level: 8, upTo: 12 } as const;
 /** Las listas de los cubos de basura en la memoria del juego, para compararlas con las copiadas en `trashCans`. */
 export const trashLists = {
-  address: loadVersions()[0].trashLists,
+  address: loadVersions()[0].trashLists ?? 0,
   length: HOLE.size * HOLE.count * Object.values(trashCans.maps).flat().length,
   /** Las listas que no son iguales, por su número. */
   different(raw: Uint8Array): number[] {
@@ -461,6 +490,8 @@ export const rematchTest = { ausente: 'La revancha de Pokémon X e Y la comprueb
 export const commandProgram = battle;
 export const allowTestTeam = team;
 export const setTeam = team;
+export const fillTeam = team;
+export const tradeTest = { ausente: 'Pokémon X e Y aún no intercambian Pokémon' };
 export const monField = team;
 export const arriveAt = map;
 export const createOverworld = map;

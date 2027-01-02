@@ -103,7 +103,9 @@ paquete @ss-link/system-nds: system
 @ss-link/system-gba importa @ss-link/core
 @ss-link/system-nds importa @ss-link/core
 
+capacidad core.save-check: @ss-link/core
 capacidad core.save-repair: @ss-link/core
+capacidad core.state-lock: @ss-link/core
 capacidad core.wide-view: @ss-link/core
 capacidad pokemon.battle: @ss-link/family-pokemon
 capacidad pokemon.duo-battle: @ss-link/family-pokemon
@@ -125,6 +127,7 @@ capacidad pokemon.rematch: @ss-link/family-pokemon
 capacidad pokemon.repel: @ss-link/family-pokemon
 capacidad pokemon.sprites: @ss-link/family-pokemon
 capacidad pokemon.story: @ss-link/family-pokemon
+capacidad pokemon.trade: @ss-link/family-pokemon
 capacidad pokemon.wild-encounters: @ss-link/family-pokemon
 puerto core.emulator: @ss-link/core
 puerto core.memory: @ss-link/core
@@ -146,13 +149,16 @@ puerto core.ui-bridge: @ss-link/core
 @ss-link/desktop da core.storage
 @ss-link/desktop da core.ui-bridge
 @ss-link/desktop pone en práctica core.rom
+@ss-link/desktop usa si está core.save-check
 @ss-link/desktop usa si está core.save-repair
+@ss-link/desktop usa si está core.state-lock
 @ss-link/desktop usa si está core.wide-view
 @ss-link/desktop usa si está pokemon.battle
 @ss-link/desktop usa si está pokemon.duo-battle
 @ss-link/desktop usa si está pokemon.party
 @ss-link/desktop usa si está pokemon.party-care
 @ss-link/desktop usa si está pokemon.position
+@ss-link/engine-pokemon-gen3 da core.save-check
 @ss-link/engine-pokemon-gen3 da pokemon.battle
 @ss-link/engine-pokemon-gen3 da pokemon.friend-interaction
 @ss-link/engine-pokemon-gen3 da pokemon.game-text
@@ -173,6 +179,8 @@ puerto core.ui-bridge: @ss-link/core
 @ss-link/engine-pokemon-gen3 usa si está core.emulator
 @ss-link/engine-pokemon-gen3 usa si está core.memory
 @ss-link/engine-pokemon-gen3 usa si está core.rom
+@ss-link/engine-pokemon-gen4 da core.save-check
+@ss-link/engine-pokemon-gen4 da core.state-lock
 @ss-link/engine-pokemon-gen4 da core.wide-view
 @ss-link/engine-pokemon-gen4 da pokemon.battle
 @ss-link/engine-pokemon-gen4 da pokemon.duo-battle
@@ -194,11 +202,14 @@ puerto core.ui-bridge: @ss-link/core
 @ss-link/engine-pokemon-gen4 da pokemon.repel
 @ss-link/engine-pokemon-gen4 da pokemon.sprites
 @ss-link/engine-pokemon-gen4 da pokemon.story
+@ss-link/engine-pokemon-gen4 da pokemon.trade
 @ss-link/engine-pokemon-gen4 da pokemon.wild-encounters
 @ss-link/engine-pokemon-gen4 usa si está core.emulator
 @ss-link/engine-pokemon-gen4 usa si está core.memory
 @ss-link/engine-pokemon-gen4 usa si está core.rom
 @ss-link/engine-pokemon-gen4 usa si está pokemon.battle
+@ss-link/engine-pokemon-gen5 da core.save-check
+@ss-link/engine-pokemon-gen5 da core.state-lock
 @ss-link/engine-pokemon-gen5 da core.wide-view
 @ss-link/engine-pokemon-gen5 da pokemon.battle
 @ss-link/engine-pokemon-gen5 da pokemon.duo-battle
@@ -220,11 +231,13 @@ puerto core.ui-bridge: @ss-link/core
 @ss-link/engine-pokemon-gen5 da pokemon.repel
 @ss-link/engine-pokemon-gen5 da pokemon.sprites
 @ss-link/engine-pokemon-gen5 da pokemon.story
+@ss-link/engine-pokemon-gen5 da pokemon.trade
 @ss-link/engine-pokemon-gen5 da pokemon.wild-encounters
 @ss-link/engine-pokemon-gen5 usa si está core.emulator
 @ss-link/engine-pokemon-gen5 usa si está core.memory
 @ss-link/engine-pokemon-gen5 usa si está core.rom
 @ss-link/engine-pokemon-gen5 usa si está pokemon.battle
+@ss-link/engine-pokemon-gen6 da core.save-check
 @ss-link/engine-pokemon-gen6 da core.save-repair
 @ss-link/engine-pokemon-gen6 da pokemon.battle
 @ss-link/engine-pokemon-gen6 da pokemon.duo-battle
@@ -239,6 +252,7 @@ puerto core.ui-bridge: @ss-link/core
 @ss-link/engine-pokemon-gen6 da pokemon.overworld
 @ss-link/engine-pokemon-gen6 da pokemon.party
 @ss-link/engine-pokemon-gen6 da pokemon.party-care
+@ss-link/engine-pokemon-gen6 da pokemon.player-battle
 @ss-link/engine-pokemon-gen6 da pokemon.pokedex
 @ss-link/engine-pokemon-gen6 da pokemon.position
 @ss-link/engine-pokemon-gen6 da pokemon.rematch
@@ -272,6 +286,7 @@ puerto core.ui-bridge: @ss-link/core
 @ss-link/feature-friend-panel usa si está pokemon.position
 @ss-link/feature-friend-panel usa si está pokemon.sprites
 @ss-link/feature-friend-panel usa si está pokemon.story
+@ss-link/feature-friend-panel usa si está pokemon.trade
 @ss-link/feature-friends-on-map necesita core.network
 @ss-link/feature-friends-on-map necesita core.ui-bridge
 @ss-link/feature-friends-on-map necesita pokemon.overworld
@@ -310,8 +325,10 @@ formato de red packages/core/src/room.ts
 formato de red packages/engines/pokemon-gen4/src/duo-battle/wire.ts
 formato de red packages/engines/pokemon-gen5/src/duo-battle/wire.ts
 formato de red packages/engines/pokemon-gen6/src/duo-battle/wire.ts
+formato de red packages/families/pokemon/src/trade.ts
 formato de red packages/families/pokemon/src/wire/index.ts
 formato de red packages/features/friend-panel/src/logic/challenge/wire.ts
 formato de red packages/features/friend-panel/src/logic/duo/wire.ts
 formato de red packages/features/friend-panel/src/logic/state.ts
+formato de red packages/features/friend-panel/src/logic/trade/wire.ts
 formato de red packages/features/friends-on-map/src/logic/index.ts

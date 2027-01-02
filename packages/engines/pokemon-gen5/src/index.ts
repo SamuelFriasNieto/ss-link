@@ -1,4 +1,4 @@
-import { type EnginePlugin, MEMORY, ROM, type SessionContext, unavailable, WIDE_VIEW } from '@ss-link/core';
+import { type EnginePlugin, MEMORY, ROM, SAVE_CHECK, type SessionContext, STATE_LOCK, unavailable, WIDE_VIEW } from '@ss-link/core';
 import {
   BATTLE,
   DUO_BATTLE,
@@ -22,6 +22,7 @@ import {
   scanParty,
   SPRITES,
   STORY,
+  TRADE,
   WILD_ENCOUNTERS,
 } from '@ss-link/family-pokemon';
 import { openArm9, openOverlay } from '@ss-link/system-nds';
@@ -41,6 +42,7 @@ import { GameRematch } from './rematch/rematch';
 import { romOrders } from './rematch/rom-orders';
 import { gameRepel } from './repel';
 import { spriteReader } from './sprites';
+import { lastCopy } from './story/cartridge';
 import { createStory } from './story/story';
 import { gameText } from './text';
 import { loadVersions, type VersionData } from './versions';
@@ -49,6 +51,8 @@ import { wideView } from './wide-view';
 import { outdoorMaps } from './zones';
 import { wildEncounters } from './wild/wild-encounters';
 import { texts } from './texts';
+import { tradeRules } from './trade/rules';
+import { gameTrade } from './trade/trade';
 
 export { identifyGen5 } from './identify';
 export { type GameVersion, loadVersions } from './versions';
@@ -120,7 +124,28 @@ export const gen5Engine: EnginePlugin = {
               noWild,
               ...romDuelData(romFile, version),
             });
+    // Los intercambios (ADR 0082): los hace el juego, y mientras tanto no se puede volver a un estado.
+    const trade =
+      version && romFile && game && live && duel instanceof Duel
+        ? gameTrade({
+            ...game,
+            texts: t,
+            field: live.field,
+            caller: live.caller,
+            save() {
+              const at = save();
+              return at === null ? null : { party: at + program.save.party, profile: at + program.story.profile.name };
+            },
+            async code() {
+              const [fixed, overlay] = await Promise.all([openArm9(romFile), openOverlay(romFile, program.tradeOverlay)]);
+              return fixed && overlay && { fixed, overlay };
+            },
+            rules: () => tradeRules(romFile),
+            occupied: () => duel.phase() !== 'idle',
+          })
+        : null;
     const provided = [
+      ctx.capabilities.provide(SAVE_CHECK, { accepts: (save) => lastCopy(save) !== null }, 'engine'),
       ctx.capabilities.provide(OVERWORLD, overworld, 'engine'),
       ctx.capabilities.provide(FRIEND_INTERACTION, 'talk' in overworld ? overworld.talk : overworld, 'engine'),
       ctx.capabilities.provide(ON_SCREEN, overworld, 'engine'),
@@ -160,6 +185,8 @@ export const gen5Engine: EnginePlugin = {
       ctx.capabilities.provide(DUO_BATTLE, duel, 'engine'),
       // Y entre dos jugadores (ADR 0058), con el mismo código: un Blanco y un Negro también.
       ctx.capabilities.provide(PLAYER_BATTLE, 'player' in duel ? duel.player : duel, 'engine'),
+      ctx.capabilities.provide(TRADE, trade ?? (!version ? unknown : !romFile ? noRom : noGame), 'engine'),
+      ...(trade ? [ctx.capabilities.provide(STATE_LOCK, trade, 'engine')] : []),
       // De la ROM: no depende de la versión.
       ctx.capabilities.provide(GAME_TEXT, romFile ? gameText(romFile) : noRom, 'engine'),
       ctx.capabilities.provide(SPRITES, romFile ? spriteReader(romFile) : noRom, 'engine'),

@@ -16,7 +16,7 @@ test.skipIf(!existsSync(DLL))(
     const out = runInElectron(
       (TMP) => `
     const koffi = require('koffi');
-    const { LibretroCore, readNative, writeNative } = require(${JSON.stringify(join(__dirname, 'libretro.ts'))});
+    const { LibretroCore, copyNative, readNative, writeNative } = require(${JSON.stringify(join(__dirname, 'libretro.ts'))});
     const c = new LibretroCore(${JSON.stringify(DLL)}, { system: ${JSON.stringify(TMP)}, save: ${JSON.stringify(TMP)} }, { video() {}, audio() {}, input() { return 0; } });
     process.stdout.write(c.systemInfo().name);
     c.unload();
@@ -27,14 +27,19 @@ test.skipIf(!existsSync(DLL))(
       const mem = koffi.alloc('uint8_t', size);
       writeNative(mem, bytes);
       const back = readNative(mem, size);
+      const into = new Uint8Array(size);
+      copyNative(mem, into);
       koffi.free(mem);
       process.stdout.write(' copy' + size + '=' + back[0] + ',' + back[size - 1]);
+      process.stdout.write(' into' + size + '=' + into[0] + ',' + into[size - 1]);
     }
   `,
     );
     expect(out).toMatch(/melonDS/i);
     expect(out).toContain('copy16=7,9');
     expect(out).toContain(`copy${128 << 20}=7,9`);
+    expect(out).toContain('into16=7,9');
+    expect(out).toContain(`into${128 << 20}=7,9`);
   },
   40000,
 );

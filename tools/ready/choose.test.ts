@@ -87,15 +87,28 @@ describe('las pruebas que tocan', () => {
 
   test('los combates en pareja de Kalos se comprueban en X y en Y, en partes que corren a la vez', () => {
     const both = ['EK2A', 'EKJA'].flatMap((code) =>
-      ['pareja-xy', 'pareja-mas-xy', 'pareja-historia-xy', 'salvaje-xy', 'salvaje-mas-xy', 'sala-salvaje-xy', 'dificultad-xy', 'liga-xy', 'sala-liga-xy'].map(
-        (name) => `${code}:${name}`,
-      ),
+      [
+        'pareja-xy',
+        'pareja-mas-xy',
+        'pareja-unidos-xy',
+        'pareja-historia-xy',
+        'salvaje-xy',
+        'salvaje-mas-xy',
+        'sala-salvaje-xy',
+        'dificultad-xy',
+        'liga-xy',
+        'sala-liga-xy',
+        'reto-xy',
+        'reto-mas-xy',
+        'sala-reto-xy',
+      ].map((name) => `${code}:${name}`),
     );
     for (const file of [
       'packages/engines/pokemon-gen6/src/duo-battle/duel.ts',
       'tools/duo-battle/xy.ts',
       'tools/duo-battle/xy-game.ts',
       'tools/duo-battle/xy-room.ts',
+      'tools/duo-battle/xy-versus.ts',
     ])
       expect(tests(file), file).toEqual(both);
     expect(tests('packages/systems/3ds/src/own-memory.ts')).toEqual(expect.arrayContaining(['EK2A:pareja-xy', 'EKJA:pareja-xy']));
@@ -153,6 +166,20 @@ describe('las pruebas que tocan', () => {
     expect(tests('tools/core/mgba/source.env')).toEqual(expect.arrayContaining(['BPES:gba', 'BPEE:estados-gba']));
   });
 
+  test('el sonido de la 3DS, que lo frena el núcleo, en X y en Y', () => {
+    const both = ['EK2A:sonido-xy', 'EKJA:sonido-xy'];
+    for (const file of [
+      'tools/core/azahar/patches/08-sound-slowdown.patch',
+      'tools/core/pinned-core.mjs',
+      'tools/sound/cli.ts',
+      'packages/adapters/libretro-desktop/src/core-profiles.ts',
+      'apps/desktop/src/engine/sound-speed.ts',
+    ])
+      expect(tests(file), file).toEqual(expect.arrayContaining(both));
+    expect(tests('packages/systems/gba/src/sound-pacing.ts')).not.toContain(both[0]);
+    for (const id of both) expect([systemOf(id), fromScratch(id), exists(id)]).toEqual(['3ds', false, true]);
+  });
+
   test('la GBA, en las dos versiones de Esmeralda y sin partida: empieza de cero', () => {
     const both = ['BPES', 'BPEE'].flatMap((code) => ['gba', 'partida-gba', 'estados-gba', 'hora-gba'].map((name) => `${code}:${name}`));
     for (const file of ['packages/systems/gba/src/index.ts', 'packages/adapters/libretro-desktop/src/mgba-memory.ts', 'tools/headless/plan-esmeralda.json'])
@@ -196,6 +223,20 @@ describe('las pruebas que tocan', () => {
     const xy = ['EK2A', 'EKJA'].flatMap((code) => [`${code}:revancha-xy`, `${code}:revancha-mas-xy`]);
     for (const file of ['packages/engines/pokemon-gen6/src/rematch/program.ts', 'tools/rematch/xy.ts']) expect(tests(file), file).toEqual(xy);
     expect(tests('tools/rematch/cli.ts')).toEqual(expect.arrayContaining(['IPGS:revancha', 'IRBS:revancha', 'EK2A:revancha-xy', 'EKJA:revancha-xy']));
+  });
+
+  test('los intercambios, en todos los juegos de su generación, y lo común, en las dos', () => {
+    const got4 = ['IPGS:intercambio', 'IPGS:intercambio-mas', 'CPUS:intercambio', 'ADAS:intercambio'];
+    const got5 = ['IRBS:intercambio', 'IRBS:intercambio-mas', 'IRBS:intercambio-mutuo'];
+    expect(tests(gen4 + 'trade/code.ts')).toEqual(got4);
+    expect(tests('packages/engines/pokemon-gen5/src/trade/code.ts')).toEqual(got5);
+    expect(tests('packages/engines/pokemon-gen5/src/testing/trade-test.ts')).toEqual(got5);
+    const family = 'packages/families/pokemon/src/';
+    for (const file of ['tools/trade/cli.ts', family + 'game-trade.ts', family + 'trade.ts', family + 'pk45.ts'])
+      expect(tests(file), file).toEqual(expect.arrayContaining([...got4, ...got5]));
+    expect(tests(family + 'gen4/pk4.ts')).toEqual(expect.arrayContaining(got4));
+    expect(tests(family + 'gen5/pk5.ts')).toEqual(expect.arrayContaining(got5));
+    expect(tests('packages/features/friend-panel/src/logic/trade/trades.ts')).toContain('IPGS:intercambio');
   });
 
   test('los textos de la 5.ª, que también usa la 6.ª, en las dos', () => {

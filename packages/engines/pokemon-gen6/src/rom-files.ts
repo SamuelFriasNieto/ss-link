@@ -1,6 +1,7 @@
 // Los archivos de los paquetes de la ROM, y lo que se saca de ellos: cada cosa se lee una vez.
 import type { RomReader } from '@ss-link/core';
 import { openGarc, romFiles } from '@ss-link/system-3ds';
+import type { Archives } from './programs';
 
 export interface RomStore {
   /** Un archivo de un paquete, o null si no lo hay. Rechaza si falla la lectura. */
@@ -38,6 +39,18 @@ export function romStore(rom: RomReader): RomStore {
       }),
     once: (key, load) => remember(key, load).catch(() => null),
   };
+}
+
+const MOVE_SIZE = 36;
+
+/** Los datos de un movimiento, o null si no lo hay. Todos juntos, delante va dónde empieza cada uno. */
+export async function moveData(store: RomStore, { moves }: Archives, id: number): Promise<Uint8Array | null> {
+  if (!moves.packed) return store.file(moves.archive, id);
+  const all = await store.once('movimientos', () => store.file(moves.archive, 0));
+  const view = all && new DataView(all.buffer, all.byteOffset, all.length);
+  if (!view || view.byteLength < 4 || id < 0 || id >= view.getUint16(2, true)) return null;
+  const at = view.getUint32(4 + id * 4, true);
+  return at + MOVE_SIZE <= all.length ? all.subarray(at, at + MOVE_SIZE) : null;
 }
 
 /** Lo de cada mapa, leído una vez: undefined mientras se lee, y null si no cuadra. Si la lectura falla, se vuelve a intentar. */

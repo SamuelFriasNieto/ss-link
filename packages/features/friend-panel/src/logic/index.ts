@@ -20,6 +20,7 @@ import {
   serveSprites,
   SPRITES,
   STORY,
+  TRADE,
   toWirePartyMon,
   WIRE_PARTY_MAX,
   WIRE_PROTOCOL,
@@ -36,6 +37,8 @@ import { Duo } from './duo/duo';
 import { Solo } from './duo/solo';
 import { isNear } from './duo/near';
 import { BATTLE_CHANNEL, DUO_CHANNEL } from './duo/wire';
+import { Trades } from './trade/trades';
+import { TRADE_CHANNEL } from './trade/wire';
 import { FRIEND_STATE_VERSION, parseFriendState, parsePlace, type FriendState } from './state';
 
 export const FRIEND_PANEL_ID = 'friend-panel';
@@ -52,6 +55,8 @@ const UNREADABLE = Symbol('unreadable');
 const ASKING = Symbol('asking');
 /** Cuántas lecturas se espera como mucho al nombre del sitio de un mapa nuevo antes de mandar sin él (~1 s). */
 const WAIT_PLACE = 6;
+/** Desde el menú de hablar, cuánto se espera a que el mapa se suelte antes de pedir el intercambio. */
+const ASK_TRADE_FRAMES = 120;
 
 /**
  * Por qué no se puede trabajar con ese jugador, o null si se puede (ADR 0013). Hay un motor por generación (ADR 0008): si el
@@ -121,9 +126,10 @@ export const friendPanelLogic: FeaturePlugin = {
     /** Los que se aplican a solas: con pareja, los suyos; sin ella, los propios; mientras no se sabe, ninguno. */
     const soloSettings = () => (duo.paired === null ? null : duo.paired ? duo.settings : solo.settings);
     let challenges: Challenges | null = null;
+    let trades: Trades | null = null;
     const battles = new DuoBattles({
       locale,
-      reserved: () => challenges?.reserved() ?? false,
+      reserved: () => trades?.running || (challenges?.reserved() ?? false),
       settings: () => duo.settings,
       solo: soloSettings,
       duel: () => {
@@ -145,16 +151,34 @@ export const friendPanelLogic: FeaturePlugin = {
 
     const player = ctx.capabilities.get(PLAYER_BATTLE);
     const challengeChannel = net.channel(CHALLENGE_CHANNEL);
+    const nameOf = (id: string) => net.peers().find((p) => p.id === id)?.name ?? t.otherPlayer;
     if (!isUnavailable(player)) {
       challenges = new Challenges({
         locale,
         game: player,
-        name: (id) => net.peers().find((p) => p.id === id)?.name ?? t.otherPlayer,
+        name: nameOf,
         send: (to, msg) => challengeChannel.send(to, msg),
-        duoBusy: () => battles.occupied(),
+        elsewhere: () => (battles.occupied() ? t.challenge.reasons.duo : trades?.open ? t.trade.reasons.trading : null),
         now: Date.now,
       });
     }
+    // Los intercambios (ADR 0082): una sola cosa a la vez con alguien, un reto, un combate en pareja o esto.
+    const trade = ctx.capabilities.get(TRADE);
+    const tradeChannel = net.channel(TRADE_CHANNEL);
+    if (!isUnavailable(trade)) {
+      trades = new Trades({
+        locale,
+        game: trade,
+        name: nameOf,
+        send: (to, msg) => tradeChannel.send(to, msg),
+        elsewhere: () => (battles.occupied() ? t.trade.reasons.duo : challenges?.pending() ? t.trade.reasons.challenge : null),
+        tell: notify,
+        now: Date.now,
+      });
+    }
+    const noTrades = isUnavailable(trade) ? trade.reason : null;
+    /** A quién se le va a pedir desde el menú de hablar, en cuanto el mapa se suelte. */
+    let wanted: { id: string; frames: number } | null = null;
     const interaction = ctx.capabilities.get(FRIEND_INTERACTION);
     // También en un juego sin combates entre jugadores: el menú dice por qué.
     const talk = isUnavailable(interaction) ? null : interaction;
@@ -167,12 +191,41 @@ export const friendPanelLogic: FeaturePlugin = {
         const { peer, step, options } = pending;
         return { peer, options, token: challenges!.token()!, step: step === 'incoming' || step === 'outgoing' || step === 'fighting' ? step : 'starting' };
       }
-      if (talk?.peer) return { peer: talk.peer, step: 'menu', ...(noBattles === null ? {} : { reason: noBattles }) };
+      if (talk?.peer)
+        return { peer: talk.peer, step: 'menu', ...(noBattles === null ? {} : { reason: noBattles }), ...(noTrades === null ? {} : { noTrades }) };
       if (editing) return { peer: editing, step: 'options' };
       return undefined;
     };
-    const challengePeers = (peers: RoomPeer[]) =>
-      challenges?.peers(peers.filter((p) => incompatible(p) === null).map((p) => ({ id: p.id, game: JSON.stringify(p.game) })));
+    const meetPeers = (peers: RoomPeer[]) => {
+      const players = peers.filter((p) => incompatible(p) === null).map((p) => ({ id: p.id, game: JSON.stringify(p.game) }));
+      challenges?.peers(players);
+      trades?.peers(players);
+    };
+    const askTrade = (id: string) => {
+      if (!trades || dialog()?.step === 'options') return;
+      if (talk?.peer) {
+        if (talk.peer === id) wanted = { id, frames: ASK_TRADE_FRAMES };
+        talk.cancel();
+      } else trades.ask(id);
+    };
+    const followWanted = () => {
+      if (!wanted || !trades) return;
+      if (trades.ask(wanted.id)) wanted = null;
+      else if (--wanted.frames <= 0) {
+        const why = trades.reason(wanted.id);
+        wanted = null;
+        if (why) notify(why);
+      } else return;
+      publish();
+    };
+    const onTrade = (r: Record<string, unknown>) => {
+      if (r.t === 'trade-ask' && typeof r.id === 'string') askTrade(r.id);
+      if (typeof r.token !== 'string') return;
+      if (r.t === 'trade-answer' && typeof r.yes === 'boolean') trades?.answer(r.token, r.yes);
+      if (r.t === 'trade-close') trades?.close(r.token);
+      if (r.t === 'trade-choose' && (r.slot === null || (typeof r.slot === 'number' && Number.isInteger(r.slot)))) trades?.choose(r.token, r.slot);
+      if (r.t === 'trade-confirm' && typeof r.on === 'boolean') trades?.confirm(r.token, r.on);
+    };
 
     let mine: FriendState | null = null;
     let mineJson = '';
@@ -251,6 +304,7 @@ export const friendPanelLogic: FeaturePlugin = {
       const another = playsAnother(peer, ctx.match?.gameId);
       const base = {
         ...(challenges ? { challenge: challenges.view(peer.id) } : {}),
+        ...(trades ? { trade: { reason: trades.reason(peer.id) } } : {}),
         id: peer.id,
         name: peer.name,
         game: peer.game?.label ?? null,
@@ -287,8 +341,10 @@ export const friendPanelLogic: FeaturePlugin = {
       };
       const own = duo.paired === false && supportsSolo() ? solo.settings : null;
       const current = dialog();
+      const trading = trades?.panel();
       const msg: FriendPanelMsg = {
         ...(current ? { dialog: current } : {}),
+        ...(trading ? { trade: trading } : {}),
         friends: net.peers().map(view),
         ...(panel.asked || panel.partner || panel.pending || battle || awaits ? { duo: panel } : {}),
         ...(own ? { solo: own } : {}),
@@ -302,7 +358,7 @@ export const friendPanelLogic: FeaturePlugin = {
     const sendNames = () => void serveNames(ctx.capabilities.get(GAME_TEXT), (n) => ui.post(n));
     const subs = [
       net.onPeers((peers) => {
-        challengePeers(peers);
+        meetPeers(peers);
         const ids = new Set(peers.map((p) => p.id));
         for (const id of [...received.keys()]) if (!ids.has(id)) received.delete(id);
         for (const peer of peers) {
@@ -343,6 +399,9 @@ export const friendPanelLogic: FeaturePlugin = {
             challenges?.answer(r.yes);
           }
           publish();
+        } else if (typeof r.t === 'string' && r.t.startsWith('trade-')) {
+          onTrade(r);
+          publish();
         } else if (r.t === 'ready') {
           lastUi = ''; // la interfaz acaba de montarse: el estado actual, aunque no haya cambiado
           publish();
@@ -374,6 +433,11 @@ export const friendPanelLogic: FeaturePlugin = {
         if (challenges?.pending()) editing = null;
         publish();
       }),
+      tradeChannel.on((from, msg) => {
+        trades?.receive(from, msg);
+        if (trades?.open) editing = null;
+        publish();
+      }),
       battleChannel.on((from, msg) => battles.receive(from, msg)),
       battles.onChange(publish),
       channel.on((from, msg) => {
@@ -384,15 +448,17 @@ export const friendPanelLogic: FeaturePlugin = {
       }),
       ctx.events.on('frame', (n) => {
         challenges?.frame();
+        followWanted();
+        trades?.frame();
         battles.frame(); // el juego de un combate en pareja avanza con esto: en todos los fotogramas
         if (n % DUO_EVERY_FRAMES === DUO_AT) {
           duo.tick();
           solo.follow(duo.run);
         }
         if (n % READ_EVERY_FRAMES !== 0) return;
-        if ((challenges || talk) && net.peers().length) {
+        if ((challenges || talk || trades) && net.peers().length) {
           if (talk && !listening) listening = talk.listen();
-          if (talk?.peer && challenges?.pending()) talk.cancel();
+          if (talk?.peer && (challenges?.pending() || trades?.open)) talk.cancel();
           publish();
         }
         const next = readMine();
@@ -407,11 +473,12 @@ export const friendPanelLogic: FeaturePlugin = {
     publish();
     // Sin que se los pidan, para que un cambio de ROM renueve los de la ventana (si aún no escucha, los pide al montarse).
     sendNames();
-    challengePeers(net.peers());
+    meetPeers(net.peers());
     return {
       dispose() {
         talk?.cancel();
         challenges?.dispose();
+        trades?.dispose();
         subs.forEach((s) => s.dispose());
       },
     };

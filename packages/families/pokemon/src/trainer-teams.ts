@@ -17,17 +17,23 @@ export interface TrainerTeam {
 /** Un Pokémon ocupa 8 bytes: calidad, marcas, nivel, especie y forma; y detrás, si el tipo lo dice, el objeto y los movimientos. */
 const MON = { size: 8, level: 2, species: 4, form: 6 };
 
-/** `data`: tipo (bit 0, con movimientos; bit 1, con objeto), clase, qué combate es y cuántos lleva. */
-export function parseTeam(data: Uint8Array, team: Uint8Array): TrainerTeam | null {
-  if (data.length < 4) return null;
+/**
+ * `data`: tipo (bit 0, con movimientos; bit 1, con objeto), clase, qué combate es y cuántos lleva, de un byte cada uno. `wide`: como en
+ * Rubí Omega y Zafiro Alfa, donde el tipo y la clase son de dos y detrás hay otros dos sin usar.
+ */
+export function parseTeam(data: Uint8Array, team: Uint8Array, wide = false): TrainerTeam | null {
+  const head = wide ? { trainerClass: 2, count: 7 } : { trainerClass: 1, count: 3 };
+  if (data.length <= head.count) return null;
   const size = MON.size + (data[0] & 1 ? 8 : 0) + (data[0] & 2 ? 2 : 0);
-  if (data[3] * size > team.length) return null;
+  const count = data[head.count];
+  if (count * size > team.length) return null;
   const dv = new DataView(team.buffer, team.byteOffset, team.byteLength);
-  const mons = Array.from({ length: data[3] }, (_, i) => {
+  const mons = Array.from({ length: count }, (_, i) => {
     const at = i * size;
     return { species: dv.getUint16(at + MON.species, true), level: dv.getUint16(at + MON.level, true), form: dv.getUint16(at + MON.form, true) };
   });
-  return { trainerClass: data[1], moves: (data[0] & 1) !== 0, mons };
+  const trainerClass = data[head.trainerClass] | (wide ? data[head.trainerClass + 1] << 8 : 0);
+  return { trainerClass, moves: (data[0] & 1) !== 0, mons };
 }
 
 /** Hasta cuántos niveles de diferencia se prefiere a uno de la misma clase. */

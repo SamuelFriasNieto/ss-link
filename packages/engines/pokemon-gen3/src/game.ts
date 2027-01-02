@@ -93,6 +93,9 @@ export const savedGame = {
   footer: { id: 0xff4, sum: 0xff6, mark: 0xff8, count: 0xffc },
   mark: 0x0801_2025,
   sizes: [0xf2c, 0xf80, 0xf80, 0xf80, 0xf08, 0xf80, 0xf80, 0xf80, 0xf80, 0xf80, 0xf80, 0xf80, 0xf80, 0x7d0],
+  /** En el trozo 0: una clave al azar en Esmeralda, 0 en Rubí y Zafiro y 1 en Rojo Fuego y Verde Hoja. */
+  key: 0xac,
+  otherGames: [0, 1] as readonly number[],
 } as const;
 
 /** Las tablas de la ROM, iguales de forma en todas las versiones. */

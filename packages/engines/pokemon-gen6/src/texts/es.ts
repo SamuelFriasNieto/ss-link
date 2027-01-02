@@ -27,18 +27,46 @@ export interface StoryTexts {
     | 'sycamore-couriway'
     | 'friends-route-19'
     | 'gym-wulfric'
-    | 'rival-victory-road',
+    | 'rival-victory-road'
+    | 'gym-roxanne'
+    | 'gym-brawly'
+    | 'gym-wattson'
+    | 'gym-flannery'
+    | 'gym-norman'
+    | 'gym-winona'
+    | 'gym-tate-liza'
+    | 'gym-wallace',
     string
   >;
-  badges: Record<'bug' | 'cliff' | 'rumble' | 'plant' | 'voltage' | 'fairy' | 'psychic' | 'iceberg', string>;
+  badges: Record<
+    | 'bug'
+    | 'cliff'
+    | 'rumble'
+    | 'plant'
+    | 'voltage'
+    | 'fairy'
+    | 'psychic'
+    | 'iceberg'
+    | 'stone'
+    | 'knuckle'
+    | 'dynamo'
+    | 'heat'
+    | 'balance'
+    | 'feather'
+    | 'mind'
+    | 'rain',
+    string
+  >;
   items: Record<'honey' | 'fullRestores' | 'masterBall' | 'bigNugget' | 'elevatorKey' | 'waterfall' | 'maxRevives', string>;
-  places: Record<'prismTower' | 'laverreGym' | 'anistarGym' | 'snowbelleGym', string>;
+  places: Record<'prismTower' | 'laverreGym' | 'anistarGym' | 'snowbelleGym' | 'rustboroGym' | 'lavaridgeGym' | 'petalburgGym' | 'mossdeepGym', string>;
   tm(number: string): string;
 }
 
 export interface Texts {
   noMemory: string;
   cannotRead: string;
+  /** Lo que de momento solo va en X e Y. */
+  notHere: string;
   notStarted: string;
   noParty: string;
   noBattle: string;
@@ -48,14 +76,36 @@ export interface Texts {
   readingWild: string;
   noItems: string;
   readingItems: string;
-  notYet: string;
   noInstantText: string;
   noExp: string;
   noExpRoom: string;
   noDuo: string;
+  noVersus: string;
+  battleBusy: string;
+  unknownBattle: string;
   noneAble: string;
   /** A quién se espera con cada número de medallas (ADR 0056). */
-  leaders: Record<'viola' | 'grant' | 'korrina' | 'ramos' | 'clemont' | 'valerie' | 'olympia' | 'wulfric' | 'diantha', string>;
+  leaders: Record<
+    | 'viola'
+    | 'grant'
+    | 'korrina'
+    | 'ramos'
+    | 'clemont'
+    | 'valerie'
+    | 'olympia'
+    | 'wulfric'
+    | 'diantha'
+    | 'roxanne'
+    | 'brawly'
+    | 'wattson'
+    | 'flannery'
+    | 'norman'
+    | 'winona'
+    | 'tateLiza'
+    | 'wallace'
+    | 'steven',
+    string
+  >;
   alreadyWide: string;
   lumioseStuck: string;
   story: StoryTexts;
@@ -64,6 +114,7 @@ export interface Texts {
 export const es: Texts = {
   noMemory: 'La memoria del juego no está disponible',
   cannotRead: 'No se sabe leer esta versión del juego',
+  notHere: 'Todavía no funciona en Rubí Omega ni en Zafiro Alfa',
   notStarted: 'La partida aún no ha empezado (¿estás en la pantalla de título?)',
   noParty: 'Todavía no hay equipo',
   noBattle: 'No hay combate en curso',
@@ -73,11 +124,13 @@ export const es: Texts = {
   readingWild: 'Leyendo los salvajes del mapa',
   noItems: 'No se pueden leer los objetos de este mapa',
   readingItems: 'Leyendo los objetos del mapa',
-  notYet: 'Todavía no se puede en Pokémon X e Y',
   noInstantText: 'Esta versión del juego no permite el texto instantáneo',
   noExp: 'Esta versión del juego no permite cambiar la experiencia',
   noExpRoom: 'No queda sitio en la memoria del juego para cambiar la experiencia',
   noDuo: 'Esta versión del juego no permite los combates en pareja',
+  noVersus: 'Esta versión del juego no permite combatir entre jugadores',
+  battleBusy: 'No se puede combatir ahora',
+  unknownBattle: 'Esta clase de combate aún no se sabe leer',
   noneAble: 'No te queda ningún Pokémon que pueda luchar',
   leaders: {
     viola: 'Violeta',
@@ -89,8 +142,17 @@ export const es: Texts = {
     olympia: 'Ástrid',
     wulfric: 'Édel',
     diantha: 'Dianta',
+    roxanne: 'Petra',
+    brawly: 'Marcial',
+    wattson: 'Erico',
+    flannery: 'Candela',
+    norman: 'Norman',
+    winona: 'Alana',
+    tateLiza: 'Vito y Leti',
+    wallace: 'Plubio',
+    steven: 'Máximo',
   },
-  alreadyWide: 'Pokémon X e Y ya se ven en panorámica',
+  alreadyWide: 'Este juego ya se ve en panorámica',
   lumioseStuck:
     'Es un fallo conocido de Pokémon X e Y 1.0 al guardar en las calles de Ciudad Luminalia. Tu partida no se ha perdido: puedes seguir dentro de un edificio de esa misma calle, con tu equipo y todo lo demás como estaba.',
   story: {
@@ -121,6 +183,14 @@ export const es: Texts = {
       'friends-route-19': 'Xana, Beni y Trovato en la Ruta 19',
       'gym-wulfric': 'Édel',
       'rival-victory-road': 'vuestro rival en la Calle Victoria',
+      'gym-roxanne': 'Petra',
+      'gym-brawly': 'Marcial',
+      'gym-wattson': 'Erico',
+      'gym-flannery': 'Candela',
+      'gym-norman': 'Norman',
+      'gym-winona': 'Alana',
+      'gym-tate-liza': 'Vito y Leti',
+      'gym-wallace': 'Plubio',
     },
     badges: {
       bug: 'Medalla Insecto',
@@ -131,6 +201,14 @@ export const es: Texts = {
       fairy: 'Medalla Hada',
       psychic: 'Medalla Psique',
       iceberg: 'Medalla Iceberg',
+      stone: 'Medalla Piedra',
+      knuckle: 'Medalla Puño',
+      dynamo: 'Medalla Dinamo',
+      heat: 'Medalla Calor',
+      balance: 'Medalla Equilibrio',
+      feather: 'Medalla Pluma',
+      mind: 'Medalla Mente',
+      rain: 'Medalla Lluvia',
     },
     items: {
       honey: '3 Mieles',
@@ -146,6 +224,10 @@ export const es: Texts = {
       laverreGym: 'el gimnasio de Ciudad Romantis',
       anistarGym: 'el gimnasio de Ciudad Fluxus',
       snowbelleGym: 'el gimnasio de Ciudad Fractal',
+      rustboroGym: 'el gimnasio de Ciudad Férrica',
+      lavaridgeGym: 'el gimnasio de Pueblo Lavacalda',
+      petalburgGym: 'el gimnasio de Ciudad Petalia',
+      mossdeepGym: 'el gimnasio de Ciudad Algaria',
     },
     tm: (number) => `MT${number}`,
   },

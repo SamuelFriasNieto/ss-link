@@ -60,6 +60,8 @@ export class LibretroEmulator implements Emulator, Memory {
   private readonly clock: ConsoleClock;
   private readonly memory: GameMemory | null;
   private readonly save: GameSave;
+  /** No está si el núcleo no sabe hacerlo. */
+  readonly setSoundSlowdown?: (slowdown: number) => boolean;
   private input: InputState = { buttons: 0, pointer: { x: 0, y: 0, pressed: false } };
   private videoCb: (f: VideoFrame) => void = () => {};
   private audioCb: (s: Int16Array) => void = () => {};
@@ -89,6 +91,7 @@ export class LibretroEmulator implements Emulator, Memory {
     this.clock = profile.clock(this.core);
     this.memory = memoryMap[0] ? profile.memory(this.core, memoryMap[0]) : null;
     this.save = profile.save(this.core, dirs.save);
+    this.setSoundSlowdown = profile.soundSlowdown?.(this.core);
   }
 
   /** Cuántas veces la resolución de la consola tiene la imagen de verdad: 1 si este equipo o el núcleo no pueden con la pedida. Vale con el juego cargado. */

@@ -10,6 +10,7 @@ export const fr: Texts = {
     'good-rod': 'Super Canne',
     'super-rod': 'Méga Canne',
     'dark-grass': 'Herbes sombres',
+    'tall-grass': 'Herbes très hautes',
     'shaking-grass': 'Herbes qui bougent',
     'dust-cloud': 'Nuage de poussière',
     'bridge-shadow': 'Ombre sur le pont',
@@ -24,6 +25,7 @@ export const fr: Texts = {
     ceiling: 'Tombent du plafond',
     'sky-shadow': 'Ombres au sol',
     'trash-can': 'Poubelles',
+    'dex-nav': 'Seulement avec le Navi-Dex',
     'any-rod': "N'importe quelle canne",
   },
   periods: {
@@ -43,6 +45,7 @@ export const fr: Texts = {
     roaming: 'Nomade',
     event: 'Événement',
     'battle-facility': 'Défi de combat',
+    'sweet-scent': 'Avec Doux Parfum',
   },
   weekdays: ['Le dimanche', 'Le lundi', 'Le mardi', 'Le mercredi', 'Le jeudi', 'Le vendredi', 'Le samedi'],
   other: 'Autres',

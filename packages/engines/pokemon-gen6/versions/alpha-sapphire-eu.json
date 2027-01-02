@@ -1,0 +1,15 @@
+{
+  "id": "alpha-sapphire-eu",
+  "label": "Pokémon Zafiro Alfa (Europa, rev. 2)",
+  "sha1": "5eb9ee07f3dba39da4da375266d6c5cdbebf048f",
+  "gameCode": "ECLA",
+  "gameId": "alpha-sapphire",
+  "number": 26,
+  "gamePointer": "0x0062F7C4",
+  "modulesPointer": "0x00617290",
+  "gameDataClass": "0x005E0B24",
+  "pokemonClass": "0x005DE6AC",
+  "characterClass": "0x005DF370",
+  "loopSite": "0x00106750",
+  "loopStep": "0x001602F0"
+}

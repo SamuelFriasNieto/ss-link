@@ -1,10 +1,11 @@
-// Los amigos de la sala en el mapa de X e Y (ADR 0028): personajes de verdad del juego, que él mismo dibuja. Aquí se decide
+// Los amigos de la sala en el mapa (ADR 0028): personajes de verdad del juego, que él mismo dibuja. Aquí se decide
 // a quién crear, mover o quitar. Como en Blanco y Negro, siguen en el mapa mientras se guarda: llevan desde que existen
 // la marca con la que el juego los deja fuera de la partida.
 import { type RomReader, unavailable } from '@ss-link/core';
 import type { Actor, ActorLook, ActorPace, Facing, FriendInteraction, OnScreen, Overworld, ScreenSpot } from '@ss-link/family-pokemon';
 import { largestFree, programTails, project, type Vec3 } from '@ss-link/system-3ds';
 import { program } from '../game';
+import type { Archives } from '../programs';
 import { type Game, started } from '../readers';
 import { type Change, fits, MapCommands } from './commands';
 import { type Field, type MapCharacter, readField, WAYS } from './field';
@@ -13,7 +14,7 @@ import { Talk } from './talk';
 import { Wardrobe } from './wardrobe';
 import { type Areas, readZones } from './zones';
 
-const { tile: TILE, map: MAP } = program;
+const { tile: TILE } = program;
 const FACINGS: Facing[] = ['up', 'down', 'left', 'right'];
 /** Cómo va el jugador, según quien lo mueve: 5 es sobre Gogoat, y 6, sobre Rhyhorn o Mamoswine. Lo demás (una cascada…) no se conoce. */
 const FORMS: Partial<Record<number, ActorPace>> = { 0: 'walk', 1: 'bike', 2: 'skate', 3: 'surf', 5: 'ride', 6: 'ride' };
@@ -63,8 +64,8 @@ export interface MapSupport {
 }
 
 /** Null si la ROM no es como se espera. */
-export async function readMapSupport(rom: RomReader): Promise<MapSupport | null> {
-  const [tails, area] = await Promise.all([programTails(rom).catch(() => null), readZones(rom)]);
+export async function readMapSupport(rom: RomReader, archives: Archives): Promise<MapSupport | null> {
+  const [tails, area] = await Promise.all([programTails(rom).catch(() => null), readZones(rom, archives)]);
   return tails && area && fits(tails.code.from, tails.code.to) ? { block: tails.code.from, area } : null;
 }
 
@@ -80,9 +81,8 @@ function targetOf({ x, y, exact, pace }: Actor, height: number): Vec3 {
   return [exact.x * SIXTEENTH, exact.height * SIXTEENTH - sunk, exact.y * SIXTEENTH];
 }
 
-/** ¿Cae dentro de lo que se ve desde donde está el jugador? */
+/** ¿Cae dentro de lo que se ve desde donde está el jugador? Los dos en la misma región. */
 function inSight({ map, player: { position } }: Field, a: Actor, area: number | null): boolean {
-  if (a.world !== program.world) return false;
   const away = Math.max(Math.abs(a.x - tileOf(position[0])), Math.abs(a.y - tileOf(position[2])));
   return a.mapId === map ? away <= SAME_MAP_SIGHT : a.outdoors && area !== null && a.area === area && away <= SIGHT;
 }
@@ -114,6 +114,8 @@ const leansTo = (facing: number, side: number) =>
 /** `support` es undefined mientras se lee la ROM. */
 export function createOverworld(game: Game, support: () => MapSupport | null | undefined): Overworld & OnScreen & { talk: FriendInteraction } {
   const { memory, region, version, texts } = game;
+  const { program } = version;
+  const MAP = program.map;
   /** Undefined hasta que se buscan, con el juego ya en marcha; null si no están. */
   let commands: MapCommands | null | undefined;
 
@@ -245,12 +247,12 @@ export function createOverworld(game: Game, support: () => MapSupport | null | u
         return ((shown = new Set()), []);
       }
       settled ||= !f.busy;
-      const wanted = new Map([...numbered(friends)].filter(([, a]) => inSight(f, a, given.area(f.map))));
+      const wanted = new Map([...numbered(friends)].filter(([, a]) => a.world === program.world && inSight(f, a, given.area(f.map))));
       const ours = f.characters.filter(isOurs);
       wardrobe.look(f, commands ?? null, frame);
       // Al juego no se le toca nada hasta que hay a quién enseñar, o alguien que quitar.
       const needed = wanted.size > 0 || ours.length > 0 || !wardrobe.empty || !wardrobe.done;
-      if (needed && commands === undefined) commands = MapCommands.find(memory, region, { site: version.loopSite, to: version.loopStep, block: given.block });
+      if (needed && commands === undefined) commands = MapCommands.find(game, { site: version.loopSite, to: version.loopStep, block: given.block });
       const present = new Map<number, MapCharacter>();
       const extra: MapCharacter[] = [];
       for (const c of ours) {

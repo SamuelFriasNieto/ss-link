@@ -2,6 +2,7 @@ import { type DuoPacket, editPartyPk6, isEmptyPk6 } from '@ss-link/family-pokemo
 import { lz11 } from '@ss-link/system-3ds';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { FakeDuo, mon, MOVES, RANDOM_PID } from '../test/fake-duo';
+import { ORAS, XY } from '../test/fake-game';
 import { mapFile } from '../test/fake-rom';
 import { PATIENCE, PHASE, PLACES, SETUP } from './program';
 import { caughtPacket, OURS, syncPacket } from './wire';
@@ -275,6 +276,77 @@ describe('juntos', () => {
     b.endBattle(1);
     run(20);
     expect(a.team().map((m) => m.hp)).toEqual([5, 1, 0]);
+  });
+});
+
+test.each([
+  ['dos entrenadores', [3, 4]],
+  ['uno solo', [2]],
+  ['uno solo, con un Pokémon prestado', [1]],
+])('los de enfrente juegan como en un combate doble, sin atacarse entre ellos (#602): %s', (_, [first, second]) => {
+  together(first, second);
+  for (const g of [a, b]) expect(g.ai()).toEqual([0x87, 0x87]);
+});
+
+// El juego falso pone cada cosa donde dice su versión: si el motor lleva escrito el sitio de X e Y, aquí se ve.
+describe.each([
+  ['X e Y', XY],
+  ['Rubí Omega', ORAS],
+])('el mismo combate en cada programa: %s', (_, version) => {
+  beforeEach(async () => {
+    a = new FakeDuo([mon({ pid: 1, level: 10 }), mon({ pid: 2, level: 5 })], version);
+    b = new FakeDuo([mon({ pid: 3, level: 8 })], version);
+    await Promise.all([ready(a), ready(b)]);
+  });
+  const win = async () => {
+    for (const g of [a, b]) {
+      g.defeat({ slot: 0, exp: 40 });
+      g.endBattle(1);
+    }
+    await settle();
+  };
+
+  test('a solas, el retado lo pelea y cobra él', () => {
+    a.challenge(3, 4);
+    a.frame();
+    expect(a.duel.challenge()).toEqual({ trainers: [3, 4], names: ['T3', 'T4'] });
+    a.duel.fightAlone();
+    for (let i = 0; i < 3; i++) a.frame();
+    a.endBattle(1);
+    for (let i = 0; i < 6; i++) a.frame();
+    expect([a.duel.phase(), a.paid, a.duel.outcome()]).toEqual(['idle', [500], null]);
+  });
+
+  test('juntos, cada uno desde su puesto, y los dos cobran y ganan lo suyo', async () => {
+    together(3, 4);
+    expect([a, b].map((g) => [g.duel.phase(), g.setupByte(SETUP.linked), g.setupByte(SETUP.seat)])).toEqual([
+      ['fighting', 1, 0],
+      ['fighting', 1, 2],
+    ]);
+    await win();
+    for (const g of [a, b]) expect(g.duel.outcome()).toMatchObject({ result: 'won', prize: 500, exp: [{ exp: 40 }] });
+    expect([a.paid, b.paid, a.clean(), b.clean()]).toEqual([[500], [500], true, true]);
+  });
+
+  test('con dos salvajes de la hierba', async () => {
+    const [ROUTE, FIRST, SECOND] = [259, 659, 16];
+    const grass = { kind: 1, slots: [...Array<[number, number]>(11).fill([FIRST, 3]), [SECOND, 4] as [number, number]] };
+    for (const g of [a, b]) {
+      g.zone(ROUTE, lz11(mapFile({ grass }, [], { oras: version === ORAS }))!);
+      g.owns();
+      g.random = 0.999;
+      g.duel.expect(true, true);
+    }
+    run(2);
+    a.encounter([mon({ pid: 900, level: 3, species: FIRST })]);
+    run(1);
+    expect(a.duel.challenge()).toMatchObject({ trainers: [], wild: { species: [FIRST, SECOND] } });
+    b.duel.join(a.duel.challenge()!);
+    a.duel.fightTogether();
+    run(90);
+    for (const g of [a, b]) expect([g.duel.phase(), g.side(1).map((m) => m.species)]).toEqual(['fighting', [FIRST, SECOND]]);
+    await win();
+    for (const g of [a, b]) expect([g.duel.outcome()?.result, g.duel.phase()]).toEqual(['won', 'idle']);
   });
 });
 

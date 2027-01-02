@@ -1,6 +1,6 @@
-// Llevar una copia de la partida fija de X o de Y a cualquier mapa: anda de la Ruta 2, donde está, a la tienda de Pueblo Acuarela, y la
-// puerta de la tienda pasa a dar a donde se quiera.
-import { scenesXY } from '../engines';
+// Llevar una copia de la partida fija a cualquier mapa por una puerta que pasa a dar a donde se quiera: la de X o de Y anda de la Ruta 2,
+// donde está, a la tienda de Pueblo Acuarela; la de Rubí Omega tiene que estar guardada justo delante de una puerta, mirando a ella.
+import { programInXY, scenesXY } from '../engines';
 import { inputState } from '../headless/input';
 import type { Game3ds } from './play';
 
@@ -16,10 +16,12 @@ export function traveller({ emu, position, run }: Pick<Game3ds, 'emu' | 'positio
     for (let i = 0; i < most && !until(); i++) await run(1);
     emu.setInput(inputState([]));
   };
+  const oras = programInXY(emu) === 'oras';
   return {
     at,
     held,
     async toShop(): Promise<void> {
+      if (oras) return;
       await held(['DOWN', 'B'], () => at().mapId !== ROUTE_2, 600);
       await held(['DOWN', 'B'], () => at().y >= SHOP_DOOR.y, 400);
       await held(['RIGHT', 'B'], () => at().x >= SHOP_DOOR.x, 200);
@@ -31,8 +33,13 @@ export function traveller({ emu, position, run }: Pick<Game3ds, 'emu' | 'positio
       const from = at().mapId;
       if (!scenesXY(emu).doorsTo(map)) return false;
       for (let i = 0; i < 6 && at().mapId === from; i++) {
-        await held(['DOWN'], () => at().mapId !== from, 14);
-        await held(['RIGHT'], () => at().mapId !== from, 20);
+        for (const [way, most] of oras
+          ? ([['UP', 40]] as const)
+          : ([
+              ['DOWN', 14],
+              ['RIGHT', 20],
+            ] as const))
+          await held([way], () => at().mapId !== from, most);
         await run(60);
       }
       return at().mapId === map;

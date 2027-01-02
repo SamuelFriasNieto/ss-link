@@ -43,7 +43,7 @@ export const FIXED = {
   startEvent: '6181 4770 6a00 4770',
 } as const;
 /** De `getMon` a la que cambia un dato. */
-const SET_MON = 0x24;
+export const SET_MON = 0x24;
 /** De `createSetup` a la que la libera. */
 const FREE_SETUP = 0x24;
 /** Del bucle principal a la llamada que atiende la conexión. */
