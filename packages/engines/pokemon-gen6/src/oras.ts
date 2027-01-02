@@ -69,8 +69,8 @@ export const archives: Archives = {
 };
 
 /**
- * Los objetos del mapa. Cada oculto lleva el suyo en la ficha. Detrás de esa lista hay otra de 33, en los sitios espejismo y el fondo del
- * mar, que no se da: qué hay en cada uno se sortea y vuelve cada día (`0x4E48DC`).
+ * Los objetos del mapa. Cada oculto lleva el suyo en la ficha. Detrás de esa lista hay otra de 33, en los sitios Espejismo y en Isla
+ * Creciente, que no se da: qué hay en cada uno se sortea y vuelve cada día (`0x4E48DC`).
  */
 export const mapItems: MapItemsData = {
   ...xyItems,
