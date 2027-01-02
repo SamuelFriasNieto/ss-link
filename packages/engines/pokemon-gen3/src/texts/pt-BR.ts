@@ -19,7 +19,8 @@ export const ptBR: Texts = {
   noWideView: 'O Game Boy Advance não consegue mostrar mais do que a largura da sua tela',
   readingItems: 'Lendo os itens do mapa',
   noItems: 'Não é possível ler os itens deste mapa',
-  notYet: 'Isso ainda não é possível em Pokémon Emerald',
+  noVersus: 'Esta versão do jogo não permite batalhas entre jogadores',
+  battleBusy: 'Não é possível batalhar agora',
   unknownProgram: 'O programa desta versão não é reconhecido: os amigos não aparecem no mapa',
   unreadableSavedGame: 'Não é possível ler o jogo salvo',
   // El juego no salió en portugués: los nombres propios van en inglés, como en la ROM.

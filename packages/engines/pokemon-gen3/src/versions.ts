@@ -168,6 +168,12 @@ export const DUO_FUNCTIONS = [
   'launchAnim',
   'runTurn',
   'faintedActions',
+  /** Las del combate por cable: quién lleva al rival, y las que le hablan al cable. */
+  'asRival',
+  'rivalDone',
+  'rivalRun',
+  'markBattler',
+  'introSlide',
 ] as const;
 
 /** Todas las que se cambian o a las que se llama. Quien las usa mira antes que sean ellas. */

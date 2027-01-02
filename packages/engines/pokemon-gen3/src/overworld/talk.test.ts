@@ -185,6 +185,6 @@ describe('se suelta solo', () => {
   });
 });
 
-test('los combates entre jugadores aún no están, y el menú dice por qué', () => {
-  expect(sessionOf(new FakeMap()).ctx.capabilities.get(PLAYER_BATTLE)).toMatchObject({ unavailable: true, reason: expect.stringContaining('Todavía no') });
+test('con los combates entre jugadores, el menú deja retar', () => {
+  expect(sessionOf(new FakeMap()).ctx.capabilities.get(PLAYER_BATTLE)).toMatchObject({ status: expect.any(Function) });
 });

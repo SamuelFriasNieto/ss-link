@@ -53,7 +53,7 @@ const WORDS = [
   'shownIntro',
   'shownOurs',
   'shownRest',
-  /** El compañero tiene una pregunta sin contestar. */
+  /** Un bit por cada combatiente del otro juego con una pregunta sin contestar. */
   'asking',
   /** Ya se ha apuntado la victoria. */
   'won',
@@ -62,7 +62,7 @@ const WORDS = [
   /** Fotogramas que se puede retener el combate ya acabado, con la pantalla en negro; y si está ahí. */
   'keep',
   'kept',
-  /** La respuesta del compañero: si hay una, y lo que dice. En el suyo sale por `answer` y en el del retado entra por `reply`. */
+  /** La respuesta del compañero: de qué combatiente es, más uno, y lo que dice. En el suyo sale por `answer` y en el del retado entra por `reply`. */
   'answer',
   'answer1',
   'answer2',
@@ -93,6 +93,15 @@ const WORDS = [
   /** En los textos de una Ball, los dos códigos que dicen quién la lanza y a quién. */
   'thrower',
   'prey',
+  /** Entre jugadores, los bits que se suman a la clase de combate cuando ya está todo montado (`VERSUS`). */
+  'versus',
+  /** En el del compañero o el del otro jugador, un bit por cada combatiente que lleva él. */
+  'mine',
+  /** La función del juego que da por hecha la orden de quien contesta desde el otro. */
+  'done',
+  /** Los huecos de los que salen primero, de 16 bits. */
+  'places',
+  'places1',
 ] as const;
 export type Word = (typeof WORDS)[number];
 export const wordAt = (word: Word): number => DATA_AT + WORDS.indexOf(word) * 4;
@@ -122,8 +131,11 @@ export const KIND = {
   /** Sumado, y solo entre el juego del retado y su app: el juego ya le había ordenado otra cosa al mismo en este fotograma, y vale esta. */
   again: 0x40,
 } as const;
-/** Lo que se apunta de un rival que ha caído: especie, nivel, qué huecos lucharon contra él, quiénes seguían en pie y si era el último. */
-export const GAINS = { size: 8, species: 0, level: 2, sent: 3, alive: 4, last: 5 };
+/**
+ * Lo que se apunta de un rival que ha caído: especie, nivel, qué huecos lucharon contra él, quiénes seguían en pie, si era el último y qué
+ * combatiente era. Entre jugadores se apuntan los de los dos lados, y quién luchó contra quién lo lleva la app (`versus.ts`).
+ */
+export const GAINS = { size: 8, species: 0, level: 2, sent: 3, alive: 4, last: 5, battler: 6 };
 
 /** Lo que nombran esas funciones de la RAM: lo comprueban sus huellas, que lo llevan dentro. */
 export const RAM = {
@@ -181,6 +193,11 @@ export const FLAG = {
   twoTrainers: 0x8000,
   partner: 0x40_0000,
 } as const;
+/**
+ * Un combate entre jugadores es, para el juego, uno por cable: nadie desobedece, no hay premio ni Pokédex, y huir es rendirse. Los bits se
+ * ponen cuando ya ha empezado, porque lo de antes es hablar con el cable, y lo que queda de eso lo corta `during`.
+ */
+export const VERSUS = FLAG.cable | FLAG.master;
 export const ORDER = { drawTrainer: 7, throwBall: 13, print: 16, ask: 18, lastAsk: 22 };
 const TEXT = { intro: 0, sendOut: 1 };
 /** En un guion: dar la experiencia, lanzar una Ball y apuntar lo capturado. */
@@ -297,6 +314,12 @@ settle: ; el combate ha acabado, y lo siguiente es soltar lo suyo y ver quién e
   b serve
 settleGo:
   str r0, [r5, ${at('kept')}]
+  ldr r1, =more
+  ldr r2, [r1, ${past('versus')}]
+  ldr r1, =battleFlags ; uno por cable no soltaría su memoria
+  ldr r0, [r1]
+  bics r0, r2
+  str r0, [r1]
   ldr r1, =routine
   ldr r0, =freeBattle
   str r0, [r1]
@@ -395,9 +418,13 @@ curtainDone:
   pop {r4, r5, r6, pc}
 
 init: ; quién lleva a cada combatiente
-  push {r4, r5, r6, lr}
+  push {r3, r4, r5, r6, r7, lr}
   ldr r5, =box
   ldr r4, =controllers
+  ldr r7, =more
+  ldr r7, [r7, ${past('versus')}]
+  cmp r7, #0
+  bne initVersus
   ldr r0, =asOpponent
   str r0, [r4, #4]
   str r0, [r4, #12]
@@ -413,38 +440,87 @@ init: ; quién lleva a cada combatiente
 initPut:
   str r1, [r4, #0]
   str r2, [r4, #8]
+  movs r4, #4
+  movs r2, #0
+initAll: ; r2: lo que se cambia en cada puesto; r3: lo que hace el combate; r4: cuántos son
   ldr r0, =routine
   str r3, [r0]
   ldr r1, =positions
   movs r0, #0
 initPosition:
-  strb r0, [r1, r0]
+  movs r3, r0
+  eors r3, r2
+  strb r3, [r1, r0]
   adds r0, #1
-  cmp r0, #4
+  cmp r0, r4
   bne initPosition
   ldr r1, =count
   strb r0, [r1]
+  ldr r1, =slots ; el orden del equipo sale de ellos
+  ldr r2, =placesAt
+  movs r0, #0
+initSlot:
+  ldrh r3, [r2, r0]
+  strh r3, [r1, r0]
+  adds r0, #2
+  cmp r0, #8
+  bne initSlot
+  movs r5, r4
   ldr r6, =partyOrder
   movs r4, #0
 initOrder:
   movs r0, r4
   lsrs r1, r4, #1
+  cmp r7, #0
+  beq initFlank
+  movs r1, #0
+initFlank:
   bl away
   adds r4, #1
-  cmp r4, #4
+  cmp r4, r5
   bne initOrder
-  ldr r1, =slots
-  movs r0, #0
-  strh r0, [r1, #0]
-  strh r0, [r1, #2]
-  movs r0, #3
-  strh r0, [r1, #4]
-  ldr r2, [r5, ${at('single')}]
-  cmp r2, #0
-  beq initSlot
-  movs r0, #1
-initSlot:
-  strh r0, [r1, #6]
+  pop {r3, r4, r5, r6, r7, pc}
+initVersus: ; los pares son del lado 0, y cada jugador ve los suyos abajo
+  ldr r1, =asPlayer
+  ldr r2, =asRival
+  ldr r0, [r5, ${at('side')}]
+  cmp r0, #0
+  beq initTheirs
+  ldr r1, =asRival
+  ldr r2, =asPlayer
+initTheirs:
+  str r1, [r4, #0]
+  str r2, [r4, #4]
+  str r1, [r4, #8]
+  str r2, [r4, #12]
+  movs r2, r0
+  ldr r3, =launchAt
+  ldr r0, =battleFlags
+  ldr r0, [r0]
+  movs r4, #2
+  lsls r0, r0, #31
+  beq initAll
+  movs r4, #4
+  b initAll
+
+launch: ; el primer fotograma de un combate entre jugadores, con todo ya montado
+  push {r4, r5, r6, lr}
+  ldr r0, =more
+  ldr r0, [r0, ${past('versus')}]
+  ldr r1, =battleFlags
+  ldr r2, [r1]
+  orrs r2, r0
+  str r2, [r1]
+  ldr r6, =beginIntro
+  ldr r0, =box
+  ldr r0, [r0, ${at('side')}]
+  cmp r0, #0
+  beq launchGo
+  ldr r6, =pumpAt
+launchGo:
+  ldr r1, =routine
+  str r6, [r1]
+  bl away
   pop {r4, r5, r6, pc}
 
 emit: ; r0: si es una orden (0) o una respuesta; r1: los datos; r2: cuántos
@@ -626,14 +702,15 @@ shadeDone:
   bx lr
 .pool
 
-wait: ; en el del retado, las preguntas al compañero
+wait: ; en el del retado, las preguntas al compañero o al otro jugador
   ldr r0, =box
-  ldr r1, [r0, ${at('reply')}]
-  cmp r1, #0
-  beq waitMore
-  push {r4, r5, r6, lr}
+  ldr r2, [r0, ${at('reply')}]
   ldr r1, =active
   ldrb r1, [r1]
+  adds r3, r1, #1
+  cmp r2, r3
+  bne waitMore
+  push {r4, r5, r6, lr}
   lsls r1, r1, #9
   ldr r2, =answers
   adds r1, r1, r2
@@ -643,7 +720,8 @@ wait: ; en el del retado, las preguntas al compañero
   str r2, [r1, #4]
   movs r2, #0
   str r2, [r0, ${at('reply')}]
-  ldr r6, =partnerDone
+  ldr r6, =more
+  ldr r6, [r6, ${past('done')}]
   bl away
   pop {r4, r5, r6, pc}
 waitMore:
@@ -652,24 +730,32 @@ waitMore:
 pump: ; en el del compañero, en cada fotograma
   push {r3, r4, r5, r6, r7, lr}
   ldr r7, =box
-  ldr r0, [r7, ${at('asking')}]
-  cmp r0, #0
+  ldr r0, [r7, ${at('asking')}] ; los que ya han contestado
+  ldr r1, =busy
+  ldr r1, [r1]
+  bics r0, r1
   beq pumpNext
-  ldr r0, =busy
-  ldr r0, [r0]
-  lsls r0, r0, #29
-  bmi pumpNext
-  ldr r0, [r7, ${at('answer')}]
-  cmp r0, #0
+  ldr r1, [r7, ${at('answer')}]
+  cmp r1, #0
   bne pumpNext
-  ldr r1, =ourAnswer
+  movs r2, #0
+pumpWhose:
+  adds r2, #1
+  lsrs r0, r0, #1
+  blo pumpWhose
+  subs r1, r2, #1
+  movs r3, #1
+  lsls r3, r1
+  lsls r1, r1, #9
+  ldr r0, =answers
+  adds r1, r1, r0
   ldr r0, [r1, #0]
   str r0, [r7, ${at('answer1')}]
   ldr r0, [r1, #4]
   str r0, [r7, ${at('answer2')}]
-  movs r0, #1
-  str r0, [r7, ${at('answer')}]
-  movs r0, #0
+  str r2, [r7, ${at('answer')}]
+  ldr r0, [r7, ${at('asking')}]
+  bics r0, r3
   str r0, [r7, ${at('asking')}]
 pumpNext:
   ldr r5, =in
@@ -739,14 +825,18 @@ pumpByte:
   adds r2, #1
   b pumpByte
 pumpCopied:
-  cmp r3, #2
-  bne pumpMark
   ldrb r1, [r4, #0]
   subs r1, #${ORDER.ask}
   cmp r1, #${ORDER.lastAsk - ORDER.ask}
   bhi pumpMark
   movs r1, #1
-  str r1, [r7, ${at('asking')}]
+  lsls r1, r3
+  ldr r0, =more
+  ldr r0, [r0, ${past('mine')}]
+  ands r1, r0
+  ldr r0, [r7, ${at('asking')}]
+  orrs r0, r1
+  str r0, [r7, ${at('asking')}]
 pumpMark:
   movs r1, #1
   lsls r1, r3
@@ -782,7 +872,12 @@ gains: ; en vez de repartir la experiencia
   lsls r4, r0, #24
   lsrs r4, r4, #24
   lsls r0, r4, #31
+  bne gainsNote
+  ldr r0, =more
+  ldr r0, [r0, ${past('versus')}]
+  cmp r0, #0
   beq gainsDone ; no es un rival
+gainsNote:
   movs r0, #${KIND.gains}
   movs r1, #${GAINS.size}
   bl note
@@ -802,7 +897,11 @@ gains: ; en vez de repartir la experiencia
   ldr r1, =sent
   ldrb r1, [r1, r0]
   strb r1, [r5, #${GAINS.sent}]
-  ldr r0, =lastHp ; quién sigue en pie
+  ldr r0, =lastHp ; quién sigue en pie enfrente
+  lsls r1, r4, #31
+  bne gainsAlive
+  ldr r0, =lastFoeHp
+gainsAlive:
   movs r1, #0
   movs r2, #6
 gainsMon:
@@ -816,6 +915,7 @@ gainsNext:
   subs r2, #1
   bne gainsMon
   str r1, [r5, #${GAINS.alive}]
+  strb r4, [r5, #${GAINS.battler}]
   ldr r0, =firstFoeHp ; y si no queda ninguno
   movs r1, #0
   movs r2, #6
@@ -1074,6 +1174,11 @@ export const PRINTS = {
   launchAnim: [0x70, 0x3dff_960c],
   runTurn: [0xa8, 0xe042_a4f4],
   faintedActions: [0x2f4, 0x4817_de71],
+  asRival: [0x1c, 0x2e39_911a],
+  rivalDone: [0x78, 0x02ae_e0d0],
+  rivalRun: [0x50, 0x806f_3a82],
+  markBattler: [0x50, 0xdd8c_286b],
+  introSlide: [0xb8, 0x6b20_a4f9],
 } as const satisfies Prints;
 
 const halves = (...values: number[]) => new Uint8Array(Uint16Array.from(values).buffer);
@@ -1098,12 +1203,21 @@ const LITERALS = {
   standbyText: { flags: 0x24 },
   battleString: { flags: [0x140, 0x210, 0x270] },
   runAway: { flags: 0x158 },
+  markBattler: { flags: 0x28 },
+  playerDone: { flags: 0x4c },
+  rivalDone: { flags: 0x4c },
+  introSlide: { flags: 0x24 },
 } as const;
 /**
  * En los guiones del juego: el que saca a otro cuando cae uno, al que nombra `faintedActions`, y en él, la clase de combate en la que no
  * pregunta antes si se quiere huir. Y el de una captura, al que nombra `throwBall`: dónde se apunta y, tras guardarla, por dónde acaba.
  */
-export const SCRIPTS = { fainted: { in: 0x44, flags: 22 }, caught: { in: 0x2b4, mark: 17, end: 17 + 41 } };
+export const SCRIPTS = {
+  fainted: { in: 0x44, flags: 22 },
+  caught: { in: 0x2b4, mark: 17, end: 17 + 41 },
+  /** El del final de uno por cable, al que nombra `battleWon`: dónde lo cierra, y la orden que acaba un guion. */
+  over: { in: 0x5c, close: 34, closes: 0x57, ends: 0x3e },
+};
 /** Los dos textos de una Ball, por su número, y el del primero que hay en la tabla. */
 const TEXTS = { used: 257, caught: 267, first: 12 };
 /** El valor de `noBag` en el juego. */
@@ -1114,6 +1228,8 @@ const TABLE_IN = { run: 0x44, script: 0x24 };
 export interface DuringOptions {
   side: 0 | 1;
   single: boolean;
+  /** Entre jugadores. */
+  versus?: boolean;
   /** Contra dos salvajes, y si aquí cabe otro Pokémon. */
   wild?: { room: boolean };
   /** En el del compañero, el fondo del combate del retado. */
@@ -1129,6 +1245,9 @@ export interface Tables {
   /** El guion que saca a otro, y los textos. */
   fainted: number;
   texts: number;
+  /** La de quien juega por cable, y el guion del final de esos combates. */
+  rival: number;
+  over: number;
 }
 
 /** Dónde está cada tabla: el puntero que hay en esas direcciones. */
@@ -1139,6 +1258,8 @@ export const tablesAt = ({ functions, namedAt }: GameVersion): Tables => ({
   player: functions.playerRun + TABLE_IN.run,
   fainted: functions.faintedActions + SCRIPTS.fainted.in,
   texts: 0x0800_0000 + namedAt.battleStrings,
+  rival: functions.rivalRun + TABLE_IN.run,
+  over: functions.battleWon + SCRIPTS.over.in,
 });
 /** Dónde está el puntero a cada uno de los textos de una Ball. */
 export const ballTexts = ({ texts }: Tables) => [TEXTS.used, TEXTS.caught].map((id) => texts + (id - TEXTS.first) * 4);
@@ -1157,14 +1278,15 @@ export function buildDuo({ functions, main }: GameVersion, tables: Tables) {
     out: OUT.at,
     outSize: OUT.size - OUT.head,
     in: IN.at,
-    ourAnswer: RAM.answers + 2 * 0x200,
+    placesAt: wordAt('places'),
     lastHp: RAM.party + 5 * MON.size + MON.hp,
+    lastFoeHp: RAM.foes + 5 * MON.size + MON.hp,
     firstFoeHp: RAM.foes + MON.hp,
   };
   const first = assemble(ALWAYS, CODE_AT, symbols);
   const from = CODE_AT + first.bytes.length;
-  const { pump, tossWait } = assemble(DURING, from, { ...symbols, pumpAt: 0, tossWaitAt: 0 }).labels;
-  const second = assemble(DURING, from, { ...symbols, pumpAt: pump | 1, tossWaitAt: tossWait | 1 });
+  const { pump, tossWait, launch } = assemble(DURING, from, { ...symbols, pumpAt: 0, tossWaitAt: 0, launchAt: 0 }).labels;
+  const second = assemble(DURING, from, { ...symbols, pumpAt: pump | 1, tossWaitAt: tossWait | 1, launchAt: launch | 1 });
   const bytes = new Uint8Array(first.bytes.length + second.bytes.length);
   bytes.set(first.bytes);
   bytes.set(second.bytes, first.bytes.length);
@@ -1177,6 +1299,7 @@ export function buildDuo({ functions, main }: GameVersion, tables: Tables) {
     | 'curtain'
     | 'enter'
     | 'init'
+    | 'launch'
     | 'emit'
     | 'wait'
     | 'pump'
@@ -1200,8 +1323,27 @@ export function buildDuo({ functions, main }: GameVersion, tables: Tables) {
     put(functions.finishBattle + LITERALS.finishBattle.next, labels.settle | 1),
   ];
 
-  const during = ({ side, single, wild, scene }: DuringOptions): MemoryPiece[] => {
+  const during = ({ side, single, versus, wild, scene }: DuringOptions): MemoryPiece[] => {
     const questions = Array.from({ length: ORDER.lastAsk - ORDER.ask + 1 }, (_, i) => (ORDER.ask + i) * 4);
+    const backdrop = scene
+      ? [
+          { address: functions.environment, bytes: answer(scene.environment) },
+          { address: functions.mapScene, bytes: answer(scene.map) },
+        ]
+      : [];
+    if (versus)
+      return [
+        enter('putBuffer', labels.emit),
+        enter('initControllers', labels.init),
+        { address: functions.playerNumber, bytes: answer(side) },
+        // Lo que le habla al cable no ve que es por cable, y la entrada es la de cualquier combate.
+        ...(['markBattler', 'playerDone', 'rivalDone', 'introSlide'] as const).map((name) => put(functions[name] + LITERALS[name].flags, wordAt('zero'))),
+        { address: tables.over + SCRIPTS.over.close, bytes: Uint8Array.of(SCRIPTS.over.ends) },
+        ...backdrop,
+        ...(side === 0
+          ? [put(tables.script + STEP.getExp * 4, labels.gains | 1), ...questions.map((order) => put(tables.rival + order, labels.wait | 1))]
+          : []),
+      ];
     const both = [
       put(functions.initBattle + LITERALS.initBattle.flags, wordAt('plain')),
       enter('putBuffer', labels.emit),
@@ -1224,12 +1366,7 @@ export function buildDuo({ functions, main }: GameVersion, tables: Tables) {
       return [
         ...both,
         put(functions.battleTask + LITERALS.battleTask.next, labels.curtain | 1),
-        ...(scene
-          ? [
-              { address: functions.environment, bytes: answer(scene.environment) },
-              { address: functions.mapScene, bytes: answer(scene.map) },
-            ]
-          : []),
+        ...backdrop,
         ...questions.map((order) => put(tables.opponent + order, functions.opponentDone | 1)),
       ];
     return [

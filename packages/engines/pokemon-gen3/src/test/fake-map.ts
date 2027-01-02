@@ -25,6 +25,8 @@ const TABLES: Partial<Record<GameFunction, readonly [at: number, to: number]>> =
   faintedActions: [0x44, 0x0870_4000],
   throwBall: [0x2b4, 0x0870_5000],
   runScript: [0x24, 0x0870_2000],
+  rivalRun: [0x44, 0x0870_6000],
+  battleWon: [0x5c, 0x0870_7000],
 };
 /** Código inventado con esa huella: los dos últimos números se buscan para que salga. */
 function forge(size: number, hash: number, table?: readonly [at: number, to: number]): Uint8Array {

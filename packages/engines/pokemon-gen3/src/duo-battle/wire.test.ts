@@ -6,6 +6,7 @@ import {
   answerPacket,
   callNote,
   endPacket,
+  fitsVersus,
   flagsFor,
   helloPacket,
   isEmptySlot,
@@ -17,6 +18,9 @@ import {
   readNotes,
   readSpeech,
   readTeams,
+  readRival,
+  rivalPacket,
+  scorePacket,
   settleNotes,
   speechPacket,
   TEAM,
@@ -124,8 +128,9 @@ test('si el juego cambia la orden del mismo fotograma, solo cuenta la última', 
 test('el final y las respuestas', () => {
   expect(readEnd(endPacket(OUTCOME.won, 4200).data)).toEqual({ outcome: OUTCOME.won, prize: 4200 });
   expect([endPacket(1, 999_999), endPacket(2, 1_000_000), endPacket(0, 0), endPacket(11, 0)].map(isSafe)).toEqual([true, false, false, false]);
-  expect(isSafe(answerPacket(new Uint8Array(8)))).toBe(true);
-  expect(isSafe(answerPacket(new Uint8Array(9)))).toBe(false);
+  expect(isSafe(answerPacket(2, new Uint8Array(8)))).toBe(true);
+  expect(isSafe(answerPacket(2, new Uint8Array(9)))).toBe(false);
+  expect(isSafe(answerPacket(1, new Uint8Array(8)))).toBe(false); // ese no lo lleva el compañero
   expect(isSafe({ from: 1, type: PACKET.ready, data: new Uint8Array() })).toBe(true);
   expect(isSafe({ from: 0, type: 0x10, data: new Uint8Array(8) })).toBe(false);
 });
@@ -137,4 +142,21 @@ test('la clase de combate, con uno y con dos entrenadores', () => {
   expect(flagsFor({ single: true }).alone).toBe(FLAG.trainer);
   const wild = flagsFor({ single: true, wild: true });
   expect([wild.all, wild.plain, wild.alone]).toEqual([FLAG.double | FLAG.multi | FLAG.partner, FLAG.double, 0]);
+});
+
+test('entre jugadores solo vale lo suyo', () => {
+  const rival = { name: NAME, girl: true };
+  expect([readRival(rivalPacket(1, rival).data), fitsVersus(rivalPacket(1, rival)), fitsVersus(rivalPacket(2, rival))]).toEqual([rival, true, false]);
+  expect(fitsVersus(rivalPacket(0, { ...rival, name: new Uint8Array(8) }))).toBe(false); // sin final
+  expect([0, 1, 2, 3, 4].map((battler) => fitsVersus(answerPacket(battler, new Uint8Array(8))))).toEqual([false, true, false, true, false]);
+  expect([0, 1, 2, 3, 4].map((outcome) => fitsVersus(scorePacket(outcome)))).toEqual([false, true, true, true, false]);
+  expect([endPacket(1, 0), endPacket(1, 500), endPacket(4, 0)].map(fitsVersus)).toEqual([true, false, false]);
+  expect(fitsVersus(orders(order(1, [18])))).toBe(true);
+  expect(
+    [
+      { from: 1, type: PACKET.ready, data: new Uint8Array() },
+      { from: 0, type: PACKET.caught, data: mon(1) },
+    ].map(fitsVersus),
+  ).toEqual([true, false]);
+  expect(fitsVersus(teamsPacket({ environment: 3, scene: 1, single: false, ours: team(0, 3), foes: team(0, 3) }))).toBe(false);
 });

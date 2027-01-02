@@ -2,10 +2,19 @@ import { runThumb } from '@ss-link/system-nds/testing';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { FakeGame } from '../test/fake-game';
 import type { GameFunction } from '../versions';
-import { buildDuo, CODE_AT, DATA_AT, DATA_SIZE, FLAG, GAINS, IN, KIND, NAME, ORDER, OUT, RAM, type Word, wordAt } from './program';
+import { buildDuo, CODE_AT, DATA_AT, DATA_SIZE, FLAG, GAINS, IN, KIND, NAME, ORDER, OUT, RAM, SCRIPTS, VERSUS, type Word, wordAt } from './program';
 import { callNote, type Note, readNotes } from './wire';
 
-const TABLES = { partner: 0x0850_0000, opponent: 0x0850_1000, script: 0x0850_2000, player: 0x0850_3000, fainted: 0x0850_4000, texts: 0x0850_5000 };
+const TABLES = {
+  partner: 0x0850_0000,
+  opponent: 0x0850_1000,
+  script: 0x0850_2000,
+  player: 0x0850_3000,
+  fainted: 0x0850_4000,
+  texts: 0x0850_5000,
+  rival: 0x0850_6000,
+  over: 0x0850_7001,
+};
 const MON = { size: 100, hp: 0x56 };
 const TASK = 0x28;
 
@@ -53,7 +62,7 @@ test('cabe delante de lo que hay que devolver al acabar', () => {
 
 test('ningún cambio pisa a otro, ni ocupa más de lo que se puede devolver', () => {
   for (const side of [0, 1] as const)
-    for (const options of [{ single: true }, { single: false }, { single: true, wild: { room: true } }]) {
+    for (const options of [{ single: true }, { single: false }, { single: true, wild: { room: true } }, { single: true, versus: true }]) {
       const pieces = [...program.always, ...program.during({ side, ...options, scene: { environment: 1, map: 1 } })].toSorted((a, b) => a.address - b.address);
       expect(pieces.every((p) => p.bytes.length <= 8)).toBe(true);
       pieces.slice(1).forEach((p, i) => expect(p.address).toBeGreaterThanOrEqual(pieces[i].address + pieces[i].bytes.length));
@@ -142,19 +151,67 @@ test('al acabar espera, y después suelta lo suyo', () => {
   expect([word('kept'), u32(RAM.routine) & ~1]).toEqual([0, game.version.functions.freeBattle]);
 });
 
+test('uno entre jugadores deja de ser por cable antes de soltarlo', () => {
+  game.word(RAM.battleFlags, FLAG.trainer | FLAG.double | VERSUS);
+  set({ versus: VERSUS });
+  run('settle');
+  expect(u32(RAM.battleFlags)).toBe(FLAG.trainer | FLAG.double);
+});
+
 describe('quién lleva a cada combatiente', () => {
   const who = () => [0, 1, 2, 3].map((i) => u32(RAM.controllers + i * 4) & ~1);
   const places = () => [0, 1, 2, 3].map((i) => bytes(RAM.slots + i * 2, 1)[0]);
+  beforeEach(() => set({ places: 0, places1: 3 | (3 << 16) }));
   test('en el del retado, el juego lleva el combate', () => {
     run('init');
     const { asPlayer, asPartner, asOpponent, beginIntro } = game.version.functions;
     expect([who(), u32(RAM.routine) & ~1, places()]).toEqual([[asPlayer, asOpponent, asPartner, asOpponent], beginIntro, [0, 0, 3, 3]]);
   });
   test('en el del compañero manda sobre el tercero, y el combate lo llevan las órdenes', () => {
-    set({ side: 1, single: 1 });
+    set({ side: 1, places1: 3 | (1 << 16) });
     run('init');
     const { asPlayer, asPartner, asOpponent } = game.version.functions;
     expect([who(), u32(RAM.routine), places()]).toEqual([[asPartner, asOpponent, asPlayer, asOpponent], program.labels.pump | 1, [0, 0, 3, 1]]);
+    expect([bytes(RAM.positions, 4), bytes(RAM.count, 1)]).toEqual([[0, 1, 2, 3], [4]]);
+    expect(made).toEqual([0, 1, 2, 3].map((i) => ['partyOrder', i, i >> 1, expect.any(Number), expect.any(Number)]));
+  });
+
+  describe('entre jugadores', () => {
+    const { asPlayer, asRival, beginIntro } = new FakeGame().cartridge().version.functions;
+    const starts = (side: 0 | 1, flags: number) => {
+      game.word(RAM.battleFlags, FLAG.trainer | flags);
+      set({ side, versus: VERSUS, places: 1 | (2 << 16), places1: 4 | (5 << 16) });
+      run('init');
+    };
+    test('cada uno lleva a los suyos y los ve abajo', () => {
+      starts(0, FLAG.double);
+      expect([who(), bytes(RAM.positions, 4), bytes(RAM.count, 1), places()]).toEqual([
+        [asPlayer, asRival, asPlayer, asRival],
+        [0, 1, 2, 3],
+        [4],
+        [1, 2, 4, 5],
+      ]);
+      starts(1, FLAG.double);
+      expect([who(), bytes(RAM.positions, 4)]).toEqual([
+        [asRival, asPlayer, asRival, asPlayer],
+        [1, 0, 3, 2],
+      ]);
+      expect(made.map(([, , flank]) => flank)).toEqual(new Array(8).fill(0));
+    });
+    test('en uno individual solo hay dos', () => {
+      starts(1, 0);
+      expect([bytes(RAM.positions, 2), bytes(RAM.count, 1), made.length]).toEqual([[1, 0], [2], 2]);
+    });
+    test('pasa a ser por cable en el primer fotograma, y sigue cada juego por lo suyo', () => {
+      starts(0, 0);
+      expect([u32(RAM.battleFlags), u32(RAM.routine)]).toEqual([FLAG.trainer, program.labels.launch | 1]);
+      made = [];
+      run('launch');
+      expect([u32(RAM.battleFlags), u32(RAM.routine) & ~1, made.map(([name]) => name)]).toEqual([FLAG.trainer | VERSUS, beginIntro, ['beginIntro']]);
+      starts(1, 0);
+      run('launch');
+      expect(u32(RAM.routine)).toBe(program.labels.pump | 1);
+    });
   });
 });
 
@@ -239,20 +296,40 @@ describe('las órdenes', () => {
     const ask = new Uint8Array(12);
     ask.set([KIND.order, 2, 0, 0, 0, 0, 1, 0, 18]);
     deliver(ask);
+    set({ mine: 0b100 });
     run('pump');
-    expect([word('asking'), word('answer')]).toEqual([1, 0]);
+    expect([word('asking'), word('answer')]).toEqual([0b100, 0]);
     game.set(RAM.answers + 0x400, [33, 1, 2, 3, 4, 5, 6, 7]);
     run('pump');
     expect(word('answer')).toBe(0); // aún la tiene delante
     game.word(RAM.busy, 0);
     run('pump');
-    expect([word('asking'), word('answer'), bytes(wordAt('answer1'), 8)]).toEqual([0, 1, [33, 1, 2, 3, 4, 5, 6, 7]]);
+    expect([word('asking'), word('answer'), bytes(wordAt('answer1'), 8)]).toEqual([0, 3, [33, 1, 2, 3, 4, 5, 6, 7]]);
+  });
+  test('si lleva a dos, sale la de cada uno, y las de los demás no son suyas', () => {
+    const ask = (battler: number) => Uint8Array.of(KIND.order, battler, 0, 0, 0, 0, 1, 0, 18, 0, 0, 0);
+    set({ mine: 0b1010 });
+    deliver(ask(0), ask(1), ask(3));
+    run('pump');
+    expect(word('asking')).toBe(0b1010);
+    game.set(RAM.answers + 0x200, [1]);
+    game.set(RAM.answers + 0x600, [3]);
+    game.word(RAM.busy, 0b0010);
+    run('pump');
+    expect([word('answer'), bytes(wordAt('answer1'), 1), word('asking')]).toEqual([4, [3], 0b0010]);
+    game.word(RAM.busy, 0);
+    run('pump');
+    expect([word('answer'), word('asking')]).toEqual([4, 0b0010]); // la app aún no se ha llevado la otra
+    set({ answer: 0 });
+    run('pump');
+    expect([word('answer'), bytes(wordAt('answer1'), 1), word('asking')]).toEqual([2, [1], 0]);
   });
   test('en el del retado, esa pregunta espera a la respuesta', () => {
     game.set(RAM.active, [2]);
+    set({ done: game.version.functions.partnerDone | 1, reply: 2 });
     run('wait');
-    expect(made).toEqual([]);
-    set({ reply: 1, reply1: 0x0403_0201, reply2: 5 });
+    expect(made).toEqual([]); // esa es de otro
+    set({ reply: 3, reply1: 0x0403_0201, reply2: 5 });
     run('wait');
     expect([made[0]?.[0], word('reply'), bytes(RAM.answers + 0x400, 5)]).toEqual(['partnerDone', 0, [1, 2, 3, 4, 5]]);
   });
@@ -270,11 +347,30 @@ test('en vez de repartir la experiencia, apunta quién ha caído, contra quiéne
   does.scriptBattler = () => foe;
   run('gains');
   const [note] = readNotes(Uint8Array.from(bytes(OUT.at + OUT.head, u32(OUT.at))))!;
-  expect([note.kind, [...note.data]]).toEqual([KIND.gains, [0x0c, 0x01, 42, 0b1001, 0b1101, 1, 0, 0]]);
+  expect([note.kind, [...note.data]]).toEqual([KIND.gains, [0x0c, 0x01, 42, 0b1001, 0b1101, 1, foe, 0]]);
   expect([GAINS.sent, GAINS.alive, u32(RAM.script)]).toEqual([3, 4, SCRIPT + 2]);
   does.scriptBattler = () => 2; // uno de los nuestros
   run('gains');
   expect([u32(OUT.at), u32(RAM.script)]).toEqual([16, SCRIPT + 4]);
+});
+
+test('entre jugadores se apuntan los de los dos lados', () => {
+  game.word(RAM.script, 0x0201_0000);
+  game.set(0x0201_0000, [0x23, 1]);
+  set({ versus: VERSUS });
+  [5, 0, 5].forEach((hp, i) => game.set(RAM.foes + i * MON.size + MON.hp, [hp]));
+  does.scriptBattler = () => 2;
+  run('gains');
+  const [note] = readNotes(Uint8Array.from(bytes(OUT.at + OUT.head, u32(OUT.at))))!;
+  expect([note.data[GAINS.alive], note.data[GAINS.battler]]).toEqual([0b101, 2]);
+});
+
+test('entre jugadores, el guion del final no cierra el cable', () => {
+  for (const side of [0, 1] as const)
+    expect(program.during({ side, single: true, versus: true })).toContainEqual({
+      address: TABLES.over + SCRIPTS.over.close,
+      bytes: Uint8Array.of(SCRIPTS.over.ends),
+    });
 });
 
 describe('a quién sacar, con un solo entrenador enfrente', () => {

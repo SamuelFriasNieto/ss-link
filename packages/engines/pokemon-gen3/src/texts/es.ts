@@ -54,7 +54,8 @@ export interface Texts {
   noWideView: string;
   readingItems: string;
   noItems: string;
-  notYet: string;
+  noVersus: string;
+  battleBusy: string;
   unknownProgram: string;
   unreadableSavedGame: string;
   story: StoryTexts;
@@ -79,7 +80,8 @@ export const es: Texts = {
   noWideView: 'La Game Boy Advance no dibuja más ancho que su pantalla',
   readingItems: 'Leyendo los objetos del mapa',
   noItems: 'No se pueden leer los objetos de este mapa',
-  notYet: 'Todavía no se puede en Pokémon Esmeralda',
+  noVersus: 'Esta versión del juego no permite combatir entre jugadores',
+  battleBusy: 'No se puede combatir ahora',
   unknownProgram: 'No se reconoce el programa de esta versión: aquí no se ven los amigos en el mapa',
   unreadableSavedGame: 'No se puede leer la partida guardada',
   story: {

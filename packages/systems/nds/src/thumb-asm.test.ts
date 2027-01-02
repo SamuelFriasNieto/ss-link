@@ -61,6 +61,7 @@ test('da lo mismo que un ensamblador de verdad', () => {
 test('las que se añadieron después', () => {
   expect(asm('lsls r1, r3\nlsrs r2, r3')).toBe('4099 40da');
   expect(asm('orrs r2, r3\nadd r1, sp, #8')).toBe('431a a902');
+  expect(asm('ands r1, r0\neors r3, r2\nbics r0, r2')).toBe('4001 4053 4390 46c0');
 });
 
 test('dice dónde queda cada etiqueta, y una constante puede ser una etiqueta', () => {

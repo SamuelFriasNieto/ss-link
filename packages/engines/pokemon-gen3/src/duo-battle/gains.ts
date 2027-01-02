@@ -13,6 +13,8 @@ export interface Fallen {
   alive: number;
   /** No queda ninguno más. */
   last: boolean;
+  /** Qué combatiente era. */
+  battler: number;
 }
 export const readFallen = (data: Uint8Array): Fallen => ({
   species: data[GAINS.species] | (data[GAINS.species + 1] << 8),
@@ -20,6 +22,7 @@ export const readFallen = (data: Uint8Array): Fallen => ({
   sent: data[GAINS.sent],
   alive: data[GAINS.alive],
   last: data[GAINS.last] === 1,
+  battler: data[GAINS.battler],
 });
 
 /** Lo que da una especie: la experiencia y el esfuerzo de cada estadística, en el orden del juego. */

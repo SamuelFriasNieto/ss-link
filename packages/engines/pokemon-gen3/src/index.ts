@@ -51,9 +51,6 @@ export { type GameVersion, loadVersions } from './versions';
 
 const versions = loadVersions();
 
-/** Lo que aún no hace este motor (#492). */
-const NOT_YET = [PLAYER_BATTLE];
-
 /** Motor Pokémon (3.ª generación): Esmeralda. */
 export const gen3Engine: EnginePlugin = {
   kind: 'engine',
@@ -74,6 +71,7 @@ export const gen3Engine: EnginePlugin = {
     const code = 'version' in game ? new GameCode(game.memory, game.region, game.version) : null;
     const exp = 'version' in game ? new GameExp(game) : game;
     const duel = !('version' in game) ? game : new Duel(game, { code: code!, asked: (exp as GameExp).asked });
+    const hidden = () => duel instanceof Duel && duel.facing();
     const shared = duel instanceof Duel ? () => duel.sharing() : () => null;
     const overworld = 'version' in game ? createOverworld(game, code!) : game;
     const file = ctx.ports.get(ROM);
@@ -83,7 +81,7 @@ export const gen3Engine: EnginePlugin = {
       ctx.capabilities.provide(PARTY, 'version' in game ? partyReader(game, shared) : game, 'engine'),
       ctx.capabilities.provide(POSITION, 'version' in game ? positionReader(game) : game, 'engine'),
       ctx.capabilities.provide(POKEDEX, 'version' in game ? pokedex(game) : game, 'engine'),
-      ctx.capabilities.provide(BATTLE, 'version' in game ? battleReader(game, rom instanceof Cartridge ? rom : null, shared) : game, 'engine'),
+      ctx.capabilities.provide(BATTLE, 'version' in game ? battleReader(game, rom instanceof Cartridge ? rom : null, shared, hidden) : game, 'engine'),
       ctx.capabilities.provide(OVERWORLD, overworld, 'engine'),
       ctx.capabilities.provide(ON_SCREEN, overworld, 'engine'),
       ctx.capabilities.provide(FRIEND_INTERACTION, 'talk' in overworld ? overworld.talk : overworld, 'engine'),
@@ -98,10 +96,10 @@ export const gen3Engine: EnginePlugin = {
       ctx.capabilities.provide(EXP_SHARE, exp, 'engine'),
       ctx.capabilities.provide(LEVEL_CAP, exp, 'engine'),
       ctx.capabilities.provide(DUO_BATTLE, duel, 'engine'),
+      ctx.capabilities.provide(PLAYER_BATTLE, duel instanceof Duel ? duel.player : duel, 'engine'),
       ctx.capabilities.provide(INSTANT_TEXT, 'version' in game ? new GameInstantText(game) : game, 'engine'),
       ctx.capabilities.provide(WIDE_VIEW, unavailable(t.noWideView), 'engine'),
       ctx.capabilities.provide(MAP_ITEMS, !('version' in game) ? game : rom instanceof Cartridge ? mapItems(game, rom) : rom, 'engine'),
-      ...NOT_YET.map((key) => ctx.capabilities.provide<unknown>(key, unavailable(t.notYet), 'engine')),
     ];
     return {
       dispose: () => {

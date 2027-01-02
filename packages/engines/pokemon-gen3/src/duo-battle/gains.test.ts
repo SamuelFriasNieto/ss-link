@@ -12,7 +12,7 @@ const mon = (more: Partial<Fighter> = {}): Fighter => ({
   ...more,
 });
 /** Da 70 × 10 / 7 = 100, y la mitad más por ser de un entrenador. */
-const fallen = (sent: number, alive = 0b11_1111): Fallen => ({ species: 1, level: 10, sent, alive, last: false });
+const fallen = (sent: number, alive = 0b11_1111): Fallen => ({ species: 1, level: 10, sent, alive, last: false, battler: 1 });
 const give = () => ({ exp: 70, evs: [0, 2, 0, 0, 0, 0] });
 const exps = (list: Fallen[], team: Fighter[], percent = 0) => gainsOf(list, team, give, { percent, trainer: true }).map(({ exp }) => exp);
 const [EXP_SHARE, LUCKY_EGG, MACHO_BRACE] = [182, 197, 181];

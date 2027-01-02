@@ -149,6 +149,11 @@
     "playSong": "0x080A378C",
     "launchAnim": "0x0805DAC4",
     "runTurn": "0x0803D818",
-    "faintedActions": "0x08041728"
+    "faintedActions": "0x08041728",
+    "asRival": "0x08064394",
+    "rivalDone": "0x08065068",
+    "rivalRun": "0x080643B0",
+    "markBattler": "0x0803F800",
+    "introSlide": "0x08117DEC"
   }
 }

@@ -125,6 +125,12 @@ export function assemble(source: string, origin: number, symbols: Record<string,
         return 0x4340 | (reg(b, line) << 3) | reg(a, line);
       case 'orrs':
         return 0x4300 | (reg(b, line) << 3) | reg(a, line);
+      case 'ands':
+        return 0x4000 | (reg(b, line) << 3) | reg(a, line);
+      case 'eors':
+        return 0x4040 | (reg(b, line) << 3) | reg(a, line);
+      case 'bics':
+        return 0x4380 | (reg(b, line) << 3) | reg(a, line);
       case 'tst':
         return 0x4200 | (reg(b, line) << 3) | reg(a, line);
       case 'sub':

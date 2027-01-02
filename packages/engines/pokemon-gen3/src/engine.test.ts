@@ -1,5 +1,5 @@
 import { identifyRom, isUnavailable, type Key, type Plugins, WIDE_VIEW } from '@ss-link/core';
-import { encodePartyPk3, PARTY, PLAYER_BATTLE, POKEDEX, POSITION } from '@ss-link/family-pokemon';
+import { encodePartyPk3, PARTY, POKEDEX, POSITION } from '@ss-link/family-pokemon';
 import { partyMon } from '@ss-link/family-pokemon/testing';
 import { gbaSystem } from '@ss-link/system-gba';
 import { describe, expect, test } from 'vitest';
@@ -193,11 +193,8 @@ describe('la Pokédex', () => {
   });
 });
 
-test('sin memoria, y lo que aún no hace, con su motivo', () => {
+test('sin memoria, con su motivo', () => {
   expect(sessionOf(null).ctx.capabilities.get(PARTY)).toMatchObject({ unavailable: true, reason: expect.stringContaining('memoria') });
-  const { capabilities } = sessionOf(new FakeGame()).ctx;
-  for (const key of [PLAYER_BATTLE] as Key<unknown>[])
-    expect(capabilities.get(key), key.id).toMatchObject({ unavailable: true, reason: expect.stringContaining('Esmeralda') });
 });
 
 test('la panorámica no está, y no porque falte hacerla (ADR 0064)', () => {
