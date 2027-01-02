@@ -68,7 +68,7 @@ export { type GameVersion, loadVersions } from './versions';
 
 const versions = loadVersions();
 
-/** Motor Pokémon (6.ª generación): X e Y, y Rubí Omega y Zafiro Alfa, que por ahora tienen menos. Cambian el juego los amigos en el mapa y, si se piden, los combates y la historia en pareja, la cura, el repelente, el texto instantáneo, la revancha, el reparto de la experiencia y el tope de nivel. */
+/** Motor Pokémon (6.ª generación): X e Y, y Rubí Omega y Zafiro Alfa, que por ahora tienen menos. Cambian el juego los amigos en el mapa y, si se piden, los combates y la historia en pareja, la cura, el repelente, el texto instantáneo, la revancha, los intercambios (solo en X e Y), el reparto de la experiencia y el tope de nivel. */
 export const gen6Engine: EnginePlugin = {
   kind: 'engine',
   games,
