@@ -326,6 +326,7 @@ It's the first Game Boy Advance game, and it has just arrived. What works:
 What's still missing:
 
 - Battling with your partner or against each other.
+- Trading.
 - Difficulty, and the experience and level options.
 
 What's different:

@@ -324,6 +324,7 @@ Es el primer juego de Game Boy Advance y acaba de llegar. Lo que funciona:
 Lo que aún falta:
 
 - Combatir en pareja o uno contra otro.
+- Los intercambios.
 - La dificultad, y lo de la experiencia y el tope de nivel.
 
 Lo que cambia:

@@ -37,7 +37,7 @@ export function readCopy(sram: Uint8Array, first: number): SavedCopy | null {
   }
   const block1 = new Uint8Array(data * 4);
   for (let i = 0; i < 4; i++) block1.set(parts[i + 1], i * data);
-  return { count: count!, block1, block2: parts[0].slice() };
+  return { count: count!, block1, block2: new Uint8Array(parts[0]) };
 }
 
 /** ¿Se guardó `a` después de `b`? El contador da la vuelta. */

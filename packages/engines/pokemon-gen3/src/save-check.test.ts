@@ -40,3 +40,13 @@ test('vacía, cortada o con algo que no cuadra, no', () => {
   writeSlot(broken, 1, { count: 2 }); // si el último guardado se cortó, queda el otro
   expect(accepts(broken)).toBe(true);
 });
+
+test('con un Buffer de Node, cuyo `slice` no copia, lee la clave del mismo sitio', () => {
+  class Shared extends Uint8Array<ArrayBuffer> {
+    override slice(from?: number, to?: number) {
+      return this.subarray(from, to);
+    }
+  }
+  expect(accepts(new Shared(saved(0).buffer))).toBe(true);
+  expect(accepts(new Shared(saved(0, { key: 0 }).buffer))).toBe(false);
+});
